@@ -344,3 +344,44 @@ def test_connection_failures_are_recognised_as_a_lost_board():
     assert DISCONNECT.search("http.client.RemoteDisconnected: Remote end closed connection without response")
     assert DISCONNECT.search("adb: no devices/emulators found")
     assert not DISCONNECT.search("ValueError: unknown merge rule")
+
+
+# ---------------------------------------------------------- board resources
+# (reports/monitor_board_resources.md)
+def test_per_tick_resources_are_saved_from_the_pulled_sample_file(tmp_path):
+    """Runner.tick_resources: the full samples.txt (board uptime) + the tick file
+    (laptop wall_t) -> <stem>.tick_resources.jsonl and the per-episode numbers.
+    Clock: laptop = uptime + 1000. Samples at uptime 100 and 102 -> laptop 1100,
+    1102. Ticks published at 1100.5 (ran 1 s: window [1099.5, 1100.5]) and 1101.0."""
+    from types import SimpleNamespace
+    from bench.benchmark import Runner, _per_tick_cells
+    (tmp_path / "e_multi.samples.txt").write_text(
+        "T 100.0 1\nP llama-server 1 8080 0 0 512000\nZ cpu-0 45000\nZ nsp0 70000\n"
+        "M 16000000 10000000\n"
+        "T 102.0 2\nP llama-server 1 8080 0 0 563200\nZ cpu-0 47000\nZ nsp0 74000\n"
+        "M 16000000 9000000\n")
+    ticks = tmp_path / "e_multi.ticks.jsonl"
+    ticks.write_text(json.dumps({"tick": 9, "wall_t": 1100.5, "tick_latency_ms": 1000.0}) + "\n"
+                     + json.dumps({"tick": 10, "wall_t": 1101.0, "tick_latency_ms": 400.0}) + "\n")
+    me = SimpleNamespace(test=SimpleNamespace(dir=tmp_path))
+    pt = Runner.tick_resources(me, "e_multi", ticks, {"clock": {"laptop_minus_uptime_s": 1000.0}})
+    rows = [json.loads(x) for x in (tmp_path / "e_multi.tick_resources.jsonl").read_text().splitlines()]
+    # tick 9 holds the 1100 sample (45 / 70 C, 6000000 kB = 5859.4 MB in use, RSS 500 MB);
+    # tick 10 has none of its own (the 1102 sample comes after it): carried, 1.0 s old
+    assert [(r["tick"], r["own"], r["cpu_c"], r["npu_c"], r["mem_used_mb"], r["rss_mb"]) for r in rows] == [
+        (9, True, 45.0, 70.0, 5859.4, {"npu": 500.0}), (10, False, 45.0, 70.0, 5859.4, {"npu": 500.0})]
+    assert rows[1]["age_s"] == 1.0 and pt["ticks_with_own_sample"] == 1 and pt["sample_period_s"] == 2.0
+    assert _per_tick_cells(pt) == ("45.0 → 45.0", "70.0 → 70.0", "5859 / 15625", "+0 / – / –", "1 / 2", "2.00")
+    # no clock link: nothing is matched, and the reason is recorded
+    assert "error" in Runner.tick_resources(me, "e_multi", ticks, {"clock": None})
+    assert _per_tick_cells(None) == ("–",) * 6 and _per_tick_cells({"error": "x"}) == ("–",) * 6
+
+
+@needs_dev
+def test_a_mock_run_has_no_board_numbers(first):
+    d, _ = first
+    names = [x.name for x in d.iterdir()]
+    assert not [n for n in names if "tick_resources" in n or "samples" in n or "resources.json" in n]
+    meta = json.loads((d / "dev_C01_wet_coal_multi.summary.json").read_text())["meta"]
+    assert meta["live_resources"] is False and meta["resources"] is None
+    assert "°C cpu start" not in (d / "RESULTS.md").read_text()

@@ -226,3 +226,83 @@ def test_bev_columns_are_highlighted_in_teal():
     row = next(l for l in out if "0.4s 398t✓" in l)
     assert ANSI["teal"] + "    0.4s 398t✓" in row                     # the decider's cell
     assert any(l.startswith(ANSI["teal"]) and " BEV " in l for l in out)  # the BEV unit line
+
+
+# ---------------------------------------------------------- board resources
+# (reports/monitor_board_resources.md) Ticks 10-13 published at 1000.5, 1001.0,
+# 1002.0, 1002.2 (laptop s); samples at 1000.6 and 1001.8 (both inside ticks 11
+# and 12), none inside tick 10 (before the first sample) or tick 13.
+def _res_records():
+    return [dict(r, wall_t=w, tick_latency_ms=100.0)
+            for r, w in zip(RECORDS[1:], (1000.5, 1001.0, 1002.0, 1002.2))]
+
+
+SAMPLES = [{"t": 1000.6, "cpu_c": 50.0, "npu_c": 61.5, "mem_total_mb": 15000.0, "mem_used_mb": 9000.0,
+            "rss_mb": {"npu": 500.0, "cpu": 1400.0}},
+           {"t": 1001.8, "cpu_c": 52.5, "npu_c": 64.0, "mem_total_mb": 15000.0, "mem_used_mb": 9100.0,
+            "rss_mb": {"npu": 530.0, "cpu": 1400.0}}]
+
+
+def _res_meta(state="live", samples=SAMPLES):
+    from bench.board_resources import match
+    by = {r["tick"]: r for r in match(_res_records(), samples)}
+    return {"episode": "ep_X", "tick_s": 30.0, "host": "laptop", "placement": PLACE,
+            "models": {"npu": "Llama", "cpu": "Gemma"}, "poll": False, "last_tick": 139,
+            "res": {"state": state, "samples": samples, "by_tick": by, "now_t": 1003.0}}
+
+
+def _row(out, tick):
+    return next(l for l in out if l[:5].strip() == str(tick))
+
+
+def test_ticks_show_temperature_and_memory_with_carried_values_in_brackets():
+    out = render(build(_res_records()), _res_meta(), {}, 123.0, (260, 60), colour=False)
+    head = next(l for l in out if l.lstrip().startswith("tick "))
+    assert "cpu°C  npu°C  memMB  rssMB  top cause" in head
+    # tick 11 (1000.5, 1001.0]: the 1000.6 sample -> 50.0 / 61.5, 9000 MB, RSS 500 + 1400
+    assert "  50.0   61.5   9000   1900  cause A" in _row(out, 11)
+    # tick 12: the 1001.8 sample -> 52.5 / 64.0, 9100, 530 + 1400
+    assert "  52.5   64.0   9100   1930  cause A" in _row(out, 12)
+    # tick 13 (1002.0, 1002.2]: no sample inside -> tick 12's sample, in brackets
+    assert "(52.5) (64.0)   9100   1930  cause A" in _row(out, 13)
+    # tick 10: no sample at or before its end -> nothing, not a guess
+    assert "     –      –      –      –  cause A" in _row(out, 10)
+
+
+def test_board_row_and_each_lanes_memory_line():
+    out = render(build(_res_records()), _res_meta(), {}, 123.0, (260, 60), colour=False)
+    board = next(l for l in out if l.startswith(" BOARD"))
+    # now = the last sample (1001.8), 1.2 s before now_t 1003.0
+    assert "CPU 52.5 °C · NPU 64.0 °C · memory in use 9,100 / 15,000 MB · sample 1.2 s ago" in board
+    since = out[out.index(board) + 1]
+    # over ticks 11-13 (tick 10 has none): NPU 61.5 -> peak 64.0
+    assert "NPU °C first tick 61.5, peak 64.0" in since and "own sample 2/4" in since
+    npu = out.index(next(l for l in out if l.startswith(" NPU")))
+    assert out[npu + 1].strip() == "memory: RSS 530 MB (first tick 500, peak 530, change +30)"
+
+
+def test_no_board_means_dashes_and_a_reason_never_numbers():
+    for state, why in (("mock", "no board on this backend"), ("off", "live feed off"),
+                       ("live", "waiting for the first board sample")):
+        out = render(build(_res_records()), _res_meta(state, samples=[]), {}, 123.0, (260, 60),
+                     colour=False)
+        assert why in next(l for l in out if l.startswith(" BOARD"))
+        assert "     –      –      –      –  cause A" in _row(out, 12)
+        assert not any("memory: RSS" in l for l in out)
+
+
+def test_the_viewer_finds_the_samples_next_to_the_tick_file(tmp_path):
+    import json
+    from bench.stage_monitor_multi import Screen
+    ticks = tmp_path / "ep_X_multi.ticks.jsonl"
+    ticks.write_text("".join(json.dumps(r) + "\n" for r in _res_records()))
+    (tmp_path / "ep_X_multi.samples.live.jsonl").write_text(
+        "".join(json.dumps(s) + "\n" for s in SAMPLES))
+    cfg = {"multi": {"lanes": {"npu": {"model_file": "Llama-Q4_0.gguf"},
+                               "cpu": {"model_file": "Gemma-Q4_0.gguf"}}, "fixed_placement": PLACE},
+           "agent": {"tick_period_s": 30.0}, "llm": {}}
+    sc = Screen(cfg, "multi", 30.0, None)
+    sc.follow(ticks, "ep_X")
+    out = sc.frame((260, 60), colour=False)
+    assert "  52.5   64.0   9100   1930  cause A" in _row(out, 12)
+    assert "NPU 64.0 °C" in next(l for l in out if l.startswith(" BOARD"))

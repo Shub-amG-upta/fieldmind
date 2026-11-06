@@ -73,7 +73,10 @@ class LiveTickWriter:
         self.t.start()
 
     def __call__(self, d: dict) -> None:
-        self.q.put((json.dumps({"episode": self.episode, **d}),
+        # wall_t: laptop time the tick was published (called right after the
+        # tick, in its thread); board samples are matched to ticks by it
+        # (bench/board_resources.py). Telemetry only: the run file does not get it.
+        self.q.put((json.dumps({"episode": self.episode, "wall_t": round(time.time(), 3), **d}),
                     self.line(d) if self.show else None))
 
     @staticmethod

@@ -24,12 +24,17 @@ def test_a_tick_is_on_disk_before_the_run_ends(tmp_path):
     w = run_demo.LiveTickWriter(str(tmp_path / "sub" / "ticks.jsonl"))
     w.episode = "ep_X"
     try:
+        a = time.time()
         w({"tick": 7, "state": "ALARM"})
+        z = time.time()
         end = time.monotonic() + 2.0
         while time.monotonic() < end and not w.path.read_text():
             time.sleep(0.01)
         # the writer is still open: the line is there without close()
-        assert _lines(w.path) == [{"episode": "ep_X", "tick": 7, "state": "ALARM"}]
+        (line,) = _lines(w.path)
+        # wall_t: the laptop time of the call (board samples are matched to ticks by it)
+        assert round(a, 3) - 0.001 <= line.pop("wall_t") <= round(z, 3) + 0.001
+        assert line == {"episode": "ep_X", "tick": 7, "state": "ALARM"}
         w({"tick": 8, "state": "NORMAL"})
     finally:
         w.close()

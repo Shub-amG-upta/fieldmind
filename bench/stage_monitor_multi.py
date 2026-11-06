@@ -45,6 +45,16 @@ BEV (bev-decide on port 8082; it reports health only, not busy), a
 not), the merge rule's regime (`rule`) and whether the decider's own pick was
 right (`dec`), so a row reads in pipeline order: code, diagnosis, decider,
 merge rule, verifier, published rank-1.
+Board resources (reports/monitor_board_resources.md): a BOARD row with the
+chip's hottest CPU and NPU thermal zone and the board's memory in use
+(MemTotal - MemAvailable) now, at the first tick and at their peak; each lane's
+RSS under its row; and per tick the columns cpu°C npu°C memMB rssMB, from the
+board sampler's samples matched to the tick by bench/board_resources.match
+(the same rule as the saved <stem>.tick_resources.jsonl). A temperature in
+(brackets) had no sample inside its tick: it is the last earlier sample. The
+samples come from <stem>.samples.live.jsonl, which benchmark.py writes during
+the episode (every 2 s; --no-live-resources: not written). Mock backend: no
+board, no numbers.
 Laptop times of the tick code are not board times.
 =============================================================================
 """
@@ -65,6 +75,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from bench import board_resources  # noqa: E402
 
 BENCH_DIR = ROOT / "results/benchmarks"        # bench/benchmark.py: one folder per test
 COLS = {"multi": ("diag_water", "diag_heat", "verifier", "text_reader"),
@@ -442,11 +453,34 @@ def _acc_cells(row: dict) -> tuple[str, str, str]:
 # ===========================================================================
 #  The screen
 # ===========================================================================
+RES_HEAD = ("cpu°C", "npu°C", "memMB", "rssMB")
+RES_W = (6, 6, 6, 6)
+
+
+def res_cells(rec: dict | None) -> tuple[tuple[str, ...], bool]:
+    """A tick's resource cells (cpu°C, npu°C, board memory in use MB, the lanes'
+    RSS summed MB) and whether its temperatures were carried from an earlier
+    sample (shown in brackets). '–' where there is no number."""
+    if not rec:
+        return ("–",) * 4, False
+    carried = not rec.get("own") and rec.get("age_s") is not None
+
+    def temp(v):
+        if v is None:
+            return "–"
+        return f"({v:.1f})" if carried else f"{v:.1f}"
+    mem = rec.get("mem_used_mb")
+    rss = [v for v in (rec.get("rss_mb") or {}).values() if isinstance(v, (int, float))]
+    return (temp(rec.get("cpu_c")), temp(rec.get("npu_c")),
+            "–" if mem is None else f"{mem:.0f}", f"{sum(rss):.0f}" if rss else "–"), carried
+
+
 def _row_text(arch: str, tick: str, mark: str, plant: str, state: str, triage: str, code: str,
               cells: list[str], rule: str, pub: str, bel: str, dec: str, conf: str,
-              cause: str) -> tuple[str, list]:
+              cause: str, res: tuple = RES_HEAD) -> tuple[str, list]:
     """One tick-table line and the [start, end) spans of the bev columns
-    (the decider's cell and the `dec` mark), for highlighting."""
+    (the decider's cell and the `dec` mark), for highlighting. `res`: the four
+    resource cells, between conf and the cause."""
     agents = COLS[arch]
     line = f"{tick:>5}{mark} {plant:<8}  {state:<13} {triage:<11} {code:>6}  "
     spans = []
@@ -462,7 +496,9 @@ def _row_text(arch: str, tick: str, mark: str, plant: str, state: str, triage: s
         line += " "
         spans.append((len(line), len(line) + 3))
         line += f"{dec:>3}"
-    return line + f" {conf:>4}  {cause}", spans
+    line += f" {conf:>4} "
+    line += "".join(f" {x:>{w}}" for x, w in zip(res, RES_W))
+    return line + f"  {cause}", spans
 
 
 def header(arch: str) -> str:
@@ -493,6 +529,71 @@ def _score_line(model: dict, scores: dict | None, truth: dict | None) -> str | N
             + (f" · mean shown confidence {statistics.mean(confs):.2f}" if confs else "")
             + (f" · decider's pick right {sum(x in ('✓', '≈') for x in decs)}/{len(decs)}"
                if decs else ""))
+
+
+def _fmt_span(v: dict | None, unit: str, nd: int = 1) -> str:
+    if not v:
+        return "–"
+    return f"first tick {v['start']:.{nd}f}, peak {v['peak']:.{nd}f}{unit}"
+
+
+def board_lines(res: dict, rows: list[dict], c, finished: bool = False) -> list[str]:
+    """The BOARD unit row (temperatures and memory now) and its dim line (first
+    tick and peak over the ticks so far). `res`: meta["res"] (Screen.res_meta)."""
+    state = res.get("state")
+    label = f" {'BOARD chip temperature and memory':<46} "
+    if state == "mock":
+        return [label + c("no board on this backend: no temperatures or memory", "dim")]
+    if state == "off":
+        return [label + c("live feed off (--no-live-resources): saved per tick after "
+                          "the episode", "dim")]
+    if state == "error":
+        return [label + c("board sampler did not start (see the summary's meta.resources)", "dim")]
+    samples = res.get("samples") or []
+    if not samples:
+        why = ("waiting for the first board sample" if state == "live" else
+               "no live samples file next to the tick file (written by "
+               "scripts/benchmark.sh during a board episode)")
+        return [label + c(why, "dim")]
+    last = samples[-1]
+    now = []
+    for name, k in (("CPU", "cpu_c"), ("NPU", "npu_c")):
+        if last.get(k) is not None:
+            now.append(f"{name} {last[k]:.1f} °C")
+    if last.get("mem_used_mb") is not None:
+        now.append(f"memory in use {last['mem_used_mb']:,.0f} / {last['mem_total_mb']:,.0f} MB")
+    age = res.get("now_t", time.time()) - last["t"] if last.get("t") is not None else None
+    if age is not None and not finished:
+        now.append(f"sample {age:.1f} s ago")
+    out = [label + " · ".join(now)]
+    recs = [res["by_tick"][r["tick"]] for r in rows if r["tick"] in (res.get("by_tick") or {})]
+    sm = board_resources.summary(recs, samples) if recs else None
+    if sm:
+        mem = sm.get("mem_used_mb")
+        bits = [f"CPU °C {_fmt_span(sm.get('cpu_c'), '')}", f"NPU °C {_fmt_span(sm.get('npu_c'), '')}"]
+        if mem:
+            bits.append(f"memory MB {_fmt_span(mem, '', 0)}")
+        if sm.get("sample_period_s") is not None:
+            bits.append(f"a sample every {sm['sample_period_s']:.1f} s")
+        bits.append(f"ticks with their own sample {sm['ticks_with_own_sample']}/{sm['n_ticks']}")
+        out.append(c("   " + " · ".join(bits), "dim"))
+    return out
+
+
+def lane_rss_line(lane: str, res: dict) -> str | None:
+    """'   memory: RSS now (first tick, peak, change)' of one lane's server."""
+    samples = res.get("samples") or []
+    now = next((s["rss_mb"][lane] for s in reversed(samples) if lane in (s.get("rss_mb") or {})),
+               None)
+    if now is None:
+        return None
+    recs = [r for r in (res.get("by_tick") or {}).values() if lane in (r.get("rss_mb") or {})]
+    if not recs:
+        return f"   memory: RSS {now:,.0f} MB"
+    first = recs[0]["rss_mb"][lane]
+    peak = max(r["rss_mb"][lane] for r in recs)
+    return (f"   memory: RSS {now:,.0f} MB (first tick {first:,.0f}, peak {peak:,.0f}, "
+            f"change {now - first:+,.0f})")
 
 
 def render(model: dict, meta: dict, slots: dict, now_s: float,
@@ -554,6 +655,8 @@ def render(model: dict, meta: dict, slots: dict, now_s: float,
     if over and not meta.get("finished"):
         code += " · OVER the limit on some tick"
     out.append(f" {('CODE  ' + meta['host'])[:46]:<46} " + c(code, *(("bold",) if over else ())))
+    res = meta.get("res") or {}
+    out += board_lines(res, rows, c, finished=bool(meta.get("finished")))
     for lane in meta.get("lanes", ("npu", "cpu")):
         text, working = lane_now(lane, jobs, placement, slots.get(lane), now_s,
                                  nxt if lock else None)
@@ -571,6 +674,9 @@ def render(model: dict, meta: dict, slots: dict, now_s: float,
         else:
             out.append(f" {unit[:46]:<46} "
                        + c(text, *(("magenta", "bold") if working else ("dim",))))
+        rss = lane_rss_line(lane, res)
+        if rss:
+            out.append(c(rss, "dim"))
         mine = [j for j in done if lane_of(j, placement) == lane]
         if mine:
             j = max(mine, key=lambda j: (j["tick"], j["finish_s"]))
@@ -587,6 +693,7 @@ def render(model: dict, meta: dict, slots: dict, now_s: float,
     head, hspans = _row_text(arch, "tick", " ", "plant", "state", "triage", "code",
                              [HEAD_SINGLE.get(a, HEAD[a]) if arch == "single" else HEAD[a]
                               for a in agents], "rule", "pub", "bel", "dec", "conf", "top cause")
+    rmap = res.get("by_tick") or {}
     out.append(_paint(head[:cols - 1], ("bold",), [(a, b, ("teal", "bold")) for a, b in hspans],
                       colour))
     body = []
@@ -595,13 +702,17 @@ def render(model: dict, meta: dict, slots: dict, now_s: float,
         pub, bel, conf = _acc_cells(r)
         code_ms = "" if r["p0_ms"] is None else f"{r['p0_ms']:.0f}ms"
         unused = any("✗" in x or "~" in x for x in cells)
+        rc, carried = res_cells(rmap.get(r["tick"]))
         line, spans = _row_text(arch, r["tick"], UNUSED_MARK if unused else " ", r["plant"],
                                 r["state"], r["triage"], code_ms, cells, r.get("rule", ""),
-                                pub, bel, r.get("dec", ""), conf, r["cause"])
+                                pub, bel, r.get("dec", ""), conf, r["cause"], rc)
         style = (("yellow", "bold") if any(x.startswith("▶") or x == "answered" for x in cells)
                  else ("dim",) if r["triage"] == "QUIET" else ())
         teal = ("teal",) + (("dim",) if "dim" in style else ())
         spans = [(a, b, teal) for a, b in spans] + ([(5, 6, ("dim",))] if unused else [])
+        if carried:                                  # the two temperature cells
+            a = len(line) - len(r["cause"]) - 2 - sum(w + 1 for w in RES_W)
+            spans.append((a, a + 2 * (RES_W[0] + 1), ("dim",)))
         body.append((line[:cols - 1], style, spans))
     room = max(3, lines - len(out) - 3)
     if len(body) > room:
@@ -614,6 +725,10 @@ def render(model: dict, meta: dict, slots: dict, now_s: float,
                   "answer was not used   pub/bel: rank-1 published / belief "
                   "alone ✓ true case ≈ its group ✗ wrong pre before onset   conf: shown "
                   "confidence of rank-1")[:cols - 1], "dim"))
+    out.append(c(("cpu°C npu°C: hottest CPU / NPU thermal zone in the tick, (in brackets) = no "
+                  "sample inside the tick, the last earlier one · memMB: board memory in use "
+                  "(MemTotal - MemAvailable, board-wide) · rssMB: the model "
+                  "servers' RSS summed · – none (no board, or no sample yet)")[:cols - 1], "dim"))
     if arch == "bevideas":
         out.append(c(("bev·ideas: every bev-decide call of the tick (explain, first, verifier, notes, "
                       "actions, unknown; shadow calls included): total time ×calls, ✓ all accepted, "
@@ -688,6 +803,8 @@ class Screen:
         self.cfg, self.arch, self.tick_s, self.poller = cfg, arch, tick_s, poller
         self.lockstep = lockstep
         self.tail: Tail | None = None
+        self.stail: Tail | None = None       # the live board samples (<stem>.samples.live.jsonl)
+        self.res_state: str | None = None    # live / off / mock / error; None: viewer on its own
         self.episode = ""
         self.truth = None
         lanes = cfg["multi"]["lanes"]
@@ -697,11 +814,29 @@ class Screen:
             mf = cfg["llm"].get("llamaserver", {}).get("model_file") or lanes["npu"].get("model_file")
             self.models = {"npu": str(mf).split("-Q4_0")[0]}
 
-    def follow(self, path: Path, episode: str) -> None:
+    def follow(self, path: Path, episode: str, samples: Path | None = None,
+               res: str | None = None) -> None:
+        """`samples`: the live board samples file (default: <stem>.samples.live.jsonl
+        next to the tick file); `res`: the runner's word on it (live / off / mock / error)."""
+        if samples is None:
+            samples = path.with_name(path.name[:-len(".ticks.jsonl")] + ".samples.live.jsonl")
+        self.res_state = res
         if self.tail is None or self.tail.path != path:
             self.tail = Tail(path)
+            self.stail = Tail(samples)
             self.episode = episode
             self.truth = load_truth(episode_dir(episode))
+
+    def res_meta(self, recs: list[dict]) -> dict:
+        """Board samples so far, matched to the ticks so far."""
+        samples = []
+        if self.stail is not None:
+            self.stail.poll()
+            samples = self.stail.records
+        state = self.res_state or ("live" if samples else None)
+        by_tick = ({r["tick"]: r for r in board_resources.match(recs, samples)}
+                   if samples else {})
+        return {"state": state, "samples": samples, "by_tick": by_tick, "now_t": time.time()}
 
     def frame(self, size, colour: bool, top: list[str] | None = None,
               finished: bool = False) -> list[str]:
@@ -730,7 +865,8 @@ class Screen:
                 "lanes": {"multi": ("npu", "cpu"), "bev": ("npu", "cpu", "bev"),
                           "bevideas": ("npu", "cpu", "bev"), "single": ("npu",)}[arch],
                 "models": self.models,
-                "health": dict(getattr(self.poller, "up", {}) or {}) if self.poller else {}}
+                "health": dict(getattr(self.poller, "up", {}) or {}) if self.poller else {},
+                "res": self.res_meta(recs)}
         if self.truth:
             dur = self.truth["gt"]["duration_min"] * 60
             meta["last_tick"] = int(dur // self.cfg["agent"]["tick_period_s"]) - 1

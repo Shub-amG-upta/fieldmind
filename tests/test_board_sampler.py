@@ -62,3 +62,99 @@ def test_parse_needs_two_samples_and_follows_a_restart():
     restarted = SAMPLE.replace("P llama-server 11 8080 250 150", "P llama-server 12 8080 20 10")
     r = parse(restarted)
     assert r["processes"]["npu"]["restarted"] and r["processes"]["npu"]["cpu_s"] == 0.0
+
+
+# ---------------------------------------------------------------- per tick
+# (reports/monitor_board_resources.md) Memory: MemTotal 16,000,000 kB; MemAvailable
+# 12,000,000 -> 11,000,000 -> 11,500,000 kB, so in use 4,000,000 / 5,000,000 /
+# 4,500,000 kB = 3906.2 / 4882.8 / 4394.5 MB; available minimum 11,000,000 kB = 10742.2 MB.
+M_LINES = {"T 100.0": "M 16000000 12000000", "T 102.0": "M 16000000 11000000",
+           "T 104.0": "M 16000000 11500000"}
+
+
+def _with_mem(text=SAMPLE):
+    out = []
+    for block in text.split("T ")[1:]:
+        head = "T " + block.split("\n", 1)[0].split()[0]
+        out.append("T " + block.rstrip("\n") + "\n" + M_LINES[head] + "\n")
+    return "".join(out)
+
+
+def test_parse_board_memory_in_use_and_measured_period():
+    r = parse(_with_mem())
+    assert r["memory"] == {"total_mb": 15625.0, "used_start_mb": 3906.2, "used_peak_mb": 4882.8,
+                           "used_end_mb": 4394.5, "avail_min_mb": 10742.2}
+    assert r["period_s"] == 2.0                      # T lines 100, 102, 104
+    assert parse(SAMPLE)["memory"] is None           # files from before the M line
+
+
+def test_series_gives_each_sample_a_laptop_time_and_its_lane_figures():
+    from bench.board_sampler import series
+    s = series(_with_mem(), {"laptop_minus_uptime_s": 1000.0, "err_s": 0.01})
+    assert [x["t"] for x in s] == [1100.0, 1102.0, 1104.0]
+    assert [(x["cpu_c"], x["npu_c"]) for x in s] == [(45.0, 50.0), (61.0, 58.0), (55.0, 52.0)]
+    assert [x["mem_used_mb"] for x in s] == [3906.2, 4882.8, 4394.5]
+    assert s[1]["rss_mb"] == {"npu": 2000.0, "bev": 878.9}            # 2,048,000 / 900,000 kB
+    assert series(SAMPLE)[0]["t"] is None                              # no clock link: no time
+
+
+def test_live_tail_hands_over_only_finished_samples_and_counts_bytes():
+    from bench.board_sampler import LiveTail
+    text = _with_mem()
+    tail = LiveTail({"out": "x", "clock": {"laptop_minus_uptime_s": 0.0}}, "unused")
+    cut1 = text.index("Z nsp0 58000")                  # inside the second block
+    got = tail.feed(text[:cut1])
+    assert [x["up"] for x in got] == [100.0]           # the second block is still being written
+    got = tail.feed(text[cut1:])
+    assert [x["up"] for x in got] == [102.0]           # the third waits for a fourth T line
+    assert tail.pos == len(text.encode())
+    assert tail.feed("T 106.0 53.0\n")[0]["npu_c"] == 52.0
+    # one read holding two finished blocks and a started one: both finished come out
+    whole = LiveTail({"out": "x", "clock": None}, "unused")
+    assert [x["up"] for x in whole.feed(text)] == [100.0, 102.0]
+
+
+def test_the_sampler_script_reads_a_sys_tree_without_cat(tmp_path):
+    """bench/board_sampler.sh run here (POSIX sh) against a fake sysfs: every
+    zone, policy, readable supply and the M line come out as the file holds them."""
+    import os
+    import shutil
+    import subprocess
+    import time
+    from pathlib import Path
+    if not shutil.which("sh") or not Path("/proc/meminfo").exists():
+        import pytest
+        pytest.skip("needs a POSIX sh and /proc")
+    sys_ = tmp_path / "sys"
+    zones = [("cpuss-0", "48000"), ("nsphvx-1", "76800"), ("ddr", "50500")]
+    for i, (t, v) in enumerate(zones):
+        z = sys_ / f"class/thermal/thermal_zone{i}"
+        z.mkdir(parents=True)
+        (z / "type").write_text(t + "\n")
+        (z / "temp").write_text(v + "\n")
+    pol = sys_ / "devices/system/cpu/cpufreq/policy2"
+    pol.mkdir(parents=True)
+    (pol / "scaling_cur_freq").write_text("614400\n")
+    bat = sys_ / "class/power_supply/battery"
+    bat.mkdir(parents=True)
+    (bat / "current_now").write_text("-1500000\n")
+    (bat / "voltage_now").write_text("4000000\n")
+    (sys_ / "class/power_supply/usb").mkdir()           # no current_now: not listed
+    meminfo = tmp_path / "meminfo"                      # MemFree differs from MemAvailable
+    meminfo.write_text("MemTotal:       16000000 kB\nMemFree:         3000000 kB\n"
+                       "MemAvailable:   11000000 kB\nBuffers:          100 kB\n")
+    out, stop = tmp_path / "s.txt", tmp_path / "s.stop"
+    script = Path(__file__).resolve().parent.parent / "bench/board_sampler.sh"
+    p = subprocess.Popen(["sh", str(script), str(out), str(stop), "0.2"],
+                         env={**os.environ, "SAMPLER_SYS": str(sys_), "SAMPLER_MEMINFO": str(meminfo)})
+    time.sleep(1.0)
+    stop.write_text("")
+    p.wait(10)
+    first = out.read_text().split("T ")[1].splitlines()
+    assert [l for l in first if l[0] in "ZFW"] == [
+        "F policy2 614400", "Z cpuss-0 48000", "Z nsphvx-1 76800", "Z ddr 50500",
+        "W battery -1500000 4000000"]
+    assert [l for l in first if l.startswith("M ")] == ["M 16000000 11000000"]
+    r = parse(out.read_text())
+    assert r["temps"]["cpu_max_c"] == 48.0 and r["temps"]["npu_max_c"] == 76.8
+    assert r["samples"] >= 2 and r["memory"]["used_peak_mb"] == 4882.8      # 5,000,000 kB

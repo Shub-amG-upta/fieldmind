@@ -84,6 +84,7 @@ sys.path.insert(0, str(ROOT))
 
 from bench import board                                            # noqa: E402
 from bench import board_sampler                                    # noqa: E402
+from bench import board_resources                                  # noqa: E402
 from bench.stage_monitor_multi import (Screen, SlotPoller, _c,     # noqa: E402
                                        episode_dir)
 
@@ -537,14 +538,21 @@ class Runner(threading.Thread):
         entry.update(chip_c_before=c0, cool_wait_s=waited)
         test.add_run(entry)
         runlog(test, "episode_start", episode=ep, run=n, stem=stem, chip_c=c0)
-        with self.lock:
-            self.current = {"ep": ep, "stem": stem, "ticks": ticks, "finished": False}
-        sampler = sampler_err = None
+        sampler = sampler_err = live = None
+        live_path = d / f"{stem}.samples.live.jsonl"
         if self.board:
             try:                                      # CPU / memory / clocks / temps / supply power
                 sampler = board_sampler.start(stem)
             except Exception as e:                    # never stops the run; recorded
                 sampler_err = f"{type(e).__name__}: {e}"
+        if sampler is not None and self.args.live_resources:
+            # the monitor's per-tick temperatures and memory, during the episode
+            live = board_sampler.LiveTail(sampler, live_path).start()
+        res_state = ("mock" if not self.board else "error" if sampler is None else
+                     "live" if live is not None else "off")
+        with self.lock:
+            self.current = {"ep": ep, "stem": stem, "ticks": ticks, "finished": False,
+                            "samples": live_path if live is not None else None, "res": res_state}
         self.say(f"running {ep} (run {n})")
         t0 = time.time()
         with log.open("w") as f:
@@ -564,12 +572,19 @@ class Runner(threading.Thread):
         rc = self.child.wait()
         entry["wall_s"] = round(time.time() - t0, 1)
         c1 = None
+        live_info = live.stop() if live is not None else None
         resources = {"error": sampler_err} if sampler_err else None
         if sampler is not None:
             try:
                 resources = board_sampler.stop(sampler, d / f"{stem}.samples.txt")
             except Exception as e:
                 resources = {"error": f"{type(e).__name__}: {e}"}
+            resources["clock"] = sampler.get("clock")
+            resources["live_feed"] = live_info
+            try:                                      # per tick, from the FULL pulled file
+                resources["per_tick"] = self.tick_resources(stem, ticks, sampler)
+            except Exception as e:                    # never stops the run; recorded
+                resources["per_tick"] = {"error": f"{type(e).__name__}: {e}"}
         if resources is not None:
             write_json(d / f"{stem}.resources.json", resources)
         if self.board:
@@ -612,7 +627,7 @@ class Runner(threading.Thread):
             s = stamp()
             with gzip.open(d / f"{stem}.rejected-{s}.run.json.gz", "wt") as f:
                 json.dump(run, f)
-            for kind in ("ticks.jsonl", "log", "lanes.txt"):
+            for kind in ("ticks.jsonl", "log", "lanes.txt") + PER_TICK_KINDS:
                 q = d / f"{stem}.{kind}"
                 if q.exists():
                     q.rename(q.with_name(f"{stem}.rejected-{s}.{kind}"))
@@ -632,6 +647,7 @@ class Runner(threading.Thread):
                 "where": ("agent code on the laptop, model calls on the board" if self.board
                           else "MOCK backend on the laptop: plumbing only, NOT an agent result"),
                 "energy_mwh": None,              # chip energy: not measured (supply power is in resources)
+                "live_resources": res_state == "live",
                 "resources": resources}
         if self.bev:
             meta["replay_reproduces_published"] = replay_check(run, test.params["merge_rule"])
@@ -639,6 +655,7 @@ class Runner(threading.Thread):
         with gzip.open(d / f"{stem}.run.json.gz", "wt") as f:
             json.dump(run, f)
         ticks.unlink(missing_ok=True)                 # the run file holds every tick
+        live_path.unlink(missing_ok=True)             # tick_resources.jsonl holds every tick's numbers
         shutil.rmtree(out, ignore_errors=True)
         entry["status"] = "done"
         if self.round is not None:
@@ -659,12 +676,28 @@ class Runner(threading.Thread):
     def keep_partial(self, stem: str) -> None:
         """Ticks, log and lane lines of a stopped attempt, kept under another name."""
         s = stamp()
-        for kind in ("ticks.jsonl", "log", "lanes.txt"):
+        for kind in ("ticks.jsonl", "log", "lanes.txt") + PER_TICK_KINDS:
             p = self.test.dir / f"{stem}.{kind}"
             if p.exists() and not (self.test.dir / f"{stem}.summary.json").exists():
                 p.rename(p.with_name(f"{stem}.interrupted-{s}.{kind}"))
 
+    def tick_resources(self, stem: str, ticks: Path, sampler: dict) -> dict:
+        """<stem>.tick_resources.jsonl: every tick's board temperatures and memory
+        (bench/board_resources.match), built from the sample file pulled after the
+        episode, not the live feed; returns the per-episode numbers."""
+        d = self.test.dir
+        txt = d / f"{stem}.samples.txt"
+        if not sampler.get("clock"):
+            return {"error": "no clock link to the board (uptime not read): ticks not matched"}
+        if not txt.exists() or not ticks.exists():
+            return {"error": "sample file or tick file missing: ticks not matched"}
+        samples = board_sampler.series(txt.read_text(), sampler["clock"])
+        rows = board_resources.match(board_resources.read_jsonl(ticks), samples)
+        board_resources.write_jsonl(d / f"{stem}.tick_resources.jsonl", rows)
+        return board_resources.summary(rows, samples)
 
+
+PER_TICK_KINDS = ("samples.live.jsonl", "tick_resources.jsonl")   # moved aside with a failed run's files
 DISCONNECT = re.compile(r"RemoteDisconnected|ConnectionResetError|ConnectionRefusedError|Connection refused"
                         r"|IncompleteRead|BrokenPipeError|URLError|no devices/emulators|device offline"
                         r"|device '.*' not found")
@@ -747,6 +780,23 @@ def _lanes3(procs: dict, key: str, nd: int) -> str:
                       else "–" for k in ("npu", "cpu", "bev"))
 
 
+def _per_tick_cells(pt: dict | None) -> tuple:
+    """The per-tick resource columns of RESULTS.md ('–' where not recorded)."""
+    if not pt or "error" in pt:
+        return ("–",) * 6
+    def span(k):
+        v = pt.get(k) or {}
+        return f"{_f(v['start'], 1)} → {_f(v['peak'], 1)}" if v.get("peak") is not None else "–"
+    mem = pt.get("mem_used_mb") or {}
+    rss = pt.get("rss_mb") or {}
+    return (span("cpu_c"), span("npu_c"),
+            f"{_f(mem['peak'], 0)} / {_f(mem.get('total'), 0)}" if mem.get("peak") is not None else "–",
+            " / ".join(f"{(rss.get(k) or {}).get('growth'):+.0f}" if (rss.get(k) or {}).get("growth")
+                       is not None else "–" for k in ("npu", "cpu", "bev")),
+            f"{pt['ticks_with_own_sample']} / {pt['n_ticks']}",
+            _f(pt.get("sample_period_s"), 2))
+
+
 def write_results(test: Test) -> None:
     rows, idea_rows = [], []
     ideas_test = bool(test.params.get("bev"))
@@ -789,7 +839,8 @@ def write_results(test: Test) -> None:
                                   ", ".join(f"{k} {x}" for k, x in sorted(other.items())) or "–"))
         if res_test:
             procs = (m.get("resources") or {}).get("processes") or {}
-            rows[-1] = rows[-1] + (_lanes3(procs, "cpu_s", 1), _lanes3(procs, "peak_rss_mb", 0))
+            rows[-1] = rows[-1] + (_lanes3(procs, "cpu_s", 1), _lanes3(procs, "peak_rss_mb", 0)) \
+                + _per_tick_cells((m.get("resources") or {}).get("per_tick"))
     head = ("episode", "run", "finished", "ticks", "model calls", "unusable", "tokens in",
             "group top-1", "belief group top-1", "exact top-1", "faithfulness",
             "actions P / R", "lead time min", "false alarms /h", "tick p95 ms", "wall s", "chip C")
@@ -800,7 +851,9 @@ def write_results(test: Test) -> None:
         head = head[:5] + ("bev idea calls / failed / rejected", "bev used / shadow",
                            "decode tokens per tick") + head[5:]
     if res_test:
-        head = head + ("server CPU s npu / cpu / bev", "peak RSS MB npu / cpu / bev")
+        head = head + ("server CPU s npu / cpu / bev", "peak RSS MB npu / cpu / bev",
+                       "°C cpu start → peak", "°C npu start → peak", "board memory MB peak / total",
+                       "RSS growth MB npu / cpu / bev", "ticks with own sample", "sample period s")
     mock = p["backend"] == "mock"
     lines = [f"# Benchmark `{test.name}`", "",
              f"{'**MOCK backend: plumbing only, NOT an agent result.** ' if mock else ''}"
@@ -833,10 +886,17 @@ def write_results(test: Test) -> None:
                   "|---|---|---|---|---|---|---|---|---|"]
         lines += ["| " + " | ".join(map(str, r)) + " |" for r in idea_rows]
     if res_test:
-        lines += ["", "Board resources (on-board sampler, once a second, per episode): CPU seconds and "
+        lines += ["", "Board resources (on-board sampler, per episode): CPU seconds and "
                   "peak memory of each model server. The NPU has no readable usage counter; its work "
                   "shows as the NPU lane's call time. Supply power, if the board exposes it, is in "
-                  "each summary's `meta.resources`; energy is never estimated."]
+                  "each summary's `meta.resources`; energy is never estimated.",
+                  "",
+                  "Per tick (`<stem>.tick_resources.jsonl`, bench/board_resources.py): the hottest CPU "
+                  "and NPU zone in each tick's window, board memory in use (MemTotal - MemAvailable, "
+                  "board-wide, so it should also count the NPU lane's DMA buffers, which its RSS misses; not yet checked against dmabuf_dump) and each lane's RSS. "
+                  "°C columns: first tick → hottest tick. RSS growth: last tick - first tick. A tick "
+                  "shorter than the sample period has no sample of its own and shows the last earlier "
+                  "one. – = not recorded (runs before per-tick resources, or no board)."]
     (test.dir / "RESULTS.md").write_text("\n".join(lines) + "\n")
 
 
@@ -916,6 +976,10 @@ def main() -> int:
     ap.add_argument("--cool-margin", type=float, default=5.0)
     ap.add_argument("--cool-max", type=int, default=900)
     ap.add_argument("--plain", action="store_true", help="print lines instead of the monitor")
+    ap.add_argument("--no-live-resources", dest="live_resources", action="store_false",
+                    help="do not read the board's samples during an episode (the monitor's "
+                         "temperature / memory columns stay empty; they are still saved per "
+                         "tick after the episode). Reading costs one adb call every 2 s")
     ap.add_argument("--max-reconnects", type=int, default=20,
                     help="per episode: how many times to wait for an unplugged board and start the "
                          "episode again before stopping (default 20)")
@@ -972,7 +1036,8 @@ def main() -> int:
                     cur = dict(runner.current) if runner.current else None
                 if cur and (cur["ticks"].exists() or cur["finished"]
                             or (screen.tail is not None and screen.tail.path == cur["ticks"])):
-                    screen.follow(cur["ticks"], cur["ep"])
+                    screen.follow(cur["ticks"], cur["ep"], samples=cur.get("samples"),
+                                  res=cur.get("res"))
                     lines = screen.frame(size, True, top=top_lines(runner),
                                          finished=cur["finished"])
                 else:

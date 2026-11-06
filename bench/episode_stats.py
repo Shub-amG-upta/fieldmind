@@ -5,9 +5,11 @@
     .venv/bin/python -m bench.episode_stats <test>                   # that test's newest run
     .venv/bin/python -m bench.episode_stats <test> <episode> [--run N]
     .venv/bin/python -m bench.episode_stats --list                   # tests and their episodes
+    .venv/bin/python -m bench.episode_stats --resources <test> [<test> ...]   # board temperature
+                                                                     # and memory, run by run
 
 Reads results/benchmarks/<test>/<episode>_<arch>[_rN].{summary.json, run.json.gz,
-resources.json}. Changes nothing. Uses bench.bev_report.metrics for the per-stage,
+resources.json, tick_resources.jsonl}. Changes nothing. Uses bench.bev_report.metrics for the per-stage,
 per-agent, lane and board numbers, so they match the COMPARE reports.
 Laptop times: the agent code runs on the laptop; model call times are board times."""
 from __future__ import annotations
@@ -23,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from bench import bev_report as br  # noqa: E402
+from bench import board_resources  # noqa: E402
 
 BENCH = ROOT / "results/benchmarks"
 
@@ -72,13 +75,93 @@ def pick(test: str | None, episode: str | None, run: int | None) -> Path:
     return cands[-1]
 
 
+def per_tick_section(path: Path, res: dict | None) -> None:
+    """Board temperature and memory per tick (bench/board_resources.match), in ten
+    tick ranges: hottest CPU / NPU zone in the range, memory at its last tick."""
+    section("Board resources per tick (tick_resources.jsonl)")
+    rows = br_rows(path)
+    if not rows:
+        why = (res or {}).get("per_tick", {}).get("error") if isinstance((res or {}).get("per_tick"), dict) else None
+        print("  " + (why or "not recorded for this run (per-tick resources start with "
+                            "reports/monitor_board_resources.md; mock runs have none)"))
+        return
+    sm = board_resources.summary(rows)
+    if (res or {}).get("per_tick", {}).get("sample_period_s") is not None:
+        sm["sample_period_s"] = res["per_tick"]["sample_period_s"]
+    span = lambda v, nd=1: " / ".join(_f(v.get(k), nd) for k in ("start", "peak", "end")) if v else "–"
+    table(("figure", "first tick / peak / last tick"), [
+        ("CPU °C (hottest zone)", span(sm["cpu_c"])), ("NPU °C (hottest zone)", span(sm["npu_c"])),
+        ("board memory in use MB", span(sm["mem_used_mb"], 0)
+         + (f"  (of {_f((sm['mem_used_mb'] or {}).get('total'), 0)})" if sm["mem_used_mb"] else "")),
+        *[(f"RSS MB {k} (growth {v['growth']:+.1f})", span(v, 1)) for k, v in (sm["rss_mb"] or {}).items()]])
+    print(f"  ticks with a sample of their own {sm['ticks_with_own_sample']} / {sm['n_ticks']}"
+          f" · no sample yet {sm['ticks_with_no_sample']} · sample period {_f(sm['sample_period_s'])} s")
+    n = len(rows)
+    lanes = sorted({k for r in rows for k in r.get("rss_mb") or {}})
+    out = []
+    for i in range(10):
+        part = rows[i * n // 10:(i + 1) * n // 10]
+        if not part:
+            continue
+        mx = lambda k: max([r[k] for r in part if r.get(k) is not None], default=None)
+        last = part[-1]
+        out.append((f"{part[0]['tick']}-{part[-1]['tick']}", len(part), sum(bool(r.get("own")) for r in part),
+                    _f(mx("cpu_c"), 1), _f(mx("npu_c"), 1), _f(last.get("mem_used_mb"), 0),
+                    *[_f((last.get("rss_mb") or {}).get(k), 0) for k in lanes]))
+    table(("ticks", "n", "own sample", "CPU °C max", "NPU °C max", "memory MB", *[f"RSS {k}" for k in lanes]), out)
+
+
+def br_rows(path: Path) -> list[dict]:
+    return board_resources.read_jsonl(path) if path.exists() else []
+
+
+def compare_resources(tests: list[str]) -> int:
+    """One row per saved run of each test: chip temperature before the run, the
+    per-tick figures (first tick -> peak), board memory and RSS growth. Runs from
+    before per-tick resources show only their per-episode peaks."""
+    rows = []
+    for name in tests:
+        td = br.find(name)
+        for sp in runs_of(td):
+            m = json.loads(sp.read_text())["meta"]
+            res = m.get("resources") or {}
+            pt = res.get("per_tick") if isinstance(res.get("per_tick"), dict) and "error" not in res["per_tick"] else None
+            temps, procs = res.get("temps") or {}, res.get("processes") or {}
+            sp_ = lambda v, nd=1: f"{_f(v['start'], nd)} → {_f(v['peak'], nd)}" if v else "–"
+            mem = (pt or {}).get("mem_used_mb")
+            rss = (pt or {}).get("rss_mb") or {}
+            rows.append((td.name, m["episode"], m["run"], m.get("params", {}).get("backend", "–"),
+                         _f(m.get("chip_c_before"), 1),
+                         sp_((pt or {}).get("cpu_c")) if pt else f"peak {_f(temps.get('cpu_max_c'), 1)}",
+                         sp_((pt or {}).get("npu_c")) if pt else f"peak {_f(temps.get('npu_max_c'), 1)}",
+                         f"{_f(mem['peak'], 0)} / {_f(mem.get('total'), 0)}" if mem else "–",
+                         " / ".join(_f((procs.get(k) or {}).get("peak_rss_mb"), 0) for k in ("npu", "cpu", "bev")),
+                         " / ".join(f"{rss[k]['growth']:+.0f}" if k in rss else "–" for k in ("npu", "cpu", "bev")),
+                         f"{pt['ticks_with_own_sample']}/{pt['n_ticks']}" if pt else "–",
+                         _f((pt or {}).get("sample_period_s") or res.get("period_s"))))
+    if not rows:
+        print("no saved runs in " + ", ".join(tests))
+        return 1
+    print("Board temperature and memory per run (°C: first tick → peak over the ticks; "
+          "'peak' alone: a run from before per-tick resources, per-episode figure). "
+          "Compare runs that started at a similar chip temperature.")
+    table(("test", "episode", "run", "backend", "chip °C before", "CPU °C", "NPU °C",
+           "memory MB peak / total", "peak RSS MB npu / cpu / bev", "RSS growth npu / cpu / bev",
+           "own sample", "sample period s"), rows)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Statistics of one episode run (board or mock).")
     ap.add_argument("test", nargs="?", help="test name (folder in results/benchmarks); default: newest")
     ap.add_argument("episode", nargs="?", help="episode id; default: the test's newest run")
     ap.add_argument("--run", type=int, default=None, help="run number (1, 2 for _r2, ...)")
     ap.add_argument("--list", action="store_true", help="list tests and their saved episodes")
+    ap.add_argument("--resources", nargs="+", metavar="TEST",
+                    help="compare board temperature and memory run by run across these tests")
     a = ap.parse_args()
+    if a.resources:
+        return compare_resources(a.resources)
     if a.list:
         for d in sorted(BENCH.iterdir()):
             rs = runs_of(d) if d.is_dir() else []
@@ -214,7 +297,7 @@ def main() -> int:
               [(k, _f(v["busy_s"], 1), f"{v['share_of_wall']:.0%}" if v["share_of_wall"] is not None else "–")
                for k, v in M["lanes"].items()])
 
-    section("Board resources (on-board sampler, once a second)")
+    section("Board resources (on-board sampler, per episode)")
     if not res or "error" in (res or {}):
         print("  " + (f"sampler error: {res['error']}" if res else "no sampler data for this run "
                       "(runs before the bev-ideas runner, or a mock run)"))
@@ -228,6 +311,14 @@ def main() -> int:
               f"{_f(b['supply_energy_j'])} (null: not readable on this board)")
         print("  RSS misses the NPU's DMA buffers (Llama NPU lane ~2.5 GB, bev-decide ~1.1 GB; "
               "reports/bev_measurement.md 2A).")
+        mem = res.get("memory")
+        if mem:
+            print(f"  board memory in use (MemTotal - MemAvailable, board-wide) start "
+                  f"{_f(mem['used_start_mb'], 0)} · peak {_f(mem['used_peak_mb'], 0)} · end "
+                  f"{_f(mem['used_end_mb'], 0)} of {_f(mem['total_mb'], 0)} MB")
+        if res.get("period_s") is not None:
+            print(f"  sample period (median gap) {_f(res['period_s'])} s")
+    per_tick_section(d / f"{stem}.tick_resources.jsonl", res)
     print(f"\nfiles: {d.relative_to(ROOT)}/{stem}.*")
     return 0
 

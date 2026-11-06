@@ -69,6 +69,7 @@ Every option is listed by `scripts/benchmark.sh --help`.
 | `--cool-margin C` | Before each episode, wait until the chip is within C degrees of the reading at the start (default 5) ... |
 | `--cool-max S` | ... but wait at most S seconds (default 900). |
 | `--plain` | Print one line per tick instead of the full-screen monitor (for logs or pipes). |
+| `--no-live-resources` | Do not read the board's temperature and memory samples during an episode (one `adb` call every 2 s). The monitor's BOARD row and `cpu°C npu°C memMB rssMB` columns stay empty; the per-tick numbers are still saved after the episode. Not part of the test's settings; each run's summary records it (`meta.live_resources`). |
 
 ---
 
@@ -176,6 +177,12 @@ calls, failures and rejections).
   in and out, and whether it was used.
 - **BEV** (bev only): `bev-decide`. It reports its health (`up (health ok)`, or `NOT ANSWERING /health`), but not
   whether it is busy. The tick table shows its calls.
+- **BOARD:** the chip and its memory now, from the on-board sampler (`bench/board_sampler.sh`, about one sample a
+  second): the hottest CPU thermal zone, the hottest NPU zone, board memory in use (MemTotal - MemAvailable, which
+  is board-wide, so it should also count the NPU lane's DMA buffers; not yet checked against `dmabuf_dump`) and how old the newest sample is. The dim line under it: first tick and peak of
+  each, the measured sample period, and how many ticks had a sample of their own. Mock backend: "no board".
+- **memory: RSS** (under each lane): that lane's server process RSS now, at the first tick, its peak and the change.
+  The NPU lane's RSS misses its DMA buffers (about 2.5 GB for the Llama NPU lane, `reports/bev_measurement.md` 2A).
 
 ### Tick table (one row per tick)
 
@@ -190,6 +197,8 @@ answer.
 | job columns | multi: `water·NPU`, `heat·NPU`, `verify·CPU`, `notes·CPU`. single: `diagnose·NPU`, `verify·NPU`. bev: `water·NPU`, `heat·NPU`, **`decide·bev`**, `verify·CPU`, `notes·CPU` |
 | `rule` (bev) | the merge rule's regime this tick, under `hybrid`: `clear` (belief has a clear leader: belief plus the bonuses decide), `tie` or `weak` (the diagnosticians' picks lead). `+` = the diagnosticians' picks did lead. The decider can't change the top cause on a `tie+` or `weak+` tick. |
 | `pub`, `bel`, `dec`, `conf` | see section 7 (`dec`: bev only) |
+| `cpu°C`, `npu°C` | the hottest CPU / NPU thermal zone among the board samples taken during the tick. **(In brackets):** no sample fell inside the tick (a lockstep tick can be shorter than the sample period), so it shows the last earlier sample. Never interpolated. |
+| `memMB`, `rssMB` | board memory in use, and the model servers' RSS summed, at the tick's end (the last sample before it) |
 | `top cause` | the published top cause |
 
 ### Job cells
@@ -337,6 +346,8 @@ For bev, "model calls" includes the decider's calls.
 | `<ep>_<arch>.run.json.gz` | every tick, every prompt and raw reply (the decider's request and probabilities too) |
 | `<ep>_<arch>.log` | the run's own output |
 | `<ep>_<arch>.lanes.txt` | the startup lines that prove NPU / CPU placement (for bev, bev-decide's too) |
+| `<ep>_<arch>.samples.txt`, `.resources.json` | the board sampler's raw file and its per-episode figures (server CPU s, peak RSS, temperatures, board memory, sample period, clock link) |
+| `<ep>_<arch>.tick_resources.jsonl` | one line per tick: its window (laptop time), the hottest CPU / NPU zone in it (or the last earlier sample, `own: false`, with `age_s`), board memory in use and each lane's RSS. Built from `samples.txt` after the episode (`bench/board_resources.py`). Compare runs with `.venv/bin/python -m bench.episode_stats --resources <test> [<test> ...]`; one run per tick range: `bench.episode_stats <test> <episode>` |
 | `<ep>_<arch>_r2.*` | a repeat made with `--again` |
 | `<ep>_bev.rejected-<time>.*` | bev: an episode with a failed decider call, kept aside, not counted |
 
