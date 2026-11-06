@@ -49,8 +49,11 @@ def board_serial() -> str | None:
     adb treats any local process listening on 5555-5585 as an emulator (on the QIDK
     laptop VS Code listens on 5567, giving a flapping 'emulator-5566 offline'); with
     two entries every un-targeted adb command fails with 'more than one device'."""
-    out = subprocess.run(["adb", "devices"], capture_output=True, text=True,
-                         env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"}).stdout
+    try:
+        out = subprocess.run(["adb", "devices"], capture_output=True, text=True,
+                             env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"}).stdout
+    except FileNotFoundError:            # no adb on this host (mock runs off the laptop): no board
+        return None
     real = [l.split()[0] for l in out.splitlines()[1:]
             if l.strip().endswith("device") and not l.startswith("emulator-")]
     return real[0] if len(real) == 1 else None
