@@ -23,16 +23,23 @@ def test_owner_write_lands_on_the_board():
     assert bb.read("triage")["level"] == "WATCH"
 
 
-@pytest.mark.parametrize("section", sorted(OWNERS))
-def test_every_section_rejects_every_non_owner(section):
+def test_every_section_rejects_every_non_owner():
     bb = _bb(audit=False)
-    for agent in AGENTS:
-        if agent == OWNERS[section]:
-            continue
-        with pytest.raises(WriterError):
-            bb.write(section, {}, agent)
-        with pytest.raises(WriterError):
-            bb.mutable(section, agent)
+    checked = 0
+    for section in sorted(OWNERS):
+        for agent in AGENTS:
+            if agent == OWNERS[section]:
+                continue
+            for how, call in (("write", lambda: bb.write(section, {}, agent)),
+                              ("mutable", lambda: bb.mutable(section, agent))):
+                try:
+                    call()
+                except WriterError:
+                    checked += 1
+                else:
+                    pytest.fail(f"{agent} was allowed to {how} section {section!r}")
+    # every (section, non-owner) pair was tried both ways; each owner is one of AGENTS
+    assert checked == 2 * len(OWNERS) * (len(AGENTS) - 1)
 
 
 def test_wrong_writer_leaves_section_unchanged():

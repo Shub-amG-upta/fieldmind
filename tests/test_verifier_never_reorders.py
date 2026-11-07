@@ -17,6 +17,9 @@ from fieldmind.runtime.llm_backend import MockBackend, register_backend
 ROOT = Path(__file__).resolve().parent.parent
 DEV = ROOT / "data/episodes_dev"
 EPISODES = ("dev_B01_tube_leak", "dev_D01_high_cv_coal")
+# The rule in use (hybrid: configs/v3.yaml, bev3.yaml, bev_ideas.yaml). Until 2026-11-07 this
+# ran tiebreak and nudge (configs/accuracy.yaml), superseded by v3, and never ran hybrid.
+OVERLAY = {"hybrid": "configs/v3.yaml"}
 
 
 class FailAllMock(MockBackend):
@@ -44,7 +47,7 @@ register_backend("mock_failfirst", FailFirstMock)
 def _run(rule, verifier, ep, backend="mock_failall"):
     from run_demo import _deep_merge
     cfg = yaml.safe_load((ROOT / "configs/base.yaml").read_text())
-    _deep_merge(cfg, yaml.safe_load((ROOT / "configs/accuracy.yaml").read_text()))
+    _deep_merge(cfg, yaml.safe_load((ROOT / OVERLAY[rule]).read_text()))
     cfg["llm"]["backend"] = backend
     cfg["agent"]["verifier"] = verifier
     cfg["multi"]["merge_rule"] = rule
@@ -53,7 +56,7 @@ def _run(rule, verifier, ep, backend="mock_failall"):
 
 @pytest.mark.skipif(not all((DEV / e).exists() for e in EPISODES), reason="dev episodes not generated")
 @pytest.mark.parametrize("backend", ["mock_failall", "mock_failfirst"])
-@pytest.mark.parametrize("rule", ["tiebreak", "nudge"])
+@pytest.mark.parametrize("rule", sorted(OVERLAY))
 def test_failing_every_claim_changes_no_published_order(rule, backend):
     capped = 0
     for ep in EPISODES:

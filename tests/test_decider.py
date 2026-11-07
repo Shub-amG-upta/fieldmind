@@ -14,7 +14,6 @@ import yaml
 
 from fieldmind.multi import merge_rules as mr
 from fieldmind.multi.agents.decider import check_answer
-from fieldmind.multi.blackboard import Blackboard, WriterError
 from fieldmind.multi.lanes import SimLane
 from fieldmind.multi.scheduler import Scheduler
 from fieldmind.runtime.llm_backend import LLMReply, MockBackend, register_backend
@@ -413,17 +412,6 @@ def test_earliest_finish_keeps_llm_agents_off_the_decider_lane_and_the_decider_o
     assert s.choose_lane(j, 500).name in ("npu", "cpu")
     d = s.new_job("decider", 0, 3, 0, 0.0)
     assert s.choose_lane(d, 500).name == "bev"
-
-
-def test_only_the_gate_writes_the_decider_sections():
-    from fieldmind.agent.world_model import WorldModel
-    bb = Blackboard(WorldModel(), audit=True)
-    for agent in ("decider", "retriever", "scheduler"):
-        for sec in ("decider_answer", "decider_evidence"):
-            with pytest.raises(WriterError):
-                bb.write(sec, {"x": 1}, agent)
-    bb.write("decider_evidence", {"A": 0.35}, "gate")
-    assert dict(bb.read("decider_evidence")) == {"A": 0.35}
 
 
 # ------------------------------------------- the decider on multi_v3 (hybrid)

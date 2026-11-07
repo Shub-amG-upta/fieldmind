@@ -12,7 +12,7 @@ import yaml
 
 from fieldmind.multi.agents import bev as bevmod
 from fieldmind.multi.agents.bev import BevAgent, check_answers
-from fieldmind.multi.blackboard import Blackboard, WriterError
+from fieldmind.multi.blackboard import Blackboard
 from fieldmind.multi.lanes import SimLane
 from fieldmind.multi.scheduler import Scheduler
 from fieldmind.runtime.llm_backend import LLMReply, MockBackend, call_record
@@ -133,16 +133,6 @@ def test_bev_jobs_go_to_the_bev_lane_by_the_explicit_bev_key():
     ef = Scheduler(lanes(), {"placement": "earliest_finish"})
     ef.lanes[2].free_at = 1e9                       # bev lane busy: still the only one
     assert ef.choose_lane(ef.new_job("bev_first", 0, 3, 0, 0.0), 300).name == "bev"
-
-
-def test_only_the_gate_writes_the_bev_sections():
-    from fieldmind.agent.world_model import WorldModel
-    bb = Blackboard(WorldModel(), audit=True)
-    for agent in ("bev", "decider", "retriever", "scheduler"):
-        for sec in ("bev_notes", "bev_flags"):
-            with pytest.raises(WriterError):
-                bb.write(sec, {"x": 1}, agent)
-    bb.write("bev_flags", {"tick": 1}, "gate")
 
 
 def test_server_timings_reach_the_call_record_only_from_bev():

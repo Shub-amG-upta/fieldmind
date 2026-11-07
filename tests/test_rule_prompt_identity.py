@@ -17,7 +17,10 @@ from fieldmind.runtime.llm_backend import MockBackend, register_backend
 ROOT = Path(__file__).resolve().parent.parent
 DEV = ROOT / "data/episodes_dev"
 EPISODES = ("dev_B01_tube_leak", "dev_D01_high_cv_coal", "dev_C01_wet_coal")
-RULES = ("model", "belief_only", "tiebreak", "nudge")
+# "model" (the model's own ranking, the reference) and the rule in use, hybrid (configs/v3.yaml,
+# bev3.yaml, bev_ideas.yaml). Until 2026-11-07 this compared belief_only, tiebreak and nudge
+# under configs/accuracy.yaml, superseded by v3, and never ran hybrid.
+RULES = ("model", "hybrid")
 
 
 class FailVerMock(MockBackend):
@@ -38,7 +41,7 @@ register_backend("mock_failver2", FailVerMock)
 def _cfg(rule):
     from run_demo import _deep_merge
     cfg = yaml.safe_load((ROOT / "configs/base.yaml").read_text())
-    _deep_merge(cfg, yaml.safe_load((ROOT / "configs/accuracy.yaml").read_text()))
+    _deep_merge(cfg, yaml.safe_load((ROOT / "configs/v3.yaml").read_text()))
     cfg["llm"]["backend"] = "mock_failver2"
     cfg["agent"]["log_prompts"] = True
     cfg["agent"]["verifier"] = "always"            # verifier on every eligible tick
@@ -95,4 +98,4 @@ def test_verifier_prompts_do_depend_on_the_published_ranking(runs):
     def ver(r):
         return [[e["prompt"] for e in a["envelopes"] if e["agent"] == "verifier"]
                 for a in r["assessments"]]
-    assert any(ver(a) != ver(b) for a, b in zip(runs["model"], runs["tiebreak"]))
+    assert any(ver(a) != ver(b) for a, b in zip(runs["model"], runs["hybrid"]))

@@ -16,7 +16,7 @@ from fieldmind.kb.stores import NotesStore
 from fieldmind.multi import compact
 from fieldmind.multi.agents.gate import GateMemoryAgent
 from fieldmind.multi.agents.text_reader import TextReaderAgent
-from fieldmind.multi.blackboard import Blackboard, WriterError
+from fieldmind.multi.blackboard import Blackboard
 from fieldmind.multi.lanes import LaneBackend, SimLane
 from fieldmind.multi.scheduler import Scheduler
 from fieldmind.runtime.llm_backend import LLMBackend, LLMReply, MockBackend
@@ -160,15 +160,6 @@ def test_note_naming_a_tag_with_an_active_fact_is_p2_else_p3():
     bb, sched, reader, gate = _rig(Scripted())
     jobs, _ = _read(bb, sched, reader, gate, 10, 300.0, active={"feed_water_flow"})
     assert {j.side: j.priority for j in jobs} == {"n1": 2, "n2": 3}
-
-
-def test_only_the_text_reader_writes_notefacts_and_only_the_retriever_recordfacts():
-    bb, *_ = _rig(Scripted())
-    with pytest.raises(WriterError):
-        bb.write("notefacts", {"x": 1}, "gate")
-    with pytest.raises(WriterError):
-        bb.write("recordfacts", [], "text_reader")
-    assert bb.read("notefacts") == {} and bb.read("recordfacts") == ()
 
 
 def test_prompt_holds_exactly_one_note_inside_the_data_fence():
