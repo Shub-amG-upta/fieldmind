@@ -133,7 +133,8 @@ def test_a_step_on_a_worker_thread_is_not_audited_and_marks_no_writer():
 # ------------------------------------------------------------ an episode
 needs_dev = pytest.mark.skipif(not (DEV / "dev_B02_tube_leak_fast").exists(),
                                reason="dev episodes not generated")
-TICK = 0.2       # diagnosis calls (0.15 s) fit in a tick; verifier / text reader (0.3 s) do not
+TICK = 0.4       # diagnosis calls (0.3 s) fit in a tick; verifier / text reader (0.6 s) do not.
+                 # Was 0.2 / 0.15 / 0.3: 0.05 s of headroom failed on slower machines.
 
 
 @pytest.fixture(scope="module")
@@ -150,7 +151,7 @@ class _Route(LLMBackend):
 
     def __init__(self, inner):
         self.inner = inner
-        self.delay = {"diagnostician": 0.15, "verifier": 0.3, "text_reader": 0.3}
+        self.delay = {"diagnostician": 0.3, "verifier": 0.6, "text_reader": 0.6}
 
     def generate(self, prompt, role="generic", max_tokens=512, mock_hint=None):
         time.sleep(self.delay.get(role, 0.1))
@@ -255,7 +256,7 @@ def test_a_stale_answer_does_not_block_reuse_of_the_sides_cached_answer():
 class _SlowDiag(_Route):
     def __init__(self, inner):
         super().__init__(inner)
-        self.delay = {"diagnostician": 0.45, "verifier": 0.1, "text_reader": 0.1}
+        self.delay = {"diagnostician": 0.9, "verifier": 0.2, "text_reader": 0.2}
 
 
 @needs_dev
@@ -278,7 +279,7 @@ def test_episode_slow_diagnosis_is_not_asked_again_while_it_runs():
                 pairs += 1
     model_ticks = [a for a in run["assessments"] if a["triage"] != "QUIET"]
     assert subs and len(subs) < len(model_ticks)            # not asked again every tick
-    # calls of 0.45 s, longer than two ticks: the tick still never waits
+    # calls of 0.9 s, longer than two ticks: the tick still never waits
     assert run["multi"]["realtime"]["tick_lag_s_max"] < TICK
     assert max(a["multi"]["p0_ms"] for a in run["assessments"] if a.get("multi")) < 200
     # late answers are USED while their side's evidence is unchanged (plan p.10)
@@ -294,7 +295,7 @@ def test_realtime_summary_reports_lanes_and_flags_calls_slower_than_a_tick(rt_ru
     s = summarise(rt_run)
     assert s["mode"] == "realtime" and s["wall_tick_s"] == TICK
     assert s["calls"]["diag_water@npu"] > 0 and s["calls"]["verifier@cpu"] > 0
-    # verifier calls (0.3 s) are slower than the 0.2 s tick; diagnoses (0.15 s) are not
+    # verifier calls (0.6 s) are slower than the 0.4 s tick; diagnoses (0.3 s) are not
     assert "verifier@cpu" in s["calls_slower_than_a_tick"]
     assert "diag_water@npu" not in s["calls_slower_than_a_tick"]
 

@@ -139,7 +139,10 @@ def test_real_time_answers_get_the_tokens_of_their_own_envelope(tmp_path, monkey
         "--out", str(tmp_path)])
     run_demo.main()
     recs = [json.loads(x) for x in live.read_text().splitlines()]
-    jobs = [j for j in build(recs)["jobs"] if j.get("finish_s") is not None and not j["verdict"] == "stale"]
+    # every job the run collected has an envelope, stale ones included (dropping stale jobs here
+    # but not their envelopes made this fail whenever a run produced a stale answer). A job that
+    # finishes after the last tick is never collected: no verdict, no envelope, not compared.
+    jobs = [j for j in build(recs)["jobs"] if j.get("verdict") is not None]
     envs = [e for a in recs for e in a["envelopes"]] + \
            [t["envelope"] for a in recs for t in a["multi"]["text"]]
     assert jobs and all(j["in_tok"] for j in jobs)
