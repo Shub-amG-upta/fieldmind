@@ -194,6 +194,7 @@ sample per 3 min the boiler's 3–10 min windows would hold 1–3 samples, so TE
 
   Both use the same arithmetic in the fit and in the agent; a test checks they agree to 4.4e-16 over
   25,012 window×tag pairs.
+
 - **Sides, from the Downs & Vogel flowsheet:** `reaction` (feeds, reactor, reactor cooling, reactor
   feed analysis) and `separation` (condenser, separator, compressor and recycle, stripper, purge,
   product analyses).
@@ -224,6 +225,7 @@ channel through which sensor data reaches the agent, so nothing from the future 
 Assessment starts once 5 minutes of data are in (tick 9 for Cranfield, tick 1 for TEP).
 
 At every tick the agent does what it does for the boiler:
+
 1. L1 turns the window into Facts (LIMIT, RATE, VALIDITY, plus PATTERN for TEP).
 2. The signature is built: slopes over the signature window, mapped to direction and band, plus
    TEP's level and variability triples.
