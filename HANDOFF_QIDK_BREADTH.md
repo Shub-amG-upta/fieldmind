@@ -36,7 +36,8 @@ cd ../../..
 env -u PYTHONPATH .venv/bin/python -m data.tep.convert            # checks sha256 + row order; 132 episodes
 env -u PYTHONPATH .venv/bin/python -m data.tep.convert --board    # the 22 board episodes (16 h)
 ```
-Check: `.venv/bin/python -m pytest tests/test_cranfield_data.py tests/test_cranfield_pack.py tests/test_tep_pack.py tests/test_asset_params.py -q`
+Check: `.venv/bin/python -m pytest tests/test_cranfield_data.py tests/test_cranfield_pack.py tests/test_tep_pack.py tests/test_asset_params.py -q`,
+then `.venv/bin/python -m pytest --tier board` before the board runs.
 (all pass; they skip themselves if a data set is missing).
 
 ## 3. Board up

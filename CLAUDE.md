@@ -516,3 +516,23 @@ A human may override the rule for a step; record the override and its reasons in
 ### Python
 - Always run Python as `.venv/bin/python` (tests: `.venv/bin/python -m pytest`), never the system python.
 
+### Testing
+The suite is split into groups; the table that assigns every test is `tests/conftest.py`.
+
+| when | command | about |
+|---|---|---|
+| while editing, any change | `.venv/bin/python -m pytest` | quick: rule and unit tests, ~310 tests, ~3 s |
+| before every commit to `main` | `.venv/bin/python -m pytest --tier full` | quick + 55 rule tests that run whole mock episodes, ~10 min |
+| before a board session, or after touching `bench/benchmark.py`, `board*`, the monitor or the lanes | `--tier board` | runner, sampler, monitor, lane backend; 78 tests, ~1 min |
+| after touching bev code or `configs/bev*.yaml` | `--tier bev` | bev-decider and the bev ideas; 139 tests, ~11 min |
+| a self-test named in the verification protocol | `.venv/bin/python -m pytest tests/test_x.py` | a named file runs whatever its group |
+
+- The slow, board and bev tests need the generated episodes (`data/generator/episode_build.py --set report` and
+  `--set dev`; they must match `episodes.sha256`). Without them those tests skip, which is not a pass.
+- A new test file is quick by default. Put a test that runs whole episodes in the slow group (name it
+  `test_episode_*` or list it in `tests/conftest.py`), so the default run stays in seconds.
+- Run mutation checks with `PYTHONDONTWRITEBYTECODE=1`: a stale `.pyc` for a same-length mutation has passed a
+  restored file before (`reports/monitor_board_resources.md`).
+- Tests that depend on wall-clock timing must leave real headroom (the real-time tests use a 0.4 s tick and 0.3 s
+  calls); a margin of a few tens of milliseconds fails on a slower machine.
+
