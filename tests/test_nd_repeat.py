@@ -207,3 +207,17 @@ def test_sessions_and_builds_stay_apart(tmp_path):
     assert got["npu@old"]["within_session"]["s2"]["pairs_differ"] == 0
     assert got["npu@old"]["overall"]["pairs_differ"] == 4
     assert got["npu@new"]["overall"]["pairs_differ"] == 0
+
+
+def test_fidelity_counts_replies_in_the_saved_set_per_session():
+    doc = {"requests": [{"id": 0, "saved_replies": {"A1": GOOD, "A2": OTHER}},
+                        {"id": 1, "saved_replies": {"A1": GOOD}}]}
+    row = lambda i, reply, session="s1", status="ok": {
+        "id": i, "lane": "npu", "build": "b", "session": session, "status": status, "reply": reply}
+    rows = [row(0, GOOD), row(0, OTHER), row(1, GOOD), row(1, RANK2),
+            row(1, RANK2, status="error"), row(0, RANK2, session="s2")]
+    out = nd_repeat.fidelity(doc, rows)
+    assert out["npu@b@s1"] == {"replies": 4, "replies_in_saved_set": 3, "requests": 2,
+                               "requests_all_in_saved_set": 1, "requests_none_in_saved_set": 0}
+    assert out["npu@b@s2"]["replies_in_saved_set"] == 0
+    assert out["npu@b@s2"]["requests_none_in_saved_set"] == 1

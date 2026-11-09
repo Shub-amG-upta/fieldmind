@@ -14,6 +14,8 @@ Repeat-run test: does an identical model request give an identical reply?
     # 3. count differences. No board needed.
     .venv/bin/python -m bench.nd_repeat compare results/nd/npu_s1.jsonl ...
     .venv/bin/python -m bench.nd_repeat saved reports/data/nd_requests.json
+    # 4. replay check first: are the board replies in each request's saved set?
+    .venv/bin/python -m bench.nd_repeat fidelity reports/data/nd_requests.json results/nd/...jsonl
 
 A request is rebuilt exactly as the system sent it: the saved prompt, the answer
 cap, temperature 0, seed 0, cache_prompt false, and the grammar for the lines that
@@ -208,6 +210,26 @@ def compare(rows: list[dict]) -> dict:
     return out
 
 
+def fidelity(doc: dict, rows: list[dict]) -> dict:
+    """Replay check, per lane, build and session: how many board replies are one of
+    the replies the system itself got for that request (its saved set). If most are
+    not, the rebuilt request differs from the system's and nothing else can be read."""
+    saved = {q["id"]: set(q["saved_replies"].values()) for q in doc["requests"]}
+    out: dict = {}
+    for key in sorted({(r["lane"], r["build"], r["session"]) for r in rows}):
+        ok = [r for r in rows if (r["lane"], r["build"], r["session"]) == key
+              and r["status"] == "ok"]
+        per_req: dict = collections.defaultdict(list)
+        for r in ok:
+            per_req[r["id"]].append(r["reply"] in saved[r["id"]])
+        out["@".join(key)] = {
+            "replies": len(ok), "replies_in_saved_set": sum(r["reply"] in saved[r["id"]] for r in ok),
+            "requests": len(per_req),
+            "requests_all_in_saved_set": sum(all(v) for v in per_req.values()),
+            "requests_none_in_saved_set": sum(not any(v) for v in per_req.values())}
+    return out
+
+
 def _read_jsonl(paths: list[str]) -> list[dict]:
     rows = []
     for path in paths:
@@ -238,6 +260,9 @@ def main(argv=None) -> int:
     c.add_argument("files", nargs="+")
     v = sub.add_parser("saved", help="the same counts on the replies saved in a request file")
     v.add_argument("requests")
+    fi = sub.add_parser("fidelity", help="share of board replies found in each request's saved set")
+    fi.add_argument("requests")
+    fi.add_argument("files", nargs="+")
     args = ap.parse_args(argv)
 
     if args.cmd == "select":
@@ -258,6 +283,10 @@ def main(argv=None) -> int:
             temps = board.chip_temperature
         print(json.dumps(run_requests(doc, backend, args.lane, args.build, args.session,
                                       args.reps, args.out, temps)))
+    elif args.cmd == "fidelity":
+        with open(args.requests) as f:
+            doc = json.load(f)
+        print(json.dumps(fidelity(doc, _read_jsonl(args.files)), indent=1))
     elif args.cmd == "compare":
         print(json.dumps(compare(_read_jsonl(args.files)), indent=1))
     else:
