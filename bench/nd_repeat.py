@@ -196,6 +196,10 @@ def compare(rows: list[dict]) -> dict:
     keys = sorted({(r["lane"], r["build"]) for r in rows})
     for lane, build in keys:
         mine = [r for r in rows if (r["lane"], r["build"]) == (lane, build)]
+        models = {os.path.basename(str(r["model"])) for r in mine}
+        if len(models) > 1:
+            raise SystemExit(f"{lane}@{build}: files from {len(models)} models; compare one "
+                             "model at a time")
         ok = [r for r in mine if r["status"] == "ok"]
         overall: dict = collections.defaultdict(list)
         sessions: dict = collections.defaultdict(lambda: collections.defaultdict(list))
