@@ -21,6 +21,9 @@ code is involved. No energy figures.
 |---|---|---|---|---|---|
 | s1 | npu | 2026-11-09 16:30:15 (calls 16:31–17:18) | 32.1 / 31.6 | 67.4 / 64.8 (17:18:54) | `npu_s1.jsonl` |
 | s2 | npu | 2026-11-09 17:30:07 (calls 17:30–17:55), after a 10.7 min gap that reached 32.4 °C | 31.4 / 30.8 | 67.8 / 65.2 (17:55:29) | `npu_s2.jsonl` |
+| s1 | cpu | 2026-11-09 18:07:17 (calls 18:07–19:25), after a cooling wait that reached 31.4 °C; the reading taken at lane start was 35.6 / 30.5, and the first pass's `chip_before` was 32.8 / 32.0 | 35.6 / 30.5 | 77.5 / 67.2 (19:25:22) | `cpu_s1.jsonl` |
+| s2 | cpu | 2026-11-09 19:41:07 (calls 19:43–21:39, with laptop sleep); **incomplete: 313 / 500, USB reset** | 31.0 / 30.8 | not read (board unreachable) | `cpu_s2.jsonl` |
+| s3 | cpu | 2026-11-09 21:54:01 (calls 21:54–22:05, mains power, `caffeinate -is`); **incomplete: 74 / 500, USB reset** | 31.8 / 30.8 | not read (board unreachable) | `cpu_s3.jsonl` |
 
 Chip temperature is also logged before every pass in each JSONL row (`chip_before`).
 
@@ -30,3 +33,30 @@ Chip temperature is also logged before every pass in each JSONL row (`chip_befor
   chip cooled during the pause: `cpu_max_c` before each pass 32.9, 65.5, 55.4, 67.8, 68.2. From
   about 17:06 `caffeinate -i -w <pid>` kept the system awake; every later run is wrapped in
   `caffeinate -i`. s1 is kept and labelled; its idle gaps are an uncontrolled condition.
+- **cpu s2: the laptop slept again, then the USB link reset, so the session is incomplete.** The server
+  started at 19:41:07 after a cooling wait (chip 31.0 / 30.8 °C at 19:41:05). The laptop was on battery,
+  and `caffeinate -i` was running, but `pmset -g log` shows Maintenance Sleep from about 19:41 with brief
+  DarkWakes about every 2 min. Each pass of 100 calls took 37–40 min instead of about 13; the per-call
+  median was unchanged (7.7–7.8 s). At 21:39:59 the client got `RemoteDisconnected`. adb showed a new
+  transport id with the port forwards gone, the board had not rebooted (uptime 5:13), and the server had
+  logged `cancel task` for the call in flight. A minute later adb lost the board completely. Kept:
+  **313 ok calls (passes 0–2 complete, pass 3 calls 0–12)**, none failed before the disconnect. No
+  after-temperature: the board was unreachable. The lane log was saved at 21:53 after adb came back
+  (`cpu_s2.lane.log`): 314 `stop processing` lines, which is 313 completed calls plus the one cancelled at the reset.
+  The server was still running and was stopped then. The cause of the USB reset is
+  unknown. s2 is not resumed: a new server start would be a new session.
+- **cpu s3: the USB link reset again after 74 calls (22:05:39), with the laptop awake on mains power.** No
+  sleep in `pmset -g log`; adb came back with a new transport id (9 to 10); the board had not rebooted. Board
+  logcat (`board_logcat_usb_thermal.txt`) shows `adbd: USB event: FUNCTIONFS_DISABLE` at board 21:04:42
+  (laptop about 22:05:39). Kept: 74 ok calls, pass 0 calls 0-73. The cause is unknown.
+- **The first reset (cpu s2, laptop about 21:40) looks physical on the board side:** logcat shows
+  `USB_STATE=DISCONNECTED` and the PHY's available current going from 900 to 100 mA, then back to connected.
+  The laptop switched from battery to mains power in the same window. Whether plugging in the charger
+  caused it was not tested.
+- **The CPU lane throttles. This was not visible in the pass-level readings.** Logcat holds 4,248 thermal-service
+  events where a CPU sensor reaches 95 °C (severity 3), from the start of the buffer (board 19:34, laptop about 20:35,
+  CPU s2) to the s3 drop. There are none in board 20:40-20:49, while the lane sat idle after the first reset.
+  In s3, which ran without sleep pauses, there were about 1,100-1,300 per 10 min. `chip_before` is read only once
+  per pass, between passes, and showed at most 79.5 °C, so it misses these peaks. Whether the second USB reset
+  is linked to the heat was not tested (unknown). Earlier CPU s1 events are outside the logcat buffer.
+- Board clock: board 21:05:59 = laptop 22:06:56 (board 1 h 0 min 57 s behind, year 2023), read at 22:06.
