@@ -38,6 +38,14 @@ Search again before submission (last searches 2026-11-05/09 found no close mobil
 - llama.cpp PR #31203 (REPEAT op, v79, open) — mention only if our graph uses REPEAT on HTP
 - arXiv 2603.23640 (Hailo NPU, speed variance; not reply text)
 
+## Venue (human decision, 2026-11-09)
+ACM MobiSys 2027. Dates from the official site (sigmobile.org/mobisys/2027, read through a search summary
+on 2026-11-09; re-check the call for papers page itself):
+- abstract registration: **2026-11-27 23:59 AoE** (title and abstract of at least 100 words; author list
+  fixed at paper submission)
+- full paper: **2026-12-04 23:59 AoE**
+- main content at most 12 single-spaced pages including figures and tables, PDF; whether references count
+  is not yet checked
+
 ## Open (human decisions)
-- Venue and exact deadline: TBD
 - Non-pinned llama.cpp builds for m3: ask only after m1 confirms replies change
