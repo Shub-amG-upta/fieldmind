@@ -20,6 +20,7 @@ code is involved. No energy figures.
 | session | lane | server started (laptop) | chip before (cpu/npu max °C) | chip after | file |
 |---|---|---|---|---|---|
 | s1 | npu | 2026-11-09 16:30:15 (calls 16:31–17:18) | 32.1 / 31.6 | 67.4 / 64.8 (17:18:54) | `npu_s1.jsonl` |
+| s2 | npu | 2026-11-09 17:30:07 (calls 17:30–17:55), after a 10.7 min gap that reached 32.4 °C | 31.4 / 30.8 | 67.8 / 65.2 (17:55:29) | `npu_s2.jsonl` |
 
 Chip temperature is also logged before every pass in each JSONL row (`chip_before`).
 
