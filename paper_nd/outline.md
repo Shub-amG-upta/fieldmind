@@ -1,0 +1,43 @@
+# Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an Agent's Decisions
+
+Working outline. No result numbers here yet. Every number in the paper must name its results file
+(`results/nd/m<k>_<name>/...`). All plant data is synthetic; say so wherever results are quoted.
+
+## Question
+On the QIDK (Snapdragon 8 Gen 3, Hexagon v75 NPU, llama.cpp b11371, commit 99b95488c), does an
+identical request at temperature 0 give an identical reply? If not, why? And does the difference
+change what the multi-agent system finally tells the engineer?
+
+## Contributions
+1. **How often** — same model, same prompts, NPU vs CPU, repeated runs and server restarts. (m1, m2)
+2. **Why** — one setting changed at a time; does llama.cpp PR #30067 (merged 2026-10-06, c479922,
+   after the pinned build) remove it? (m2, m3, m4)
+3. **How far** — reply -> rank-1 case -> published top cause -> right/wrong group -> state, under
+   the `model`, `hybrid` and belief-only merge rules. (m5, m6)
+4. **Practical advice** — how to detect it, how many repeats a benchmark needs. (m1, m6)
+
+## Sections
+| # | section | content | source |
+|---|---|---|---|
+| 1 | Introduction | agents on edge NPUs; temperature 0 assumed deterministic; the three questions | — |
+| 2 | Background | sources of nondeterminism (float non-associativity, batching, kernel choice); prior work is data-centre GPU / Ascend and measures text or speed, not decisions; why `-np 1` should rule out batching; the Hexagon backend and #29977/#30067 | related work list below |
+| 3 | Setup | board, build, lanes and flags, models and quantisation recipe, request replay (`bench/nd_repeat.py`), the agent (hard path, gate, belief, merge rules), synthetic episodes, dev vs final split | `reports/nd/m0_repeat_tool.md`, `reports/phase0b_board_setup.md` |
+| 4 | How often | Table 1: differing pairs and requests, NPU vs CPU, within and across sessions | `results/nd/m1_repeat/` |
+| 5 | Why | Table 2: one-change comparisons; key result of the build test; Figure 1: near-ties at the first differing token | `results/nd/m2_*`, `m3_*`, `m4_*` |
+| 6 | Decisions | Figure 2: how far a reply difference propagates under each merge rule; final test on new episodes | `results/nd/m5_*`, `m6_*` |
+| 7 | Advice | detection (repeat a sample, compare within and across sessions); number of repeats needed | m1, m6 |
+| 8 | Limits | one board, one chip generation, synthetic plant data, small models, no energy, laptop-side agent | — |
+
+## Related work to re-check before submitting
+Search again before submission (last searches 2026-11-05/09 found no close mobile-NPU paper).
+- Thinking Machines, "Defeating Nondeterminism in LLM Inference" (blog, Sep 2025)
+- LLM-42, arXiv 2601.17768
+- arXiv 2609.25624
+- arXiv 2601.06118 (includes Huawei Ascend)
+- llama.cpp PR #29977 (v81, Qwen3.5-4B, "logits differ from run to run"), closed by PR #30067 (c479922)
+- llama.cpp PR #31203 (REPEAT op, v79, open) — mention only if our graph uses REPEAT on HTP
+- arXiv 2603.23640 (Hailo NPU, speed variance; not reply text)
+
+## Open (human decisions)
+- Venue and exact deadline: TBD
+- Non-pinned llama.cpp builds for m3: ask only after m1 confirms replies change
