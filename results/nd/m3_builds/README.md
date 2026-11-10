@@ -27,3 +27,24 @@ control checks that this build route reproduces the board's package.
   (`bench.board.ND_BUILDS`; `bench.board.check_pkg` refuses any other folder).
 - **Laptop load:** the builds ran while GSM8K NPU s1 ran on the board. Per-call latency in that session includes
   any laptop-side slowdown; the replies are computed on the board.
+
+## Board checks (2026-11-10 12:53–12:56 laptop time, board idle)
+- Pushed to `/data/local/tmp/llm/nd_m3/{pin-99b95488c,parent-5ad1c5d,fix-c479922}` (134 files each). Board `sha256sum`
+  equals the laptop manifest for all 134 files of each build.
+- `llama-server --version` on the board: pinned package `build 11371, commit 99b95488c`; control `build 11371, commit
+  99b95488c`; parent `build 11457, commit 5ad1c5da0`; fix `build 11458, commit c479922ac`. The parent and the fix are
+  adjacent builds.
+- **Control against the board's pinned package:** 133 / 134 files byte-identical, including every inference library
+  (`libggml*.so`, `libggml-hexagon.so`, `libggml-htp-v73/v75/v79/v81.so`, `libllama.so`, `libllama-common.so`).
+  `lib/libllama-server-impl.so` differs (same size, 37,292,656 bytes; about 2.8 M bytes differ; the differing readable
+  strings are embedded 64-hex-digit hashes). Cause not tested; it is not an inference library. The board package also has
+  `bin/bev-decide` (a teammate's binary, not part of this build).
+
+## Expected outcome, stated before any module 3 run
+Llama 3.2 3B, NPU, the 100 dev requests of m1, 5 repeats × 2 sessions per build; builds interleaved (s1 of each, then
+s2 of each). Build labels: `99b95488c-rebuild`, `5ad1c5d`, `c479922`.
+1. Control rebuild ≈ m1's pinned NPU rate (17.8% of pairs).
+2. If #30067 removes the variation: fix ≈ 0, and parent ≈ the pin's rate. If fix ≈ parent, the PR is not the cause.
+3. Either way, the reply text at temperature 0 may change between builds (different kernels). That is a build effect,
+   reported separately from the within-build repeat rate.
+Qwen3-1.7B parent and fix (s1 each) follow as a second model. No threshold is tuned on these runs.

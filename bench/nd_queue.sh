@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Board job queue for the nondeterminism paper. One job per line of a jobs file:
-#   <runner: repeat|probs> <requests json> <model gguf> <lane: npu|cpu> <session> <out jsonl>
+#   <runner: repeat|probs> <requests json> <model gguf> <lane: npu|cpu> <session> <out jsonl> [<build> <board package>]
+# build defaults to 99b95488c and the package to the pinned one (bench.board.DEVICE_PKG); module 3 jobs name
+# a folder under bench.board.ND_BUILDS.
 # For each job: cooling rule (DESIGN, as m1: at least 10 min since the last job ended and
 # cpu_max_c <= 35.1 °C), chip temperature, fresh server start (bench.board start refuses a model whose
 # board sha256 differs from bench.board.CANDIDATES), 5 repeats, temperature after, lane log, stop.
@@ -26,7 +28,8 @@ cool() {
 }
 
 last=$(( $(date +%s) - 600 ))
-while read -r -u 3 runner req model lane session out; do
+while read -r -u 3 runner req model lane session out build pkg; do
+  build=${build:-99b95488c}
   [[ -z ${runner:-} || $runner == \#* ]] && continue
   base=${out:r}
   if [ -s $out ]; then say "skip $out (exists)"; continue; fi
@@ -34,9 +37,9 @@ while read -r -u 3 runner req model lane session out; do
   if [ $DEADLINE -gt 0 ] && [ $(date +%s) -ge $DEADLINE ]; then say "deadline reached, not starting $out"; exit 0; fi
   mkdir -p ${out:h}
   "${PY[@]}" -m bench.board temp > $base.before.json
-  "${PY[@]}" -m bench.board start $lane $model > $base.start.txt 2>&1 || { say "start failed $out"; exit 1; }
+  "${PY[@]}" -m bench.board start $lane $model ${pkg:-} > $base.start.txt 2>&1 || { say "start failed $out"; exit 1; }
   cmd=("${PY[@]}" -m ${MOD[$runner]} run $req --url http://localhost:${PORT[$lane]} --lane $lane
-       --model $model --build 99b95488c --session $session --reps 5 --out $out)
+       --model $model --build $build --session $session --reps 5 --out $out)
   echo "${cmd[*]}" >> ${out:h}/commands.txt
   say "run $out"
   "${cmd[@]}" > $base.client.txt 2>&1 < /dev/null; rc=$?
