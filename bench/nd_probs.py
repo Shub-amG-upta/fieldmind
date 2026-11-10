@@ -116,6 +116,43 @@ def _norm_tokens(row: dict) -> dict:
                              for t in row.get("tokens") or []]}
 
 
+# DESIGN: a call is "far off" when its first token's logprob is more than this many nats from the
+# median over that request's calls. m4 Llama NPU s1: jitter spreads have median 0.010 and p90 0.052
+# nats, and the far-off calls sat 5-14 nats out, so 1 nat separates them (range 0.5-5; affects the count only).
+FAR_OFF_NATS = 1.0
+
+
+def jitter(by: dict) -> dict:
+    """Per request, the positions where every call has produced the same tokens so far: spread
+    (max - min) of the chosen token's logprob across the calls. Bit-identical numerics give 0."""
+    spreads = []
+    for runs in by.values():
+        seqs = [r["tokens"] for r in runs]
+        if len(seqs) < 2:
+            continue
+        for k in range(min(len(s) for s in seqs)):
+            if len({s[k]["id"] for s in seqs}) > 1:
+                break
+            lps = [s[k]["logprob"] for s in seqs]
+            spreads.append(max(lps) - min(lps))
+    nz = sorted(x for x in spreads if x > 0)
+    return {"identical_prefix_positions": len(spreads),
+            "share_bit_identical": round(sum(x == 0 for x in spreads) / len(spreads), 4) if spreads else None,
+            "spread_median_when_nonzero": statistics.median(nz) if nz else None,
+            "spread_p90_when_nonzero": nz[int(0.9 * len(nz))] if nz else None}
+
+
+def far_off(by: dict) -> list:
+    """Calls whose first-token logprob is FAR_OFF_NATS or more from the request's median."""
+    out = []
+    for i, runs in by.items():
+        firsts = [r["tokens"][0]["logprob"] for r in runs]
+        med = statistics.median(firsts)
+        out += [(i, r["session"], r["rep"], round(r["tokens"][0]["logprob"], 3))
+                for r in runs if abs(r["tokens"][0]["logprob"] - med) >= FAR_OFF_NATS]
+    return out
+
+
 def analyse(rows: list[dict]) -> dict:
     rows = [_norm_tokens(r) for r in rows]
     out: dict = {}
@@ -157,7 +194,9 @@ def analyse(rows: list[dict]) -> dict:
             "split_token_index_median": statistics.median(split_pos) if split_pos else None,
             "baseline_positions": len(base),
             "baseline_margin_median": statistics.median(base) if base else None,
-            "baseline_margin_bands": bands(base)}
+            "baseline_margin_bands": bands(base),
+            "jitter": jitter(by),
+            "far_off_calls": far_off(by)}
     return out
 
 

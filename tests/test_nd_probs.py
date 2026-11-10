@@ -83,3 +83,20 @@ def test_analysis_survives_the_json_file_round_trip(tmp_path):
     assert s["split_margins_read"] == 2
     assert abs(s["split_margin_median"] - 0.04) < 1e-9
     assert abs(s["baseline_margin_median"] - (0.05 + 4.99) / 2) < 1e-9   # sorted 0.03, 0.05, 4.99, 4.99
+
+
+def test_jitter_and_far_off_calls():
+    def call(first, second, third_id, after):
+        # 0: jitter (one call 13 nats off)  1: tiny nonzero spread  2: bit-identical
+        # 3: one call picks another token -> prefixes part here  4: identical again, must not be read
+        return [_tok(1, first, {1: first, 2: first - 3}), _tok(5, second, {5: second, 6: second - 3}),
+                _tok(7, -0.2, {7: -0.2, 8: -3.2}), _tok(third_id, -0.5, {9: -0.5, 4: -0.6}),
+                _tok(3, after, {3: after, 2: after - 3})]
+    rows = [_row(0, call(-0.030, -0.1000, 9, -0.7), 0), _row(0, call(-0.031, -0.1000, 9, -0.7), 1),
+            _row(0, call(-13.0, -0.1000, 9, -0.7), 2), _row(0, call(-0.030, -0.1005, 4, -0.7), 3)]
+    s = nd_probs.analyse(rows)["m.gguf@npu@b"]
+    j = s["jitter"]
+    assert j["identical_prefix_positions"] == 3          # positions 0, 1, 2; not 4 after the split at 3
+    assert abs(j["share_bit_identical"] - 0.3333) < 1e-9  # only position 2
+    assert abs(j["spread_median_when_nonzero"] - (12.97 + 0.0005) / 2) < 1e-9
+    assert s["far_off_calls"] == [(0, "s1", 2, -13.0)]   # only the call 13 nats from the median
