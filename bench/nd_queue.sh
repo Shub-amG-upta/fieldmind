@@ -27,7 +27,7 @@ cool() {
   done
 }
 
-last=$(( $(date +%s) - 600 ))
+last=${LAST_END:-$(( $(date +%s) - 600 ))}   # LAST_END: epoch s when the previous job ended (restart after a pause)
 while read -r -u 3 runner req model lane session out build pkg; do
   build=${build:-99b95488c}
   [[ -z ${runner:-} || $runner == \#* ]] && continue
