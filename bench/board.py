@@ -94,6 +94,8 @@ _ZONE_CMD = ('for z in /sys/class/thermal/thermal_zone*; do '
 # Where the pinned llama.cpp Android package and the GGUFs live on the board
 # (pushed in the Phase 0b board setup; reports/phase0b_board_setup.md).
 DEVICE_PKG = "/data/local/tmp/llm/llama.cpp"
+# nondeterminism paper, module 3: non-pinned builds, one folder per build, never DEVICE_PKG
+ND_BUILDS = "/data/local/tmp/llm/nd_m3"
 DEVICE_MODELS = "/data/local/tmp/llm"
 DEVICE_LOGS = "/data/local/tmp/llm/logs"
 
@@ -153,7 +155,7 @@ def check_model(model_file: str, serial: str = "") -> str:
 
 
 def lane_command(lane: str, model_file: str, threads: int = 6,
-                 log_level: int | None = 4) -> str:
+                 log_level: int | None = 4, pkg: str = DEVICE_PKG) -> str:
     """The board-side shell command for one lane (no redirection, no &).
     LD_LIBRARY_PATH and ADSP_LIBRARY_PATH both point at the package's lib/
     folder: it holds libggml-hexagon.so (host side) and libggml-htp-v75.so (the
@@ -173,8 +175,9 @@ def lane_command(lane: str, model_file: str, threads: int = 6,
         offload = f"--device none -ngl 0 -t {threads}"
     else:
         raise ValueError(f"unknown lane {lane!r}")
-    return (f"cd {DEVICE_PKG} && LD_LIBRARY_PATH={DEVICE_PKG}/lib "
-            f"ADSP_LIBRARY_PATH={DEVICE_PKG}/lib ./bin/llama-server "
+    check_pkg(pkg)
+    return (f"cd {pkg} && LD_LIBRARY_PATH={pkg}/lib "
+            f"ADSP_LIBRARY_PATH={pkg}/lib ./bin/llama-server "
             f"-m {DEVICE_MODELS}/{model_file} --host 0.0.0.0 --port {LANE_PORT[lane]} "
             f"-c {CTX_SIZE} -np {N_PARALLEL} {offload} -fit off --cache-ram 0"
             + (f" -lv {log_level}" if log_level is not None else ""))
@@ -265,19 +268,27 @@ def lane_log_path(lane: str) -> str:
     return f"{DEVICE_LOGS}/lane_{lane}.log"
 
 
+def check_pkg(pkg: str) -> str:
+    """The pinned package, or a nondeterminism-paper build kept apart from it (module 3):
+    any other folder must sit under ND_BUILDS, so the pinned package is never the one replaced."""
+    if pkg != DEVICE_PKG and not pkg.startswith(ND_BUILDS + "/"):
+        raise SystemExit(f"package {pkg!r} is neither {DEVICE_PKG} nor under {ND_BUILDS}/")
+    return pkg
+
+
 def start_lane(lane: str, model_file: str, threads: int = 6, serial: str = "",
-               log_level: int | None = 4) -> dict:
+               log_level: int | None = 4, pkg: str = DEVICE_PKG) -> dict:
     """Start one lane in the background on the board and forward its port.
     Refuses any file that is not a known candidate with the recorded sha256.
     Returns the command and the LAPTOP start time (the board clock is wrong)."""
     sha = check_model(model_file, serial)
-    cmd = lane_command(lane, model_file, threads, log_level)
+    cmd = lane_command(lane, model_file, threads, log_level, pkg)
     port = LANE_PORT[lane]
     _adb("shell", f"mkdir -p {DEVICE_LOGS}", serial=serial)
     _adb("shell", f"nohup sh -c '{cmd}' > {lane_log_path(lane)} 2>&1 &", serial=serial)
     _adb("forward", f"tcp:{port}", f"tcp:{port}", serial=serial)
     return {"lane": lane, "started_laptop_time": laptop_time(), "command": cmd,
-            "model_file": model_file, "model_sha256": sha,
+            "model_file": model_file, "model_sha256": sha, "package": pkg,
             "board_log": lane_log_path(lane), "url": f"http://localhost:{port}"}
 
 
@@ -419,7 +430,8 @@ if __name__ == "__main__":
     elif sys.argv[1:3] == ["stop", "bev"]:
         print(json.dumps({"laptop_time": laptop_time(), "still_running": stop_bev()}))
     elif len(sys.argv) >= 4 and sys.argv[1] == "start":
-        info = start_lane(sys.argv[2], sys.argv[3])
+        info = start_lane(sys.argv[2], sys.argv[3],
+                          pkg=sys.argv[4] if len(sys.argv) > 4 else DEVICE_PKG)
         info["ready_after_s"] = wait_health(info["url"])
         print(json.dumps(info, indent=1))
     elif len(sys.argv) >= 2 and sys.argv[1] == "stop":
