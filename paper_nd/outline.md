@@ -28,6 +28,13 @@ change what the multi-agent system finally tells the engineer?
 | 7 | Advice | detection (repeat a sample, compare within and across sessions); number of repeats needed | m1, m6 |
 | 8 | Limits | one board, one chip generation, synthetic plant data, small models, no energy, laptop-side agent | — |
 
+## Public-question baselines (decided 2026-11-10)
+- MMLU (m8): one-letter answers. Llama NPU letter changes 0.38% of pairs; far below the system's 17.8%
+  (`results/nd/m8_public/`).
+- GSM8K (m8b, human OK 2026-11-10): long free-form working with a checkable final number. It tests whether
+  reply length drives the rate (`bench/nd_gsm8k.py`, `reports/data/nd_gsm8k_requests.json`).
+- Second device (A4, human OK 2026-11-10): the human's Snapdragon 8s Gen 4 (SM8735) phone, when it is connected.
+
 ## Related work to re-check before submitting
 Search again before submission (last searches 2026-11-05/09 found no close mobile-NPU paper).
 - Thinking Machines, "Defeating Nondeterminism in LLM Inference" (blog, Sep 2025)
@@ -48,4 +55,4 @@ on 2026-11-09; re-check the call for papers page itself):
   is not yet checked
 
 ## Open (human decisions)
-- Non-pinned llama.cpp builds for m3: ask only after m1 confirms replies change
+- Non-pinned llama.cpp builds for m3: human OK 2026-11-10 to build in Docker on the Mac (revert if it fails)
