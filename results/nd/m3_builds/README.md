@@ -48,3 +48,16 @@ s2 of each). Build labels: `99b95488c-rebuild`, `5ad1c5d`, `c479922`.
 3. Either way, the reply text at temperature 0 may change between builds (different kernels). That is a build effect,
    reported separately from the within-build repeat rate.
 Qwen3-1.7B parent and fix (s1 each) follow as a second model. No threshold is tuned on these runs.
+
+## Sessions (Llama 3.2 3B, NPU, 100 dev requests × 5 repeats; 2026-11-10 laptop time)
+Run by `bench/nd_queue.sh` (`results/nd/queue_2026-11-10.jobs`, log `results/nd/queue_2026-11-10.log`). Every lane
+log shows 29/29 layers offloaded (output layer included) and a 1,911.90 MiB HTP0 model buffer.
+
+| file | server started | chip before (cpu / npu °C) | chip after | median s / call | calls ok | package |
+|---|---|---|---|---|---|---|
+| rebuild-99b95488c_npu_s1 | 14:54:25 | 32.0 / 32.0 | 70.5 / 67.5 (15:20:33) | 2.96 | 500 | pin-99b95488c |
+| parent-5ad1c5d_npu_s1 | 15:31:05 | 33.6 / 32.0 | 76.8 / 73.3 (16:03:50) | 3.72 | 500 | parent-5ad1c5d |
+| fix-c479922_npu_s1 | 16:14:23 | 33.3 / 32.8 | 71.7 / 69.9 (16:41:05) | 3.01 | 500 | fix-c479922 |
+| rebuild-99b95488c_npu_s2 | 16:51:37 | 34.3 / 32.4 | 72.5 / 70.6 (17:18:28) | 3.04 | 500 | pin-99b95488c |
+| parent-5ad1c5d_npu_s2 | 17:29:00 | 34.3 / 33.2 | 74.4 / 70.2 (18:01:17) | 3.63 | 500 | parent-5ad1c5d |
+| fix-c479922_npu_s2 | 18:11:49 | 32.1 / 31.6 | 70.2 / 67.9 (18:38:00) | 2.96 | 500 | fix-c479922 |
