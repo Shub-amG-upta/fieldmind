@@ -37,7 +37,7 @@ Llama 3.2 3B, NPU lane, the 100 dev requests of m1, 5 repeats × 2 sessions per 
 | ran the module | 6 sessions, 3,000 / 3,000 calls ok; `nd_repeat compare` per build; outputs above |
 | self-tests | `tests/test_nd_*.py` and board tests: 26 board tests passed after the `bench.board` package change; nd suites unchanged |
 | independent re-derivation | requests with more than one distinct reply, counted from the raw JSONL with a set per id: 46, 43 and 45, equal to the tool |
-| mutation check | new code is `bench.board.check_pkg` and the optional `pkg` argument. The default lane command was checked byte for byte against the previous `board.py` for 2 lanes × 2 models (identical), and a folder outside `nd_m3/` raises (checked). No unit test was added for `check_pkg`, so there is no mutation check: a gap |
+| mutation check | `tests/test_nd_board_pkg.py` (6 tests): 3 mutations caught: prefix check without the slash, guard not called, and DSP libraries taken from the pinned package (`ADSP_LIBRARY_PATH`), which would have run the old NPU code under a new build's name. The runs' own commands set `ADSP_LIBRARY_PATH` to each build's `lib/`, and the builds differ consistently in speed |
 | build route | control rebuild byte-identical to the pinned board package in 133 / 134 files incl. every inference library (`results/nd/m3_builds/README.md`) |
 
 ## Direction checks
