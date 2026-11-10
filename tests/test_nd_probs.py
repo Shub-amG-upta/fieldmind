@@ -70,3 +70,16 @@ def test_run_writes_one_row_per_call(tmp_path):
     counts = nd_probs.run(doc, "u", "npu", "m.gguf", "b", "s1", 3, str(out), caller=fake)
     assert counts == {"ok": 6} and seen == [0, 1] * 3
     assert len(out.read_text().splitlines()) == 6
+
+
+def test_analysis_survives_the_json_file_round_trip(tmp_path):
+    """Rows are read back from JSONL: the int keys of `top` come back as strings."""
+    import json
+    same = _tok(1, -0.01, {1: -0.01, 9: -5.0})
+    a = [same, _tok(2, -0.70, {2: -0.70, 3: -0.75})]
+    b = [same, _tok(3, -0.71, {3: -0.71, 2: -0.74})]
+    rows = [json.loads(json.dumps(r)) for r in (_row(0, a, 0), _row(0, b, 1))]
+    s = nd_probs.analyse(rows)["m.gguf@npu@b"]
+    assert s["split_margins_read"] == 2
+    assert abs(s["split_margin_median"] - 0.04) < 1e-9
+    assert abs(s["baseline_margin_median"] - (0.05 + 4.99) / 2) < 1e-9   # sorted 0.03, 0.05, 4.99, 4.99

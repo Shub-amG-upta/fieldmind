@@ -109,7 +109,15 @@ def baseline_margin(tok: dict) -> float | None:
     return tok["logprob"] - max(others) if others else None
 
 
+def _norm_tokens(row: dict) -> dict:
+    """Saved rows went through JSON, which turns the int keys of `top` into strings; the
+    chosen `id` stays an int. Compare like with like."""
+    return row | {"tokens": [t | {"id": int(t["id"]), "top": {int(k): v for k, v in t["top"].items()}}
+                             for t in row.get("tokens") or []]}
+
+
 def analyse(rows: list[dict]) -> dict:
+    rows = [_norm_tokens(r) for r in rows]
     out: dict = {}
     keys = sorted({(os.path.basename(str(r["model"])), r["lane"], r["build"]) for r in rows})
     for key in keys:
