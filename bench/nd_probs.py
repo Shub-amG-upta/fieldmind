@@ -118,7 +118,8 @@ def _norm_tokens(row: dict) -> dict:
 
 # DESIGN: a call is "far off" when its first token's logprob is more than this many nats from the
 # median over that request's calls. m4 Llama NPU s1: jitter spreads have median 0.010 and p90 0.052
-# nats, and the far-off calls sat 5-14 nats out, so 1 nat separates them (range 0.5-5; affects the count only).
+# nats, and the far-off calls sat 5-14 nats out, so 1 nat separates them (range 1-3: the count is unchanged
+# over it in all three m4 probes, reports/nd/m4_probs.md; affects the count only).
 FAR_OFF_NATS = 1.0
 
 
