@@ -1,8 +1,6 @@
 # m8_public — MMLU repeat test (A2, A3), NPU and CPU lanes, pinned build
 
-Public questions, not plant data. Only model calls run on the board. No energy figures. Partial: Llama 3B and
-Qwen3-1.7B were run; Qwen3's CPU s2, gemma-3-1b and Qwen2.5-0.5B were not, because no session starts after the
-human's time limit (board free by 09:00, last start 08:15).
+Public questions, not plant data. Only model calls run on the board. No energy figures. Complete: all 4 models, both lanes, 2 sessions each (the last 9 sessions ran 2026-11-11 05:07–07:52).
 
 | field | value |
 |---|---|
@@ -29,4 +27,14 @@ human's time limit (board free by 09:00, last start 08:15).
 | Qwen3-1.7B | npu | s2 | 07:48:30 | 31.4 / 30.5 | 56.2 / 54.8 (07:56:11) | 0.27 | 1500 | 4a4ebf10 |
 | Qwen3-1.7B | cpu | s1 | 08:06:43 | 31.0 / 30.5 | 73.6 / 64.1 (08:26:29) | 0.62 | 1500 | 4a4ebf10 |
 
-All times are laptop time, 2026-11-10.
+| Qwen2.5-0.5B-Instruct | cpu | s1 | 11-11 07:28 | 30.6 / 29.7 | 74.0 / 64.1 (07:34:53) | 0.21 | 1500 | 00d3bb3f |
+| Qwen2.5-0.5B-Instruct | cpu | s2 | 11-11 07:45 | 31.0 / 30.5 | 74.0 / 63.7 (07:52:07) | 0.21 | 1500 | 00d3bb3f |
+| Qwen2.5-0.5B-Instruct | npu | s1 | 11-11 07:00 | 32.1 / 31.2 | 50.4 / 49.0 (07:03:37) | 0.11 | 1500 | 00d3bb3f |
+| Qwen2.5-0.5B-Instruct | npu | s2 | 11-11 07:14 | 31.2 / 29.7 | 50.4 / 48.6 (07:17:40) | 0.11 | 1500 | 00d3bb3f |
+| Qwen3-1.7B | cpu | s2 | 11-11 05:07 | 32.5 / 32.4 | 75.6 / 66.4 (05:27:57) | 0.64 | 1500 | 4a4ebf10 |
+| gemma-3-1b-it-qat | cpu | s1 | 11-11 06:13 | 31.0 / 30.8 | 75.6 / 66.4 (06:26:26) | 0.41 | 1500 | 3a229fec |
+| gemma-3-1b-it-qat | cpu | s2 | 11-11 06:36 | 32.8 / 31.2 | 74.4 / 65.6 (06:49:33) | 0.41 | 1500 | 3a229fec |
+| gemma-3-1b-it-qat | npu | s1 | 11-11 05:38 | 32.4 / 31.2 | 56.2 / 54.4 (05:45:35) | 0.26 | 1500 | 3a229fec |
+| gemma-3-1b-it-qat | npu | s2 | 11-11 05:56 | 32.0 / 30.5 | 56.2 / 54.4 (06:03:18) | 0.26 | 1500 | 3a229fec |
+
+Times before 2026-11-10 08:30 are from the first night. Later rows (date shown) ran from `bench/nd_queue.sh` (`results/nd/queue_2026-11-10.jobs`); all laptop time.
