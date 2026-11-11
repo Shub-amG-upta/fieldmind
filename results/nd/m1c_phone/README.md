@@ -43,3 +43,14 @@ sha256 = manifest for all 134 files. Same 10 prompts with token probabilities (`
 broken output**, one identical reply for all 10, chosen-token median −7.179 (pinned: −7.18), first tokens −14.25 / −6.81 / −2.76.
 #30067 does not change it, as expected for a change to copy kernels. Next: current upstream (adde94c, 830 commits after the fix,
 including Hexagon changes such as #31744 "improve repacking/tiling robustness").
+
+## Current upstream on the phone (2026-11-11 about 19:10)
+llama.cpp `adde94c` (build 12288, 2026-11-11, 830 commits after the fix), built in Docker with toolchain
+`arm64-android:v0.8` (digest `e39e5e9c0957550a92c0de756b7556d81196c7c7f7328ed80de252bfb4878adf`, Hexagon SDK 6.7.0.0), as
+upstream's README requires for this commit; 141 files, phone sha256 = manifest; it loads `libggml-htp-v73.so`, 29/29 layers
+offloaded, HTP0 buffer 1,911.90 MiB. Same 10 prompts (`pilot10_npu_probs_master.jsonl`): **still broken**, one identical reply
+for all 10, chosen-token median −7.175, first tokens −14.25 / −6.81 / −2.76.
+
+**Summary: in every llama.cpp version tested (the pinned b11371, the fix c479922 / b11458, and today's upstream b12288), the
+phone's v73 NPU path returns an output that does not depend on the prompt for this model, while reporting full offload. The phone's
+CPU answers correctly.** Not tested: other models on the phone's NPU, and whether a specific operation is at fault.
