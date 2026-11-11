@@ -17,13 +17,16 @@ mkdir -p $ROOT/$LABEL
 [ -d $SRC ] || git clone -q $ROOT/llama.cpp $SRC
 git -C $SRC checkout -q $COMMIT
 [ "$(git -C $SRC rev-parse HEAD)" = "$COMMIT" ] || { echo "checkout is not $COMMIT"; exit 1; }
-echo "$(date '+%F %T') build $LABEL $COMMIT"
-docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace $IMAGE bash -lc '
+# A CMake build folder caches the compiler paths of the image that configured it, so a different image gets its own
+# folder (named by the last 12 characters of its reference). The default image keeps "build-snapdragon".
+BDIR=build-snapdragon${ND_IMAGE:+-${ND_IMAGE: -12}}
+echo "$(date '+%F %T') build $LABEL $COMMIT in $BDIR"
+docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR $IMAGE bash -lc '
   set -e; cd /workspace
   cp docs/backend/snapdragon/CMakeUserPresets.json .
-  cmake --preset arm64-android-snapdragon-release -B build-snapdragon -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF
-  cmake --build build-snapdragon -j 8
-  cmake --install build-snapdragon --prefix pkg/llama.cpp' > $ROOT/$LABEL/build.log 2>&1
+  cmake --preset arm64-android-snapdragon-release -B $BDIR -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF
+  cmake --build $BDIR -j 8
+  cmake --install $BDIR --prefix pkg/llama.cpp' > $ROOT/$LABEL/build.log 2>&1
 rm -rf $ROOT/$LABEL/pkg; mv $SRC/pkg $ROOT/$LABEL/pkg
 (cd $ROOT/$LABEL/pkg/llama.cpp && find . -type f | sort | xargs shasum -a 256) > $ROOT/$LABEL/MANIFEST.sha256
 echo "$(date '+%F %T') done $LABEL files=$(wc -l < $ROOT/$LABEL/MANIFEST.sha256)"
