@@ -54,3 +54,19 @@ for all 10, chosen-token median −7.175, first tokens −14.25 / −6.81 / −2
 **Summary: in every llama.cpp version tested (the pinned b11371, the fix c479922 / b11458, and today's upstream b12288), the
 phone's v73 NPU path returns an output that does not depend on the prompt for this model, while reporting full offload. The phone's
 CPU answers correctly.** Not tested: other models on the phone's NPU, and whether a specific operation is at fault.
+
+## The other three models on the phone's NPU (pinned build, 2026-11-11 about 19:20)
+Models copied from the board (sha256 = `bench.board.CANDIDATES` on the laptop and on the phone). Each lane log shows
+`libggml-htp-v73.so` and full offload (Qwen3 29/29, gemma 27/27, Qwen2.5 25/25). Same 10 prompts with token probabilities.
+
+| model | distinct replies over 10 prompts (board NPU, m1b s1) | equal to the board NPU's reply | median chosen-token log-prob |
+|---|---|---|---|
+| Llama-3.2-3B (above) | 1 | – | −7.18 |
+| Qwen3-1.7B | 3 (8) | 0 / 10 | −6.61 |
+| gemma-3-1b-it-qat | 5 (5) | 0 / 10 | −17.66 |
+| Qwen2.5-0.5B-Instruct | 1 (7) | 0 / 10 | −7.89 |
+
+**Every model gives output the model itself rates as near-impossible** (healthy runs sit near 0; the board's Llama median is
+−0.16). No reply equals the board's. gemma's replies vary between prompts but at about −17 nats, so the grammar shapes noise.
+On this phone the llama.cpp NPU path is broken for all four models, while the CPU lane answers correctly (Llama checked).
+Not tested: which operation is wrong.
