@@ -82,3 +82,10 @@ Chip temperature is also logged before every pass in each JSONL row (`chip_befor
   change at a reboot, and the observed sets so far are two. Supports the per-boot hypothesis; date or uptime drift does not
   explain a return to X. Which boot-time state selects the set is unknown. Details: `reboot_test.txt`; s6 and the CPU probe
   (m4 cpu s2) continue.
+- **CPU probe after the reboot (m4 `cpu_s2`, boot 3, 17:17–18:46):** within the boot, 100% bit-identical log-probabilities
+  across calls (3,363 identical-prefix positions), 0 / 1,000 pairs differ, 0 far-off calls. **Against the boot-2 probe
+  (`cpu_s1`), same prompts, pass 0:** identical token sequence on 75 / 100 prompts; at the positions both share, the chosen
+  token's log-probability is bit-identical at only 18 / 2,939, with a median gap of 0.0042 nats where it differs. The CPU's
+  arithmetic is fixed within a boot and slightly different between boots, by about 0.004 nats per token (the NPU's per-call
+  jitter is about 0.010). That is enough to flip near-ties, which matches the 25 differing replies. Which boot-time choice
+  (thread placement, memory layout, kernel path) differs is not tested.
