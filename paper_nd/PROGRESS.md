@@ -110,7 +110,7 @@ same bug (same −14 signature), which we have not tested.
 | paper section | question | what we have | status |
 |---|---|---|---|
 | 4 How often | how often do answers change? | m1, m1b, m8, m8b: 4 models, NPU vs CPU, agent prompts and two public benchmarks, restart and reboot | **done**; section 4 draft needs the newer results |
-| 5 Why | what causes it? | m4 (near-ties, 0.01 jitter, rare broken calls); m3 (the fix doesn't remove it); CPU per-boot; phone diagnosis | **mostly done**; exactly which NPU operation causes the jitter is open |
+| 5 Why | what causes it? | m4 (near-ties, 0.01 jitter, rare broken calls); m3 (the fix doesn't remove it); m2 (prompt length and content drive it; grammar, 8-bit and heat do not); CPU per-boot; phone diagnosis | **mostly done**; the exact operation is open |
 | 6 How far | does it change decisions? | m5 on saved runs: 6 / 1,380 ticks, belief-only immune | **partly done**: only uncontrolled saved runs so far |
 | 7 Advice | what should others do? | repeat runs and report the spread; compare within one boot; check NPU answers against the CPU; short constrained answers are safer | **ready to write** |
 | 8 Limits | | one board, one phone, synthetic plant data, laptop-side agent, no energy | known |
@@ -134,8 +134,8 @@ same bug (same −14 signature), which we have not tested.
 
 **Optional, if time allows:**
 
-7. **Which NPU setting causes the jitter (m2).** Change one thing at a time: grammar off, shorter prompts, an 8-bit model,
-   cool vs hot chip.
+7. ~~Which NPU setting causes the jitter (m2)~~ **done 2026-11-12** (`reports/nd/m2_settings.md`): prompt length and content
+   drive it (short prompts: 62% bit-identical); the grammar, 8-bit weights and heat do not.
 8. **The phone:** separate `-ub 1` from `-fa off`; run the repeat test with the workaround; draft a llama.cpp bug report
    (posting it is your decision).
 9. **A third device,** or a newer NPU (v79 or v81).
