@@ -1,8 +1,7 @@
 # nd module 3 / does llama.cpp PR #30067 remove the NPU variation? — report
 
 ## Status
-DONE for the repeat test on Llama 3.2 3B. The token-probability probes on the parent and fix builds, and Qwen3-1.7B on
-both, are queued. Three llama.cpp builds were made in Docker on the Mac and run on the board in separate folders. The
+DONE for the repeat test on Llama 3.2 3B and Qwen3-1.7B (2 sessions per build each), and the token-probability probes on Llama. Three llama.cpp builds were made in Docker on the Mac and run on the board in separate folders. The
 pinned package was not touched. All prompts come from synthetic plant data; only model calls run on the board. No energy
 figures. Data: `results/nd/m3_builds/`.
 
@@ -30,6 +29,18 @@ Llama 3.2 3B, NPU lane, the 100 dev requests of m1, 5 repeats × 2 sessions per 
   trips from single sessions, so they are an indication, not a speed measurement.
 - **Rank-1 pairs:** the pinned package's 81 against 18–27 here is not explained. Per-request rank-1 counts depend on which
   requests vary in a given run.
+
+## Second model: Qwen3-1.7B (2026-11-11, 2 sessions per build, builds interleaved with other queue jobs)
+| build | pairs differing | requests varying | within s1 / s2 |
+|---|---|---|---|
+| pinned (A1, m1b) | 482 / 4,500 (10.7%) | 32 | 100 / 122 |
+| parent 5ad1c5d | 509 / 4,500 (11.3%) | 28 | 108 / 121 |
+| fix c479922 | 240 / 4,500 (5.3%) | 19 | 76 / 30 |
+
+- **For Qwen3 the fix roughly halves the variation, but does not remove it.** It is lower than the parent in both sessions
+  (76 and 30 against 108 and 121). For Llama it made no difference. So #30067 affects the two models differently; why is not
+  tested. The Qwen3 sessions are not interleaved with each other in time as tightly as the Llama ones (s1 on 04:04–04:57,
+  s2 on 14:05–14:58), so session-level conditions differ.
 
 ## Verification
 | step | result |

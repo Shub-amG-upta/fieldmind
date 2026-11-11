@@ -1,8 +1,8 @@
 # nd module 4 / near-ties, jitter and far-off calls at the token level — report
 
 ## Status
-PARTIAL — `bench/nd_probs.py` probes Llama 3.2 3B on the NPU lane under three builds (pinned, parent, fix), 500 calls
-each. The CPU control (`results/nd/m4_probs/Llama-3.2-3B-Instruct_cpu_s1.jsonl`) is queued and not yet run. All
+DONE — `bench/nd_probs.py` probes Llama 3.2 3B on the NPU lane under three builds (pinned, parent, fix), and on the CPU
+lane as a control, 500 calls each. All
 prompts come from synthetic plant data; only model calls run on the board. No energy figures. Data:
 `results/nd/m4_probs/`; the run conditions for each file are in its `.start.txt`, `.before.json`, `.after.json` and `.lane.log`.
 
@@ -56,7 +56,7 @@ Baseline margin, pinned build: median 2.08 nats, 15.8% under 0.1.
 |---|---|---|
 | asking for probabilities does not change the rate (checked first) | 200 vs 187 per 1,000 | OK |
 | split margins small against the baseline | 0.024 vs 2.08 nats | OK (a split implies a near-tie, so this is partly by construction; the jitter result is the independent part) |
-| CPU jitter = 0 | not yet run | PROVISIONAL |
+| CPU jitter = 0 | 3,365 identical-prefix positions, 100% bit-identical; 0 / 1,000 pairs differ; 0 far-off calls (2026-11-11 12:31–13:55) | OK |
 
 ## Constants introduced
 | symbol | value | provenance | range | affects |
@@ -87,4 +87,3 @@ None.
 - **Which operation produces the jitter.** Module 2 (one setting at a time) would narrow it.
 - **Whether far-off calls are tied to a board event** (thermal, memory, DSP restart). The lane logs are saved but not yet
   searched for them.
-- **The CPU control:** queued, not yet run.
