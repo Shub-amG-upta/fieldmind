@@ -1,15 +1,26 @@
-# GSM8K: the CPU lane varies too (recorded 2026-11-10 21:30, not yet in a report)
+# GSM8K on the CPU lane: one transient episode, not steady variation (updated 2026-11-11 09:25)
 
-`Llama-3.2-3B-Instruct_cpu_s1.jsonl` (pinned build, standard CPU lane `--device none -ngl 0 -t 6`, 500 / 500 ok):
-- 88 / 1,000 pairs with different text, 22 / 100 questions with more than one reply (counted directly from the raw
-  file with a set per id);
-- 12 / 1,000 pairs with a different final number;
-- accuracy per repeat 0.69–0.71.
+Pinned build, standard CPU lane `--device none -ngl 0 -t 6`, Llama 3.2 3B, the 100 GSM8K questions × 5 repeats × 2 sessions,
+1,000 / 1,000 calls ok.
 
-Example, question 5: the replies part at character 79 ("we need to first calculate" vs "we need to calculate").
+| | pairs with different text | questions with more than one reply |
+|---|---|---|
+| s1 (2026-11-10 20:09–21:24) | 88 / 1,000 | 22 |
+| s2 (2026-11-11 08:02–09:16) | 0 / 1,000 | 0 |
+| across s1–s2 | 110 / 2,500 | – |
 
-Every earlier CPU run (m1, m1b system requests with a grammar, m8 MMLU one letter with a grammar) had 0 differing pairs.
-GSM8K is the first CPU run with no grammar and long replies (cap 256). Which of these is the cause is NOT tested.
-Candidates: no grammar; reply length; multithreaded CPU arithmetic (`-t 6`) on longer sequences. The claim "the CPU lane is
-deterministic" holds only for the grammar-constrained, short-reply settings measured so far.
-NPU on the same 100 questions: 125 and 120 / 1,000 (s1, s2).
+Where the s1 differences are:
+- **Only s1's first pass (pass 0) differs.** Passes 1–4 of s1 are identical to each other on every question, and identical
+  to every pass of s2. The 110 cross-session pairs are all s1 pass 0 against s2.
+- **Only early in that pass.** The 22 differing questions are ids 5–59 (22 of the first 60 sent), and none of ids 60–99.
+  At about 8 s per call, that is roughly the first 8 minutes of the session (about 20:10–20:18).
+- **Not a malformed call.** The replies part at characters 77–574 (median 185) and read normally: different wording, mostly the
+  same final number (12 / 1,000 pairs had a different number).
+- **Not obviously a temperature effect.** Both sessions' first passes started cool (cpu_max 36.8 °C and 36.0 °C) and
+  heated to about 83 °C by pass 1. The lane logs show the same start-up (6 threads, `CPU_REPACK` model buffer 1,911.23 MiB).
+
+Cause: **unknown.** Something transient during the first minutes of s1 changed the CPU lane's arithmetic, and it did not
+recur in s2. No other board job was running (one lane at a time). What the earlier version of this note said, "the CPU lane
+varies on long free-form replies", overstated it: in 2 sessions the CPU varied in one window of one pass.
+
+For comparison, NPU on the same questions: 125 and 120 / 1,000 within s1 and s2, spread over every pass.

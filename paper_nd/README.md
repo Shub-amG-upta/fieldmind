@@ -32,10 +32,10 @@ Build: llama.cpp b11371 / 99b95488c unless stated. Every number below names its 
 | m5 | how far those differences reached in the saved runs | reply differs on 117 / 1,380 ticks, published top cause on 6, right vs wrong on 4 / 809 scored, state never; belief-only merge never varies | `results/nd/m5_decisions/` |
 | m1 | controlled repeat test: 100 real diagnostician prompts × 5 repeats × 2 server sessions, Llama 3.2 3B | **NPU 17.8% of reply pairs differ, CPU 0%**; restarting the server adds nothing (the variation is per call) | `results/nd/m1_repeat/` |
 | m1b | same test, 3 more models | Qwen3-1.7B NPU 10.7%; gemma-3-1b and Qwen2.5-0.5B 0% on the NPU; CPU 0% for all | `results/nd/m1b_models/` |
-| m8 | public benchmark, MMLU (one-letter answers) | Llama NPU letter changes on 0.38% of pairs (4 / 300 questions), CPU 0 | `results/nd/m8_public/` |
-| m8b | public benchmark, GSM8K (long free-form maths) | Llama NPU 11.8% of pairs, final answer 3.5%, accuracy 69–73% across repeats; **the CPU varies here too (8.8%)**, the only setting so far where it does | `results/nd/m8b_gsm8k/` |
+| m8 | public benchmark, MMLU (one-letter answers), 4 models | only Llama on the NPU changes a letter (0.38% of pairs, 4 / 300 questions); every other model and lane 0. But CPU and NPU give different letters on 5–12 of 300 questions | `results/nd/m8_public/` |
+| m8b | public benchmark, GSM8K (long free-form maths) | Llama NPU 11.8% of pairs, final answer 3.5%, accuracy 69–73% across repeats. CPU: identical in one session; in the other, one burst in the first ~8 minutes changed 22 replies (cause unknown) | `results/nd/m8b_gsm8k/` |
 | m4 | token probabilities | the NPU's arithmetic jitters by about 0.01 nats on almost every token; replies split only where two tokens are closer than that (median gap 0.024 nats). Separately, about 1% of calls have the whole output far off, and some of those give the empty answer "no case fits" | `results/nd/m4_probs/` |
-| m3 | does the upstream llama.cpp fix (#30067) remove it? Built the commit before and after (Docker on the Mac), ran both on the board | **No.** 18.4% / 19.5% / 18.7% for the rebuilt pin, the parent and the fix; jitter and far-off calls unchanged | `results/nd/m3_builds/` |
+| m3 | does the upstream llama.cpp fix (#30067) remove it? Built the commit before and after (Docker on the Mac), ran both on the board | **No.** Llama: 18.4% / 19.5% / 18.7% for the rebuilt pin, the parent and the fix; jitter and far-off calls unchanged. Qwen3: 10.8% parent, 7.6% fix (one session each; a second is queued) | `results/nd/m3_builds/` |
 
 ## How the measurement works
 - **Request replay:** `bench/nd_repeat.py` takes prompts the multi-agent system actually sent (from saved runs) and
@@ -56,8 +56,9 @@ Build: llama.cpp b11371 / 99b95488c unless stated. Every number below names its 
 ## What it means for the rest of the project
 1. **Repeat before you compare.** On the NPU, run each configuration at least twice (ideally 5 repeats) and report the
    spread. A difference smaller than the run-to-run spread is not a finding.
-2. **CPU lane results with a grammar and short replies were exactly repeatable** in every test here. Long free-form
-   replies were not (GSM8K).
+2. **The CPU lane was exactly repeatable** in every test here except one: in one GSM8K session, the first ~8 minutes gave
+   different wording on 22 of 100 questions, and it never recurred (cause unknown). Treat the CPU as a near-deterministic
+   reference, not a guaranteed one.
 3. **The architecture absorbs most of it.** In m5, the belief-only merge never changed; `hybrid` changed the
    published top cause on 6 of 1,380 ticks. The gate and belief layer limit how far a changed reply reaches.
 4. **Updating llama.cpp to the #30067 fix does not help.** A new build does change which reply is most common at
@@ -71,7 +72,7 @@ Build: llama.cpp b11371 / 99b95488c unless stated. Every number below names its 
 
 ## Open questions (in progress)
 - Which NPU operation produces the jitter (module 2: change one setting at a time).
-- Why the CPU varies on GSM8K but not with a grammar.
+- What caused the one transient CPU episode on GSM8K.
 - Whether the ~1% far-off calls are tied to a board event.
 - A second device (A4, Snapdragon 8s Gen 4 phone).
 
