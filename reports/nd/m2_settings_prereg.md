@@ -57,3 +57,20 @@ Chip temperature is read before every pass.
 - No episode.
 - The m4 results from the other boots are not compared with these arms: the CPU result showed that a boot can change
   arithmetic, so only same-boot arms are compared.
+
+## Amendment M2-1 (2026-11-12 about 01:45, POST HOC: added after seeing A2)
+- **What A2 showed:** short GSM8K prompts nearly removed the jitter: 61.6% bit-identical, median 0.00038 nats, against
+  A1's 0.25% and 0.0101.
+- **The confound:** short and long prompts also differ in content.
+- **Within the agent prompts:** jitter against prompt length gives Spearman rho 0.10. That range is too narrow (about
+  25%) to decide.
+- **Added arm A2b:** the A2 requests, each prefixed with neutral filler text to the agent prompts' median length (2,468
+  characters); grammar off, cap 60 (`reports/data/nd_m2_gsm8k_padded.json`). **A2b against A2 changes the length only.**
+- **Reading, fixed now:**
+  - A2b jitter close to A1's (long prompts): length drives it;
+  - close to A2's: content does;
+  - in between: both.
+
+  The decision rule above (2 × night drift and 20%) applies to A2b against A2.
+
+Because the arm was added after seeing data, it is labelled post hoc in every report.
