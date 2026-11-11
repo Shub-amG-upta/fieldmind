@@ -1,0 +1,38 @@
+# m1c_phone — A4, second device: an iQOO phone with the Snapdragon 8s Gen 4 (SM8735)
+
+Human OK for A4 on 2026-11-09 ("yes"); the phone was connected 2026-11-11. Only `/data/local/tmp/nd_a4/` on the phone was
+used. All prompts come from synthetic plant data (`reports/data/nd_requests.json`). No energy figures.
+
+| field | value |
+|---|---|
+| device | iQOO I2405, `ro.soc.model` SM8735, platform `sun`, Android 16 (SDK 36), 8 cores (1 × 3.21 GHz, 3 × 3.01, 2 × 2.80, 2 × 2.02 GHz), 11 GB RAM; adb serial `10BF5N0RZK000ZA` |
+| NPU | llama.cpp loads **`libggml-htp-v73.so`**: Hexagon **v73** (the board is v75). hwinfo: threads 4, hvx 4, hmx 1, vtcm 8 MB. Warning at start: "forcing ndev to 1 for SoCs archs lower than v75" |
+| build | my Docker rebuild of the pinned commit (`results/nd/m3_builds/pin-99b95488c`): byte-identical to the board package in every inference library; phone `sha256sum` = manifest for all 134 files; `--version` build 11371, commit 99b95488c |
+| model | `Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf` copied from the board; sha256 `5aa3ece5…` on the laptop and on the phone |
+| lane flags | as the board's lanes: `-c 4096 -np 1 -fit off --cache-ram 0 -lv 4`; NPU `--device HTP0 -ngl 99`, CPU `--device none -ngl 0 -t 6`; ports 8090 / 8091 |
+| NPU confirmation | 29/29 layers offloaded incl. output layer, HTP0 model buffer 1,911.90 MiB (same as the board) |
+
+## What happened
+1. **NPU session s1, 14:36–14:50:** 217 calls ok (passes 0–1 and 17 calls of pass 2). Then the client stopped: the phone's
+   USB link reset and its debugging authorization was dropped (adb `unauthorized`, new transport id). Kept as
+   `npu_s1.jsonl`, partial.
+2. **Every NPU reply was the same:** `{"r":[[1,[]]],"sep":null,"n":[1],"x":[1]}` for all 100 different prompts (pass 0).
+   Its "0 differing pairs" therefore says nothing about determinism.
+3. **CPU pilot, 10 prompts** (`pilot10_cpu.jsonl`, about 15:10): normal replies, 8 distinct over 10 prompts; 6 / 10 identical to the
+   board's CPU replies (m1 s4). The model file and build are fine on this phone.
+4. **NPU pilot with token probabilities, the same 10 prompts** (`pilot10_npu_probs.jsonl`):
+   - the chosen tokens sit at log-probability −14 to −2 (median −7.18 over all tokens); on the board the median is −0.157;
+   - requests 0, 1 and 2 give near-identical numbers (first 4 tokens −14.25 / −6.8 / −2.8 / −14.7), so the output does not
+     depend on the prompt. The raw top token at position 0 is id 121026 at −7.28, a near-flat distribution.
+
+   **The phone's NPU computation is broken for this model and build,** while it reports every layer on the NPU. The grammar
+   hides it by forcing valid-looking JSON.
+
+## Observation, not tested
+The board's rare far-off calls (m4: 1.0–1.4% of NPU calls) had first-token log-probabilities of −13.49 and −14.45. The phone's
+is −14.25 on every call. They may be the same failure, rare on v75 and constant on v73. Nothing here tests that.
+
+## Not done
+- A4's planned repeat test (NPU and CPU, 2 sessions each) is not meaningful on this phone's NPU as it stands. A CPU-lane repeat
+  test on the phone is possible (about 10.4 s per call: 500 calls ≈ 87 min per session).
+- Whether a newer llama.cpp (for example the fix build) works on v73: not tested.
