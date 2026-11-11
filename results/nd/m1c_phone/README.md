@@ -36,3 +36,10 @@ is −14.25 on every call. They may be the same failure, rare on v75 and constan
 - A4's planned repeat test (NPU and CPU, 2 sessions each) is not meaningful on this phone's NPU as it stands. A CPU-lane repeat
   test on the phone is possible (about 10.4 s per call: 500 calls ≈ 87 min per session).
 - Whether a newer llama.cpp (for example the fix build) works on v73: not tested.
+
+## The fix build on the phone (2026-11-11 about 15:25)
+`results/nd/m3_builds/fix-c479922` (build 11458, commit c479922ac), pushed to `/data/local/tmp/nd_a4/fix-c479922`, phone
+sha256 = manifest for all 134 files. Same 10 prompts with token probabilities (`pilot10_npu_probs_fix.jsonl`): **the same
+broken output**, one identical reply for all 10, chosen-token median −7.179 (pinned: −7.18), first tokens −14.25 / −6.81 / −2.76.
+#30067 does not change it, as expected for a change to copy kernels. Next: current upstream (adde94c, 830 commits after the fix,
+including Hexagon changes such as #31744 "improve repacking/tiling robustness").
