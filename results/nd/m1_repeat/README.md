@@ -60,3 +60,11 @@ Chip temperature is also logged before every pass in each JSONL row (`chip_befor
   per pass, between passes, and showed at most 79.5 °C, so it misses these peaks. Whether the second USB reset
   is linked to the heat was not tested (unknown). Earlier CPU s1 events are outside the logcat buffer.
 - Board clock: board 21:05:59 = laptop 22:06:56 (board 1 h 0 min 57 s behind, year 2023), read at 22:06.
+- **cpu s4 (2026-11-11 09:26–10:48, after the board reboot of 2026-11-10 about 11:44): internally identical, but a
+  different reply set from s1–s3.** Within s4: 0 / 1,000 pairs differ. All CPU sessions together: 1,110 / 8,944 pairs,
+  25 / 100 requests, every differing pair being s4 against s1–s3. s1–s3 (2026-11-09, before the reboot) agree completely.
+  The lane start-up logs of s1 and s4 match line for line (build 11371 / 99b95488c, 6 threads, `CPU_REPACK` buffer
+  1,911.23 MiB). The NPU had produced 19 of s4's 25 differing replies, and 20 of s1's, at some point in m1. **Hypothesis
+  (not tested): the CPU lane's temperature-0 reply set is fixed per board boot.** s5 (same boot) is the next check; a reboot
+  followed by another session is the direct test. GSM8K fits it so far: both of its CPU sessions ran after the reboot and
+  match, apart from s1's transient (`results/nd/m8b_gsm8k/NOTE_cpu_varies.md`).
