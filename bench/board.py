@@ -129,6 +129,10 @@ CANDIDATES = {
         "3a229fece56839877093042f0699939d9c4a65691dda81999f80ff27dae2cc5f",
     "Qwen2.5-0.5B-Instruct-Q4_0-pure-embq8.gguf":
         "00d3bb3f9210f132ef246cc5db2a7d8c9f8b63785679a95aef3558875b50e341",
+    # nondeterminism paper, module 2 (8-bit arm): the same 3B, every matrix Q8_0 (`llama-quantize --pure ... Q8_0` from
+    # the 16-bit conversion at the pinned commit); identical sha256 on Gagan's and Shubham's Macs (echo-test M2)
+    "Llama-3.2-3B-Instruct-Q8_0-pure.gguf":
+        "d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2",
 }
 
 
