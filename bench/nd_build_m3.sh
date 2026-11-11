@@ -9,7 +9,9 @@
 set -eu
 COMMIT=$1; LABEL=$2
 ROOT=~/nd-m3-build
-IMAGE=ghcr.io/snapdragon-toolchain/arm64-android@sha256:c012b8174f4154088ee027077e9cb80e68cc9a494d46f63454a050fa4789897b
+# The pinned board package's image, by digest. Override with ND_IMAGE only for a commit whose own README names a newer
+# toolchain (current upstream needs arm64-android:v0.8 for its v85 target); record the digest used in the results README.
+IMAGE=${ND_IMAGE:-ghcr.io/snapdragon-toolchain/arm64-android@sha256:c012b8174f4154088ee027077e9cb80e68cc9a494d46f63454a050fa4789897b}
 SRC=$ROOT/$LABEL/src
 mkdir -p $ROOT/$LABEL
 [ -d $SRC ] || git clone -q $ROOT/llama.cpp $SRC
