@@ -68,3 +68,7 @@ Chip temperature is also logged before every pass in each JSONL row (`chip_befor
   (not tested): the CPU lane's temperature-0 reply set is fixed per board boot.** s5 (same boot) is the next check; a reboot
   followed by another session is the direct test. GSM8K fits it so far: both of its CPU sessions ran after the reboot and
   match, apart from s1's transient (`results/nd/m8b_gsm8k/NOTE_cpu_varies.md`).
+- **cpu s5 (2026-11-11 10:58–12:20, same boot as s4): identical to s4.** s4 + s5: 0 / 4,500 pairs. s1–s3: 0 / 3,509.
+  The same 25 requests differ between the two groups. Within a board boot the CPU lane is exactly repeatable across server
+  restarts; across the reboot it is a different reply set. The boot is confounded with the date and the board's uptime; a
+  reboot followed by a session on the same day is the direct test (asked, not yet run).
