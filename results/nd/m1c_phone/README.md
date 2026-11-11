@@ -70,3 +70,22 @@ Models copied from the board (sha256 = `bench.board.CANDIDATES` on the laptop an
 −0.16). No reply equals the board's. gemma's replies vary between prompts but at about −17 nats, so the grammar shapes noise.
 On this phone the llama.cpp NPU path is broken for all four models, while the CPU lane answers correctly (Llama checked).
 Not tested: which operation is wrong.
+
+## Why the phone's NPU gives nonsense: diagnosis (2026-11-11 about 19:40)
+llama.cpp's own operation test (`bin/test-backend-ops test -b HTP0`, pinned build) on the phone:
+- The full run (`test_backend_ops_HTP0_pinned.txt`): 13 small GELU_MUL failures (error about 2e-4, op not used by Llama), then an abort
+  ("HTP0 dspcall : dsp-rsp NO-SUPPORT"). Start-up log: "Hexagon Arch version v73, DMA64 disabled".
+- Op by op (`test_backend_ops_HTP0_by_op.txt`): GET_ROWS, RMS_NORM, MUL, ROPE, SOFT_MAX, CPY, CONT, SET_ROWS, SCALE: 0 failures.
+  **MUL_MAT: 103 failures with error = inf; FLASH_ATTN_EXT: 1,875 failures with error = inf.** ADD: 3 tiny rounding failures.
+- MUL_MAT by shape (`test_backend_ops_HTP0_MUL_MAT.txt`): **every single-token case (n = 1) passes, for every weight type**; the
+  failures are multi-token cases (n > 1), for nearly every quantised type, including q4_0 (11 failures).
+
+A model reads the prompt many tokens at a time (n > 1) and writes the answer one token at a time (n = 1). Hypothesis: the
+prompt is computed wrongly, the KV cache fills with inf / NaN, and the answer is written from garbage, so it no longer depends
+on the prompt.
+
+**Direct test, same 10 prompts, Llama 3B on the phone NPU with `-ub 1 -fa off`** (prompt read one token at a time, flash
+attention off; `pilot10_npu_probs_ub1_faoff.jsonl`): 10 distinct replies, chosen-token median −0.158 (board NPU −0.157),
+7 / 10 identical to the board's NPU replies and 7 / 10 to the board's CPU replies. **The phone's NPU gives normal answers.**
+Confirmed: the fault is in llama.cpp's multi-token NPU path on v73 (matrix multiply with n > 1, and possibly flash attention).
+`-ub 1` and `-fa off` were not separated (both changed at once). Prompt reading one token at a time is much slower.
