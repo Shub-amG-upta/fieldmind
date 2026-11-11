@@ -72,3 +72,13 @@ Chip temperature is also logged before every pass in each JSONL row (`chip_befor
   The same 25 requests differ between the two groups. Within a board boot the CPU lane is exactly repeatable across server
   restarts; across the reboot it is a different reply set. The boot is confounded with the date and the board's uptime; a
   reboot followed by a session on the same day is the direct test (asked, not yet run).
+- **Reboot test, expected outcome stated before the reboot (2026-11-11, human OK "sure keep running on the board"):** reboot the
+  board, then CPU session s6 (same 100 requests, 5 repeats) and a CPU probe. If s6 differs from s4/s5 on some requests, that
+  supports "the CPU lane's reply set is fixed per board boot". If s6 equals s4/s5 on every request, the reboot is not the cause,
+  and the s1–s3 vs s4/s5 difference came from something else (date, uptime, or an unknown).
+- **Reboot test result (first pass of s6, all 100 requests; board rebooted at 15:42, s6 started 15:43):** s6 equals s1 on
+  **100 / 100** requests and differs from s4 on 25, exactly the 25 where s1 and s4 differ. Boot 1 (s1–s3) and boot 3 (s6) give
+  answer set X; boot 2 (s4–s5) gives answer set Y. So the CPU lane's temperature-0 answers are fixed within a boot and can
+  change at a reboot, and the observed sets so far are two. Supports the per-boot hypothesis; date or uptime drift does not
+  explain a return to X. Which boot-time state selects the set is unknown. Details: `reboot_test.txt`; s6 and the CPU probe
+  (m4 cpu s2) continue.
