@@ -49,7 +49,7 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 | m3 | **Does the upstream llama.cpp fix help?** The commit before and after the fix, built in Docker and run on the board | done |
 | m4 | **Look inside:** record every word's probability, to see how close the choices are where answers split | done |
 | m5 | **Does it change the agent's decisions?** Using 5 old saved runs | done |
-| m6 | The same question as m5, as a **controlled** rerun: 3 runs × 18 new episodes | **runs done** 12 Nov 17:55 (r1, r2 same boot; r3 partly on a new boot, amendment M1); analysis pending (other session) |
+| m6 | The same question as m5, as a **controlled** rerun: 3 runs × 18 new episodes | **done**: `reports/nd/m6_decisions.md`. The top cause changed on 7 of 3,559 ticks, right vs wrong never; belief-only immune |
 | m9 | **Find the cause:** change one llama.cpp NPU setting at a time (threads, matrix unit, attention) | SM8650: **done** 12 Nov 18:17–20:29 (6 of 7 arms), `reports/nd/m9_cause.md`. **SM8750: done** 21:16–23:50 (8 of 8 arms), `reports/nd/m9_cause_sm8750.md` |
 | m8 (A2/A3) | Public test 1: MMLU (multiple choice, one-letter answers), 4 models | done |
 | m8b | Public test 2: GSM8K (long maths answers), Llama | done |
@@ -112,7 +112,8 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
     0.0007–0.0010 against 0.0005). Attention is a plausible link to finding 6, but that link is not tested (m2 addendum).
 12. **The agent absorbs most of it.** In saved runs, a changed model answer changed the published top cause on only 6 of
     1,380 ticks, right vs wrong on 4 of 809, and the plant state never. The belief-only rule never changed at all (m5;
-    m6 will check this on new episodes).
+    m6 confirms it on 18 new episodes: replies differ on 87 of 3,559 ticks, the published top cause on 7, right vs wrong on 0,
+    state and escalation never; under the model-wins rule, 13 ticks and 4 right-wrong).
 13. **On the phone (older NPU v73), llama.cpp's NPU gives nonsense for every model and every llama.cpp version,** while
     reporting that everything runs on the NPU. This bug is already known upstream, so we cite it rather than claim it
     (section 5).
@@ -253,7 +254,7 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
    only). A llama.cpp
    issue (#26759) reported the v75 attention part at kernel level first.
 6. **The decision results rest on synthetic plant data and small episode sets:** 10 saved-run episodes (uncontrolled), and
-   18 new ones in m6 (runs done, analysis pending).
+   18 new ones in m6 (`reports/nd/m6_decisions.md`).
 7. **The agent runs on the laptop** in the decision runs; only model calls run on the board. Laptop timings are not board
    timings.
 8. **No energy measurements.**
@@ -273,7 +274,7 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 | **3** | **Another runtime or accelerator on the same chip:** llama.cpp's Adreno GPU backend, and Qualcomm Genie/QNN if pre-built models exist for the chip (Qualcomm AI Hub). | answers "NPU or llama.cpp?"; either answer is a strong result | SM8750 | GPU: hours; Genie: 1–2 days |
 | **4** | **Benchmark-reliability numbers:** how many repeats a benchmark needs before a difference counts (from the GSM8K and MMLU spread), and one concrete case where a single-run comparison picks the wrong configuration. | makes the advice section quantitative; answers "why care" | laptop, existing data | hours |
 | **5** | **Explain the model dependence:** probe gemma and Qwen2.5. If they wobble too but have no near-ties, that explains why they never vary. | closes an obvious question | SM8750 | 1–2 hours |
-| **6** | **Analyse m6** and report it next to m5. | a controlled basis for the decisions section | laptop (runs done) | half a day |
+| ~~6~~ | ~~Analyse m6~~ **done 13 Nov** (`reports/nd/m6_decisions.md`). | | | |
 | 7 | One 7–8B model on the NPU, if it fits in memory. | model-size coverage | SM8750 | a few hours |
 
 **Not worth the time before the deadline:**
