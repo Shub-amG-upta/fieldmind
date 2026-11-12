@@ -88,3 +88,19 @@ None.
 - **Whether content or prompt length beyond the filler explains A2b's remaining gap** to the agent prompts.
 - **Laptop-side latency** was not analysed. The echo replay ran on the Mac at the same time; it cannot affect the
   board's numbers.
+
+## Addendum, 2026-11-12 14:22: llama.cpp's operation checker on the board's v75 NPU
+`bin/test-backend-ops test -b HTP0 -o <op>`, pinned build, board idle (`results/nd/m2_settings/test_backend_ops_v75_*.txt`).
+It compares each operation on the NPU with the CPU.
+
+| op | v75 board: ok / fail | v73 phone: ok / fail |
+|---|---|---|
+| MUL_MAT | 790 / **0** | 688 / 103 (error = inf) |
+| FLASH_ATTN_EXT | 2,544 / **53** (error 0.0007–0.0010 > 0.0005, e.g. kv = 113 and 512) | 722 / 1,875 (error = inf) |
+| RMS_NORM, ROPE, SOFT_MAX, MUL, CPY, GET_ROWS, SET_ROWS | all pass | all pass |
+| ADD | 76 / 4 (error about 1e-7) | 77 / 3 (same size) |
+
+The v75 NPU computes every operation within tolerance except a few attention cases, which are slightly outside it, not
+broken. That is a plausible source of the prompt-length effect, since attention covers more positions as prompts grow.
+**Not tested:** this tool measures the distance from the CPU, not run-to-run variation, so the link to the jitter is a
+hypothesis.
