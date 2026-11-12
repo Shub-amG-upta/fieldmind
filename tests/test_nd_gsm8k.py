@@ -76,6 +76,21 @@ def test_score_separates_text_changes_from_answer_changes():
     assert s["first_split_chars_median"] == 3.5
 
 
+def test_score_flip_directions_follow_run_order():
+    # The case above has one flip each way, so it cannot tell the two counters apart.
+    # Here q0 runs wrong, right, right (one wrong->right) and q1 runs right, wrong, wrong
+    # (one right->wrong) given out of order, so the counts also depend on sorting by
+    # (session, rep).
+    rows = [_row(0, "#### 5", session="s2", rep=0), _row(0, "#### 4", rep=0), _row(0, "#### 5", rep=1),
+            _row(1, "#### 9", rep=1), _row(1, "#### 3", rep=0), _row(1, "#### 9", session="s2", rep=0),
+            _row(1, "#### 3", rep=2, model="other.gguf")]
+    flips = {}
+    for q in (0, 1):
+        s = nd_gsm8k.score(DOC, [r for r in rows if r["id"] == q])["m.gguf@npu@b"]
+        flips[q] = (s["consecutive_right_to_wrong"], s["consecutive_wrong_to_right"])
+    assert flips == {0: (0, 1), 1: (1, 0)}
+
+
 def test_score_keeps_models_and_lanes_apart():
     rows = [_row(0, "#### 5", model="a.gguf"), _row(0, "#### 6", model="a.gguf", rep=1),
             _row(0, "#### 5", model="b.gguf"), _row(0, "#### 5", model="b.gguf", rep=1),
