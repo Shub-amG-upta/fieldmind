@@ -156,3 +156,12 @@ Requests: `reports/data/nd_requests.json`, the 100 prompts of m1. This gives 500
 **Expected:** L-B6 and L-B1 at least 95% bit-identical, and L-B0 and L-B0b vary.
 
 **Decision rule:** as above, with drift taken within each amendment's own pair of baselines.
+
+### Amendment M9-4 (2026-11-13 about 00:40, before any M9-2 or M9-3 arm ran)
+M9-2/M9-3 were paused at 00:10, during the first arm's cooling wait and with no data written, at the human's request:
+Shubham's handoff (S1, S2, F3) runs first.
+- **Resume:** they start automatically once that driver exits (expected about 06:30).
+- **Deadline:** no arm starts after **2026-11-13 14:00**, instead of 09:00. Nothing else changes.
+- **Board:** Llama 3B, Qwen3, gemma and Qwen2.5 are all on the board now, after the previous user's gemma-4 and Qwen3.5
+  folders were deleted on the human's instruction. So no model swap is needed.
+- **Boot:** the same boot as M9-1 (uptime about 13,500 s at 00:34).

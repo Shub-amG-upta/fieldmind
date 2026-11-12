@@ -6,7 +6,7 @@ cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40
 export COOL_C=36.0
 PHASE=$1
-DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-13 09:00:00' +%s)
+DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-13 14:00:00' +%s)   # amendment M9-4
 if [ $PHASE = qwen3 ]; then
   OUT=results/nd/m9_qwen3_sm8750; MODEL=Qwen3-1.7B-Q4_0-pure-embq8.gguf; REQ=reports/data/nd_m9_first20.json
   ARMS=("QB0_baseline||" "QB1_nhvx1|GGML_HEXAGON_NHVX=1|" "QB6_nhvx2|GGML_HEXAGON_NHVX=2|" "QB0b_baseline_again||"
