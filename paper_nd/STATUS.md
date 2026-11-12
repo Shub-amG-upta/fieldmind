@@ -77,7 +77,7 @@ Nothing in M9 starts after 13 Nov 14:00 (amendment M9-4). Drivers: `results/nd/r
 | reports for M9-2 and M9-3, when done | paper |
 | F3 scoring (`bench/ext_faultexplainer.py`) and a short F3 report | Shubham |
 | scoring the echo-causes results (E5–E8): the rules are still DRAFT | Shubham |
-| benchmark-reliability numbers (how many repeats a benchmark needs) | paper, the plan's item #4 |
+| ~~benchmark-reliability numbers~~ **done 13 Nov** (`reports/nd/m10_bench_reliability.md`) | paper, the plan's item #4 |
 | missing reports: phone (m1c), reboot section of m1 | paper |
 | **writing**: abstract draft by 24 Nov, registration 27 Nov, paper 4 Dec | paper |
 
