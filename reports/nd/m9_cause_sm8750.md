@@ -123,3 +123,17 @@ None. This is the first SM8750 run.
 - **Generality:** 20 prompts, one model, one boot on one SM8750 board. The board is shared with other users' files, which
   were not touched.
 - **Latency:** the latency is laptop-side wall-clock per call, not a board-side profile.
+
+## Addendum, 2026-11-13 05:00: the "@" failure on long prompts (Shubham's F3 run, same board, same night)
+FaultExplainer F1 ran on this board's NPU lane: pinned build, standard flags, `cache_prompt` false, 108 calls, prompts of
+2,471–2,642 tokens, answer cap 1,400.
+- **Calls 1–4** were normal.
+- **From call 5 on, 104 of 108 replies degenerated into the repeated token "@" (id 31) up to the cap.** No server error was
+  logged, and the chip ended at 91 °C.
+- **This is the same token** that broke the grammar in 7 calls of B3 and B4 above.
+
+**For the paper:** a second, rarer NPU failure mode besides the jitter: silent degenerate output, which appears on long
+prompts and long answers and persists across calls within one server session. Possibly related to the SM8650's 1–1.4% far-off calls
+(m4). Cause not tested.
+
+Data: `~/projects/fieldmind-bc/results/ext/faultexplainer_F1.jsonl` and `f3_lane_npu.log` (bc-runs branch).
