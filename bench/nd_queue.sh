@@ -12,6 +12,7 @@ set -u
 cd "${0:A:h}/.."
 JOBS=$1; LOG=${2:-${JOBS:r}.log}
 DEADLINE=${DEADLINE:-0}
+COOL_C=${COOL_C:-35.1}   # cooling threshold, degC (m1 rule: 35.1; another board may set its own, pre-registered)
 PY=(env -u PYTHONPATH .venv/bin/python)
 typeset -A PORT=(npu 8080 cpu 8081)
 typeset -A MOD=(repeat bench.nd_repeat probs bench.nd_probs)
@@ -22,7 +23,7 @@ cool() {
     c=$("${PY[@]}" -m bench.board temp 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["cpu_max_c"])')
     now=$(date +%s)
     echo "$(date '+%F %T') cool cpu_max_c=$c waited=$((now-$1))s" >> $LOG
-    if [[ $c != None ]] && [ $((now-$1)) -ge 600 ] && awk "BEGIN{exit !($c <= 35.1)}"; then return; fi
+    if [[ $c != None ]] && [ $((now-$1)) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}"; then return; fi
     sleep 30
   done
 }

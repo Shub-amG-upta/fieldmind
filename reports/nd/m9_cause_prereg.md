@@ -66,3 +66,47 @@ operations to the CPU, the arm is reported, and that fact is stated. NPU threads
 ## Not changed
 - No thresholds, no agent code, no episodes, no model files.
 - Results from other boots are not compared with these arms (the CPU per-boot result: only same-boot arms are compared).
+
+## Amendment M9-1: the same test on the SM8750 (fixed 2026-11-12 about 21:05, BEFORE any SM8750 m9 run)
+The human connected an SM8750 board and asked for this idea to be run on it. The SM8650 results are known (see
+`reports/nd/m9_cause.md`), so this is a **replication on a second chip generation**, with every rule above unchanged
+except as listed here.
+
+**Board:** serial `1d9c8f40`, `ro.soc.model` SM8750P, Hexagon **v79**.
+- **Lane log:** `HTP0 hwinfo: threads 6, hvx 6, hmx 1, vtcm 8 MB`. The NPU has **6 threads** where the SM8650 had 4. The
+  session loads `libggml-htp-v79.so`, with 29/29 layers on HTP0.
+- **Package:** the same pinned build, 99b95488c: the Docker rebuild used in m3 (`~/nd-m3-build/pin-99b95488c/pkg`), whose
+  lib folder has the v79 library.
+  - The whole-package sha256 is equal on laptop and board (`88868556…`).
+  - The model sha256 is equal (`5aa3ece5…`).
+  - `--version` prints commit 99b95488c.
+  - Smoke test: "The capital of France is" → " Paris…".
+- **Disk:** the board had 2.7 GB free, with other users' Genie/QAIRT files that we did not touch. Only Llama 3B fits, so
+  the Qwen3 arms are not possible yet.
+
+**Cooling threshold:** this board idles at 34.6–35.7 °C (6 readings over 3 min at 20:57–20:59), so 35.1 °C may never be
+met. `bench/nd_queue.sh` now takes `COOL_C` (default 35.1, unchanged for the SM8650). **For the SM8750, COOL_C = 36.0**:
+the idle maximum, 35.7, rounded up. The 10-minute minimum gap is unchanged.
+
+**Arms, in priority order** (requests, model, probe and reps as above). One arm is new, B6, fixed now and before any run:
+
+| arm | change |
+|---|---|
+| B0 | none |
+| B1 | `GGML_HEXAGON_NHVX=1` |
+| B3 | `-fa off` |
+| B0b | none (again) |
+| B5 | `GGML_HEXAGON_MM_SELECT=1` (not reached on the SM8650) |
+| **B6 (new)** | `GGML_HEXAGON_NHVX=2`: does a partial thread reduction suffice? No stated direction |
+| B2 | `GGML_HEXAGON_NHMX=0` |
+| B4 | `GGML_HEXAGON_FA_SELECT=1` |
+
+**Deadline:** no arm starts after 2026-11-13 09:00.
+
+**Decision rule:** the same, with drift = |B0 − B0b| on this board. SM8650 and SM8750 numbers are compared only as
+"same verdict or not", never pooled.
+
+**Expected (stated before running):**
+- B0 varies (most of the replies are not bit-identical).
+- **If the mechanism is the same on v79:** B1 is at least 95% bit-identical and B3 moves the jitter.
+- Any other outcome is reported as a difference between the chips.
