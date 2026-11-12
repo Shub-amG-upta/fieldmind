@@ -1,14 +1,27 @@
-# The nondeterminism paper: where we are (2026-11-12)
+# The nondeterminism paper: where we are (2026-11-12, 15:00)
 
 **Paper:** *Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an
 Agent's Decisions.*
 
 - **Venue:** ACM MobiSys 2027.
-- **Abstract registration:** 27 November 2026. **Full paper:** 4 December 2026, 12 pages.
-- **Branch:** `nd-paper`. Detailed reports for each module are in `reports/nd/`, and every run is listed in
-  `reports/nd/INDEX.md`.
+- **Abstract registration:** 27 November 2026, 23:59 AoE. **Full paper:** 4 December 2026, 23:59 AoE, 12 pages.
+- **Branch:** `nd-paper`. One report per module in `reports/nd/`; every run listed in `reports/nd/INDEX.md`.
 
-All plant data is synthetic. The agent runs on the laptop; only the model calls run on the board. No energy is measured.
+All plant data is synthetic. In the agent runs, the agent runs on the laptop and only the model calls run on the board. No
+energy is measured.
+
+**Contents:**
+1. The paper in one paragraph
+2. The modules, in plain words
+3. Main findings
+4. Every run on the QIDK board
+5. The llama.cpp bug on the phone
+6. Related work
+7. Honest assessment
+8. Current limitations
+9. What would make it stronger
+10. Timeline
+11. Where things are
 
 ---
 
@@ -22,167 +35,239 @@ the Snapdragon NPU it does not.** The paper measures three things:
 3. **How far** a changed answer travels inside our multi-agent boiler agent: does it change the diagnosis an engineer
    sees?
 
-It then gives practical advice for anyone benchmarking LLMs on phone NPUs.
+It then gives practical advice for anyone running or benchmarking LLMs on phone NPUs.
 
-## 2. The main findings, in plain words
+## 2. The modules, in plain words
+
+| module | what it is | status |
+|---|---|---|
+| m0 | Old saved board runs: did the same prompt ever get different answers? | done: yes |
+| m1 | **Repeat test:** the same 100 agent prompts, 5 times each, 2 server starts, NPU and CPU (Llama 3B); later, CPU sessions across board reboots | done |
+| m1b (A1) | The same repeat test on 3 more models | done |
+| m1c (A4) | **Second device:** an iQOO phone (SM8735, NPU v73) | done (found a known bug, section 5) |
+| m2 | **What drives it:** change one setting at a time (grammar, prompt length, 8-bit model, heat), plus llama.cpp's operation checker on the board | done |
+| m3 | **Does the upstream llama.cpp fix help?** The commit before and after the fix, built in Docker and run on the board | done |
+| m4 | **Look inside:** record every word's probability, to see how close the choices are where answers split | done |
+| m5 | **Does it change the agent's decisions?** Using 5 old saved runs | done |
+| m6 | The same question as m5, as a **controlled** rerun: 3 runs × 18 new episodes | **running on the SM8650** (run 1: 5 of 18 episodes at 14:50; all 3 runs finish about 19:00–19:30) |
+| m8 (A2/A3) | Public test 1: MMLU (multiple choice, one-letter answers), 4 models | done |
+| m8b | Public test 2: GSM8K (long maths answers), Llama | done |
+| m7 | Writing the paper, and the related-work check | ongoing |
+
+## 3. The main findings, in plain words
 
 1. **On the NPU, the same prompt gives different answers.** Llama 3.2 3B: about 18% of repeat pairs differ, and 47 of
-   100 prompts gave more than one answer.
-2. **It depends on the model.** Qwen3-1.7B varies (11%). gemma-3-1b and Qwen2.5-0.5B never varied on the NPU.
-3. **Restarting the server makes no difference.** The variation happens call by call, not once per start.
-4. **The cause is tiny arithmetic noise.** The NPU's numbers wobble by about 0.01 (in log-probability units, "nats")
-   on almost every word. That only matters when two words are almost tied, which is where answers split
-   (median gap 0.024).
+   100 prompts gave more than one answer (m1).
+2. **It depends on the model.** Qwen3-1.7B varies (11%); gemma-3-1b and Qwen2.5-0.5B never varied on the NPU (m1b).
+3. **Restarting the server makes no difference.** The variation happens call by call (m1).
+4. **The cause is tiny arithmetic noise.** The NPU's numbers wobble by about 0.01 nats on almost every word. That only
+   matters when two words are almost tied, which is where answers split: median gap 0.024 nats (m4).
 5. **A second, rarer NPU problem:** about 1 call in 100 comes out badly wrong. Sometimes the agent then says "no case
-   fits" for no reason.
-6. **Long answers vary more than short ones:**
-   - multiple-choice letters (MMLU) changed on only 0.4% of pairs;
-   - long maths working (GSM8K) on 12%, and the final answer on 3.5%. Accuracy moved between 69% and 73% on identical
-     runs.
-7. **The CPU never varies within a board boot. But after a reboot it can give a different, equally fixed, set of answers**
-   (25 of 100 prompts changed). A third boot came back to the first boot's answers. The CPU's numbers shift by about 0.004
-   between boots, enough to flip near-ties.
-8. **The CPU and NPU disagree with each other,** even for models that are stable on both (5 to 12 of 300 MMLU questions).
-9. **The upstream llama.cpp fix (#30067) does not remove the NPU variation.** No change for Llama; Qwen3 halved, but not
-   to zero.
-10. **The agent absorbs most of it.** In saved runs, a changed model answer changed the published top cause on only 6 of
-    1,380 ticks, right vs wrong on 4 of 809, and the plant state never. The belief-only rule never changed at all.
-11. **On a second device (an iQOO phone, older NPU v73), llama.cpp's NPU gives nonsense for every model** while reporting
-    that everything runs on the NPU. We traced it to multi-token matrix multiply and attention (section 4). **This bug is
-    already reported upstream** (llama.cpp #29473, #31645; see `paper_nd/outline.md`, related-work check), so we cite it
-    rather than claim it.
-12. **What drives the NPU jitter: the prompt.** Short prompts nearly remove it: 62% of word probabilities come out exactly
-    identical, against 0.25% for the agent's long prompts, and only 32 of 1,000 answer pairs differ, against 345.
-    - Padding the same short questions to full length brings much of it back (180 pairs), so length matters, and the
-      content matters too.
-    - Turning the grammar off, using an 8-bit model, or a hot chip did not change the jitter.
-    - The grammar changes how often the jitter flips an answer (195 vs 345 pairs), not the jitter itself.
+   fits" for no reason (m4).
+6. **The prompt drives the noise.** Short prompts nearly remove it: 62% of word probabilities are exactly identical,
+   against 0.25% for the agent's prompts, and only 32 of 1,000 answer pairs differ, against 345 (m2).
+   - Padding the same short questions to full length brings much of it back (180 pairs), so length matters, and content
+     too.
+   - Turning the grammar off, an 8-bit model, or a hot chip don't change the noise.
+   - The grammar changes how often the noise flips an answer (195 vs 345 pairs), not the noise itself.
+7. **Long answers vary more than short ones.**
+   - Multiple-choice letters (MMLU): 0.4% of pairs.
+   - Long maths working (GSM8K): 12% of pairs, and the final answer on 3.5%.
+   - On identical runs, GSM8K accuracy moved between 69% and 73% (m8, m8b).
+8. **The CPU is exactly repeatable within one board boot, but after a reboot it can give a different, equally fixed, set
+   of answers.** 25 of 100 prompts changed, and a third boot came back to the first boot's answers. Its numbers shift by
+   about 0.004 between boots, enough to flip near-ties (m1, m4).
+9. **The CPU and NPU disagree with each other,** even for models stable on both (5 to 12 of 300 MMLU questions).
+10. **The upstream llama.cpp fix (#30067) does not remove the NPU variation.** No change for Llama; Qwen3 halved, but not
+    to zero (m3).
+11. **The board's NPU computes correctly, but attention is slightly inexact in a few cases.** llama.cpp's operation checker
+    on v75 passes all 790 matrix-multiply cases. 53 of about 2,600 attention cases are just outside tolerance (error
+    0.0007–0.0010 against 0.0005). Attention is a plausible link to finding 6, but that link is not tested (m2 addendum).
+12. **The agent absorbs most of it.** In saved runs, a changed model answer changed the published top cause on only 6 of
+    1,380 ticks, right vs wrong on 4 of 809, and the plant state never. The belief-only rule never changed at all (m5;
+    m6 will check this on new episodes).
+13. **On the phone (older NPU v73), llama.cpp's NPU gives nonsense for every model and every llama.cpp version,** while
+    reporting that everything runs on the NPU. This bug is already known upstream, so we cite it rather than claim it
+    (section 5).
 
-## 3. Every run on the QIDK board
+## 4. Every run on the QIDK board
 
 Board: QIDK, Snapdragon 8 Gen 3 (SM8650), NPU Hexagon v75, llama.cpp b11371 (commit 99b95488c) unless stated. "Pairs"
 means two answers to the same prompt.
 
 | when (laptop time) | module | what we ran | result | folder |
 |---|---|---|---|---|
-| before 9 Nov | m0, m5 | no new run: re-read the saved multi-agent board runs | same prompts gave different NPU answers (595 / 4,060 pairs); a changed answer reached the published top cause on 6 / 1,380 ticks | `results/nd/m5_decisions/` |
-| 9 Nov | m1 | Llama 3B, 100 real agent prompts × 5 repeats × 2 server starts, NPU and CPU | NPU 800 / 4,500 pairs differ (17.8%); CPU 0 | `results/nd/m1_repeat/` |
-| 9–10 Nov night | m1b (A1) | the same test on Qwen3-1.7B, gemma-3-1b, Qwen2.5-0.5B | Qwen3 NPU 10.7%; gemma and Qwen2.5 0%; CPU 0 for all | `results/nd/m1b_models/` |
-| 10–11 Nov | m8 | MMLU, 300 public multiple-choice questions, 4 models × NPU/CPU × 2 starts | only Llama on the NPU changes a letter (51 / 13,500, 4 questions); Qwen3 answers "A" to everything (unusable) | `results/nd/m8_public/` |
-| 10–11 Nov | m8b | GSM8K, 100 maths questions, Llama, NPU and CPU × 2 starts | NPU 11.8% text, 3.5% final answer; CPU: one 8-minute burst in one session, otherwise identical | `results/nd/m8b_gsm8k/` |
-| 10 Nov | m4 | asked the server for word probabilities, Llama NPU, 3 llama.cpp builds | jitter about 0.01 on 99.8% of words; splits at near-ties; about 1% badly wrong calls | `results/nd/m4_probs/` |
-| 10–11 Nov | m3 | built llama.cpp before and after the upstream fix (Docker on the Mac), ran both on the board | Llama: 18.4% / 19.5% / 18.7% (no effect); Qwen3: 11.3% → 5.3% (halved) | `results/nd/m3_builds/` |
-| 11 Nov | m1 + m4 | extra CPU sessions, then **rebooted the board** and repeated | CPU answers fixed within a boot, different across boots; boot 3 = boot 1 | `results/nd/m1_repeat/`, `m4_probs/` |
-| 11–12 Nov night | m2 | one change at a time, with word probabilities: grammar off, short prompts, short prompts padded to full length, 8-bit model, cool vs hot chip, baseline twice | short prompts nearly remove the jitter; grammar, 8-bit and heat don't move it; padding brings much of it back | `results/nd/m2_settings/` |
+| before 9 Nov | m0, m5 | no new run: re-read the saved multi-agent board runs | same prompts gave different NPU answers (595 / 4,060 pairs); 6 / 1,380 ticks changed the published top cause | `results/nd/m5_decisions/` |
+| 9 Nov | m1 | Llama 3B, 100 agent prompts × 5 × 2 server starts, NPU and CPU | NPU 800 / 4,500 pairs differ (17.8%); CPU 0 | `results/nd/m1_repeat/` |
+| 9–10 Nov night | m1b | the same on Qwen3-1.7B, gemma-3-1b, Qwen2.5-0.5B | Qwen3 10.7%; gemma, Qwen2.5 0%; CPU 0 | `results/nd/m1b_models/` |
+| 10–11 Nov | m8 | MMLU, 300 questions, 4 models × NPU/CPU × 2 starts | only Llama on the NPU changes a letter (51 / 13,500); Qwen3 answers "A" to everything (unusable) | `results/nd/m8_public/` |
+| 10–11 Nov | m8b | GSM8K, 100 questions, Llama, NPU and CPU × 2 starts | NPU 11.8% text, 3.5% final answer; CPU: one 8-minute burst in one session, otherwise identical | `results/nd/m8b_gsm8k/` |
+| 10 Nov | m4 | word probabilities, Llama NPU, 3 llama.cpp builds | jitter about 0.01 on 99.8% of words; about 1% badly wrong calls | `results/nd/m4_probs/` |
+| 10–11 Nov | m3 | llama.cpp before and after the upstream fix (Docker on the Mac), both on the board | Llama 18.4 / 19.5 / 18.7% (no effect); Qwen3 11.3% → 5.3% | `results/nd/m3_builds/` |
+| 11 Nov | m1 + m4 | extra CPU sessions, then a **board reboot** | CPU fixed within a boot, different across boots; boot 3 = boot 1 | `results/nd/m1_repeat/`, `m4_probs/` |
+| 11–12 Nov night | m2 | one change at a time with word probabilities | prompt drives it; grammar, 8-bit and heat don't; padding brings much of it back | `results/nd/m2_settings/` |
+| 12 Nov | m2 addendum | llama.cpp's operation checker on the v75 NPU | matrix multiply all pass; 53 attention cases slightly off | `results/nd/m2_settings/` |
+| 12 Nov, **running** | m6 | the full agent (same setup as the saved runs), 3 runs × 18 new dev episodes | – | `results/benchmarks/m6_new_r*` |
 
-Not part of this paper:
-- **Shubham's scheduling study** ran on the board (10–11 Nov night, on `sched-study`).
-- **Shubham's echo test** ran on the Mac (11–12 Nov night): the 3B model copies the first option at every precision; bigger
-  models stop copying but are not more often right. Report `reports/echo_replay.md` on `sched-study`.
+Also run, not part of this paper:
+- **Shubham's scheduling study** ran on the board (10–11 Nov night).
+- **Shubham's echo test** ran on the Mac (11–12 Nov night). The 3B model copies the first option at every precision; bigger
+  models stop copying but are not more often right. The report is `reports/echo_replay.md`; both are on `sched-study`.
 
-**Model files added to the board:**
-- the 8-bit Llama 3B (`Llama-3.2-3B-Instruct-Q8_0-pure.gguf`, sha256 `d91f61ab…`), for m2;
-- the three llama.cpp builds in `/data/local/tmp/llm/nd_m3/`.
+**Files we added to the board** (about 4 GB in all; the board has about 0.9 GB free):
+- the 8-bit Llama 3B (`Llama-3.2-3B-Instruct-Q8_0-pure.gguf`, sha256 `d91f61ab…`);
+- three llama.cpp builds in `/data/local/tmp/llm/nd_m3/`.
 
-The board now has about 0.9 GB free.
+Delete them before the board goes back, **only with your OK**.
 
-**Problems we hit:**
-- The Mac slept twice. On battery, `caffeinate` cannot stop it; runs now use `caffeinate -dimsu` with the charger in.
-- The board's USB link dropped twice (cause unknown).
-- The CPU lane reaches 95 °C, which once-per-pass temperature readings miss.
-- In m2 the "cool chip" condition was not cool for long: the chip went from 39.5 °C to 64 °C within one pass of 50 calls.
+**Problems we hit**, each written up in its folder's README:
+- the Mac slept twice (on battery `caffeinate` cannot stop it; runs now use `caffeinate -dimsu` with the charger in);
+- the board's USB link dropped twice, cause unknown;
+- the CPU lane reaches 95 °C, which once-per-pass temperature readings miss;
+- the m2 "cool chip" heated from 39.5 to 64 °C within one pass.
 
-Each incident is written up in its folder's README.
-
-## 4. The llama.cpp bug on the phone (second device)
+## 5. The llama.cpp bug on the phone (second device)
 
 - **The phone:** iQOO I2405, Snapdragon 8s Gen 4 (SM8735), NPU Hexagon **v73**, one generation older than the board's v75.
 - **What we saw:**
-  - llama.cpp loads all layers onto the NPU and reports no error;
-  - every answer is nonsense, for all 4 models;
-  - Llama gave the same answer to every prompt;
-  - the model itself rates its own output as nearly impossible: log-probability −7 to −18, where normal is about 0;
-  - the answer format still looks valid, only because our grammar forces valid JSON.
-- **Every llama.cpp version tested fails:** the pinned build, the fix build, and today's upstream (built with the newer
-  v0.8 toolchain).
-- **The phone's CPU answers correctly** (7 of 10 replies identical to the board's).
+  - llama.cpp loads all layers onto the NPU and reports no error, yet every answer is nonsense, for all 4 models;
+  - the model rates its own output as nearly impossible: log-probability −7 to −18, where normal is about 0;
+  - the JSON still looks valid, but only because the grammar forces it.
+- **Versions tested:** every llama.cpp version tested fails (pinned, fix, and today's upstream with toolchain v0.8). The
+  phone's CPU answers correctly.
+- **Cause:** llama.cpp's operation checker shows that matrix multiply and attention return infinite values whenever they
+  process more than one word at once. The prompt is read many words at a time, so it turns into garbage.
+- **Workaround:** reading the prompt one word at a time (`-ub 1 -fa off`) fixes it: 7 of 10 answers match the board.
+- **Already known upstream:**
+  - llama.cpp **#29473**: the same failure on SM7750. A maintainer says some lower-end v73 chips lack FP16 support in the
+    NPU's matrix unit (HMX). The fix, PR #29740, is not merged.
+  - **#31645**: a commenter has our phone's chip, SM8735.
+  - Qualcomm **GenieX #1429**.
 
-**How we found the cause.** We ran llama.cpp's own checker (`test-backend-ops`), which runs each operation on the NPU and
-on the CPU and compares them.
-- **Matrix multiply** returns infinite values whenever it processes **more than one word at once**. Single-word matrix
-  multiplies all pass.
-- **Attention** fails the same way.
-- A model reads your prompt many words at a time, but writes its answer one word at a time. So the prompt gets turned into
-  garbage, and the answer is written from garbage.
+  Our earlier "DMA64 disabled" guess was probably wrong.
+- **Why it matters:** it is the clearest *silent wrong answer*. The runtime says the NPU is working while the output is
+  meaningless, which backs the advice "check NPU answers against the CPU on every new device". The board's rare badly
+  wrong calls have a similar −14 signature; whether they are a milder form of the same fault is not tested.
 
-**Proof:** we forced the phone to read the prompt one word at a time (`-ub 1`) with fast attention off (`-fa off`). The
-phone's NPU then answered normally, matching the board 7 times out of 10.
+## 6. Related work (checked 2026-11-12; full list with links in `paper_nd/outline.md`)
 
-**Already known upstream (found 2026-11-12):**
-- llama.cpp issue #29473 reports the same failure on another v73 chip (SM7750): matrix multiply returns infinite values for
-  n ≥ 5, attention fails, and `-fa off` with a different matmul path fixes it.
-- A maintainer confirmed that **some lower-end v73 chips lack FP16 support in the NPU's matrix unit (HMX)**. That is the
-  likely cause, rather than the "DMA64 disabled" guess made earlier.
-- A fix is proposed (PR #29740) but not merged.
-- Issue #31645 has a commenter with the same chip as our phone (SM8735).
+**As far as we can find, nobody covers our core:**
+- run-to-run nondeterminism on a **mobile NPU**;
+- the **prompt-length driver**;
+- the **per-boot CPU** answer sets;
+- how far hardware nondeterminism reaches an **agent's decisions**.
 
-**Why it matters for the paper:** it is the clearest example of a *silent wrong answer*. The runtime says the NPU is
-working while the output is meaningless. That is a stronger warning than run-to-run variation, and it backs the advice
-to check NPU answers against the CPU. It also suggests the board's rare "badly wrong" calls may be a milder form of the
-same bug (same −14 signature), which we have not tested.
+| topic | closest work | how ours differs |
+|---|---|---|
+| numerical nondeterminism | Thinking Machines blog (2025); Yuan et al. arXiv 2506.09501 (NeurIPS 2025 oral); 2609.25624; HEAL 2606.21023; LLM-42 2601.17768 | all on data-centre GPUs, mostly batch effects; ours is one request at a time on a phone NPU |
+| token-probability view | arXiv 2601.06118 (A100, H200, Ascend) | closest to our m4, but no mobile chip, no divergence rates, no prompt-length effect, no agents |
+| accuracy varies between identical runs | Atil et al. 2408.04667 (up to 15%, cloud APIs); 2601.19934; 2604.22411 | cloud APIs; ours is on-device with the cause measured |
+| agents | arXiv 2605.28840 (tool-calling consistency, cloud, temperature 1); 2610.06255 (concept only) | no hardware cause, no safety layers, no merge rules |
+| mobile NPU systems | 2605.27435; 2607.05475 (SIGMETRICS 2027); 2603.23640 (Hailo) | speed and energy only, never repeatability |
+| the phone's v73 bug | llama.cpp #29473, #31645; GenieX #1429 | already known: we cite it, and add an independent measurement across 4 models and 3 llama.cpp versions |
 
-## 5. How each piece fits the paper
+**Caveat:** this is a web search. Only titles, abstracts and a few full papers were read. Re-run it on 3 December.
 
-| paper section | question | what we have | status |
-|---|---|---|---|
-| 4 How often | how often do answers change? | m1, m1b, m8, m8b: 4 models, NPU vs CPU, agent prompts and two public benchmarks, restart and reboot | **done**; section 4 draft needs the newer results |
-| 4 / 5 (second device) | does it hold on another chip? | the phone (v73): llama.cpp's NPU path is broken, found and worked around (`-ub 1 -fa off`) | **done for the diagnosis**; a repeat test with the workaround is open |
-| 5 Why | what causes it? | m4 (near-ties, 0.01 jitter, rare broken calls); m3 (the fix doesn't remove it); m2 (prompt length and content drive it; grammar, 8-bit and heat do not); CPU per-boot; phone diagnosis (multi-token path) | **done enough to write**; the exact operation on v75 is open |
-| 6 How far | does it change decisions? | m5 on saved runs: 6 / 1,380 ticks, belief-only immune | **partly done**: only uncontrolled saved runs so far |
-| 7 Advice | what should others do? | repeat runs and report the spread; compare within one boot; check NPU answers against the CPU; short prompts and grammar-constrained answers vary least; run `test-backend-ops` on a new device first | **ready to write** |
-| 8 Limits | | one board, one phone, synthetic plant data, laptop-side agent, no energy | known |
+## 7. Honest assessment
 
-## 6. What is left
+**Now:** a careful, novel measurement paper, but **borderline for the MobiSys main track**.
 
-**Must do, before 25 November (abstract):**
-1. **Write the abstract.** About 150 words; the findings are ready.
-2. **Update section 4** (How often) with MMLU on all models, GSM8K, and the reboot result, and draft section 5 (Why) from
-   m2, m3, m4 and the phone.
+**Strengths:**
+- a problem nobody has measured;
+- concrete, surprising results:
+  - the prompt-length driver;
+  - per-boot CPU answer sets;
+  - the upstream fix doesn't help;
+  - a 4-point accuracy swing on identical GSM8K runs;
+- the agent-decision angle, which no one else has;
+- clean methods: pre-registered claims, faithful replay, restart and reboot controls.
 
-**Must do, before 4 December (paper):**
+**What a reviewer will say:**
+1. *"One device and one experimental runtime: is this the NPU, or llama.cpp's Hexagon backend?"* We cannot answer yet.
+2. *"Which operation varies, and how do I switch it off?"* No confirmed root cause, no fix, no cost of a fix.
+3. *"The agent absorbs it, so why care?"* The benchmark-reliability consequence (accuracy swings, how many repeats are
+   needed) is the stronger story and is not yet quantified.
+4. *"Why do only some models vary, and why only small models?"*
 
-3. **Write sections 1, 5, 6, 7 and 8,** and two figures:
-   - Figure 1: the near-tie gaps where answers split, against the typical gap;
-   - Figure 2: how far a changed answer travels in the agent.
-4. **A controlled "how far" run (m6).** Run the full agent on the NPU several times on new dev episodes, so section 6
-   rests on a controlled test, not only on old saved runs. This needs board time (several hours).
-5. **Write the missing reports:** GSM8K (`reports/nd/m8b_gsm8k.md`, only notes so far), the phone
-   (`reports/nd/m1c_phone.md`, README so far), and the reboot result in the m1 report. (m2 is done:
-   `reports/nd/m2_settings.md`.)
-6. **Re-check related work** for any new paper on this topic.
+Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the paper from "borderline" to "solid".
 
-**Optional, if time allows:**
+## 8. Current limitations
 
-7. ~~Which NPU setting causes the jitter (m2)~~ **done 2026-11-12** (`reports/nd/m2_settings.md`): prompt length and content
-   drive it (short prompts: 62% bit-identical); the grammar, 8-bit weights and heat do not.
-8. **The phone:** separate `-ub 1` from `-fa off`; run the repeat test with the workaround; draft a llama.cpp bug report
-   (posting it is your decision).
-9. **A properly cool m2 arm:** pause between calls so the chip stays cool. The overnight "cool vs hot" test was weak.
-10. **`test-backend-ops` on the board's v75 NPU,** to see whether its multi-token results are slightly off, which would be
-    the jitter's source.
-11. **A third device,** or a newer NPU (v79 or v81).
+1. **One main device and one runtime:** the SM8650 (NPU v75) with llama.cpp's Hexagon backend, which llama.cpp itself
+   calls experimental. No vendor runtime (Qualcomm Genie/QNN), no GPU comparison, no other NPU brand.
+2. **The v75 results are frozen:** the SM8650 is being exchanged for an SM8750, so no more v75 runs after today.
+3. **The second device gives no nondeterminism data:** the phone's NPU is broken (the known bug). The workaround works,
+   but no repeat test was run with it, and `-ub 1` and `-fa off` were not separated.
+4. **Small models only:** 0.5–3B, Q4_0 (plus one Q8_0 arm). Why two models vary and two don't is not explained.
+5. **No confirmed root cause and no fix for the jitter.** We know:
+   - its size;
+   - that prompts drive it;
+   - that the grammar, 8-bit weights and heat don't;
+   - that attention is slightly inexact on v75.
+
+   We don't know which operation varies from call to call.
+6. **The decision results rest on synthetic plant data and small episode sets:** 10 saved-run episodes (uncontrolled), and
+   18 new ones in m6 (still running).
+7. **The agent runs on the laptop** in the decision runs; only model calls run on the board. Laptop timings are not board
+   timings.
+8. **No energy measurements.**
+9. **The CPU's per-boot effect:** only 3 boots seen, cause unknown. One unexplained CPU burst in a GSM8K session.
+10. **Weak heat test:** the "cool" chip warmed to 64 °C within minutes.
+11. **One unusable arm:** Qwen3 cannot answer MMLU in the one-letter format.
+12. **Interrupted sessions:** two USB drops and two Mac sleeps cut sessions short. They are labelled, and no result depends
+    on them alone.
+13. **Related work** comes from web search, not a full reading of every paper.
+
+## 9. What would make it stronger (ranked by value for the time)
+
+| # | addition | why it matters | where | time |
+|---|---|---|---|---|
+| **1** | **Find the cause and switch it off.** Use the word-probability probe and change one llama.cpp NPU setting at a time: NPU threads (`GGML_HEXAGON_NHVX`), matrix unit vs vector matrix multiply (`GGML_HEXAGON_MM_SELECT`), fast attention on/off (`-fa`), batch size (`-ub`), single operations moved to the CPU (`GGML_HEXAGON_OPFILTER`). Then show a repeatable "deterministic mode" and its speed cost. | turns "we observed it" into "why, a fix, and its price"; **the biggest single upgrade** | SM8750 | 1–2 days |
+| **2** | **Repeat the core tests on the SM8750** (NPU v79): m1 repeats on 2–4 models, the m4 probe, the operation checker. | a second NPU generation answers "is it one chip?" | SM8750 | 1 day |
+| **3** | **Another runtime or accelerator on the same chip:** llama.cpp's Adreno GPU backend, and Qualcomm Genie/QNN if pre-built models exist for the chip (Qualcomm AI Hub). | answers "NPU or llama.cpp?"; either answer is a strong result | SM8750 | GPU: hours; Genie: 1–2 days |
+| **4** | **Benchmark-reliability numbers:** how many repeats a benchmark needs before a difference counts (from the GSM8K and MMLU spread), and one concrete case where a single-run comparison picks the wrong configuration. | makes the advice section quantitative; answers "why care" | laptop, existing data | hours |
+| **5** | **Explain the model dependence:** probe gemma and Qwen2.5. If they wobble too but have no near-ties, that explains why they never vary. | closes an obvious question | SM8750 | 1–2 hours |
+| **6** | **Finish m6** and report it next to m5. | a controlled basis for the decisions section | SM8650 | today (running) |
+| 7 | One 7–8B model on the NPU, if it fits in memory. | model-size coverage | SM8750 | a few hours |
+
+**Not worth the time before the deadline:**
+- more synthetic episodes;
+- more multiple-choice benchmarks;
+- a properly cool chip test;
+- energy (we have no way to measure it).
+
+## 10. Timeline (to the deadlines)
+
+| when | board | laptop / writing |
+|---|---|---|
+| **Thu 12 Nov** | m6 runs on the SM8650 until about 19:00–19:30; decide on deleting our files; hand the board back | related-work check (done); this file; push `nd-paper` |
+| **Fri 13 – Sat 14 Nov** | SM8750 setup: push the pinned build and check NPU offload and the operation checker on v79; then **#2**, the repeat tests and probe | analyse m6 (`bench/nd_decisions.py`) and write `reports/nd/m6_decisions.md`; write the missing reports: m8b (GSM8K), m1c (phone), the reboot in m1; **#4** numbers |
+| **Sun 15 – Tue 17 Nov** | **#1**, root cause and deterministic mode, one setting at a time | update section 4 (How often); start section 5 (Why) |
+| **Wed 18 – Thu 19 Nov** | **#3**, Adreno GPU, and Genie if models are available; **#5**, model dependence; **#7** if time | figures: Figure 1 (near-tie gaps where answers split), Figure 2 (how far a change travels in the agent) |
+| **Fri 20 – Tue 24 Nov** | spare board time for re-runs | draft sections 1, 6, 7, 8; **abstract draft by Tue 24 Nov**; advisor review |
+| **Wed 25 Nov** | – | final abstract |
+| **Fri 27 Nov** | – | **abstract registration** (23:59 AoE) |
+| **Sat 28 Nov – Wed 2 Dec** | final checks only | full draft, internal review, every number checked against its results file |
+| **Thu 3 Dec** | – | re-run the related-work search; polish |
+| **Fri 4 Dec** | – | **paper submission** (23:59 AoE) |
+
+**Risk:** the board weeks depend on the SM8750 arriving and running llama.cpp's NPU backend. If it is late, #4 and the
+writing move earlier, and #1 to #3 shrink to whatever fits.
 
 **Housekeeping:**
-- push the newest `nd-paper` commits (`git push origin nd-paper`), and `sched-study` once Shubham is told;
-- delete the phone's scratch files (`/data/local/tmp/nd_a4/`, about 5 GB) when done.
+- push `nd-paper` (`git push origin nd-paper`), and `sched-study` once Shubham is told;
+- delete the phone's scratch files (`/data/local/tmp/nd_a4/`, about 5 GB) when done;
+- delete our board files (section 4) before the board goes back, with your OK.
 
-## 7. Where things are
+## 11. Where things are
 
 | what | where |
 |---|---|
-| reports per module | `reports/nd/m0 … m8_public.md`, including `m2_settings.md` and its pre-registration |
+| reports per module | `reports/nd/` (`m0` … `m8_public.md`, `m2_settings.md`, `m3_builds.md`, `m4_probs.md`, `m5_decisions.md`) |
+| pre-registrations | `reports/nd/m2_settings_prereg.md`, `reports/nd/m6_decisions_prereg.md` |
 | run index | `reports/nd/INDEX.md` |
 | raw data, with a README per run | `results/nd/<module>/` |
+| the phone | `results/nd/m1c_phone/README.md` |
 | tools | `bench/nd_repeat.py`, `nd_probs.py`, `nd_public.py`, `nd_gsm8k.py`, `nd_decisions.py`, `nd_queue.sh`, `nd_build_m3.sh` |
-| paper drafts | `paper_nd/` (outline, background, setup, section 4, and this file) |
+| paper drafts | `paper_nd/` (outline with the related-work list, background, setup, section 4, and this file) |
 | explainer for teammates | `paper_nd/README.md` |
