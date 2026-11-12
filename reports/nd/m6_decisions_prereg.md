@@ -43,3 +43,23 @@ board rules.
 4. State and escalation never differ (they are derived from facts, not from the model).
 
 No threshold or rule is tuned on m6. These are dev episodes.
+
+## Amendment M1 (2026-11-12 16:30 laptop time, written after r1 finished and during r2, before r3 started)
+**Why:** the human must power the QIDK off for about 15 minutes at about 16:50 and cannot leave it powered. So r3 cannot run on
+the same boot as r1 and r2, as planned above. The board boot before the break was at about 14:14:59 laptop time (uptime
+7,385 s at 16:18:04).
+
+**What changes:**
+- The driver loop (`results/nd/run_m6.sh`) was stopped during r2 so that r3 could not start or run across the break.
+  r2 finishes on the original boot. r3 is started by `results/nd/run_m6_r3_after_break.sh` once the board has been back for
+  2 minutes, with the same command. The script logs the board's boot time, so the reboot is recorded rather than assumed.
+- **Primary analysis:** r1 vs r2, the two same-boot runs. This is the pre-registered minimum of 2 runs, analysed exactly as stated
+  above.
+- **r3:** analysed separately, as a cross-boot comparison (r3 vs r1 and r3 vs r2), with the same tool and the same levels.
+  It is never pooled with the same-boot pair. It is labelled a deviation from this pre-registration.
+- **Expected for r3, stated now:** the NPU lane's differences are the same kind as within a boot (m1: restarting adds nothing on the NPU).
+  The CPU lane (gemma-3-1b) may give a different answer set on a new boot (m4 found per-boot CPU answer sets for Llama,
+  25 / 100 prompts). So cross-boot reply differences may be **at least** the same-boot ones, and they are not expected to be lower.
+  Expectations 2–4 above apply to r3 unchanged.
+- If any r2 episode is cut by the break and rerun after the reboot, that episode's r2 run is on the new boot. It is listed
+  and left out of the same-boot pair.
