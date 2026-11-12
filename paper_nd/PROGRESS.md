@@ -157,10 +157,10 @@ same bug (same −14 signature), which we have not tested.
    drive it (short prompts: 62% bit-identical); the grammar, 8-bit weights and heat do not.
 8. **The phone:** separate `-ub 1` from `-fa off`; run the repeat test with the workaround; draft a llama.cpp bug report
    (posting it is your decision).
-9b. **A properly cool m2 arm:** pause between calls so the chip stays cool. The overnight "cool vs hot" test was weak.
-9c. **`test-backend-ops` on the board's v75 NPU,** to see whether its multi-token results are slightly off, which would be
+10. **A properly cool m2 arm:** pause between calls so the chip stays cool. The overnight "cool vs hot" test was weak.
+11. **`test-backend-ops` on the board's v75 NPU,** to see whether its multi-token results are slightly off, which would be
     the jitter's source.
-9. **A third device,** or a newer NPU (v79 or v81).
+12. **A third device,** or a newer NPU (v79 or v81).
 
 **Housekeeping:**
 - push the newest `nd-paper` commits (`git push origin nd-paper`), and `sched-study` once Shubham is told;
