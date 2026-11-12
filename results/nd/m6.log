@@ -1,0 +1,16 @@
+2026-11-12 14:23:41 m6_new_r1 start
+2026-11-12 15:36:10 m6_new_r1 end rc=0
+2026-11-12 15:36:10 m6_new_r2 start
+2026-11-12 16:18:34 driver loop stopped by Claude during r2 (pid 17535) so that r3 does not start across the board break at ~16:50 (human: lid closed, QIDK unplugged ~15 min). r2's benchmark (pid 41456) continues; r3 is started by results/nd/run_m6_r3_after_break.sh once the board is back. Board uptime at 16:18:04 = 7385.65 s (boot ~14:14:58 laptop time).
+2026-11-12 16:23:30 restart script relaunched after amendment M1 (commit 21e5d66): on a reboot r3 now runs on the new boot instead of stopping
+2026-11-12 16:39:19 m6_new_r2 benchmark exited (pid 41456); batch status: {"t": "2026-11-12T16:39:17+0530", "test": "m6_new_r2", "event": "batch_end", "status": "all episodes done"}
+2026-11-12 16:41:20 board present and Mac on AC for 120 s; board uptime 8782 s, boot at 2026-11-12 14:14:58 (before the break: 2026-11-12 14:14:59)
+2026-11-12 16:41:20 same boot as r1 and r2: r3 as pre-registered
+2026-11-12 16:41:20 m6_new_r3 start
+2026-11-12 16:57:01 human disconnecting the QIDK and closing the lid now (board to be powered off). r2 finished 16:39 on the original boot (all 18). r3 started 16:41 on the ORIGINAL boot, because the restart script's 'board present + AC for 120 s' condition was already met before the break; r3 episodes completed before this line are same-boot, the rest (from the cut one on) will run on the new boot.
+2026-11-12 17:14:37 r3 audit: dev_B03_tube_leak_slow r3 run 1 (17:00:14-17:02:22) has 241/241 unusable model calls: the board was unplugged during it, the agent ran on without the model, and the benchmark counted it done. Contaminated: excluded from every m6 comparison, files kept. r3 same-boot episodes (original boot, 0 unusable): A03 A04 A05 A06. Board rebooted (uptime 14 s at 17:13:25); r3 from B04 on is new-boot. B03 is rerun on the new boot with --again after the r3 batch (run 2 = its r3 run). All r1 and r2 episodes: 0 unusable calls.
+2026-11-12 17:48:15 NOTE from the other Claude session: m9 (reports/nd/m9_cause_prereg.md, results/nd/run_m9.sh) is queued on the board after m6; it starts only when no m6 process runs and the board has had no llama-server for 5 min, and starts no arm after 20:30. Log: results/nd/m9_cause/m9.log. If m6 needs the board again, stop it: pkill -f run_m9.sh
+2026-11-12 17:55:22 m6_new_r3 end rc=0
+2026-11-12 17:55:22 m6 done
+2026-11-12 17:55:23 m6_new_r3 B03 rerun start (--again)
+2026-11-12 18:01:34 m6_new_r3 B03 rerun end rc=0

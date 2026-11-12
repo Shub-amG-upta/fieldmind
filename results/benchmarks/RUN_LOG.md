@@ -378,3 +378,124 @@ One line per event, laptop time. Written by `scripts/benchmark.sh`; never rewrit
 | 2026-10-21 07:50:48 | bevideas_B_explain_meas | episode_start | episode=dev_N02_normal; run=1; stem=dev_N02_normal_multi; chip_c=40.9 |
 | 2026-10-21 07:51:04 | bevideas_B_explain_meas | episode_done | episode=dev_N02_normal; run=1; wall_s=8.0; calls=2; unusable=0; bev_ideas={"explain": {"calls": 1, "failed": 0, "rejected": 0, "used": 1}} |
 | 2026-10-21 07:51:05 | bevideas_B_explain_meas | batch_end | status=all episodes done |
+| 2026-11-12 14:23:42 | m6_new_r1 | batch_start | command=scripts/benchmark.sh m6_new_r1 dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "5a13cdd", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-12 14:24:05 | m6_new_r1 | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=38.2 |
+| 2026-11-12 14:27:03 | m6_new_r1 | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=169.8; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-12 14:29:10 | m6_new_r1 | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=40.9 |
+| 2026-11-12 14:31:44 | m6_new_r1 | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=145.6; calls=49; unusable=0 |
+| 2026-11-12 14:34:30 | m6_new_r1 | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=40.9 |
+| 2026-11-12 14:36:01 | m6_new_r1 | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=83.1; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-12 14:38:08 | m6_new_r1 | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=40.3 |
+| 2026-11-12 14:39:21 | m6_new_r1 | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=65.0; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-12 14:41:28 | m6_new_r1 | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=40.1 |
+| 2026-11-12 14:47:22 | m6_new_r1 | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=345.5; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-12 14:51:25 | m6_new_r1 | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=40.9 |
+| 2026-11-12 14:53:05 | m6_new_r1 | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=92.7; calls=32; unusable=0 |
+| 2026-11-12 14:55:12 | m6_new_r1 | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=40.1 |
+| 2026-11-12 14:58:18 | m6_new_r1 | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=178.2; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-12 15:01:23 | m6_new_r1 | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=40.1 |
+| 2026-11-12 15:02:41 | m6_new_r1 | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=69.5; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-12 15:04:09 | m6_new_r1 | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=40.9 |
+| 2026-11-12 15:07:12 | m6_new_r1 | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=174.8; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-12 15:09:58 | m6_new_r1 | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=39.9 |
+| 2026-11-12 15:14:15 | m6_new_r1 | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=248.9; group_top1=0.194; calls=80; unusable=0 |
+| 2026-11-12 15:17:58 | m6_new_r1 | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=40.1 |
+| 2026-11-12 15:19:39 | m6_new_r1 | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=92.2; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-12 15:22:24 | m6_new_r1 | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=40.1 |
+| 2026-11-12 15:27:22 | m6_new_r1 | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=289.1; calls=85; unusable=0 |
+| 2026-11-12 15:30:27 | m6_new_r1 | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=40.5 |
+| 2026-11-12 15:31:29 | m6_new_r1 | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=54.2; calls=16; unusable=0 |
+| 2026-11-12 15:33:36 | m6_new_r1 | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=40.1 |
+| 2026-11-12 15:33:52 | m6_new_r1 | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=7.1; calls=0; unusable=0 |
+| 2026-11-12 15:34:03 | m6_new_r1 | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=40.7 |
+| 2026-11-12 15:34:19 | m6_new_r1 | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=7.1; calls=0; unusable=0 |
+| 2026-11-12 15:34:31 | m6_new_r1 | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=40.7 |
+| 2026-11-12 15:34:49 | m6_new_r1 | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=10.1; calls=1; unusable=0 |
+| 2026-11-12 15:35:20 | m6_new_r1 | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=39.9 |
+| 2026-11-12 15:35:34 | m6_new_r1 | episode_done | episode=dev_N03_normal; run=1; wall_s=6.5; calls=0; unusable=0 |
+| 2026-11-12 15:35:46 | m6_new_r1 | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=40.9 |
+| 2026-11-12 15:36:07 | m6_new_r1 | episode_done | episode=dev_N04_normal; run=1; wall_s=12.6; calls=2; unusable=0 |
+| 2026-11-12 15:36:10 | m6_new_r1 | batch_end | status=all episodes done |
+| 2026-11-12 15:36:10 | m6_new_r2 | batch_start | command=scripts/benchmark.sh m6_new_r2 dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "c5b9cdd", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-12 15:36:33 | m6_new_r2 | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=41.5 |
+| 2026-11-12 15:39:38 | m6_new_r2 | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=176.7; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-12 15:41:26 | m6_new_r2 | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=44.0 |
+| 2026-11-12 15:44:06 | m6_new_r2 | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=151.1; calls=49; unusable=0 |
+| 2026-11-12 15:45:54 | m6_new_r2 | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=44.8 |
+| 2026-11-12 15:47:28 | m6_new_r2 | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=86.1; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-12 15:48:57 | m6_new_r2 | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=44.4 |
+| 2026-11-12 15:50:11 | m6_new_r2 | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=66.5; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-12 15:51:21 | m6_new_r2 | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=44.6 |
+| 2026-11-12 15:57:25 | m6_new_r2 | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=356.3; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-12 15:59:52 | m6_new_r2 | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=45.1 |
+| 2026-11-12 16:01:37 | m6_new_r2 | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=96.8; calls=32; unusable=0 |
+| 2026-11-12 16:03:25 | m6_new_r2 | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=44.6 |
+| 2026-11-12 16:06:36 | m6_new_r2 | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=183.0; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-12 16:08:43 | m6_new_r2 | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=44.8 |
+| 2026-11-12 16:10:02 | m6_new_r2 | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=70.6; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-12 16:11:11 | m6_new_r2 | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=45.3 |
+| 2026-11-12 16:14:20 | m6_new_r2 | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=180.8; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-12 16:16:28 | m6_new_r2 | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=44.4 |
+| 2026-11-12 16:20:55 | m6_new_r2 | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=258.6; group_top1=0.194; calls=81; unusable=0 |
+| 2026-11-12 16:23:22 | m6_new_r2 | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=44.4 |
+| 2026-11-12 16:25:07 | m6_new_r2 | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=96.3; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-12 16:26:38 | m6_new_r2 | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=44.8 |
+| 2026-11-12 16:31:54 | m6_new_r2 | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=308.9; calls=85; unusable=0 |
+| 2026-11-12 16:34:20 | m6_new_r2 | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=44.6 |
+| 2026-11-12 16:35:26 | m6_new_r2 | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=57.4; calls=16; unusable=0 |
+| 2026-11-12 16:36:55 | m6_new_r2 | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=44.0 |
+| 2026-11-12 16:37:12 | m6_new_r2 | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=8.6; calls=0; unusable=0 |
+| 2026-11-12 16:37:24 | m6_new_r2 | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=44.4 |
+| 2026-11-12 16:37:40 | m6_new_r2 | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=8.1; calls=0; unusable=0 |
+| 2026-11-12 16:37:52 | m6_new_r2 | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=44.2 |
+| 2026-11-12 16:38:13 | m6_new_r2 | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=13.1; calls=1; unusable=0 |
+| 2026-11-12 16:38:25 | m6_new_r2 | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=44.4 |
+| 2026-11-12 16:38:40 | m6_new_r2 | episode_done | episode=dev_N03_normal; run=1; wall_s=7.1; calls=0; unusable=0 |
+| 2026-11-12 16:38:52 | m6_new_r2 | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=43.2 |
+| 2026-11-12 16:39:14 | m6_new_r2 | episode_done | episode=dev_N04_normal; run=1; wall_s=14.6; calls=2; unusable=0 |
+| 2026-11-12 16:39:17 | m6_new_r2 | batch_end | status=all episodes done |
+| 2026-11-12 16:41:21 | m6_new_r3 | batch_start | command=scripts/benchmark.sh m6_new_r3 dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "8b073f3", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-12 16:41:44 | m6_new_r3 | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=39.5 |
+| 2026-11-12 16:44:51 | m6_new_r3 | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=179.0; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-12 16:47:56 | m6_new_r3 | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=41.8 |
+| 2026-11-12 16:50:41 | m6_new_r3 | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=156.7; calls=49; unusable=0 |
+| 2026-11-12 16:53:46 | m6_new_r3 | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=41.7 |
+| 2026-11-12 16:55:21 | m6_new_r3 | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=86.7; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-12 16:57:28 | m6_new_r3 | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=41.3 |
+| 2026-11-12 16:58:45 | m6_new_r3 | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=68.6; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-12 17:00:14 | m6_new_r3 | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=41.3 |
+| 2026-11-12 17:02:22 | m6_new_r3 | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=125.1; group_top1=0.375; calls=241; unusable=241 |
+| 2026-11-12 17:02:22 | m6_new_r3 | board_lost | episode=dev_B04_cbd_left_open |
+| 2026-11-12 17:13:22 | m6_new_r3 | board_back | episode=dev_B04_cbd_left_open; waited_s=60 |
+| 2026-11-12 17:14:02 | m6_new_r3 | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=36.8 |
+| 2026-11-12 17:15:41 | m6_new_r3 | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=90.2; calls=32; unusable=0 |
+| 2026-11-12 17:16:50 | m6_new_r3 | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=41.3 |
+| 2026-11-12 17:19:53 | m6_new_r3 | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=174.9; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-12 17:22:39 | m6_new_r3 | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=41.3 |
+| 2026-11-12 17:23:54 | m6_new_r3 | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=68.0; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-12 17:25:42 | m6_new_r3 | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=41.3 |
+| 2026-11-12 17:28:45 | m6_new_r3 | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=175.0; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-12 17:31:12 | m6_new_r3 | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=42.0 |
+| 2026-11-12 17:35:25 | m6_new_r3 | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=244.5; group_top1=0.194; calls=80; unusable=0 |
+| 2026-11-12 17:38:49 | m6_new_r3 | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=41.3 |
+| 2026-11-12 17:40:27 | m6_new_r3 | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=89.7; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-12 17:42:15 | m6_new_r3 | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=42.0 |
+| 2026-11-12 17:47:14 | m6_new_r3 | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=290.3; calls=85; unusable=0 |
+| 2026-11-12 17:50:38 | m6_new_r3 | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=41.3 |
+| 2026-11-12 17:51:39 | m6_new_r3 | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=52.9; calls=16; unusable=0 |
+| 2026-11-12 17:53:08 | m6_new_r3 | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=42.0 |
+| 2026-11-12 17:53:23 | m6_new_r3 | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=7.1; calls=0; unusable=0 |
+| 2026-11-12 17:53:35 | m6_new_r3 | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=41.7 |
+| 2026-11-12 17:53:50 | m6_new_r3 | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=7.1; calls=0; unusable=0 |
+| 2026-11-12 17:54:02 | m6_new_r3 | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=41.5 |
+| 2026-11-12 17:54:21 | m6_new_r3 | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=10.6; calls=1; unusable=0 |
+| 2026-11-12 17:54:32 | m6_new_r3 | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=42.0 |
+| 2026-11-12 17:54:47 | m6_new_r3 | episode_done | episode=dev_N03_normal; run=1; wall_s=6.1; calls=0; unusable=0 |
+| 2026-11-12 17:54:58 | m6_new_r3 | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=42.0 |
+| 2026-11-12 17:55:19 | m6_new_r3 | episode_done | episode=dev_N04_normal; run=1; wall_s=12.6; calls=2; unusable=0 |
+| 2026-11-12 17:55:22 | m6_new_r3 | batch_end | status=all episodes done |
+| 2026-11-12 17:55:23 | m6_new_r3 | batch_start | command=scripts/benchmark.sh m6_new_r3 dev_B03_tube_leak_slow --again --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "faeaead", "branch": "nd-paper", "uncommitted_changes": false}; episodes=1; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-12 17:55:34 | m6_new_r3 | round | round=1; done=[]; of=1 |
+| 2026-11-12 17:55:46 | m6_new_r3 | episode_start | episode=dev_B03_tube_leak_slow; run=2; stem=dev_B03_tube_leak_slow_multi_r2; chip_c=41.8 |
+| 2026-11-12 18:01:31 | m6_new_r3 | episode_done | episode=dev_B03_tube_leak_slow; run=2; wall_s=337.1; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-12 18:01:33 | m6_new_r3 | batch_end | status=all episodes done |
