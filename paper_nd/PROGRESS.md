@@ -1,4 +1,4 @@
-# The nondeterminism paper: where we are (2026-11-12, 15:00)
+# The nondeterminism paper: where we are (2026-11-12, 22:50)
 
 **Paper:** *Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an
 Agent's Decisions.*
@@ -50,7 +50,7 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 | m4 | **Look inside:** record every word's probability, to see how close the choices are where answers split | done |
 | m5 | **Does it change the agent's decisions?** Using 5 old saved runs | done |
 | m6 | The same question as m5, as a **controlled** rerun: 3 runs × 18 new episodes | **runs done** 12 Nov 17:55 (r1, r2 same boot; r3 partly on a new boot, amendment M1); analysis pending (other session) |
-| m9 | **Find the cause:** change one llama.cpp NPU setting at a time (threads, matrix unit, attention) | **done 12 Nov evening** (6 of 7 arms): `reports/nd/m9_cause.md` |
+| m9 | **Find the cause:** change one llama.cpp NPU setting at a time (threads, matrix unit, attention) | SM8650: **done** 12 Nov 18:17–20:29 (6 of 7 arms), `reports/nd/m9_cause.md`. **SM8750: running** since 21:06; 5 of 8 arms done at 22:43, the rest by about 00:15 |
 | m8 (A2/A3) | Public test 1: MMLU (multiple choice, one-letter answers), 4 models | done |
 | m8b | Public test 2: GSM8K (long maths answers), Llama | done |
 | m7 | Writing the paper, and the related-work check | ongoing |
@@ -63,13 +63,24 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 3. **Restarting the server makes no difference.** The variation happens call by call (m1).
 4. **The cause is tiny arithmetic noise.** The NPU's numbers wobble by about 0.01 nats on almost every word. That only
    matters when two words are almost tied, which is where answers split: median gap 0.024 nats (m4).
-   - **NEW (m9, 12 Nov): it is not precision but how the NPU splits work across its 4 threads.**
-     - Same model, same prompts, same precision, but **one NPU thread: 100% bit-identical, 0 of 20 prompts vary**, at
-       2.1× the time per call.
-     - Most of it lives in the fused attention kernel on the HMX matrix unit: taking attention off HMX, or turning
-       fused attention off (`-fa off`, 1.6×), leaves 18 of 20 prompts exactly repeatable.
-     - HMX off entirely: 97% bit-identical, but 7.5× slower.
+   - **NEW (m9, 12 Nov): it is not precision but the NPU's multithreaded work on its HMX matrix unit, on two chip
+     generations.** Same model, prompts and precision, one setting changed per test, 20 agent prompts × 5 calls:
+
+     | setting | SM8650 (v75, 4 threads): prompts varying / bit-identical / cost | SM8750 (v79, 6 threads) |
+     |---|---|---|
+     | baseline (twice) | 20 and 20 of 20 / 0.2% and 0.0% / 2.9 s | 20 and 18 of 20 / 0.2% and 11.9% / 2.3 s |
+     | **one NPU thread** | **0 of 20 / 100% / 2.1×** | **0 of 20 / 100% / 2.1×** |
+     | fused attention off (`-fa off`) | 2 of 20 / 94% / 1.6× | **20 of 20 / 5.7% / 1.6× (no effect)** |
+     | matrix multiply off HMX (`MM_SELECT=1`) | not run (deadline) | **0 of 20 / 100% / 5.4×** |
+     | HMX off entirely | 1 of 20 / 97% / 7.5× | running |
+     | fused attention off HMX (`FA_SELECT=1`) | 2 of 20 / 89.5% / 2.7× | running |
+
+     - **On both chips, one thread makes every call identical**, at the same cost (2.1×).
+     - **Where it lives differs by chip:** on v75 mainly the HMX fused-attention kernel; on v79 the HMX matrix multiply
+       (attention off has no effect there). The general claim is "multithreaded HMX work", not "attention".
      - Varying reduction order or a data race on shared NPU memory: not yet known.
+     - SM8750, attention-off arm: 3 of 100 calls failed with an HTTP 500 (the model produced a token, "@", that broke the
+       grammar). All 3 were in pass 4. Recorded, not explained.
      - **Prior report (must cite):** llama.cpp issue #26759 (Aug 2026, same chip) already reported that the HMX
        fused-attention kernel is nondeterministic at kernel level. A race fix (#27042) is in our build. Our result is that
        it persists after that fix, measured at the answer level, with switches and their costs. See the m9 report addendum.
@@ -120,6 +131,16 @@ means two answers to the same prompt.
 | 12 Nov | m2 addendum | llama.cpp's operation checker on the v75 NPU | matrix multiply all pass; 53 attention cases slightly off | `results/nd/m2_settings/` |
 | 12 Nov | m6 | the full agent (same setup as the saved runs), 3 runs × 18 new dev episodes | runs done 17:55; analysis pending | `results/benchmarks/m6_new_r*` |
 | 12 Nov evening | m9 | one NPU setting per test, 20 agent prompts × 5 | **1 thread: 100% bit-identical (2.1×)**; HMX off 97% (7.5×); `-fa off` 94% (1.6×); attention on vector units 89.5% (2.7×); baselines 0.2% / 0% | `results/nd/m9_cause/` |
+
+**SM8750 board** (serial `1d9c8f40`, SM8750P, Hexagon v79, 6 HVX threads; connected 12 Nov about 20:50):
+- **Setup:** the pinned build 99b95488c (the Docker rebuild, which has the v79 library) and Llama 3B Q4_0, both checked by
+  sha256, with 29/29 layers on HTP0.
+- **Disk:** the board holds other users' Genie and QAIRT files; nothing was deleted. About 1 GB is free, so only Llama 3B
+  fits.
+
+| when | module | what we ran | result | folder |
+|---|---|---|---|---|
+| 12 Nov 21:06 → about 00:15 | m9 replication (amendment M9-1) | the same 20 prompts × 5, 8 arms incl. new `NHVX=2` | so far: **1 thread 100%**, `MM_SELECT=1` 100%, `-fa off` no effect, baselines 0.2% / 11.9% | `results/nd/m9_cause_sm8750/` |
 
 Also run, not part of this paper:
 - **Shubham's scheduling study** ran on the board (10–11 Nov night).
@@ -195,10 +216,14 @@ Delete them before the board goes back, **only with your OK**.
 - clean methods: pre-registered claims, faithful replay, restart and reboot controls.
 
 **What a reviewer will say:**
-1. *"One device and one experimental runtime: is this the NPU, or llama.cpp's Hexagon backend?"* We cannot answer yet.
-2. *"Which operation varies, and how do I switch it off?"* **Largely answered on 12 Nov (m9):** multithreaded HMX work,
-   mostly fused attention; one thread removes it at 2.1×, `-fa off` nearly removes it at 1.6×. Open: the exact mechanism
-   and a cheaper fix.
+1. *"One device and one experimental runtime: is this the NPU, or llama.cpp's Hexagon backend?"* **Partly answered:** the
+   effect and the one-thread switch replicate on a second NPU generation (SM8750, v79). It is still one runtime.
+2. *"Which operation varies, and how do I switch it off?"* **Largely answered on 12 Nov (m9):** multithreaded HMX work
+   (attention on v75, matrix multiply on v79); one thread removes it on both chips at 2.1×. Open: the exact mechanism and
+   a cheaper fix.
+6. *"This kernel bug was already reported."* llama.cpp #26759 reported HMX attention nondeterminism at kernel level on
+   v75. We must cite it. Ours: it persists after the fix (#27042), it reaches answers and benchmarks, it moves to the matrix
+   multiply on v79, and we give the switch and its cost.
 5. *"Everyone knows NPU answers change because of precision."* (the TA's point) m9 answers it: same precision, one thread,
    bit-identical. Precision explains NPU ≠ CPU, not NPU ≠ NPU.
 3. *"The agent absorbs it, so why care?"* The benchmark-reliability consequence (accuracy swings, how many repeats are
@@ -209,18 +234,20 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 
 ## 8. Current limitations
 
-1. **One main device and one runtime:** the SM8650 (NPU v75) with llama.cpp's Hexagon backend, which llama.cpp itself
-   calls experimental. No vendor runtime (Qualcomm Genie/QNN), no GPU comparison, no other NPU brand.
+1. **Two NPU generations, one runtime:** the SM8650 (v75) for everything, and the SM8750 (v79) for m9 so far, both with
+   llama.cpp's Hexagon backend, which llama.cpp itself calls experimental. No vendor runtime (Qualcomm Genie/QNN), no GPU
+   comparison, no other NPU brand. The SM8750 has only about 1 GB free (other users' files), so only Llama 3B is on it.
 2. **SM8650 access is by arrangement:** the board is being exchanged for an SM8750, but SM8650 time can be arranged on
    request (human, 12 Nov).
 3. **The second device gives no nondeterminism data:** the phone's NPU is broken (the known bug). The workaround works,
    but no repeat test was run with it, and `-ub 1` and `-fa off` were not separated.
 4. **Small models only:** 0.5–3B, Q4_0 (plus one Q8_0 arm). Why two models vary and two don't is not explained.
-5. **The cause is located, but its mechanism is not known** (m9: multithreaded HMX work, mostly fused attention). Varying
-   reduction order or a race on shared memory are both untested. m9 used 20 prompts, one boot and one model (Llama). The
-   fixes found cost 1.6–2.1×, and no cheap fix has been tested.
+5. **The cause is located, but its mechanism is not known** (m9: multithreaded HMX work; attention on v75, matrix multiply
+   on v79). Varying reduction order or a race on shared memory are both untested. m9 used 20 prompts, one boot per chip
+   and one model (Llama). The fixes found cost 2.1× (one thread) or more, and no cheap fix has been tested. A llama.cpp
+   issue (#26759) reported the v75 attention part at kernel level first.
 6. **The decision results rest on synthetic plant data and small episode sets:** 10 saved-run episodes (uncontrolled), and
-   18 new ones in m6 (still running).
+   18 new ones in m6 (runs done, analysis pending).
 7. **The agent runs on the laptop** in the decision runs; only model calls run on the board. Laptop timings are not board
    timings.
 8. **No energy measurements.**
@@ -235,12 +262,12 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 
 | # | addition | why it matters | where | time |
 |---|---|---|---|---|
-| **1** | **Find the cause and switch it off.** **First pass done on the SM8650 (m9, 12 Nov):** one thread gives 100% bit-identical results at 2.1× the time; `-fa off` gives 94% at 1.6×. **Next:** the `MM_SELECT=1` arm (not reached); `NHVX=2`; Qwen3; more prompts; then a patched build that fixes the thread combine order or adds a barrier in the HMX attention kernel (a cheap fix and the mechanism); repeat on the SM8750. | turns "why" into "here is the switch and its price"; a cheap patch would be a real systems contribution | SM8650 (by arrangement) and SM8750 | 1–2 days |
-| **2** | **Repeat the core tests on the SM8750** (NPU v79): m1 repeats on 2–4 models, the m4 probe, the operation checker. | a second NPU generation answers "is it one chip?" | SM8750 | 1 day |
+| **1** | **Find the cause and switch it off.** **Done on both chips (m9, 12 Nov):** one thread gives 100% bit-identical results at 2.1× on the SM8650 and the SM8750; the HMX operation that carries it differs by chip. **Next:** a patched build that fixes the thread combine order (or adds a barrier) in the HMX attention and matrix-multiply kernels, to get a cheap fix and the mechanism; Qwen3; more prompts; `MM_SELECT=1` on the SM8650. | turns "why" into "here is the switch and its price"; a cheap patch would be a real systems contribution | SM8650 (by arrangement) and SM8750 | 1–2 days |
+| **2** | **Repeat the core tests on the SM8750** (NPU v79). m9 is replicating tonight. Still to do: m1 repeats on 2–4 models (needs about 1–3 GB more space on the board), the m4 probe, the operation checker. | a second NPU generation answers "is it one chip?" | SM8750 | 1 day |
 | **3** | **Another runtime or accelerator on the same chip:** llama.cpp's Adreno GPU backend, and Qualcomm Genie/QNN if pre-built models exist for the chip (Qualcomm AI Hub). | answers "NPU or llama.cpp?"; either answer is a strong result | SM8750 | GPU: hours; Genie: 1–2 days |
 | **4** | **Benchmark-reliability numbers:** how many repeats a benchmark needs before a difference counts (from the GSM8K and MMLU spread), and one concrete case where a single-run comparison picks the wrong configuration. | makes the advice section quantitative; answers "why care" | laptop, existing data | hours |
 | **5** | **Explain the model dependence:** probe gemma and Qwen2.5. If they wobble too but have no near-ties, that explains why they never vary. | closes an obvious question | SM8750 | 1–2 hours |
-| **6** | **Finish m6** and report it next to m5. | a controlled basis for the decisions section | SM8650 | today (running) |
+| **6** | **Analyse m6** and report it next to m5. | a controlled basis for the decisions section | laptop (runs done) | half a day |
 | 7 | One 7–8B model on the NPU, if it fits in memory. | model-size coverage | SM8750 | a few hours |
 
 **Not worth the time before the deadline:**
@@ -253,8 +280,8 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 
 | when | board | laptop / writing |
 |---|---|---|
-| **Thu 12 Nov** | m6 runs on the SM8650 until about 19:00–19:30; decide on deleting our files; hand the board back | related-work check (done); this file; push `nd-paper` |
-| **Fri 13 – Sat 14 Nov** | SM8750 setup: push the pinned build and check NPU offload and the operation checker on v79; then **#2**, the repeat tests and probe | analyse m6 (`bench/nd_decisions.py`) and write `reports/nd/m6_decisions.md`; write the missing reports: m8b (GSM8K), m1c (phone), the reboot in m1; **#4** numbers |
+| **Thu 12 Nov** | **done:** m6 runs (to 18:01) and m9 (18:17–20:29) on the SM8650. SM8750 set up (20:50); m9 replication running to about 00:15 | related-work check, incl. llama.cpp issues (done); m8b and m9 reports (done); pushes (done at about 22:30) |
+| **Fri 13 – Sat 14 Nov** | SM8750: m9 report; free board space (your decision), then **#2** (m1 repeats, m4 probe, operation checker) and Qwen3 | analyse m6 (`bench/nd_decisions.py`) and write `reports/nd/m6_decisions.md`; write the missing reports: m8b (GSM8K), m1c (phone), the reboot in m1; **#4** numbers |
 | **Sun 15 – Tue 17 Nov** | **#1**, root cause and deterministic mode, one setting at a time | update section 4 (How often); start section 5 (Why) |
 | **Wed 18 – Thu 19 Nov** | **#3**, Adreno GPU, and Genie if models are available; **#5**, model dependence; **#7** if time | figures: Figure 1 (near-tie gaps where answers split), Figure 2 (how far a change travels in the agent) |
 | **Fri 20 – Tue 24 Nov** | spare board time for re-runs | draft sections 1, 6, 7, 8; **abstract draft by Tue 24 Nov**; advisor review |
@@ -264,11 +291,15 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 | **Thu 3 Dec** | – | re-run the related-work search; polish |
 | **Fri 4 Dec** | – | **paper submission** (23:59 AoE) |
 
-**Risk:** the board weeks depend on the SM8750 arriving and running llama.cpp's NPU backend. If it is late, #4 and the
-writing move earlier, and #1 to #3 shrink to whatever fits.
+**Risk:** the SM8750 has arrived and runs llama.cpp's NPU backend. The main remaining risks are:
+- board space for the other models;
+- whether a cheap patch exists (#1);
+- writing time.
 
 **Housekeeping:**
-- push `nd-paper` (`git push origin nd-paper`), and `sched-study` once Shubham is told;
+- push `nd-paper` and `bc-runs` after each batch. The network blocks GitHub's port 22, so use
+  `git push --progress ssh://git@ssh.github.com:443/Gagan-453/field-mind.git <branch>`;
+- free space on the SM8750 (about 1 GB free; other users' Genie and QAIRT folders, which we did not touch);
 - delete the phone's scratch files (`/data/local/tmp/nd_a4/`, about 5 GB) when done;
 - delete our board files (section 4) before the board goes back, with your OK.
 
