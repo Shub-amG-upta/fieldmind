@@ -110,3 +110,49 @@ the idle maximum, 35.7, rounded up. The 10-minute minimum gap is unchanged.
 - B0 varies (most of the replies are not bit-identical).
 - **If the mechanism is the same on v79:** B1 is at least 95% bit-identical and B3 moves the jitter.
 - Any other outcome is reported as a difference between the chips.
+
+## Amendment M9-2 and M9-3: overnight on the SM8750 (fixed 2026-11-13 about 00:10, BEFORE any of these runs)
+Human request: "do the board work qwen3 … keep doing work … overnight". The SM8750 results so far
+(`reports/nd/m9_cause_sm8750.md`) are known. These are follow-ups, labelled as such, and are never pooled with M9-1.
+
+**Board space:** 0.96 GB free; Qwen3 is 1.46 GB.
+- Our own Llama 3B file on the board (pushed 12 Nov, laptop copy sha256 `5aa3ece5…`) is removed for M9-2 and pushed again
+  for M9-3.
+- Nothing else on the board is touched.
+- Every push is checked by sha256 against `bench.board.CANDIDATES`.
+
+**Fixed for both:** board `1d9c8f40`, the current boot, the pinned build, probe, 5 reps, `nd_queue.sh` with COOL_C = 36.0
+and the 10-minute gap. No arm starts after 2026-11-13 09:00. Arms run in the order listed; those not reached are reported
+as not run.
+
+### M9-2: Qwen3-1.7B Q4_0 (`4a4ebf10…`), the other model that varies on the NPU (m1b: 10.7% of pairs on the SM8650)
+Requests: `reports/data/nd_m9_first20.json`, the same 20 agent prompts as M9-1.
+
+| arm | change |
+|---|---|
+| Q-B0 | none |
+| Q-B1 | `NHVX=1` |
+| Q-B6 | `NHVX=2` |
+| Q-B0b | none (again) |
+| Q-B5 | `MM_SELECT=1` |
+| Q-B3 | `-fa off` |
+
+**Expected, stated now:**
+- Q-B0 varies (most positions not bit-identical).
+- **If the mechanism is the same for this model:** Q-B1, Q-B6 and Q-B5 are at least 95% bit-identical, and Q-B3 does
+  not move the jitter (as Llama on v79).
+- Any other outcome is reported as a model difference.
+
+### M9-3: Llama 3.2 3B on all 100 agent prompts, to firm up the 20-prompt result
+Requests: `reports/data/nd_requests.json`, the 100 prompts of m1. This gives 500 calls per arm.
+
+| arm | change |
+|---|---|
+| L-B0 | none |
+| L-B6 | `NHVX=2` |
+| L-B1 | `NHVX=1` |
+| L-B0b | none (again) |
+
+**Expected:** L-B6 and L-B1 at least 95% bit-identical, and L-B0 and L-B0b vary.
+
+**Decision rule:** as above, with drift taken within each amendment's own pair of baselines.
