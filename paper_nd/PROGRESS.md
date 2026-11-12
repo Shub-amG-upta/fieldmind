@@ -48,7 +48,9 @@ It then gives practical advice for anyone benchmarking LLMs on phone NPUs.
 10. **The agent absorbs most of it.** In saved runs, a changed model answer changed the published top cause on only 6 of
     1,380 ticks, right vs wrong on 4 of 809, and the plant state never. The belief-only rule never changed at all.
 11. **On a second device (an iQOO phone, older NPU v73), llama.cpp's NPU gives nonsense for every model** while reporting
-    that everything runs on the NPU. We found the exact reason (section 4).
+    that everything runs on the NPU. We traced it to multi-token matrix multiply and attention (section 4). **This bug is
+    already reported upstream** (llama.cpp #29473, #31645; see `paper_nd/outline.md`, related-work check), so we cite it
+    rather than claim it.
 12. **What drives the NPU jitter: the prompt.** Short prompts nearly remove it: 62% of word probabilities come out exactly
     identical, against 0.25% for the agent's long prompts, and only 32 of 1,000 answer pairs differ, against 345.
     - Padding the same short questions to full length brings much of it back (180 pairs), so length matters, and the
@@ -115,6 +117,14 @@ on the CPU and compares them.
 
 **Proof:** we forced the phone to read the prompt one word at a time (`-ub 1`) with fast attention off (`-fa off`). The
 phone's NPU then answered normally, matching the board 7 times out of 10.
+
+**Already known upstream (found 2026-11-12):**
+- llama.cpp issue #29473 reports the same failure on another v73 chip (SM7750): matrix multiply returns infinite values for
+  n ≥ 5, attention fails, and `-fa off` with a different matmul path fixes it.
+- A maintainer confirmed that **some lower-end v73 chips lack FP16 support in the NPU's matrix unit (HMX)**. That is the
+  likely cause, rather than the "DMA64 disabled" guess made earlier.
+- A fix is proposed (PR #29740) but not merged.
+- Issue #31645 has a commenter with the same chip as our phone (SM8735).
 
 **Why it matters for the paper:** it is the clearest example of a *silent wrong answer*. The runtime says the NPU is
 working while the output is meaningless. That is a stronger warning than run-to-run variation, and it backs the advice
