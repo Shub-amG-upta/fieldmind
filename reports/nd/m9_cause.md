@@ -103,3 +103,35 @@ None. This is a new module.
   a proof.
 - **Latency:** the latency is the laptop-side wall-clock per call (prefill and decode together), not a board-side
   profiler figure.
+
+## Addendum, 2026-11-12 21:00: prior report found (must be cited; changes what is new)
+A search of llama.cpp's issue tracker, which the earlier related-work check had not covered, found
+**llama.cpp issue #26759** (opened 2026-08-08 by sriharshapy):
+"(ggml-hexagon) FLASH_ATTN_EXT produces nondeterministic wrong results on the HMX path (v75/SM8650)".
+
+**What the issue reports:**
+- **Same chip, kernel level:** `test-backend-ops -b HTP0 -o FLASH_ATTN_EXT` gives about 100 failing cases of 5,241, and
+  the failing set changes from run to run (errors up to 0.31).
+- **HMX off:** about 102 → 2 failures.
+- **Root cause:** a race in the HMX queue (an O-update left in flight while V tiles are overwritten). The reporter says
+  "this race condition only caused part of the problem ... The other issue which is causing the errors is still
+  unknown".
+- **Proposed drain fix:** about half the failures, +0.1% time. Not submitted as a PR.
+
+**Status:** labelled `bug-unconfirmed`, with no maintainer comment, and closed as stale on 2026-09-22.
+
+**Related fix:** commit `990e3bfee` ("hexagon: fix FA HMX queue ordering in the pipelined path", #27042, 2026-08-19) is
+**in our pinned build**. The code comment at `flash-attn-ops.c` about line 2136 describes exactly that race as fixed.
+On our build, test-backend-ops on v75 gave 53 failures, all small (0.0007–0.0010; m2 addendum), not 0.31.
+
+**What this changes:**
+- **Not new:** "the HMX flash-attention kernel on SM8650 is run-to-run nondeterministic" was reported at kernel level
+  three months before m9. Cite it; do not claim it.
+- **What m9 adds:**
+  1. the nondeterminism **persists in a build that contains the race fix**;
+  2. it is measured **at the model-output level** (word probabilities and replies), not in a kernel test;
+  3. switches that remove it, with their costs: one thread 100% at 2.1×; `-fa off` 94% at 1.6×; HMX off 97% at 7.5×;
+  4. a remainder outside fused attention (removed only by one thread or HMX off);
+  5. its consequences for benchmarks and an agent (other modules).
+- **Next test:** apply the issue's "drain the queue before the V interleave" idea, or a full barrier, to the pinned
+  build, and run B0 against the patched build. That tests the cheap-fix question directly.

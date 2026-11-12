@@ -93,3 +93,11 @@ on 2026-11-09; re-check the call for papers page itself):
 
   We reproduce it independently and measure it (4 models, 3 llama.cpp versions including today's upstream,
   test-backend-ops); the paper presents it as a measured case of silent wrong answers, with these issues cited.
+
+### Addendum 2026-11-12 21:00: llama.cpp issue tracker (missed by the first check)
+- **llama.cpp #26759** (2026-08-08, closed stale 2026-09-22, never confirmed): HMX FLASH_ATTN_EXT on SM8650 gives
+  nondeterministic wrong results at kernel level (test-backend-ops). Root cause partly traced to an HMX queue race; the
+  reporter says the rest is unknown.
+- **PR #27042** (commit 990e3bfee, 2026-08-19): fixes the FA HMX queue ordering. It is in our pinned build.
+- **Our relation:** we must cite this as prior kernel-level evidence. Ours is the model-level measurement after the fix,
+  the switches with their costs, and the consequences. See `reports/nd/m9_cause.md` addendum.

@@ -70,6 +70,9 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
        fused attention off (`-fa off`, 1.6×), leaves 18 of 20 prompts exactly repeatable.
      - HMX off entirely: 97% bit-identical, but 7.5× slower.
      - Varying reduction order or a data race on shared NPU memory: not yet known.
+     - **Prior report (must cite):** llama.cpp issue #26759 (Aug 2026, same chip) already reported that the HMX
+       fused-attention kernel is nondeterministic at kernel level. A race fix (#27042) is in our build. Our result is that
+       it persists after that fix, measured at the answer level, with switches and their costs. See the m9 report addendum.
 5. **A second, rarer NPU problem:** about 1 call in 100 comes out badly wrong. Sometimes the agent then says "no case
    fits" for no reason (m4).
 6. **The prompt drives the noise.** Short prompts nearly remove it: 62% of word probabilities are exactly identical,
