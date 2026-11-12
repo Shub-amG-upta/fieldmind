@@ -61,5 +61,6 @@ the same boot as r1 and r2, as planned above. The board boot before the break wa
   The CPU lane (gemma-3-1b) may give a different answer set on a new boot (m4 found per-boot CPU answer sets for Llama,
   25 / 100 prompts). So cross-boot reply differences may be **at least** the same-boot ones, and they are not expected to be lower.
   Expectations 2–4 above apply to r3 unchanged.
-- If any r2 episode is cut by the break and rerun after the reboot, that episode's r2 run is on the new boot. It is listed
+- If r2 has not finished by the break, every r2 episode that runs after the reboot (the cut one, rerun from its first tick,
+  and any not yet started) is on the new boot. These are listed
   and left out of the same-boot pair.
