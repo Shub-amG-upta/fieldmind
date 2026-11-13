@@ -4,7 +4,13 @@ Every figure here names its source. All plant data is synthetic. The agent code 
 model calls run on the board. No energy is measured (the board has no power sensor).
 
 ## 3.1 Board and build
-- Qualcomm QIDK, Snapdragon 8 Gen 3 (SM8650), Hexagon v75 NPU.
+- **Board 1:** Qualcomm QIDK, Snapdragon 8 Gen 3 (SM8650), Hexagon v75 NPU, 4 HVX threads and 1 HMX unit.
+- **Board 2:** a Snapdragon 8 Elite (SM8750) development board, Hexagon v79 NPU, 6 HVX threads and 1 HMX unit (Sections
+  4.6 and 5.3).
+  - **Build:** the same pinned commit, rebuilt in Docker with the v79 library.
+  - **Checks:** package and model sha256 equal on laptop and board; `--version` prints commit 99b95488c.
+  - **Board 2's power readings** come from an emulated battery and do not follow load, so no energy is reported.
+- **Thread count:** `GGML_HEXAGON_NHVX` sets the HVX thread count in Section 5 (default: all threads).
 - llama.cpp tag `b11371`, commit `99b95488cac0f00ce3f05af113a8c1e287753f87`, built in
   `ghcr.io/snapdragon-toolchain/arm64-android:v0.7` with the `arm64-android-snapdragon-release` preset
   (`CLAUDE.md`, "The board"; `reports/phase0b_board_setup.md`). Every lane must print `commit 99b95488c` for
@@ -22,7 +28,10 @@ model calls run on the board. No energy is measured (the board has no power sens
   `bench/build_candidate_gguf.sh`). Published "Q4_0" files contain K-quant or Q4_1 tensors, which run on
   the CPU instead of the HTP (`reports/phase0b_board_setup.md`, human decision on the recipe). The same GGUF
   file, checked by sha256, is used on both lanes in Section 4.
-- Smaller and Q8_0 variants for Section 5: `[to fill from module 2]`.
+- **Other models, the same recipe:** Qwen3-1.7B, gemma-3-1b-it-qat and Qwen2.5-0.5B-Instruct (Q4_0, token embedding and
+  output Q8_0).
+- **8-bit Llama:** a Q8_0 Llama 3.2 3B (`--pure`, same weights) for the 8-bit arm of Section 5.2.
+- **Checks:** every file is checked by sha256 against `bench.board.CANDIDATES` before a server may load it.
 
 ## 3.3 Requests
 The requests are the diagnostician calls the multi-agent system actually made on 10 dev episodes, taken
