@@ -301,7 +301,7 @@ repeatability against thread count, with speed on the same axis.
 | 3 | Current llama.cpp `master` on v79: does the variation persist? | board, a new build (Docker) | ½ day | says whether it is fixed upstream |
 | 4 | QNN / Genie on the same chip and model | board, QAIRT SDK, model conversion | 2–3 days | says whether it is a backend bug or an NPU property |
 | 5 | The same sweep on the SM8650 (1–4 threads) | SM8650 time (you offered) | ~3 h | the relation on two generations |
-| 6 | Energy per call against thread count | an external power meter | 1 day | the trade-off engineers act on |
+| 6 | Energy per call against thread count | an external power meter (human, 2026-11-13: not available for about 2 weeks) | 1 day | the trade-off engineers act on; deferred |
 | 7 | Second decision system on public data (merge rules on MMLU/GSM8K answers) | laptop, from existing runs | 1 day | answers "built to absorb" |
 | 8 | CPU per-boot: pin affinity, reboot twice | board | ½ day | explain or drop the claim |
 | 9 | Temperature with clocks pinned | board | ½ day | separates heat from clock frequency |
@@ -326,6 +326,42 @@ version for later.
 - **Section 4.4/m10:** cut to one paragraph and cite the benchmark-variance papers.
 
 ---
+
+## 6b. Kernel source reading, first pass (2026-11-13 afternoon; pinned commit 99b95488c). A lead, not a result
+**Ruled out by reading the code:**
+- **A thread-split sum in the HMX matrix multiply.** k is summed inside the HMX unit in a fixed order
+  (`core_dot_chunk_fp16`, `hmx-mm-kernels-tiled.h`). The thread count only changes how output rows and columns are
+  chunked, and how many threads dequantise weights, stage activations and copy outputs. Those steps are element by
+  element. So on paper, the thread count does not change the order of additions.
+- **Job-order races in the HMX queue.** Only one thread submits HMX jobs, and one dedicated thread runs them in order
+  (`hmx-queue.c`). The double-buffered pipeline waits for each slot before reusing it (`matmul-ops.c` around line 2880).
+- **The multi-device allreduce.** It adds the ranks in a fixed order and is not used on one device.
+
+**Consequence:** if the arithmetic order is fixed but the result changes from call to call, the likeliest cause is a
+**synchronisation problem**: the HMX unit reads on-chip memory (VTCM) before HVX threads' writes are visible, or HVX
+threads read HMX output early. Not a summation-order effect. That is a different and more specific claim than "precision
+errors", **but it is not shown yet.**
+
+**Lead tested by reading, and rejected for v79:** HVX scatter stores without the scatter release (`hvx_gather_sync`).
+- **Why it looked likely:**
+  - the codebase's own comment says gathers are "Async: hvx_gather_sync() before use";
+  - newer upstream HMX convolution code does sync after scattering tiles (`conv2d-ops.c`, master `adde94c`);
+  - the matrix-multiply and attention paths do not.
+- **Why it fails for Llama on v79:** the Q4_0 weight dequantiser writes tiles with plain vector stores, and
+  `matmul-ops.c` has no scatter.
+- **What remains:**
+  - it could still apply to **v75's fused attention** (`flash-attn-ops.c` scatters K/V tiles with no sync), and to F16 or
+    F32 weights;
+  - for v79, the open question is whether plain HVX vector stores to VTCM, followed by a scalar release-atomic barrier
+    (`work-queue.c`), are guaranteed visible to the HMX unit. That needs the Hexagon V79 HVX/HMX programmer's reference
+    `[check]`.
+
+**Test design, when the lead is firm:** build the pinned commit plus one added barrier, committed in a separate clone so
+it prints its own hash. Pre-register the test, run 6 threads, and see whether it becomes bit-identical at near-default
+speed. A yes would give the root cause and an upstream fix. **No build has been made yet.**
+
+**Observation to explain:** Qwen2.5-0.5B is fully repeatable at 6 threads on v79 (M9-7 B). It has the smallest
+matrices. Any proposed mechanism must account for it.
 
 ## 7. What I could not verify
 
