@@ -97,3 +97,128 @@ Order as listed (the 3B first). About 1,200 list calls and 1,354 one-token calls
 
 ## Agreed
 **2026-11-14 00:48 (laptop time), before any full-run call.** The human (Gagan) agreed every PROPOSED item in this file as written, unchanged: "the pre-registeratoin mark it as agreed and start the rest of the run". Recorded by the Claude session on Gagan's Mac. Already seen at that time: the 2-request pilot on Shubham's laptop and the same 2-request pilot on Gagan's Mac (2026-11-14 00:48, `/tmp/reading_pilot`: 6 list rows and 7 per-case rows, all `ok`; no pick or score read).
+
+## Interim result: the two Llama 3B arms (scored 2026-11-14 ~02:30; Qwen 7B, Llama 8B, Qwen3 still running)
+Laptop replays on Gagan's 24 GB Mac, not NPU results. Set H, 400 requests, 2,000 episode resamples. Scores
+`results/echo/scores/reading_source_3b.json`, `reading_fix_3b.json`. No rerun, drop or threshold change.
+
+**Signal source (primary: AUC drop when the belief line is removed):**
+
+| arm | AUC original | AUC no_belief [95%] | drop [95%] | reading |
+|---|---|---|---|---|
+| `m1_q4_0` | 0.756 | 0.728 [0.459, 0.851] | +0.029 [−0.022, 0.081] | **undetermined** (AUC interval reaches below 0.5) |
+| `m2_q8_0` | 0.828 | 0.805 [0.532, 0.921] | +0.023 [−0.012, 0.087] | **from the evidence** |
+
+- **Overall rule: "the hidden signal is evidence-reading" — MET** (by `m2_q8_0`). The stated expectation ("from the
+  belief line") was wrong.
+- Code-side comparator: the code's own belief in the line-1 case gives AUC 0.789. The 8-bit model with no belief line
+  (0.805) is at least as good.
+
+**Fix (per-case judging, top case by p(yes), group accuracy against line 1):**
+
+| arm | line 1 | per-case pick | difference [95%] | reading |
+|---|---|---|---|---|
+| `m1_q4_0` | 0.490 | 0.440 | −0.050 [−0.154, 0.021] | **no gain** |
+| `m2_q8_0` | 0.490 | 0.502 | +0.012 [−0.087, 0.081] | **undetermined** |
+
+- The code's belief top-1 scores 0.517 (against line 1: +0.027 [−0.067, 0.143]).
+- p(yes) on the line-1 case, asked alone with no list or belief, separates right from wrong: AUC 0.769 (4-bit), 0.839
+  (8-bit). Per-case picks are on line 1 for 57% and 63% of requests. 3.4 one-token calls per request.
+
+**Reported, not used to decide (post hoc, after seeing):**
+- **Removing the worked example made copying worse, not better:** line-1 share 0.99–1.00 without it, and the AUC fell
+  (drop +0.148 [0.025, 0.277] and +0.168 [0.075, 0.281]). The expectation stated above was the opposite.
+- The per-case p(yes) carries the signal but ranking all cases by it does not beat line 1. A rule that keeps line 1
+  unless its own p(yes) is low would use the signal differently; it is a new method and needs its own pre-registration.
+
+## Amendment A1: TEP and Cranfield (PROPOSED 2026-11-14, before any call on these sets)
+
+**Agreed 2026-11-14 03:58 (laptop time) by Shubham ("agreed"), as written, unchanged, before any call on TEP or Cranfield and before any TEP row existed.**
+**Needs the human's "agreed", dated, before the first call on either set.** The set H rules above are unchanged.
+Built by `reports/reading_cranfield_tep_build.md`; no model call or score was made for it.
+
+**The sets:**
+
+| plant | file (sha256) | requests | episodes | held out? | line 1 in true group (code only) | any shown line in true group: the retrieval ceiling |
+|---|---|---|---|---|---|---|
+| TEP | `reports/data/reading_requests_tep.json` (`9737fa43…6ef7`) | 400 | 18 | **yes** | 194 (0.485) | 286 (0.715) |
+| Cranfield | `reports/data/reading_requests_cranfield.json` (`9f8feea7…4fcb`) | 141 | 6 | **no** | 26 (0.184) | 50 (0.355) |
+| boiler, set H (for comparison) | `reports/data/echo_4bit_requests.json` | 400 | 9 | yes | 196 (0.490) | 247 (0.618) |
+
+- **TEP is a new dev run.** It is faulty test run 13 (Rieth et al.), all 20 faults, cut to the board length of 16 h
+  (the form set R's TEP requests came from). Human decisions, 2026-11-14:
+  - a new run, because the old dev runs are the same simulations as set R's TEP episodes;
+  - run 13, because runs 7–12 equal reporting fault-free runs before the onset;
+  - 400 requests, a seeded sample (20261114), uniform over the 3,649 scored requests.
+
+  Two episodes (F03, F15) have too few scored requests to be drawn. The prompts were recorded by a **mock-backend
+  run** at set R's settings (multi, lockstep, `configs/v3.yaml,configs/tep.yaml`, hybrid). A mock replay of set R's
+  `tep_board_F01_r1` gives every one of its 352 diagnostician prompts byte for byte. No mock reply is kept.
+- **Cranfield is not held out.** It is set R's 141 scored Cranfield requests: the real rig has no unused dev data
+  (human decision, 2026-11-14).
+
+**Rules, unchanged and per plant:**
+- the forms, arms, labels, files, measures, outcome rules, thresholds, run checks and intervals (2,000 episode
+  resamples, seed 20261111);
+- the readings are made per plant, and **never pooled** with the boiler or with each other;
+- the overall rules ("evidence-reading", "a fix exists") stay defined on set H. A plant result is reported beside
+  them as "on TEP" or "on Cranfield (not held out)".
+
+**One procedural difference:** the `original` form is **sent** for these sets, with the same runner, settings and
+grammar that produced set H's original rows (`echo_4bit.py run prior --forms original`). Set H's own original rows
+came from the 4-bit run.
+
+**Limits, stated now:**
+- **Retrieval ceiling.** Group credit cannot exceed the share where the true group is listed: TEP 0.715, Cranfield
+  0.355. The fix rule compares against line 1 (TEP 0.485, Cranfield 0.184), so the most a pick can gain is 0.230
+  (TEP) and 0.171 (Cranfield).
+- **Cranfield has 6 episodes**, so its intervals will be wide. Mostly undetermined readings are expected.
+- **TEP's prompts come from a mock run.** They were shown identical to board prompts on one episode, not on run 13
+  itself (no board run of run 13 exists).
+- **TEP is simulated** (public), and Cranfield is a real rig. Neither is a boiler.
+
+**Expected, stated before running:**
+
+| item | expectation | reason |
+|---|---|---|
+| Cranfield, every arm | **undetermined or nothing** | already seen: on set R's Cranfield prompts every arm's p(line 1) AUC was 0.43–0.63 (`reports/echo_hidden_signal_exploratory.md` §3) |
+| TEP, every arm | **no stated direction** | set R's TEP AUCs were also near 0.5. But run 13 is new, and its mix differs: line 1 is right on 0.485 here against 0.356 on set R's 149 scored TEP requests (ceiling 0.715 against 0.685) |
+
+**What has already been seen on these prompts:**
+- **Cranfield:** set R's original-form p(line 1) AUCs and own-minus-line-1 group gains for the Llama 3B (4-, 8-,
+  16-bit), Qwen3 1.7B, Qwen 7B and Llama 8B arms (`reports/echo_hidden_signal_exploratory.md` §3–4). None of the new
+  forms.
+- **TEP run 13:** no model output. Only the code-side counts in the table above, and the mock run's code-only
+  retrieval, which was printed by the runner and not used.
+
+## Amendment A2: three confirmation hypotheses for TEP (PROPOSED 2026-11-14, before any TEP call or score)
+
+**Agreed 2026-11-14 03:58 (laptop time) by Shubham ("agreed"), as written, unchanged, before any call on TEP or Cranfield and before any TEP row existed.**
+**Why:** three patterns were noticed on set H **after** its results were seen (post hoc, see the interim result and the
+analysis of 2026-11-14 morning). Set H cannot confirm them. TEP run 13 (Amendment A1) is held out and has no model output
+yet, so it can. **Fixed before any TEP row is read or scored; needs the human's "agreed", dated.** Nothing above changes.
+
+Arms: the two Llama 3B arms, `m1_q4_0` and `m2_q8_0`. Set: TEP (`reading_requests_tep.json`) only. Cranfield (not held
+out) gets the same numbers, reported, never read as confirmation. Intervals: 2,000 episode resamples, seed 20261111.
+
+| # | hypothesis (what set H showed) | confirmed on TEP, per arm, if | set H values (seen) |
+|---|---|---|---|
+| **H1** | **"Ask, don't generate":** a one-token yes/no check of line 1 carries the same signal as the full ranking answer, at a fraction of the time | (a) AUC(p(yes) of line 1, `per_case`) − AUC(p(line 1), `original`) ≥ −0.05 with the interval's lower end ≥ −0.10; **and** (b) the median time of a line-1 `per_case` call ≤ 1/3 of the median `original` call | 4-bit 0.769 vs 0.756; 8-bit 0.839 vs 0.828; time 307 vs 1,218 ms and 330 vs 1,649 ms (Mac) |
+| **H2** | **The worked example lets the model depart:** without it, it copies line 1 more and its signal weakens | line-1 share(`no_example`) − line-1 share(`original`) ≥ +0.05 with interval excluding 0; **and** AUC(`original`) − AUC(`no_example`) ≥ +0.05 with interval excluding 0 | 4-bit 0.988→1.000, drop +0.148; 8-bit 0.892→0.995, drop +0.168 |
+| **H3** | **4-bit defers more to the code** | line-1 share(`m1_q4_0`, `original`) − line-1 share(`m2_q8_0`, `original`) ≥ +0.05 with interval excluding 0 (one comparison) | 0.988 vs 0.892 (Mac); 0.998 vs 0.900 (SM8750); 0.998 vs 0.898 (SM8650) |
+
+**Readings:** H1 and H2 are "confirmed" if they hold on **both** 3B arms, "partly" on one, "not confirmed" on none. H3 is
+confirmed or not. Every number is reported either way.
+
+**Reported beside H1, never deciding (the known catch):** the code's own belief AUC on TEP, and code + p(yes) combined by a
+leave-one-episode-out logistic fit. On set H the combination added +0.004 to +0.010 over the code alone (intervals
+including 0): the model's signal mostly overlaps the code's.
+
+| threshold | value | provenance | range | affects |
+|---|---|---|---|---|
+| H1 non-inferiority margin | −0.05 (lower end −0.10) | DESIGN: half the "loses" margin of the 4-bit test | −0.03 to −0.08 | "same signal" |
+| H1 time ratio | 1/3 | DESIGN: below set H's 1/4–1/5, so a real saving is required | 1/2–1/4 | "a fraction of the time" |
+| H2, H3 margins | +0.05 | DESIGN: as the earlier echo rules | – | "more copying", "weaker signal" |
+
+**Time is Mac time** (laptop replays). An NPU timing measurement (a ranking call against a one-token call, 40 set H
+requests, 2 threads) is planned on a board when one is attached; it is a measurement, reported, with no threshold.
