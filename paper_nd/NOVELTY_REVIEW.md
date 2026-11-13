@@ -396,3 +396,14 @@ matrices. Any proposed mechanism must account for it.
 - [llama.cpp Hexagon backend docs](https://github.com/ggml-org/llama.cpp/blob/master/docs/backend/snapdragon/README.md)
 - [Thinking Machines coverage (Simon Willison)](https://feeds.simonwillison.net/2025/Sep/11/defeating-nondeterminism/)
 - [Accelerating the Mitigation… Across GPU Architectures (2609.25624)](https://arxiv.org/pdf/2609.25624)
+
+### 6c. Pinned build vs current master, code reading (2026-11-13 22:10). An observation, not a prediction for M9-13
+- **The scale of the change:** 54 Hexagon commits between 99b95488c and `adde94c11`. `matmul-ops.c` changed in about
+  3,000 lines, and `work-queue.c` and `hmx-queue.c` were refactored (thread handles, trace state).
+- **Synchronisation on the HMX path did not change:** the diff of `matmul-ops.c`, `work-queue.c`, `hmx-queue.[ch]` has no
+  added or removed fence, barrier, `syncht`, cache clean, or scatter release. The memory-order arguments are the same,
+  and the HMX queue's single-producer push/pop logic is the same.
+- **The thread defaults changed** (#31857, 7 Nov): `n_hvx = min(hw threads − 1, hw hvx)` unless `GGML_HEXAGON_NHVX` is
+  set. So master's default may use fewer HVX threads than the pinned build. M9-13 records the logged value.
+- **Consequence for the paper:** whatever M9-13 shows at the default must be read together with the logged `hvx` count,
+  since a lower default alone could reduce the variation without any fix.
