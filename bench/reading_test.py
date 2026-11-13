@@ -10,9 +10,11 @@ On the 400 held-out boiler prompts (set H, reports/data/echo_4bit_requests.json)
                the original form is not re-sent: its rows are results/echo/h_prior_<label>.jsonl
   per_case     one prompt per case line: the facts and notes, that one case, and "Does this case explain the
                facts? Answer yes or no." No list, no belief line, no example. One token, grammar yes|no.
+  conclusion   the per_case prompt with every RATE fact written as a conclusion (bench/conclusion_rules.py),
+               every other byte identical (reports/conclusion_test_prereg.md). `run per_case --form conclusion`.
 
     run    list | per_case   against one llama-server
-    score  source | fix      with --arms for the labels to report
+    score  source | fix | confirm | conclusion      with --arms for the labels to report
 
 Rows are laptop replays of the model unless the label starts with npu. Plant data synthetic. No energy.
 """
@@ -146,17 +148,31 @@ def run_list(doc: dict, backend, out_path: str, label: str, forms=LIST_FORMS) ->
     return counts
 
 
-def run_per_case(doc: dict, backend, out_path: str, label: str) -> dict:
+PER_CASE_FORMS = ("per_case", "conclusion")
+
+
+def form_prompt(prompt: str, form: str) -> str:
+    """The request prompt a per-case form starts from: unchanged, or with its RATE facts as conclusions."""
+    if form == "per_case":
+        return prompt
+    if form == "conclusion":
+        from bench import conclusion_rules
+        return conclusion_rules.conclusion_form(prompt)
+    raise ValueError(f"unknown per-case form {form!r}")
+
+
+def run_per_case(doc: dict, backend, out_path: str, label: str, form: str = "per_case") -> dict:
     done, counts = _done(out_path), {}
     with open(out_path, "a") as f:
         for req in doc["requests"]:
+            base = form_prompt(req["prompt"], form)
             for line in sorted(case_texts(req["prompt"])):
-                if (label, req["id"], "per_case", line) in done:
+                if (label, req["id"], form, line) in done:
                     continue
-                reply = backend.generate(per_case_prompt(req["prompt"], line), role="diagnostician", max_tokens=2,
+                reply = backend.generate(per_case_prompt(base, line), role="diagnostician", max_tokens=2,
                                          grammar=YES_NO_GBNF, top_logprobs=C.TOP_LOGPROBS)
                 counts[reply.status] = counts.get(reply.status, 0) + 1
-                f.write(json.dumps({"label": label, "id": req["id"], "form": "per_case", "line": line,
+                f.write(json.dumps({"label": label, "id": req["id"], "form": form, "line": line,
                                     "status": reply.status, "reply": reply.text, "p_yes": yes_prob(reply.token_probs),
                                     "model": reply.model, "prefill": reply.prefill_tokens,
                                     "decode": reply.decode_tokens, "latency_ms": reply.latency_ms}) + "\n")
@@ -220,14 +236,14 @@ def code_records(doc: dict) -> dict:
     return out
 
 
-def per_case_records(doc: dict, rows: list[dict]) -> dict:
+def per_case_records(doc: dict, rows: list[dict], form: str = "per_case") -> dict:
     """{label: {id: record}}: the top case by p(yes) (ties broken by case id, never by line), its group
     credit, line 1's credit, the code's belief top-1 credit, and p(yes) of line 1 for the signal AUC.
     A request is kept only when every case line has a readable p(yes)."""
     reqs = {r["id"]: r for r in doc["requests"]}
     by: dict = {}
     for r in rows:
-        if r.get("form") == "per_case":
+        if r.get("form") == form:
             by.setdefault(r["label"], {}).setdefault(r["id"], {})[r["line"]] = r
     out: dict = {}
     for label, per in by.items():
@@ -358,6 +374,44 @@ def score_confirm(doc: dict, rows: list[dict], low: str, high: str, boot: int, s
     return res
 
 
+# DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
+CONC_RAISE, CONC_NULL = 0.10, 0.05
+
+
+def _conc_reading(p: dict) -> str:
+    d, ci = p.get("diff"), p.get("diff_ci95")
+    if d is not None and ci and d >= CONC_RAISE and ci[0] > 0:
+        return "raises the signal"
+    if ci and -CONC_NULL <= ci[0] and ci[1] <= CONC_NULL:
+        return "no effect"
+    return "undetermined"
+
+
+def score_conclusion(doc: dict, rows: list[dict], arms: list[str], boot: int, seed: int) -> dict:
+    """Per arm and subset (prompts with at least one RATE fact; prompts with none): AUC of p(yes) for line 1 in
+    each form and the paired difference conclusion minus per_case; top-pick group accuracy likewise; the code's
+    belief AUC on the subset. The primary reading is the RATE subset's AUC difference."""
+    from bench import conclusion_rules
+    rate_ids = {r["id"] for r in doc["requests"] if conclusion_rules.has_rate(r["prompt"])}
+    pc, cc, code = per_case_records(doc, rows, "per_case"), per_case_records(doc, rows, "conclusion"), code_records(doc)
+    top = lambda recs: _mean("v")([dict(r, v=r["top_right"]) for r in recs])          # noqa: E731
+    res: dict = {}
+    for name, keep in (("rate", lambda i: i in rate_ids), ("no_rate", lambda i: i not in rate_ids)):
+        sub = {"requests": sum(1 for r in doc["requests"] if keep(r["id"])),
+               "code_belief_auc": _auc([v for i, v in code.items() if keep(i)])}
+        for arm in arms:
+            a = {i: v for i, v in pc.get(arm, {}).items() if keep(i)}
+            b = {i: v for i, v in cc.get(arm, {}).items() if keep(i)}
+            auc = _boot_pair(a, b, _auc, boot, seed)                 # conclusion minus per_case
+            sub[arm] = {"auc": auc, "reading": _conc_reading(auc), "top_pick": _boot_pair(a, b, top, boot, seed)}
+        res[name] = sub
+    readings = [res["rate"][a]["reading"] for a in arms]
+    res["overall"] = ("confirmed: conclusion form raises the signal" if all(r == "raises the signal" for r in readings)
+                      else "confirmed: no effect" if all(r == "no effect" for r in readings)
+                      else "per arm: " + ", ".join(f"{a} {r}" for a, r in zip(arms, readings)))
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -370,8 +424,9 @@ def main(argv=None) -> int:
     s.add_argument("--out", required=True)
     s.add_argument("--limit", type=int, default=None)
     s.add_argument("--lane", default="laptop")
+    s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion"])
     s.add_argument("requests")
     s.add_argument("rows", nargs="+")
     s.add_argument("--arms", required=True)
@@ -385,10 +440,14 @@ def main(argv=None) -> int:
         from fieldmind.runtime.llm_backend import LlamaServerBackend
         be = LlamaServerBackend(url=a.url, lane=a.lane, model_file=a.model, temperature=0.0, seed=0,
                                 timeout_s=300.0, cache_prompt=False)
-        print((run_list if a.test == "list" else run_per_case)(doc, be, a.out, a.label))
+        print(run_list(doc, be, a.out, a.label) if a.test == "list"
+              else run_per_case(doc, be, a.out, a.label, form=a.form))
         return 0
     rows = [json.loads(ln) for p in a.rows for ln in Path(p).read_text().splitlines()]
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
+    if a.test == "conclusion":
+        print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
     if a.test == "confirm":
         low, high = a.arms.split(",")
         print(json.dumps(score_confirm(doc, rows, low, high, a.bootstrap, a.boot_seed), indent=1))
