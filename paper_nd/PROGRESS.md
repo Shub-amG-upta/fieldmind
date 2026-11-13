@@ -1,4 +1,4 @@
-# The nondeterminism paper: where we are (2026-11-13, 00:00)
+# The nondeterminism paper: where we are (2026-11-13, 11:30)
 
 **Paper:** *Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an
 Agent's Decisions.*
@@ -53,7 +53,9 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 | m9 | **Find the cause:** change one llama.cpp NPU setting at a time (threads, matrix unit, attention) | SM8650: **done** 12 Nov 18:17–20:29 (6 of 7 arms), `reports/nd/m9_cause.md`. **SM8750: done** 21:16–23:50 (8 of 8 arms), `reports/nd/m9_cause_sm8750.md` |
 | m8 (A2/A3) | Public test 1: MMLU (multiple choice, one-letter answers), 4 models | done |
 | m8b | Public test 2: GSM8K (long maths answers), Llama | done |
-| m7 | Writing the paper, and the related-work check | ongoing |
+| m9 follow-ups (SM8750, 13 Nov night) | **Qwen3** (M9-2), **all 100 agent prompts** (M9-3), **temperature control** (M9-5) | **done**: `reports/nd/m9_qwen3_sm8750.md`, `m9_llama100_sm8750.md`, `m9_temp_sm8750.md` |
+| m10 | **Benchmark reliability** (post hoc, existing GSM8K data) | **done**: `reports/nd/m10_bench_reliability.md` |
+| m7 | Writing the paper, and the related-work check | drafts: `paper_nd/00_abstract.md`, `05_why.md`, `06_how_far.md`, `07_advice.md` |
 
 ## 3. The main findings, in plain words
 
@@ -78,19 +80,32 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 
      - **On both chips, one thread makes every call identical**, at the same cost (2.1×). **On the SM8750, two threads are
        enough, at 1.26×**: a cheap deterministic mode. Not yet tested on the SM8650.
+     - **Confirmed on 13 Nov (SM8750):**
+
+       | test | result |
+       |---|---|
+       | **Qwen3-1.7B** | the default varies; 1 and 2 threads 100% bit-identical (2.2×, 1.36×) |
+       | **all 100 agent prompts** (Llama, 500 calls per arm) | 2 threads and 1 thread: **0 of 1,000 reply pairs differ**, 100% bit-identical (1.28×, 1.95×); default: 104–160 pairs differ |
+       | **temperature control** | 2 threads stay 100% bit-identical on a hot chip (76–80 °C). The default kept cool is 67.8% bit-identical, against about 0–12% hot. **The thread setting is the switch; heat only raises the default's variation.** |
      - **Where it lives differs by chip:** on v75 mainly the HMX fused-attention kernel; on v79 the HMX matrix multiply
        (attention off has no effect there). The general claim is "multithreaded HMX work", not "attention".
      - Varying reduction order or a data race on shared NPU memory: not yet known.
-     - **Two things are recorded, not explained:**
-       - SM8750: 7 calls failed, all in the two attention arms and all in late passes, with an HTTP 500 (the model
-         produced a token, "@", that broke the grammar).
-       - Chip temperature is a confound: the identical arms ended at 65–77 °C, the varying ones at 83–95 °C. See
-         `reports/nd/m9_cause_sm8750.md`.
+     - **Chip temperature** looked like a confound (identical arms ended cooler). The temperature-control test above
+       resolved it: the thread setting decides.
+     - **Model dependence:** for Qwen3, fused attention off also removes it; for Llama on the same chip it does not.
      - **Prior report (must cite):** llama.cpp issue #26759 (Aug 2026, same chip) already reported that the HMX
        fused-attention kernel is nondeterministic at kernel level. A race fix (#27042) is in our build. Our result is that
        it persists after that fix, measured at the answer level, with switches and their costs. See the m9 report addendum.
-5. **A second, rarer NPU problem:** about 1 call in 100 comes out badly wrong. Sometimes the agent then says "no case
-   fits" for no reason (m4).
+5. **A second, rarer NPU problem: badly wrong calls.**
+   - **SM8650:** about 1 call in 100 comes out badly wrong. Sometimes the agent then says "no case fits" for no reason (m4).
+   - **NEW (SM8750, 13 Nov): bursts of a garbage token, "@" (id 31).**
+     - With the default 6 threads on the 100 agent prompts, **42 of 1,000 calls** failed this way, in bursts of 4–8
+       consecutive calls.
+     - With 2 or 1 threads: **0 of 1,000**.
+     - On Shubham's long FaultExplainer prompts (about 2,600 tokens), the server got stuck after 4 good calls: **104 of
+       108** replies were "@" to the length cap. That made his F3 run invalid.
+     - The grammar turns "@" into an error, but without a grammar it is silent garbage.
+     - Cause not tested; it looks tied to the same multithreaded path.
 6. **The prompt drives the noise.** Short prompts nearly remove it: 62% of word probabilities are exactly identical,
    against 0.25% for the agent's prompts, and only 32 of 1,000 answer pairs differ, against 345 (m2).
    - Padding the same short questions to full length brings much of it back (180 pairs), so length matters, and content
@@ -209,7 +224,9 @@ Delete them before the board goes back, **only with your OK**.
 
 ## 7. Honest assessment
 
-**Now:** a careful, novel measurement paper, but **borderline for the MobiSys main track**.
+**Now (13 Nov):** stronger than on 12 Nov. The cause and a cheap switch hold on 2 chips, 2 models and 100 prompts, and
+temperature is ruled out as the switch. My estimate: **"reasonable to solid"** if the writing lands. Still one runtime,
+still no mechanism.
 
 **Strengths:**
 - a problem nobody has measured;
@@ -223,7 +240,9 @@ Delete them before the board goes back, **only with your OK**.
 
 **What a reviewer will say:**
 1. *"One device and one experimental runtime: is this the NPU, or llama.cpp's Hexagon backend?"* **Partly answered:** the
-   effect and the one-thread switch replicate on a second NPU generation (SM8750, v79). It is still one runtime.
+   effect and the thread switch replicate on a second NPU generation, two models and 100 prompts. It is still one runtime.
+7. *"Isn't it just thermal throttling?"* **Answered (M9-5):** two threads stay bit-identical on a hot chip; cooling only
+   reduces the default's variation.
 2. *"Which operation varies, and how do I switch it off?"* **Largely answered on 12 Nov (m9):** multithreaded HMX work
    (attention on v75, matrix multiply on v79). One thread removes it on both chips at 2.1×; two threads remove it on v79
    at 1.26×. Open: the exact mechanism, and whether two threads suffice on v75.
@@ -242,24 +261,28 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 
 1. **Two NPU generations, one runtime:** the SM8650 (v75) for everything, and the SM8750 (v79) for m9 so far, both with
    llama.cpp's Hexagon backend, which llama.cpp itself calls experimental. No vendor runtime (Qualcomm Genie/QNN), no GPU
-   comparison, no other NPU brand. The SM8750 has only about 1 GB free (other users' files), so only Llama 3B is on it.
+   comparison, no other NPU brand. On the SM8750, the previous user's gemma-4 and Qwen3.5 folders were deleted on the
+   human's instruction; all four of our models are on it now.
 2. **SM8650 access is by arrangement:** the board is being exchanged for an SM8750, but SM8650 time can be arranged on
    request (human, 12 Nov).
 3. **The second device gives no nondeterminism data:** the phone's NPU is broken (the known bug). The workaround works,
    but no repeat test was run with it, and `-ub 1` and `-fa off` were not separated.
 4. **Small models only:** 0.5–3B, Q4_0 (plus one Q8_0 arm). Why two models vary and two don't is not explained.
 5. **The cause is located, but its mechanism is not known** (m9: multithreaded HMX work; attention on v75, matrix multiply
-   on v79). Varying reduction order or a race on shared memory are both untested. m9 used 20 prompts, one boot per chip
-   and one model (Llama). Chip temperature was not matched between arms. The cheapest fix found is two threads (1.26×, v79
-   only). A llama.cpp
-   issue (#26759) reported the v75 attention part at kernel level first.
+   on v79). Varying reduction order or a race on shared memory are both untested.
+   - **Coverage on the SM8750:** 2 models, 100 prompts, one boot; on the SM8650, 20 prompts and one model.
+   - **Temperature:** controlled (M9-5).
+   - **Cheapest fix found:** two threads (1.26–1.36×, v79 only; not tested on v75).
+   - **Prior work:** a llama.cpp issue (#26759) reported the v75 attention part at kernel level first.
 6. **The decision results rest on synthetic plant data and small episode sets:** 10 saved-run episodes (uncontrolled), and
    18 new ones in m6 (`reports/nd/m6_decisions.md`).
 7. **The agent runs on the laptop** in the decision runs; only model calls run on the board. Laptop timings are not board
    timings.
-8. **No energy measurements.**
+8. **No energy measurements.** The SM8750's on-board battery readings are an emulation ("Debug_Board") and do not follow
+   load. An external power meter is needed.
 9. **The CPU's per-boot effect:** only 3 boots seen, cause unknown. One unexplained CPU burst in a GSM8K session.
-10. **Weak heat test:** the "cool" chip warmed to 64 °C within minutes.
+10. **Heat:** the m2 heat test on the SM8650 was weak; on the SM8750, M9-5 controlled for it. In M9-5 the hot two-thread
+    arm started at 75.7 °C, not above 80 °C.
 11. **One unusable arm:** Qwen3 cannot answer MMLU in the one-letter format.
 12. **Interrupted sessions:** two USB drops and two Mac sleeps cut sessions short. They are labelled, and no result depends
     on them alone.
@@ -270,9 +293,9 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 | # | addition | why it matters | where | time |
 |---|---|---|---|---|
 | **1** | **Find the cause and switch it off.** **Done on both chips (m9, 12 Nov):** one thread gives 100% bit-identical results at 2.1× on the SM8650 and the SM8750, and two threads on the SM8750 at 1.26×; the HMX operation that carries it differs by chip. **Next:** `NHVX=2` on the SM8650; a matched-temperature arm. **Next:** a patched build that fixes the thread combine order (or adds a barrier) in the HMX attention and matrix-multiply kernels, to get a cheap fix and the mechanism; Qwen3; more prompts; `MM_SELECT=1` on the SM8650. | turns "why" into "here is the switch and its price"; a cheap patch would be a real systems contribution | SM8650 (by arrangement) and SM8750 | 1–2 days |
-| **2** | **Repeat the core tests on the SM8750** (NPU v79). m9 is replicating tonight. Still to do: m1 repeats on 2–4 models (needs about 1–3 GB more space on the board), the m4 probe, the operation checker. | a second NPU generation answers "is it one chip?" | SM8750 | 1 day |
+| **2** | **Repeat the core tests on the SM8750** (NPU v79). **m9 done**, incl. Qwen3, 100 prompts and temperature. Still to do: m1 repeats on gemma and Qwen2.5 (both on the board now), the m4 probe, the operation checker. | a second NPU generation answers "is it one chip?" | SM8750 | 1 day |
 | **3** | **Another runtime or accelerator on the same chip:** llama.cpp's Adreno GPU backend, and Qualcomm Genie/QNN if pre-built models exist for the chip (Qualcomm AI Hub). | answers "NPU or llama.cpp?"; either answer is a strong result | SM8750 | GPU: hours; Genie: 1–2 days |
-| **4** | **Benchmark-reliability numbers:** how many repeats a benchmark needs before a difference counts (from the GSM8K and MMLU spread), and one concrete case where a single-run comparison picks the wrong configuration. | makes the advice section quantitative; answers "why care" | laptop, existing data | hours |
+| ~~4~~ | ~~Benchmark-reliability numbers~~ **done 13 Nov** (m10): identical runs differ by up to 4 points; about 15 runs per side to resolve 1 point. | | | |
 | **5** | **Explain the model dependence:** probe gemma and Qwen2.5. If they wobble too but have no near-ties, that explains why they never vary. | closes an obvious question | SM8750 | 1–2 hours |
 | ~~6~~ | ~~Analyse m6~~ **done 13 Nov** (`reports/nd/m6_decisions.md`). | | | |
 | 7 | One 7–8B model on the NPU, if it fits in memory. | model-size coverage | SM8750 | a few hours |
@@ -288,7 +311,8 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 | when | board | laptop / writing |
 |---|---|---|
 | **Thu 12 Nov** | **done:** m6 runs (to 18:01) and m9 (18:17–20:29) on the SM8650. SM8750 set up (20:50); m9 replication done (21:16–23:50) | related-work check, incl. llama.cpp issues (done); m8b and m9 reports (done); pushes (done at about 22:30) |
-| **Fri 13 – Sat 14 Nov** | SM8750: m9 report; free board space (your decision), then **#2** (m1 repeats, m4 probe, operation checker) and Qwen3 | analyse m6 (`bench/nd_decisions.py`) and write `reports/nd/m6_decisions.md`; write the missing reports: m8b (GSM8K), m1c (phone), the reboot in m1; **#4** numbers |
+| **Fri 13 Nov** | **done overnight:** Qwen3, 100 prompts, temperature control (SM8750); Shubham's S1, S2 and F3. **Running:** Shubham's S3 (12 cells, to about 22:00–23:00) | **done:** m6, m10 and m1c reports; abstract and sections 5–7 drafts |
+| **Sat 14 Nov** | after S3: **#2** (m1 repeats on gemma and Qwen2.5, m4 probe, operation checker on v79) | score S3 (Shubham); figures 1–2; update sections 2–4 |
 | **Sun 15 – Tue 17 Nov** | **#1**, root cause and deterministic mode, one setting at a time | update section 4 (How often); start section 5 (Why) |
 | **Wed 18 – Thu 19 Nov** | **#3**, Adreno GPU, and Genie if models are available; **#5**, model dependence; **#7** if time | figures: Figure 1 (near-tie gaps where answers split), Figure 2 (how far a change travels in the agent) |
 | **Fri 20 – Tue 24 Nov** | spare board time for re-runs | draft sections 1, 6, 7, 8; **abstract draft by Tue 24 Nov**; advisor review |
