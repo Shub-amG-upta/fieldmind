@@ -165,3 +165,28 @@ Shubham's handoff (S1, S2, F3) runs first.
 - **Board:** Llama 3B, Qwen3, gemma and Qwen2.5 are all on the board now, after the previous user's gemma-4 and Qwen3.5
   folders were deleted on the human's instruction. So no model swap is needed.
 - **Boot:** the same boot as M9-1 (uptime about 13,500 s at 00:34).
+
+### Amendment M9-5: temperature control on the SM8750 (fixed 2026-11-13 about 06:25, BEFORE these runs)
+**Why:** on the SM8750, every arm that removed the jitter *ended* cooler (62–77 °C) than every arm that did not (81–95 °C),
+for Llama and Qwen3 alike. So the thread and HMX settings are confounded with chip temperature there.
+
+On the SM8650 the confound does not hold: baselines ended at 67 °C and varied on 20/20 prompts, while `-fa off` ended at
+66 °C and varied on 2/20. These two arms separate the factors.
+- **H-cool:** the default 6-thread lane, kept cool. The 20 prompts are run 5 times, **each pass as its own job with the
+  cooling rule before it** (COOL_C = 36.0, at least 10 min). One pass takes about 46 s, so the chip should stay well below
+  80 °C. Reps = 1 per job (m1: a server restart adds nothing on the NPU).
+- **H-hot:**
+  1. A warm-up job: the default lane, 20 prompts × 5, scored as a hot baseline, with the normal cooling before it.
+  2. Then **immediately, with no cooling**, `NHVX=2`, 20 prompts × 5. The chip should be above 80 °C at its start.
+
+**Model:** Llama 3B, the same requests (`nd_m9_first20.json`). Chip temperature is logged before and after every job.
+
+**Reading, fixed now:**
+- **H-cool varies** (< 95% bit-identical) **and H-hot is ≥ 95% bit-identical:** temperature does not decide it; the
+  thread configuration does.
+- **H-cool ≥ 95% bit-identical:** heat (or the clock state that goes with it) is involved. The m9 thread result must then
+  be reported as confounded.
+- **H-hot < 95%:** heat can break even the two-thread setting.
+- **Anything else:** reported as is.
+
+**Timing:** runs after M9-3. No job starts after 14:00.

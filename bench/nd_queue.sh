@@ -12,7 +12,8 @@ set -u
 cd "${0:A:h}/.."
 JOBS=$1; LOG=${2:-${JOBS:r}.log}
 DEADLINE=${DEADLINE:-0}
-COOL_C=${COOL_C:-35.1}   # cooling threshold, degC (m1 rule: 35.1; another board may set its own, pre-registered)
+COOL_C=${COOL_C:-35.1}
+REPS=${REPS:-5}       # repeats per job (default 5, as m1); M9-5 uses 1 per job   # cooling threshold, degC (m1 rule: 35.1; another board may set its own, pre-registered)
 PY=(env -u PYTHONPATH .venv/bin/python)
 typeset -A PORT=(npu 8080 cpu 8081)
 typeset -A MOD=(repeat bench.nd_repeat probs bench.nd_probs)
@@ -40,7 +41,7 @@ while read -r -u 3 runner req model lane session out build pkg; do
   "${PY[@]}" -m bench.board temp > $base.before.json
   "${PY[@]}" -m bench.board start $lane $model ${pkg:-} > $base.start.txt 2>&1 || { say "start failed $out"; exit 1; }
   cmd=("${PY[@]}" -m ${MOD[$runner]} run $req --url http://localhost:${PORT[$lane]} --lane $lane
-       --model $model --build $build --session $session --reps 5 --out $out)
+       --model $model --build $build --session $session --reps $REPS --out $out)
   echo "${cmd[*]}" >> ${out:h}/commands.txt
   say "run $out"
   "${cmd[@]}" > $base.client.txt 2>&1 < /dev/null; rc=$?
