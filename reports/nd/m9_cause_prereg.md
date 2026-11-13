@@ -231,3 +231,10 @@ two-thread runs, the kernel-level variation matches the answer-level result. Any
 - if they vary, two threads make them ≥ 95%.
 
 **Failed calls** are recorded (M9-6). No job starts after 2026-11-13 20:00.
+
+**M9-7 A, design flaw found after running (2026-11-13 11:40):** `test-backend-ops` draws its test tensors from
+`std::random_device` on every run (`tests/test-backend-ops.cpp` line 66). So a failing set that changes between runs is
+expected from the inputs alone. The repeat comparison cannot answer its question, and its pre-registered reading is not
+applied.
+- The single-run v79 results stand as a descriptive check: MUL_MAT 789/789 pass; FLASH_ATTN_EXT 2,565/2,595 (30 fail).
+- The repeat counts are reported only as counts: default 44, 40, 39; NHVX=2 44, 39, 36 failures.
