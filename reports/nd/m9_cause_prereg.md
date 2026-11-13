@@ -267,3 +267,45 @@ failed calls (incl. the "@" token); median call latency; chip temperature before
 
 **Expected (stated now):** N = 1 and 2 reach 100% again (replicating M9-1 on a new boot). For 3–5 there is no derived
 prediction; the guess, recorded only so it can be wrong, is a threshold at k = 2.
+
+## Amendment M9-9: which HMX matrix-multiply loop carries the v79 variation (fixed 2026-11-13 about 16:10, BEFORE these runs)
+Human: "yes" to step 1 of the cause search (start after M9-8). The source reading is in `paper_nd/NOVELTY_REVIEW.md` §6b.
+
+**What the pinned source says** (`htp/matmul-ops.h`, `ggml-hexagon.cpp`):
+- A matrix multiply with m ≤ 4 rows (`HTP_MM_HMX_MIN_NROWS`) runs on HVX. That covers token-by-token generation.
+- 4 < m ≤ 32 uses the HMX **synchronous** loop: dequantise, then HMX, then copy out, in turn.
+- m > 32 (`htp_mm_hmx_pipeline`) uses the HMX **pipelined** loop: HVX threads dequantise the next weight chunk and copy out
+  the previous result while the HMX unit computes.
+- m is the prompt batch, set by the server's `-ub` (default 512; our prompts are 526–865 tokens).
+- On v79, `MM_SELECT=1` (no HMX matrix multiply) removed the variation, and `-fa off` did not (M9-1).
+
+**Fixed for every arm:** Llama 3.2 3B Q4_0, NPU lane, default 6 HVX threads, 20 agent prompts × 5, the probe, cooling and
+failure rules as M9-1/M9-6.
+
+**Arms, in this order** (one change each; a baseline at each end, because the default's share moves between arms):
+| arm | setting | prompt matrix multiply | attention |
+|---|---|---|---|
+| U0 | none | HMX pipelined | default |
+| U32F | `-ub 32 -fa off` | HMX synchronous | not fused |
+| U32 | `-ub 32` | HMX synchronous | default |
+| U64F | `-ub 64 -fa off` | HMX pipelined (smaller chunks) | not fused |
+| U4F | `-ub 4 -fa off` | HVX (control: expected like `MM_SELECT=1`) | not fused |
+| U0b | none | HMX pipelined | default |
+
+No arm starts after 2026-11-14 01:00.
+
+**Reading, fixed now** ("repeatable" = ≥ 0.99 bit-identical; "varies" = < 0.95):
+1. **U32F repeatable and U64F varies:** the variation needs the pipelined HMX loop. The next step looks at the overlap of
+   HVX threads and the HMX unit inside it.
+2. **U32F and U64F both vary:** the variation does not need the pipeline. The next step looks at the HMX kernel or the
+   activation staging, which both loops share.
+3. **U32F and U64F both repeatable:** a smaller prompt batch alone removes it. The next step tests `-ub` sizes, not the
+   loop type.
+4. **U4F must be repeatable.** If it varies, the `MM_SELECT=1` result does not transfer to this route, and points 1–3
+   are not read.
+5. **Anything else:** reported as is.
+
+U32 (fused attention on) is reported beside U32F. On v79 attention did not matter for Llama (M9-1), so it is not part of
+the reading.
+
+**Expected (stated now):** reading 1, on the guess that the HVX–HMX overlap matters. It is a guess, not derived.
