@@ -208,3 +208,26 @@ On the SM8650 the confound does not hold: baselines ended at 67 °C and varied o
 to temperature.
 
 **Order:** M9-5 first, then M9-3's remaining arms (L-B6, L-B1, L-B0b), to 14:00. L-B0 is kept as run.
+
+### Amendment M9-7: the SM8750's operation checker, and the two stable models (fixed 2026-11-13 about 11:35, BEFORE these runs)
+Human: "continue running for determinism paper" (Shubham's S3 paused). Same board and boot.
+
+**A. Operation checker on v79.** `bin/test-backend-ops test -b HTP0 -o <op>`, pinned build, board idle, as the v75 check
+(m2 addendum).
+1. **The v75 list once:** MUL_MAT, FLASH_ATTN_EXT, ADD, MUL, RMS_NORM, ROPE, SOFT_MAX, CPY, GET_ROWS, SET_ROWS.
+2. **Then MUL_MAT and FLASH_ATTN_EXT 3 times each at the default threads, and 3 times each with `GGML_HEXAGON_NHVX=2`.**
+
+**Measure:** failure count and the set of failing cases per run.
+
+**Reading, fixed now:** if the failing set changes between default runs (as in llama.cpp #26759) but not between
+two-thread runs, the kernel-level variation matches the answer-level result. Anything else is reported as is.
+
+**B. gemma-3-1b and Qwen2.5-0.5B** (on the SM8650 their NPU replies never varied, m1b).
+1. Default threads, 20 agent prompts × 5 (`nd_m9_first20.json`), the probe and rules as M9-1.
+2. Then, for each model whose default arm is under 95% bit-identical, `NHVX=2` on the same prompts.
+
+**Expected (stated now):**
+- their word probabilities may still vary (they had no near-ties on the SM8650, which would hide jitter);
+- if they vary, two threads make them ≥ 95%.
+
+**Failed calls** are recorded (M9-6). No job starts after 2026-11-13 20:00.
