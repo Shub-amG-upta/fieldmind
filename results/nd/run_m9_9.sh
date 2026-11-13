@@ -7,7 +7,7 @@ cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0 ALLOW_ERRORS=1
 OUT=results/nd/m9_loop_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
-DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-14 01:00:00' +%s)
+DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-14 10:00:00' +%s)
 MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 REQ=reports/data/nd_m9_first20.json
 

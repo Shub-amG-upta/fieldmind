@@ -309,3 +309,17 @@ U32 (fused attention on) is reported beside U32F. On v79 attention did not matte
 the reading.
 
 **Expected (stated now):** reading 1, on the guess that the HVX–HMX overlap matters. It is a guess, not derived.
+
+## Amendment M9-10 (2026-11-13 about 17:10): the board is lent to Shubham's QIDK handoff between M9-8 pass A and pass B
+Human (17:05): run Shubham's QIDK handoff (`HANDOFF_QIDK_RUNS.md` on `fe-baseline`, runs A and B, about 4.5–5 h) now.
+- **The pause:** M9-8 stops after pass A (arm TA2), during the cooling wait before TB2, so no arm is cut.
+- **Then:** pass B (TB2, TB5, TB3, TB6, TB1, TB4, the same order) and then M9-9 run after Shubham's driver ends.
+- **Deadlines moved:** M9-8, no arm starts after 2026-11-14 07:00 (was 2026-11-13 22:30); M9-9, after 2026-11-14 10:00
+  (was 2026-11-14 01:00).
+- **Seen before this amendment:** pass A results TA4 0.960, TA1 1.000, TA6 0.005 and TA3 1.000, and TA5 running. The
+  reading rules, arms and order are unchanged. Only the start times move.
+- **New condition:** pass B runs hours after pass A, possibly on a warmer room and after other jobs. The reading still
+  needs both passes. Any pass A vs pass B difference at the same N is reported, not adjusted.
+- **Laptop load:** the 4-bit confirmation's laptop run (Shubham's `HANDOFF_4BIT.md` step 4, 10–12 h) may run on this
+  laptop at the same time. Call latency is timed on the laptop, so latency in those hours is marked as taken under laptop
+  load. Bit-identity is measured on the board's outputs and is not affected.
