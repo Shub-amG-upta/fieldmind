@@ -36,13 +36,14 @@ def kendall_tau_b(x, y):
     return None if den == 0 else (conc - disc) / den
 
 
-def reading(arms):
-    """arms: list of dicts with keys pass ('A'/'B'), n (int), s (float). Returns (label, detail). Rule fixed in M9-8."""
+def reading(arms, nmax=6):
+    """arms: list of dicts with keys pass ('A'/'B'), n (int), s (float). Returns (label, detail). Rule fixed in M9-8.
+    nmax: the chip's HVX thread count (6 on v79, M9-8; 4 on v75, M9-11)."""
     passes = sorted({a["pass"] for a in arms})
     ns = sorted({a["n"] for a in arms})
     have = {(a["pass"], a["n"]) for a in arms}
-    missing = [(p, n) for p in "AB" for n in range(1, 7) if (p, n) not in have]
-    if missing:  # "in both passes" needs all 12 valid arms; anything less is reported, not read
+    missing = [(p, n) for p in "AB" for n in range(1, nmax + 1) if (p, n) not in have]
+    if missing:  # "in both passes" needs every valid arm (2 x nmax); anything less is reported, not read
         return "incomplete", {"missing": missing,
                               "tau_b": kendall_tau_b([a["n"] for a in arms], [a["s"] for a in arms])}
     # 1. threshold at k, in every pass
@@ -104,17 +105,25 @@ def selftest():
     # an arm missing from pass B (e.g. the deadline) -> incomplete, never a threshold
     inc = [a for a in t if not (a["pass"] == "B" and a["n"] == 3)]
     assert reading(inc)[0] == "incomplete" and reading(inc)[1]["missing"] == [("B", 3)], reading(inc)
+    # v75 (nmax 4): 8 arms complete and threshold at 1; the same 8 arms read as incomplete under nmax 6
+    v = mk([(p, n, 1.0 if n == 1 else 0.1) for p in "AB" for n in range(1, 5)])
+    assert reading(v, nmax=4) == ("threshold", {"k": 1}), reading(v, nmax=4)
+    assert reading(v)[0] == "incomplete"
     # tau-b known value: perfectly reversed order -> -1; with one tie in x
     assert kendall_tau_b([1, 2, 3], [3, 2, 1]) == -1.0
     assert abs(kendall_tau_b([1, 1, 2], [1, 2, 3]) - 2 / (3 * 2) ** 0.5) < 1e-12
-    print("selftest: 7 checks passed")
+    print("selftest: 9 checks passed")
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit(0)
-    d = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
+    argv = sys.argv[1:]
+    nmax = 6
+    if "--nmax" in argv:
+        i = argv.index("--nmax"); nmax = int(argv[i + 1]); del argv[i:i + 2]
+    d = argv[0] if argv else os.path.dirname(os.path.abspath(__file__))
     arms = load(d)
     print(f"{'arm':<12}{'N':>3}{'valid':>7}{'bit-identical':>15}{'pairs differ':>15}{'failed':>8}{'median ms':>11}")
     for a in sorted(arms, key=lambda a: (a["n"], a["pass"])):
@@ -122,7 +131,7 @@ if __name__ == "__main__":
               f"{a['failed']:>8}{a['latency_median_ms']:>11}")
     good = [a for a in arms if a["valid"] and a["s"] is not None]
     excluded = [a["arm"] for a in arms if a not in good]
-    lab, det = reading(good) if good else ("no arms", {})
+    lab, det = reading(good, nmax) if good else ("no arms", {})
     print("excluded:", excluded or "none")
     print("reading:", lab, det)
     json.dump({"arms": arms, "reading": lab, "detail": det, "excluded": excluded},

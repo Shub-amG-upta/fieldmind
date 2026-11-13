@@ -323,3 +323,31 @@ Human (17:05): run Shubham's QIDK handoff (`HANDOFF_QIDK_RUNS.md` on `fe-baselin
 - **Laptop load:** the 4-bit confirmation's laptop run (Shubham's `HANDOFF_4BIT.md` step 4, 10–12 h) may run on this
   laptop at the same time. Call latency is timed on the laptop, so latency in those hours is marked as taken under laptop
   load. Bit-identity is measured on the board's outputs and is not affected.
+
+## Amendment M9-11: thread-count sweep on the SM8650 (fixed 2026-11-13 about 17:30, BEFORE any of these runs)
+Human (17:30): the SM8750 goes to Shubham's laptop; the SM8650 is connected for our runs.
+- **M9-8 status:** pass A is complete (TA4 0.960, TA1 1.000, TA6 0.005, TA3 1.000, TA5 0.669, TA2 1.000). Pass B waits
+  for the SM8750 to be back, with the same order and rules, and its deadline is set then.
+- **This amendment is the v75 counterpart.** Every pass A result above was seen before it was written. Its design copies
+  M9-8, so nothing in it was chosen from those results except the decision to run it.
+
+**Board:** QIDK SM8650 (serial `ab8f6592`, Hexagon v75, 4 HVX threads, 1 HMX). The pinned build 99b95488c with
+`libggml-htp-v75.so`; `--version` must print commit 99b95488c, and the model sha256 must equal `bench.board.CANDIDATES`.
+
+**Fixed for every arm:** as M9-8, except the chip:
+- Llama 3.2 3B Q4_0, NPU lane, 20 agent prompts × 5 (`nd_m9_first20.json`);
+- the probe and failure rules as M9-1/M9-6;
+- the SM8650 cooling rule (`COOL_C` = 35.1 °C, the `nd_queue.sh` default, as M9-0, and ≥ 10 min between arms);
+- one knob: `GGML_HEXAGON_NHVX=N`, N = 1…4, with 4 the default.
+
+**Arms:** pass A in the order 3, 1, 4, 2; pass B in reverse, 2, 4, 1, 3. 8 arms. No arm starts after 2026-11-14 06:00.
+- **Validity:** an arm counts only if its lane log prints `hwinfo: threads N, hvx N`.
+
+**Reading:** the M9-8 rules unchanged (threshold at k / graded / none; incomplete if any of the 8 arms is missing), via
+`results/nd/m9_threads_sm8750/analysis.py --nmax 4`.
+- The v75 m9 arms (B0 0.21%, B0b 0.0%, B1 100%; earlier boot) are shown beside it, not pooled.
+
+**Expected (stated now):**
+- N = 1 reaches 100% again (replicating M9 B1).
+- For N = 2 and 3 there is no derived prediction. v75's main site differs from v79's (fused attention, not matrix
+  multiply), so v79's pass A pattern is not assumed to carry over.
