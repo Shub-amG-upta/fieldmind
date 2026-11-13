@@ -367,3 +367,37 @@ order 3, 1, 4, 2; pass B 2, 4, 1, 3. No arm starts after 2026-11-14 06:00.
 
 **Expected (stated now, from M9-11, not derived):** a threshold at k = 1, with the share falling as threads are added.
 **A different k for Qwen3 is a finding, not a failure.**
+
+## Amendment M9-13: does current llama.cpp still vary? (fixed 2026-11-13 about 22:05, BEFORE these runs)
+**Why:** between our pin (99b95488c, 3 Oct) and master `adde94c11` (11 Nov) there are 54 Hexagon commits. They rewrite
+about half of `htp/matmul-ops.c` and `work-queue.c`, and from 7 Nov (#31857) they set the HVX count separately from the
+thread count: default `n_hvx = min(hw threads − 1, hw hvx)`. Every NPU result so far describes the pinned build.
+
+**Build:** master `adde94c11`, the Docker build already used on the phone (m1c; toolchain v0.8 digest `e39e5e9c…`,
+libraries v73–v85). Pushed to the SM8650 at `/data/local/tmp/llm/nd_m3/master-adde94c` on 2026-11-13 22:00: 141 of 141
+files equal by sha256; `--version` prints `commit adde94c11`.
+
+**Fixed for every arm:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0 (`5aa3ece5…`), NPU lane, the 20 agent prompts × 5, the probe,
+the lane flags of `bench.board` (unchanged), the SM8650 cooling rule (35.1 °C, ≥ 10 min). One knob: `GGML_HEXAGON_NHVX`.
+
+**Arms:**
+- D (unset: master's default), and N = 1, 2, 3.
+- Pass A in the order D, 1, 3, 2; pass B in the order 2, 3, 1, D. 8 arms.
+- **Starts:** after Shubham's SM8650 runs end (`run_sm8650_6_1_2.sh`). No arm starts after 2026-11-14 14:00.
+- **Validity:** the master lane log prints `hwinfo: threads <hardware threads>, hvx <n_hvx>`, so an arm counts only if
+  `hvx N` matches. For D the logged `hvx` value is recorded, and that is master's default here.
+
+**Measures:**
+- **Primary, as M9-8 to M9-12:** bit-identical share over all calls; reply pairs differing; median latency; temperature.
+- **Secondary, pre-registered now** because of the first-call effect (M9-12): the same share with each session's first
+  call set aside.
+
+**Reading (on the primary measure, both passes):**
+1. **"Persists in current llama.cpp":** D < 0.95 in both passes.
+2. **"Fixed upstream at the default":** D ≥ 0.99 in both passes.
+3. **"Partly":** anything else.
+- **Thread relation:** N = 1, 2, 3 are read with the M9-8 rules (`analysis.py --nmax 3`), and set beside pinned M9-11
+  (100 / 85 / 33–46%). They are not pooled.
+
+**Expected (stated now, not derived):** no prediction. **Any outcome is reported in the paper**, including "fixed
+upstream", which reframes the paper as a measurement of a since-fixed problem.
