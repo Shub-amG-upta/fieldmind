@@ -1,5 +1,16 @@
 # Status: what is done, what is running, what is left (2026-11-13, 02:10)
 
+> **Update 2026-11-13 12:00:**
+> - **Board:** QIDK unplugged by the human. Shubham's S3 is paused at cell 2 (resume: `cd ~/projects/fieldmind-bc &&
+>   nohup caffeinate -dimsu zsh results/run_s3_sm8750.sh &`). M9-7 B (gemma and Qwen2.5 on v79) is paused before any call.
+> - **Done since 02:10:**
+>   - F3 (invalid: NPU "@" degeneration);
+>   - Qwen3, 100-prompt and temperature tests;
+>   - m10, m1c and m6 reports;
+>   - M9-7 A (v79 operation checker).
+> - **Paper:** every section is drafted (`paper_nd/00_abstract.md`, `01`–`08`), with figures 1–3 in `paper_nd/figures/`.
+>   Next: an advisor read, citations, and checking every number against its report.
+
 Two lines of work share the boards:
 - **our nondeterminism paper** (branch `nd-paper`, this repo);
 - **Shubham's handoff runs** (branch `bc-runs`, worktree `~/projects/fieldmind-bc`).
