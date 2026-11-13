@@ -401,3 +401,34 @@ the lane flags of `bench.board` (unchanged), the SM8650 cooling rule (35.1 °C, 
 
 **Expected (stated now, not derived):** no prediction. **Any outcome is reported in the paper**, including "fixed
 upstream", which reframes the paper as a measurement of a since-fixed problem.
+
+## Amendments M9-14 and M9-15: current llama.cpp, and Qwen3's thread sweep, on the SM8750 (fixed 2026-11-14 about 00:02, BEFORE these runs)
+Human (2026-11-14, about 00:00): "run 1 and 2 after these [M9-8 pass B and M9-9] will be done".
+- **Seen before this was written:** M9-11 and M9-12 (SM8650, done) and M9-13's first arm on the SM8650 (master default
+  0.0%, `hvx 4`). M9-8 pass B and M9-9 have not started any call.
+
+**Common to both:** SM8750 `1d9c8f40`; the 20 agent prompts × 5; the probe; the SM8750 cooling rule (36.0 °C, ≥ 10 min);
+failed calls recorded (M9-6). Both run after M9-9 ends.
+- **Primary measure:** bit-identical share over all calls.
+- **Secondary, pre-registered:** the share with each session's first call set aside (M9-13).
+
+### M9-14: current llama.cpp master `adde94c11` on the SM8750
+- **Build:** the same Docker build as M9-13 (it has `libggml-htp-v79.so`), pushed to
+  `/data/local/tmp/llm/nd_m3/master-adde94c`. Every file must be equal by sha256 and `--version` must print `commit
+  adde94c11`, or nothing runs.
+- **Model and knob:** Llama 3.2 3B Q4_0. One knob: `GGML_HEXAGON_NHVX`, unset (D) or N = 1, 3, 6.
+- **Arms:** pass A in the order D, 1, 6, 3; pass B in the order 3, 6, 1, D. 8 arms. No arm starts after 2026-11-14 12:00.
+- **Validity:** the master log's `hvx` value must equal N. For D the logged value is recorded.
+- **Reading:** as M9-13.
+  - **"Persists":** D < 0.95 in both passes. **"Fixed at the default":** D ≥ 0.99 in both passes. **"Partly":**
+    anything else.
+  - N = 1, 3, 6 are set beside pinned M9-8 (100 / 100 / 0.5% in pass A), not pooled.
+- **Expected:** no prediction.
+
+### M9-15: Qwen3-1.7B thread sweep on the SM8750 (pinned build)
+- **Design:** M9-8's design with the model changed to Qwen3-1.7B Q4_0 (`4a4ebf10…`). N = 1…6. Pass A in the order 4, 1, 6,
+  3, 5, 2; pass B in reverse. 12 arms. No arm starts after 2026-11-14 18:00.
+- **Reading:** `analysis.py --nmax 6`, the M9-8 rules unchanged, on the primary measure. The secondary measure is
+  reported beside it.
+- **Expected (from the earlier SM8750 Qwen3 arms, M9-2):** 1 and 2 threads at 100%, 6 threads varying. No prediction
+  for 3–5.
