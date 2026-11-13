@@ -24,3 +24,4 @@ One row per run. All plant data is synthetic. Status is `kept`, or `rejected` wi
 | m9_small_sm8750 | M9-7 B: gemma and Qwen2.5 on v79. gemma varies at 6 threads (84.8%), 100% at 2; Qwen2.5 100% at 6 threads | `reports/nd/m9_small_sm8750.md` |
 | m9_threads_sm8650 | M9-11: HVX thread sweep on v75, 2 passes. Threshold at k=1 (pre-registered reading); share 100/85/33-46/0% for 1-4 threads, tau-b -1.0 per pass | `reports/nd/m9_threads_sm8650.md` |
 | m9_threads_qwen3_sm8650 | M9-12: Qwen3 thread sweep on v75, 2 passes. Registered reading none (1-thread arms 96.6%: one deterministic first-call outlier per session); post hoc with first call set aside: threshold at 3 | `reports/nd/m9_threads_qwen3_sm8650.md` |
+| m9_threads_sm8750 | M9-8: Llama thread sweep 1-6 on v79, 2 passes. Reading graded (tau-b -0.81; per pass -0.89 / -0.77); 100% at 1-3 threads, 96/100% at 4, 57-67% at 5, 0-0.5% at 6 | `reports/nd/m9_threads_sm8750.md` |
