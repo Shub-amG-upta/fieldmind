@@ -94,3 +94,48 @@ git add -f results/echo/h_prior_*_tep.jsonl results/echo/h_prior_*_cranfield.jso
 git commit -m "reading test, TEP and Cranfield: Mac runs (not scored)"
 ```
 Same rule: **no score, rerun or drop after looking.**
+
+---
+
+## 6. The conclusion test (only after `reports/conclusion_test_prereg.md` is agreed; about 1 h)
+**What it tests:** whether the 3B's one-word check reads trend facts better when each RATE fact is written as a
+conclusion. The request file is `reports/data/conclusion_requests_boiler.json`: 819 boiler requests from new dev
+episodes, held out from set R and set H.
+
+**What runs:**
+- one-word checks only, in two forms: `per_case` (as before) and `conclusion`;
+- the two 3B arms only;
+- no list form and no original form.
+
+**Get the code:** branch `conclusion-test` (from `fe-baseline`).
+```
+git fetch mine conclusion-test && git merge FETCH_HEAD
+env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_conclusion_rules.py tests/test_conclusion_set.py tests/test_reading_test.py
+```
+
+**Pilot (not scored):**
+```
+LIMIT=2 REQ=reports/data/conclusion_requests_boiler.json SUFFIX=_conc TESTS="per_case conclusion" OUT=/tmp/conc_pilot \
+  bench/reading_test_runs.sh pilot ~/fieldmind-build/gguf/board/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
+```
+Expect `reading_per_case_pilot_conc.jsonl` and `reading_conclusion_pilot_conc.jsonl` in `/tmp/conc_pilot`, 5 rows
+each, all `"status": "ok"`.
+
+**Full run:**
+```
+G=~/fieldmind-build/gguf
+REQ=reports/data/conclusion_requests_boiler.json SUFFIX=_conc TESTS="per_case conclusion" caffeinate -dimsu \
+  bench/reading_test_runs.sh m1_q4_0 $G/board/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf \
+                             m2_q8_0 $G/Llama-3.2-3B-Instruct-Q8_0-pure.gguf
+```
+- **Calls:** 2,727 per form, so 5,454 per arm.
+- **Time (estimated, not timed):** set H's per-case step ran at about 0.3 s a call (6.9 and 7.5 min for 1,354 calls),
+  so about 30 min per arm.
+- **Use the same two files as the reading test.**
+
+**Hand back:**
+```
+git add -f results/echo/reading_per_case_*_conc.jsonl results/echo/reading_conclusion_*_conc.jsonl results/echo/RUNLOG_reading.txt
+git commit -m "conclusion test: Mac runs (not scored)"
+```
+Same rule: **no score, rerun or drop after looking.** Leave the server logs out.
