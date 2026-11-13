@@ -238,3 +238,32 @@ expected from the inputs alone. The repeat comparison cannot answer its question
 applied.
 - The single-run v79 results stand as a descriptive check: MUL_MAT 789/789 pass; FLASH_ATTN_EXT 2,565/2,595 (30 fail).
 - The repeat counts are reported only as counts: default 44, 40, 39; NHVX=2 44, 39, 36 failures.
+
+## Amendment M9-8: thread-count sweep on the SM8750 (fixed 2026-11-13 about 15:40, BEFORE any of these runs)
+Human: "it will help if we are able to find some correlation [between number of threads and results]". So far the v79 data
+has only 1, 2 and 6 HVX threads (M9-1), so it shows a switch, not a relation. 3, 4 and 5 were never run.
+
+**Fixed for every arm:** Llama 3.2 3B Q4_0 (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`), NPU lane, the 20 agent prompts
+× 5 (`reports/data/nd_m9_first20.json`), the probe, cooling (`COOL_C=36.0`, ≥10 min between arms) and failure rules as
+M9-1/M9-6. One knob per arm: `GGML_HEXAGON_NHVX=N`. N=6 is set explicitly (it is the default, M9-1 lane logs).
+
+**Arms:** N = 1…6, twice. Pass A order 4, 1, 6, 3, 5, 2; pass B the reverse (2, 5, 3, 6, 1, 4), so that time since boot and
+chip heat are not lined up with N. 12 arms. Starts after M9-7 B ends. No arm starts after 2026-11-13 22:30.
+
+**Validity:** an arm counts only if its lane log prints `hwinfo: threads N, hvx N`. Otherwise it is reported and excluded.
+
+**Measures per arm:** share of identical-prefix positions with bit-identical log-probabilities; reply pairs that differ;
+failed calls (incl. the "@" token); median call latency; chip temperature before and after.
+
+**Reading, fixed now** (on the bit-identical share `s(N)`, both passes):
+1. **Threshold at k:** for some k, every arm with N ≤ k has s ≥ 0.99 and every arm with N > k has s < 0.95, in both passes.
+2. **Graded:** not a threshold, and Kendall's tau-b between N and s over all 12 arms is ≤ −0.6, and the per-pass taus have
+   the same sign.
+3. **Otherwise:** no consistent relation over N; reported as is.
+- **Caveat on size:** the default (N=6) share was 0.002 in one arm and 0.119 in another on the same boot (M9-1 B0, B0b), so
+  a difference between two N smaller than the two passes' spread at the same N is not read as a trend.
+- **Speed:** median latency against N is reported with no decision rule.
+- The M9-1 arms (1, 2, 6 threads, earlier boot) are shown beside it, not pooled.
+
+**Expected (stated now):** N = 1 and 2 reach 100% again (replicating M9-1 on a new boot). For 3–5 there is no derived
+prediction; the guess, recorded only so it can be wrong, is a threshold at k = 2.
