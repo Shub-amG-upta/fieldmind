@@ -217,7 +217,7 @@ Delete them before the board goes back, **only with your OK**.
 | token-probability view | arXiv 2601.06118 (A100, H200, Ascend) | closest to our m4, but no mobile chip, no divergence rates, no prompt-length effect, no agents |
 | accuracy varies between identical runs | Atil et al. 2408.04667 (up to 15%, cloud APIs); 2601.19934; 2604.22411 | cloud APIs; ours is on-device with the cause measured |
 | agents | arXiv 2605.28840 (tool-calling consistency, cloud, temperature 1); 2610.06255 (concept only) | no hardware cause, no safety layers, no merge rules |
-| mobile NPU systems | 2605.27435; 2607.05475 (SIGMETRICS 2027); 2603.23640 (Hailo) | speed and energy only, never repeatability |
+| mobile NPU systems | 2605.27435; 2607.05475; 2603.23640 (Hailo) | speed and energy only, never repeatability |
 | the phone's v73 bug | llama.cpp #29473, #31645; GenieX #1429 | already known: we cite it, and add an independent measurement across 4 models and 3 llama.cpp versions |
 
 **Caveat:** this is a web search. Only titles, abstracts and a few full papers were read. Re-run it on 3 December.

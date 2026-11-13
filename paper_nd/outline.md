@@ -82,7 +82,7 @@ on 2026-11-09; re-check the call for papers page itself):
 - **Agents:**
   - arXiv 2605.28840: tool-calling consistency, cloud models at temperature 1, simulated tools; no hardware cause, no gates;
   - arXiv 2610.06255: conceptual "controlled variation space", no experiments.
-- **Mobile NPU systems:** arXiv 2605.27435, 2607.05475 (SIGMETRICS 2027) and 2603.23640 (Hailo; reports identical output
+- **Mobile NPU systems:** arXiv 2605.27435, 2607.05475 and 2603.23640 (Hailo; reports identical output
   length across 19 greedy runs) are about speed and energy, not output correctness.
 - **The v73 bug (phone) is already reported upstream, so it is not our discovery:**
   - llama.cpp #29473 (SM7750, opened 2026-09-26): HMX MUL_MAT returns inf for n ≥ 5, FLASH_ATTN_EXT fails, workaround

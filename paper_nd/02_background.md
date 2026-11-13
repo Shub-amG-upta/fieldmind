@@ -34,7 +34,7 @@ the kernels themselves:
   - arXiv 2601.19934 and 2604.22411. `[check]`
 - **Agents:**
   - arXiv 2605.28840: tool-calling consistency in the cloud, at temperature 1;
-  - arXiv 2610.06255: a conceptual treatment.
+  - arXiv 2610.06255: a conceptual treatment (ID not found on 2026-11-13; confirm before citing).
 - **Mobile NPU systems:** arXiv 2605.27435, 2607.05475 and 2603.23640 measure speed and energy, not repeatability.
 
 **What these studies cover:** they target data-centre GPUs and NPUs serving many requests at once, or cloud APIs. They
