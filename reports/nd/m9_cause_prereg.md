@@ -351,3 +351,19 @@ Human (17:30): the SM8750 goes to Shubham's laptop; the SM8650 is connected for 
 - N = 1 reaches 100% again (replicating M9 B1).
 - For N = 2 and 3 there is no derived prediction. v75's main site differs from v79's (fused attention, not matrix
   multiply), so v79's pass A pattern is not assumed to carry over.
+
+## Amendment M9-12: the same thread sweep with Qwen3-1.7B on the SM8650 (fixed 2026-11-13 about 19:46, BEFORE these runs)
+**Why:** M9-11 (Llama, SM8650) read "threshold at k = 1", and its share fell with every added thread. One model cannot
+show that this is a property of the backend rather than of Llama's graph. Qwen3 is the other model whose replies vary on
+the NPU (m1b: 10.7% of pairs on the SM8650).
+- **Seen before this was written:** all of M9-11's results.
+- **Design:** a copy of M9-11 with one change, the model.
+
+**Fixed:** as M9-11, except the model: Qwen3-1.7B Q4_0 (`Qwen3-1.7B-Q4_0-pure-embq8.gguf`, sha256 `4a4ebf10…`). The
+same 20 prompts (as M9-2), the same probe, cooling (35.1 °C, ≥ 10 min) and failure rules. NHVX = 1…4. Pass A in the
+order 3, 1, 4, 2; pass B 2, 4, 1, 3. No arm starts after 2026-11-14 06:00.
+
+**Reading:** the M9-8 rules via `analysis.py --nmax 4`, unchanged.
+
+**Expected (stated now, from M9-11, not derived):** a threshold at k = 1, with the share falling as threads are added.
+**A different k for Qwen3 is a finding, not a failure.**
