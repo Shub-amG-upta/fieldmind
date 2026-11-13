@@ -1,4 +1,44 @@
-# The nondeterminism paper: where we are (2026-11-13, 11:30)
+# The nondeterminism paper: where we are (2026-11-13, 21:50)
+
+> **Update 13 Nov evening (new since 11:30), in short:**
+> 1. **The thread count is a relation, not just a switch.** Repeatability never improved when a thread was added, on any
+>    chip or model tested, but where it starts to fall depends on the chip *and* the model:
+>
+>    | bit-identical share (pass A / pass B) | 1 thread | 2 | 3 | 4 | 5 | 6 | report |
+>    |---|---|---|---|---|---|---|---|
+>    | Llama 3B, SM8650 (v75) | 100 / 100 | 86 / 84 | 46 / 33 | 0 / 0 | – | – | `m9_threads_sm8650.md` |
+>    | Qwen3 1.7B, SM8650 | 97\* / 97\* | 100 / 100 | 100 / 100 | 89 / 77 | – | – | `m9_threads_qwen3_sm8650.md` |
+>    | Llama 3B, SM8750 (v79) | 100 / – | 100 / – | 100 / – | 96 / – | 67 / – | 0.5 / – | pass B pending (board with Shubham) |
+>
+>    \* Only one call: the first call after each server start (finding 2).
+>    - **Pre-registered readings:** Llama on the SM8650, "threshold at 1"; Qwen3 on the SM8650, "none".
+>    - **Post hoc for Qwen3,** with the first call set aside: "threshold at 3".
+>    - **"2 threads fixes it" holds only on the SM8750.** 1 thread is the setting that is safe on both chips today (cost
+>      2.0–2.1×).
+> 2. **New effect: the first call after a server start can be different but fixed** (bit-identical across sessions). Seen
+>    on the SM8650 for Qwen3 at 1 thread and once in m9 (`NHMX=0`). Rule: discard one warm-up call per server start.
+> 3. **gemma and Qwen2.5 on the SM8750** (`m9_small_sm8750.md`):
+>    - **gemma:** its arithmetic varies at the default (84.8% bit-identical) but its replies never change (big gaps between
+>      top choices); 100% with 2 threads.
+>    - **Qwen2.5-0.5B:** 100% even at the default 6 threads. Not explained.
+> 4. **Honest novelty review against published work** (`paper_nd/NOVELTY_REVIEW.md`):
+>    - **Known:** the symptom (llama.cpp #29977, #26759) and the near-tie mechanism are already published.
+>    - **New:** the controlled answer-level measurement, the thread relation at a fixed shape and one request (which
+>      contradicts the GPU literature's "fixed shape = repeatable"), and the decision-level trace.
+>    - **Verdict:** today a workshop paper or a borderline MobiSys one. A root cause with a fix, and a second runtime,
+>      would make it strong.
+> 5. **First kernel-source reading** (`NOVELTY_REVIEW.md` §6b):
+>    - In the HMX matrix multiply, the order of additions does not depend on the thread count. So the likely cause is a
+>      **synchronisation race** between HVX threads and the HMX unit, not summation order. Not shown yet.
+>    - One specific lead (missing scatter release) fits only v75's attention, not v79's Q4_0 matrix multiply.
+>    - The batch-size test (M9-9: pipelined vs synchronous HMX loop) is pre-registered and waits for the SM8750.
+> 6. **Shubham's work:**
+>    - **The SM8750 is with him;** he runs his QIDK runs A (4-bit vs 8-bit) and B (FaultExplainer 8-bit) from his
+>      laptop.
+>    - **His 13-arm laptop run (4-bit confirmation) is running on this Mac:** 6 of 13 arms done at 21:20, about 01:30 to
+>      finish.
+>    - **His 8-bit models** are copied from USB and checked by sha256.
+>    - **S3:** cell 1 done, cell 2 partial; paused.
 
 **Paper:** *Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an
 Agent's Decisions.*
@@ -55,6 +95,11 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 | m8b | Public test 2: GSM8K (long maths answers), Llama | done |
 | m9 follow-ups (SM8750, 13 Nov night) | **Qwen3** (M9-2), **all 100 agent prompts** (M9-3), **temperature control** (M9-5) | **done**: `reports/nd/m9_qwen3_sm8750.md`, `m9_llama100_sm8750.md`, `m9_temp_sm8750.md` |
 | m10 | **Benchmark reliability** (post hoc, existing GSM8K data) | **done**: `reports/nd/m10_bench_reliability.md` |
+| m9 M9-7 B (SM8750, 13 Nov) | gemma and Qwen2.5 at the default and 2 threads | **done**: `reports/nd/m9_small_sm8750.md` |
+| m9 M9-8 (SM8750) | **thread sweep 1–6**, two passes | **pass A done** (13 Nov 15:56–17:29); pass B waits for the board (with Shubham) |
+| m9 M9-9 (SM8750) | **batch-size test:** which HMX loop carries it | pre-registered, not run (board with Shubham) |
+| m9 M9-11 / M9-12 (SM8650) | **thread sweep 1–4**, Llama and Qwen3, two passes | **done** 17:34–21:43: `m9_threads_sm8650.md`, `m9_threads_qwen3_sm8650.md` |
+| novelty review | what published work already has, and what is new | **done**: `paper_nd/NOVELTY_REVIEW.md` (with the first kernel-source reading) |
 | m7 | Writing the paper, and the related-work check | drafts: `paper_nd/00_abstract.md`, `05_why.md`, `06_how_far.md`, `07_advice.md` |
 
 ## 3. The main findings, in plain words
@@ -162,6 +207,15 @@ means two answers to the same prompt.
 | when | module | what we ran | result | folder |
 |---|---|---|---|---|
 | 12 Nov 21:16–23:50 | m9 replication (amendment M9-1) | the same 20 prompts × 5, 8 arms incl. new `NHVX=2` | **1 thread 100% (2.1×), 2 threads 100% (1.26×)**, `MM_SELECT=1` 100%, HMX off 100%; `-fa off` and `FA_SELECT=1` no effect; baselines 0.2% / 11.9% | `results/nd/m9_cause_sm8750/` |
+| 13 Nov 15:21–15:56 | M9-7 B | gemma and Qwen2.5, default and 2 threads | gemma 84.8% → 100% at 2 threads, replies never change; Qwen2.5 100% at the default | `results/nd/m9_small_sm8750/` |
+| 13 Nov 15:56–17:29 | M9-8 pass A | Llama, 1–6 threads | 100 / 100 / 100 / 96.0 / 66.9 / 0.5% | `results/nd/m9_threads_sm8750/` |
+
+**SM8650 again** (`ab8f6592`, connected 13 Nov 17:34 after the SM8750 went to Shubham):
+
+| when | module | what we ran | result | folder |
+|---|---|---|---|---|
+| 13 Nov 17:34–19:45 | M9-11 | Llama, 1–4 threads, two passes | 100 / 85 / 33–46 / 0%; reading: threshold at 1 | `results/nd/m9_threads_sm8650/` |
+| 13 Nov 19:46–21:43 | M9-12 | Qwen3, 1–4 threads, two passes | 97\* / 100 / 100 / 77–89%; reading: none (post hoc: threshold at 3) | `results/nd/m9_threads_qwen3_sm8650/` |
 
 Also run, not part of this paper:
 - **Shubham's scheduling study** ran on the board (10–11 Nov night).
@@ -223,6 +277,18 @@ Delete them before the board goes back, **only with your OK**.
 **Caveat:** this is a web search. Only titles, abstracts and a few full papers were read. Re-run it on 3 December.
 
 ## 7. Honest assessment
+
+**Update, 13 Nov evening:** see `paper_nd/NOVELTY_REVIEW.md` for the full comparison with published work.
+- **Today:** a solid workshop paper, a borderline MobiSys one.
+- **Improved tonight:** the thread *relation* on two chips and two models is a much stronger result than the switch. It
+  partly answers "you turned a knob".
+- **Still missing for a strong paper:**
+  1. the code-level cause, with a fix (laptop and board, 3–7 days, not guaranteed);
+  2. evidence beyond llama.cpp: the current llama.cpp master (half a day) and Qualcomm's own runtime (2–3 days);
+  3. the SM8750's pass B.
+- **Energy:** deferred. A power meter may be available in about 2 weeks.
+- **Correction to the advice below:** "2 threads is cheap and deterministic" holds on the SM8750 only. On the SM8650 only
+  1 thread is safe for Llama.
 
 **Now (13 Nov):** stronger than on 12 Nov. The cause and a cheap switch hold on 2 chips, 2 models and 100 prompts, and
 temperature is ruled out as the switch. My estimate: **"reasonable to solid"** if the writing lands. Still one runtime,
@@ -306,13 +372,21 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 - a properly cool chip test;
 - energy (we have no way to measure it).
 
+**Re-ranked 13 Nov evening** (details in `NOVELTY_REVIEW.md` §5):
+1. Code-level cause and fix. Next step: the batch-size test M9-9 on the SM8750, then patched builds.
+2. The current llama.cpp `master` on the board: is the variation fixed upstream?
+3. Qualcomm QNN/Genie on the same chip.
+4. The SM8750 thread sweep's pass B (about 1.7 h).
+5. Merge rules applied to public MMLU/GSM8K answers, which answers "is the agent built to absorb it?" (laptop).
+6. Energy against thread count (power meter, about 2 weeks).
+
 ## 10. Timeline (to the deadlines)
 
 | when | board | laptop / writing |
 |---|---|---|
 | **Thu 12 Nov** | **done:** m6 runs (to 18:01) and m9 (18:17–20:29) on the SM8650. SM8750 set up (20:50); m9 replication done (21:16–23:50) | related-work check, incl. llama.cpp issues (done); m8b and m9 reports (done); pushes (done at about 22:30) |
-| **Fri 13 Nov** | **done overnight:** Qwen3, 100 prompts, temperature control (SM8750); Shubham's S1, S2 and F3. **Running:** Shubham's S3 (12 cells, to about 22:00–23:00) | **done:** m6, m10 and m1c reports; abstract and sections 5–7 drafts |
-| **Sat 14 Nov** | after S3: **#2** (m1 repeats on gemma and Qwen2.5, m4 probe, operation checker on v79) | score S3 (Shubham); figures 1–2; update sections 2–4 |
+| **Fri 13 Nov** | **done overnight:** Qwen3, 100 prompts, temperature control (SM8750); Shubham's S1, S2 and F3. **Done in the day:** gemma and Qwen2.5 (SM8750); thread sweep pass A (SM8750); thread sweeps for Llama and Qwen3 (SM8650). S3 paused at 11:24 | **done:** m6, m10 and m1c reports; abstract and sections 5–7 drafts; citations checked; novelty review; first kernel reading |
+| **Sat 14 Nov** | when the SM8750 is back: thread sweep pass B, then the batch-size test M9-9 (about 4 h) | kernel reading continued; figure of repeatability against threads; Shubham's 4-bit laptop run scored |
 | **Sun 15 – Tue 17 Nov** | **#1**, root cause and deterministic mode, one setting at a time | update section 4 (How often); start section 5 (Why) |
 | **Wed 18 – Thu 19 Nov** | **#3**, Adreno GPU, and Genie if models are available; **#5**, model dependence; **#7** if time | figures: Figure 1 (near-tie gaps where answers split), Figure 2 (how far a change travels in the agent) |
 | **Fri 20 – Tue 24 Nov** | spare board time for re-runs | draft sections 1, 6, 7, 8; **abstract draft by Tue 24 Nov**; advisor review |
