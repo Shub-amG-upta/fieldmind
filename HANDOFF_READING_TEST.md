@@ -118,7 +118,7 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_conclusion_rules.py t
 LIMIT=2 REQ=reports/data/conclusion_requests_boiler.json SUFFIX=_conc TESTS="per_case conclusion" OUT=/tmp/conc_pilot \
   bench/reading_test_runs.sh pilot ~/fieldmind-build/gguf/board/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 ```
-Expect `reading_per_case_pilot_conc.jsonl` and `reading_conclusion_pilot_conc.jsonl` in `/tmp/conc_pilot`, 5 rows
+Expect `reading_per_case_pilot_conc.jsonl` and `reading_conclusion_pilot_conc.jsonl` in `/tmp/conc_pilot`, 6 rows
 each, all `"status": "ok"`.
 
 **Full run:**
