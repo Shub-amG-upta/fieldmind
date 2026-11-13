@@ -702,6 +702,8 @@ def episode_dir(ep: str) -> Path:
             if (ROOT / d / ep).exists():
                 return ROOT / d / ep
         return ROOT / OTHER_EPISODE_DIRS[0] / ep          # not found: a path that does not exist
+    if ep.startswith("dev2_"):                              # the conclusion-test dev set (episode_build --set conclusion)
+        return ROOT / "data/episodes_dev2" / ep
     return ROOT / ("data/episodes_dev" if ep.startswith("dev_") else "data/episodes") / ep
 
 

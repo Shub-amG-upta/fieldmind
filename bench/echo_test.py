@@ -55,7 +55,8 @@ from bench.evaluator import _groups  # noqa: E402
 
 DEV_DIRS = ("data/episodes_dev", "data/episodes_cranfield_dev",
             "data/episodes_tep_dev", "data/episodes_tep_board",
-            "data/episodes_tep_dev_r13")   # TEP faulty test run 13, new dev run (data/tep/convert.py NEW_DEV_RUNS)
+            "data/episodes_tep_dev_r13",
+            "data/episodes_dev2")   # boiler, conclusion test (data/generator/episode_build.py --set conclusion)   # TEP faulty test run 13, new dev run (data/tep/convert.py NEW_DEV_RUNS)
 
 _CASE_LINE = re.compile(r"^(\d+)\.\s+(\S+)")
 
@@ -302,11 +303,19 @@ def _target(run: dict) -> dict:
 
 def _mock_as_grammar_reply(raw: str, prompt: str) -> str:
     """A mock diagnostician reply in the form a grammar-constrained server writes: compact JSON, same keys
-    in the same order, and no "g" key when the prompt shows no group letters (the mock always writes one;
-    the grammar has none then, multi.compact.group_letters off)."""
+    in the same order, no "g" key when the prompt shows no group letters (the mock always writes one;
+    the grammar has none then, multi.compact.group_letters off), and every number list (a case's facts,
+    "n", "x") ascending, the only order the grammar admits (grammar._number_list). Nothing is dropped or
+    added, so a reply naming a line the prompt does not show, or too many lines, is still refused."""
     obj = json.loads(raw)
     if not has_letters(prompt):
         obj.pop("g", None)
+    if isinstance(obj.get("r"), list):
+        obj["r"] = [[e[0], sorted(e[1])] if isinstance(e, list) and len(e) == 2 and isinstance(e[1], list) else e
+                    for e in obj["r"]]
+    for k in ("n", "x"):
+        if isinstance(obj.get(k), list):
+            obj[k] = sorted(obj[k])
     return json.dumps(obj, separators=(",", ":"))
 
 
