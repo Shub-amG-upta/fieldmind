@@ -11,7 +11,8 @@ llama.cpp's Hexagon backend one request at a time, it is not.
 - **Benchmarks:** GSM8K accuracy moves between 69% and 73% across identical runs. Telling apart a one-point difference
   needs about 15 runs per configuration.
 - **Not precision:** with the same weights and number formats, restricting the NPU to one hardware thread makes every call
-  bit-identical, and on the newer chip two threads suffice, at 1.26× the latency. The variation comes from how the
+  bit-identical. On the newer chip two threads suffice, at 1.28× the latency, for two models and for all 100 agent prompts
+  tested. Chip temperature does not decide it: two threads stay bit-identical on a hot chip. The variation comes from how the
   backend shares work on the matrix unit (HMX) between threads. Which operation carries it differs between chip
   generations: fused attention on one, matrix multiplication on the other.
 - **Not removed by upstream fixes:** it persists after a llama.cpp change that targeted one of its sources.
