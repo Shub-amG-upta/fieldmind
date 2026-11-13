@@ -14,8 +14,8 @@ git add -f results/echo/reading_*.jsonl results/echo/RUNLOG_reading.txt results/
 git commit -q -m "reading test, set H: Mac runs (not scored)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && say "set H committed: $(git log --oneline -1)"
-git merge --ff-only origin/fe-baseline > /dev/null 2>&1 || { say "fast-forward to origin/fe-baseline failed; stop"; exit 1; }
-say "fast-forwarded to $(git log --oneline -1 | cut -c1-80)"
+git merge --no-edit origin/fe-baseline > /dev/null 2>&1 || { git merge --abort 2>/dev/null; say "merge of origin/fe-baseline failed (conflict?); stop"; exit 1; }
+say "merged origin/fe-baseline: $(git log --oneline -1 | cut -c1-80)"
 env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py tests/test_echo_4bit.py > /tmp/reading_tests.txt 2>&1 \
   || { say "tests failed; stop"; tail -5 /tmp/reading_tests.txt >> $L; exit 1; }
 say "tests: $(tail -1 /tmp/reading_tests.txt)"
