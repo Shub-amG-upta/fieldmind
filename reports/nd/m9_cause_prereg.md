@@ -190,3 +190,21 @@ On the SM8650 the confound does not hold: baselines ended at 67 °C and varied o
 - **Anything else:** reported as is.
 
 **Timing:** runs after M9-3. No job starts after 14:00.
+
+### Amendment M9-6 (2026-11-13 about 07:00, after M9-3's first arm and before any M9-5 call)
+**What happened:** M9-3's L-B0 (Llama, 100 prompts × 5, 06:18–06:50) had **34 of 500 calls fail** with HTTP 500.
+- **The failure:** the model chose token "@" (id 31), which the reply grammar cannot continue. It is the same failure as
+  F3 and as the B3/B4 failures.
+- **The pattern:** bursts of 4–8 consecutive calls in passes 0, 2, 3 and 4, on different prompts in each pass.
+- **Consequence:** `nd_queue.sh` stops on any client failure, so M9-3 stopped after L-B0. M9-5 was stopped during its first
+  cooling wait, before any call.
+
+**Change (applies to M9-5 and the rest of M9-3):**
+- `nd_queue.sh` with `ALLOW_ERRORS=1` records a failed call as data and continues. The default is unchanged.
+- Jitter is computed over `ok` calls only, as `bench.nd_probs analyse` already does.
+- Each arm also reports its failure count and their burst positions.
+
+**Added reading for M9-5:** compare the failure rate in H-cool with H-hot. More failures when hot would tie the "@" failure
+to temperature.
+
+**Order:** M9-5 first, then M9-3's remaining arms (L-B6, L-B1, L-B0b), to 14:00. L-B0 is kept as run.

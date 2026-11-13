@@ -50,6 +50,10 @@ while read -r -u 3 runner req model lane session out build pkg; do
   "${PY[@]}" -m bench.board stop > /dev/null
   last=$(date +%s)
   say "done $out rc=$rc rows=$(wc -l < $out)"
-  [ $rc -eq 0 ] || { say "client failed $out"; tail -5 $base.client.txt | tee -a $LOG; exit 1; }
+  if [ $rc -ne 0 ] && [ "${ALLOW_ERRORS:-0}" = 1 ] && [ -s $out ]; then
+    say "client rc=$rc for $out: failed calls recorded, continuing (ALLOW_ERRORS=1)"; tail -1 $base.client.txt | tee -a $LOG
+  else
+    [ $rc -eq 0 ] || { say "client failed $out"; tail -5 $base.client.txt | tee -a $LOG; exit 1; }
+  fi
 done 3< $JOBS
 say "queue done $JOBS"
