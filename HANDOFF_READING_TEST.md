@@ -9,7 +9,7 @@ judging each case alone (yes/no) beats the code's first answer. **Time:** one ni
 ## 1. Get the code
 ```
 cd ~/projects/fieldmind-bc
-git fetch mine fe-baseline && git merge FETCH_HEAD
+git fetch origin fe-baseline && git merge FETCH_HEAD
 env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py tests/test_echo_4bit.py   # expect all pass
 ```
 
@@ -150,7 +150,7 @@ as it does for Llama 3B. The rules are in `reports/reading_test_prereg.md`, Amen
 
 **Get the code:**
 ```
-git fetch mine fe-baseline && git merge FETCH_HEAD
+git fetch origin fe-baseline && git merge FETCH_HEAD
 env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py     # expect all pass
 G=~/fieldmind-build/gguf
 shasum -a 256 $G/Qwen2.5-7B-Instruct-Q4_0-pure-embq8.gguf $G/Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf
@@ -187,7 +187,7 @@ env -u PYTHONPATH .venv/bin/python bench/reading_test.py score h5 reports/data/r
 `per_case_ci` also allows "Yes" / "No". **Same prompts, same files, only the grammar differs.**
 
 ```
-git fetch mine fe-baseline && git merge FETCH_HEAD
+git fetch origin fe-baseline && git merge FETCH_HEAD
 env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py     # expect 28 passed
 G=~/fieldmind-build/gguf
 L3=(m1_q4_0 $G/board/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf  m2_q8_0 $G/Llama-3.2-3B-Instruct-Q8_0-pure.gguf)

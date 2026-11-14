@@ -8,7 +8,7 @@ Written 2026-11-14. Branch `fe-baseline`. Rules: `reports/reading_test_prereg.md
 
 ## Steps
 ```
-git fetch mine fe-baseline && git merge FETCH_HEAD
+git fetch origin fe-baseline && git merge FETCH_HEAD
 env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py     # expect all pass
 export BOARD_SERIAL=1d9c8f40
 adb -s $BOARD_SERIAL shell getprop ro.soc.model      # SM8750P
