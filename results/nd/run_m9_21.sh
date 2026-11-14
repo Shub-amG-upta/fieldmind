@@ -11,8 +11,7 @@ REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8
 B=/data/local/tmp/llm/nd_m3
 typeset -A C=(1 644e7cef3 5 b62c3ca97 10 bde0fa447 30 a0ed4b466 100 f7a381369)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-15 06:00:00' +%s)
-say "M9-21 driver start; waiting for the four builds"
-for w in 1 5 10 30; do until [ -s ~/nd-m3-build/pin-swait$w/MANIFEST.sha256 ] && [ -e ~/nd-m3-build/pin-swait$w/pkg/llama.cpp/lib/libggml-htp-v79.so ]; do sleep 30; done; done
+say "M9-21 driver start (each build is awaited just before its first arm)"
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8750 not connected; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 v100=$(adb shell "LD_LIBRARY_PATH=$B/pin-swait/lib ADSP_LIBRARY_PATH=$B/pin-swait/lib $B/pin-swait/bin/llama-server --version 2>&1" < /dev/null | grep -o "commit [0-9a-f]*" | head -1)
@@ -21,6 +20,7 @@ adb shell "[ -d $B/pin-srow ] && rm -r $B/pin-srow" < /dev/null; say "deleted $B
 cur=""
 push() {   # push sweep build w (1/5/10/30), deleting the previous sweep build first
   local w=$1 L=~/nd-m3-build/pin-swait$1/pkg/llama.cpp P=$B/pin-swait$1
+  until [ -s ~/nd-m3-build/pin-swait$w/MANIFEST.sha256 ] && [ -e $L/lib/libggml-htp-v79.so ]; do sleep 30; done   # its build
   if [[ -n $cur && $cur != $w ]]; then adb shell "rm -r $B/pin-swait$cur" < /dev/null; say "deleted $B/pin-swait$cur (sweep build; human OK)"; fi
   local free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}')
   [ "$free" -gt 230 ] || { say "board free ${free} MB < 230 MB; stop"; exit 1; }
