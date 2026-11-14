@@ -739,3 +739,60 @@ F1_a, B0_a, F1_b, B0_b. No arm starts after 2026-11-15 08:00.
 
 **Expected (a guess):** 2, "no effect". HMX's store path probably isn't ordered with scalar loads, as P1's `syncht`
 suggests. That would point the fix at a sized wait (M9-21's threshold) instead.
+
+## Amendment M9-S8: does Qualcomm's own runtime (Genie / QNN HTP) vary on the same prompts? Task #8, Shubham's side (PROPOSED 2026-11-14 about 20:15, BEFORE any Genie call on these prompts)
+**Why:** every M9 result so far is on llama.cpp's Hexagon backend. A reviewer's first question is whether the vendor
+runtime shows the same symptom on the same chip. `paper_nd/TASKS.md` #8.
+
+**What exists, found on the SM8650 (`ab8f6592`), not built by this amendment:**
+- `/data/local/tmp/genie_bundle`, a Qualcomm AI Hub export of **Llama 3.2 3B Instruct** (3 context binaries for v75,
+  sha256 `d9755b90…`, `3c1df5d6…`, `de1330c6…`), with `genie-t2t-run` (`403b4777…`), `libGenie.so` (`d5bb43e3…`) and
+  the QNN HTP v75 libraries.
+- The bundle ran on this board in Sept 2026 (FieldMind profiles: model load 1.25 s, prompt 440 tok/s, generation
+  29 tok/s).
+- **Config:** the bundle's own `genie_config_fieldmind.json`, greedy (top-k 1, temp 0.05, seed 42), context 2,048,
+  QnnHtp backend. Its sha256 is recorded in every row.
+
+**Runner:** `bench/nd_genie.py`.
+- One `genie-t2t-run` process per call.
+- The prompt is wrapped as one Llama 3 user turn (the same turn `bench.nd_probs` sends to the chat endpoint) and
+  pushed as a file, with sha256 checked after every push.
+- The reply is read between `[BEGIN]:` and `[END]`.
+- Tests: `tests/test_nd_genie.py`, 4 pass; mutations caught 5 of 5 (END marker, pair count, failed push counted ok,
+  resume, template).
+
+**Arms:** `reports/data/nd_m9_first20.json` (20 prompts), 5 calls each, rep-major as in M9.
+- Sessions: **G1**, cooling, **G2**. The SM8650 cooling rule: ≤ 35.1 °C and ≥ 10 min.
+- Before G1: a pilot of 2 prompts × 1 call, not read for the reading. It checks that the runner works and that the
+  replies end.
+
+**Measure (text only).** Genie gives no log-probabilities and no grammar, so:
+- the primary is the **reply-identical share**: prompts whose 5 calls return the same text;
+- also: differing reply pairs (of 200 per session) and failed calls.
+
+**Reading (primary):**
+1. **"Genie is repeatable here":** both sessions 1.0 (0 differing pairs).
+2. **"Genie also varies":** at least one prompt varies in **both** sessions.
+3. **"Mixed":** anything else.
+
+  More than 5% failed calls in a session makes that session uninformative.
+
+**Also reported, not deciding:** the same text-level share computed from the saved reply text of llama.cpp's pinned
+arms on this board (M9-11 default threads, M9-22 B0), for comparison.
+
+**Expected (a guess):** 1. Qualcomm compiles the whole graph ahead of time with its own scheduling, and llama.cpp's
+race sits in its own HVX output-copy code.
+
+**Limits, stated now:**
+- **Not like for like with llama.cpp:**
+  - different weights (AI Hub's quantization, not our pure Q4_0 GGUF);
+  - no grammar, so replies are free text;
+  - context 2,048;
+  - a new process per call, so every call is a cold start.
+- **Text-level only.** Identical text can hide different probabilities; only differing text proves variation.
+- One chip (v75); the bundle has no v79 binaries.
+
+**When:** after task #7's queue on the SM8650 has ended (no other NPU job may run at the same time), and only after
+Shubham's "agreed" below. Driver: `results/nd/run_m9_s8.sh`.
+
+**Agreed:**
