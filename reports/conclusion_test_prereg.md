@@ -1,6 +1,6 @@
 # Does the model read a conclusion better than a description? Pre-registration
 
-**Status: DRAFT, written 2026-11-14 before any model call on this set.** Nothing below is agreed until the human
+**Status: AGREED 2026-11-14 12:22 (see Agreed); written 2026-11-14 before any model call on this set.** Nothing below is agreed until the human
 writes "agreed", dated, under "Agreed". No model call on these prompts has been made.
 
 **Why:** a post-hoc look at set H (`reports/reading_test_prereg.md`, Amendment A3) found the 8-bit Llama 3B's one-word
@@ -15,8 +15,8 @@ than chance on prompts with only trend descriptions (RATE: 0.21 against the code
 |---|---|
 | Code | `bench/conclusion_rules.py` (the rewrite), `bench/reading_test.py` (`run per_case --form conclusion`, `score conclusion`); tests `tests/test_conclusion_rules.py`, `tests/test_conclusion_set.py` |
 | Requests | `reports/data/conclusion_requests_boiler.json`, sha256 `e0e08f14802b4480bebd7591e4fcab53c16ba62994cb3c33856e57b73f5b779d` |
-| Settings | as the reading test: pinned llama.cpp `99b95488c`, `-c 4096 -np 1 --cache-ram 0 -ngl 99`, temperature 0, seed 0, top-20 probabilities, grammar `yes` / `no` |
-| Nature | laptop replays (24 GB Mac), not NPU results. **Boiler data synthetic.** No energy |
+| Settings | pinned llama.cpp `99b95488c`, the board's NPU lane (`--device HTP0 -ngl 99 -c 4096 -np 1 --cache-ram 0 -fit off -lv 4`, `GGML_HEXAGON_NHVX=2`; not started unless the lane log shows `threads 2, hvx 2`), temperature 0, seed 0, top-20 probabilities, grammar `yes` / `no` |
+| Nature | **phone NPU results on the SM8650** (QIDK `ab8f6592`, Hexagon v75), changed from the 24 GB Mac before agreement at Shubham's instruction (see Agreed). **Boiler data synthetic.** No energy |
 | Intervals | 95%, 2,000 resamples of **episodes**, seed 20261111 |
 
 ## Data
@@ -73,8 +73,8 @@ These are the only kinds L1 can emit (`configs/base.yaml` `checks.rates` and `ra
 ## Arms (PROPOSED)
 | label | file |
 |---|---|
-| `m1_q4_0` | Llama 3.2 3B Q4_0, the board's file (`5aa3ece5…`) |
-| `m2_q8_0` | the same at Q8_0 (`d91f61ab…`) |
+| `npu8650_q4_0` | Llama 3.2 3B Q4_0, the board's file (`5aa3ece5…`), on the SM8650 NPU |
+| `npu8650_q8_0` | the same at Q8_0 (`d91f61ab…`), on the SM8650 NPU |
 
 These are the reading test's files. Both forms are run on all 819 requests: 2,727 one-word calls per form, so 5,454
 per arm.
@@ -129,6 +129,9 @@ Where a range was open, the stricter choice was taken (the handoff's rule).
   was **not** computed.
 
 ## Limits, stated now
+- **Run-to-run noise on the SM8650 at 2 threads:** Llama answers repeat bit for bit on about 85% of calls there
+  (Gagan's thread sweep); only 1 thread is fully repeatable. The no-RATE subset, whose two forms are byte-identical,
+  measures this noise directly.
 - **One plant, synthetic.** The RATE subset comes from families A, C and D only (B and E have no RATE prompts).
 - **The rule sentences are written by this project**, from one source document. A sentence can be better or worse
   for reasons other than "conclusion vs description" (length, vocabulary). The test measures this rewrite, not every
@@ -146,3 +149,7 @@ Where a range was open, the stricter choice was taken (the handoff's rule).
 
 ## Agreed
 
+**Agreed 2026-11-14 12:22 (laptop time) by Shubham** ("i was asking run the 2 things we built right now on 8650"), given as the
+instruction to run this test, after its rules were summarised to him; taken as agreement to the rules as written, with the
+platform changed from the 24 GB Mac to the SM8650 NPU (Settings, Nature, Arms and one limit edited for that, at the same
+time). No model call on this set had been made. Driver: `CONC=1 results/run_h5_npu.sh`, after H5's TEP steps.

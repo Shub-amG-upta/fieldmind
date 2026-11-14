@@ -337,3 +337,7 @@ already known.
 **A5, SM8650 run cancelled (2026-11-14 12:20, laptop time):** stopped by Shubham ("H5 cannot run in8650") during the
 driver's idle-temperature wait, before any model call. The first start (12:18) had also made no call (a path bug in the
 driver, fixed). So no NPU one-word row exists on either chip; A5 stands for the SM8750 as written.
+
+**A5, SM8650 run restarted (2026-11-14 12:22):** the cancellation above was a misreading. Shubham's "H5 cannot run in8650" was a
+question; he then asked to run it there ("i was asking run the 2 things we built right now on 8650"). The SM8650 run is
+reported on its own, as section 1 says; the SM8750 is still to run.

@@ -1,7 +1,8 @@
 #!/bin/zsh
 # H5 on the NPU (reports/reading_test_prereg.md, Amendment A5): the one-word check (per_case form) of the Llama 3.2 3B,
-# 4-bit then 8-bit, on the phone NPU at 2 HVX threads. TEP (primary, 1,466 calls per arm), then set H (also reported,
-# 1,354 calls per arm). Not scored here. Run only after A5 is agreed.
+# 4-bit and 8-bit, on the phone NPU at 2 HVX threads. TEP (primary, 1,466 calls per arm), then set H (also reported,
+# 1,354 calls per arm). With CONC=1 also the conclusion test (both forms, 2,727 calls each per arm), after H5 on TEP.
+# Not scored here. Run only after the pre-registrations are agreed.
 #   BOARD_SERIAL=1d9c8f40 nohup caffeinate -dimsu zsh results/run_h5_npu.sh > results/echo/h5_npu.out 2>&1 < /dev/null &
 # Resumable: reading_test.py skips a call already in its file. Works on either chip; the label carries the chip.
 set -u
@@ -50,28 +51,40 @@ lane() {  # model label: start the NPU lane at 2 HVX threads and check it (A5 se
   "${PY[@]}" -m bench.board log npu < /dev/null | grep -i -E "hwinfo|offloaded|HTP0 model buffer" | tee -a $info >> $LOG
   grep -q "hwinfo: threads 2, hvx 2" $info || { say "$label: lane log does not show 2 HVX threads; stop"; return 2; }
 }
-step() {  # model label requests out
-  local model=$1 label=$2 req=$3 out=$4 n nf
+step() {  # model label requests out form
+  local model=$1 label=$2 req=$3 out=$4 form=$5
   cool; say "$label ${out:t}: start, temp $(temp)"
-  "${PY[@]}" bench/reading_test.py run per_case $req --url http://127.0.0.1:8080 --lane npu --model $model \
-      --label $label --out $out < /dev/null >> $LOG 2>&1
+  "${PY[@]}" bench/reading_test.py run per_case $req --form $form --url http://127.0.0.1:8080 --lane npu \
+      --model $model --label $label --out $out < /dev/null >> $LOG 2>&1
   say "$label ${out:t}: end rc=$?, temp $(temp); rows, failed = $(failed $out)"
 }
-for pair in "${Q4}:${chip}_q4_0" "${Q8}:${chip}_q8_0"; do
-  model=${pair%%:*}; label=${pair#*:}
-  lane $model $label || exit 1
-  for spec in "${TEP}:results/echo/reading_per_case_${label}_tep.jsonl:1466" "${SETH}:results/echo/reading_per_case_${label}.jsonl:1354"; do
-    req=${spec%%:*}; rest=${spec#*:}; out=${rest%%:*}; want=${rest#*:}
-    step $model $label $req $out
-    read n nf <<< "$(failed $out)"
-    # A5 section 4: more than 5% failed calls -> move the file aside, one rerun at the same settings, never change threads.
-    if (( nf * 20 > want )); then
-      mkdir -p results/echo/npu_failed; mv $out results/echo/npu_failed/${out:t:r}_try1.jsonl
-      say "$label: $nf of $n calls failed (> 5%); moved to npu_failed/; one rerun"
-      lane $model $label || exit 1
-      step $model $label $req $out
-    fi
-  done
+# The queue, most important first: H5 on TEP (decides A5) for both arms; then, with CONC=1, the conclusion test
+# (reports/conclusion_test_prereg.md, both forms); then set H (A5, reported only). Each entry: model|label|requests|out|calls|form
+L4=${chip}_q4_0; L8=${chip}_q8_0; E=results/echo; CONCREQ=reports/data/conclusion_requests_boiler.json
+QUEUE=("$Q4|$L4|$TEP|$E/reading_per_case_${L4}_tep.jsonl|1466|per_case"
+       "$Q8|$L8|$TEP|$E/reading_per_case_${L8}_tep.jsonl|1466|per_case")
+if [ "${CONC:-0}" = 1 ]; then
+  QUEUE+=("$Q4|$L4|$CONCREQ|$E/reading_per_case_${L4}_conc.jsonl|2727|per_case"
+          "$Q4|$L4|$CONCREQ|$E/reading_conclusion_${L4}_conc.jsonl|2727|conclusion"
+          "$Q8|$L8|$CONCREQ|$E/reading_per_case_${L8}_conc.jsonl|2727|per_case"
+          "$Q8|$L8|$CONCREQ|$E/reading_conclusion_${L8}_conc.jsonl|2727|conclusion")
+fi
+QUEUE+=("$Q4|$L4|$SETH|$E/reading_per_case_${L4}.jsonl|1354|per_case"
+        "$Q8|$L8|$SETH|$E/reading_per_case_${L8}.jsonl|1354|per_case")
+loaded=""
+for entry in $QUEUE; do
+  parts=("${(@s:|:)entry}"); model=$parts[1]; label=$parts[2]; req=$parts[3]; out=$parts[4]; want=$parts[5]; form=$parts[6]
+  [ "$loaded" = "$model" ] || { lane $model $label || exit 1; loaded=$model; }
+  step $model $label $req $out $form
+  read n nf <<< "$(failed $out)"
+  # Run checks (A5 section 4; conclusion_test_prereg.md): more than 5% failed calls -> move the file aside, one rerun
+  # at the same settings, never change threads.
+  if (( nf * 20 > want )); then
+    mkdir -p $E/npu_failed; mv $out $E/npu_failed/${out:t:r}_try1.jsonl
+    say "$label: $nf of $n calls failed (> 5%); moved to npu_failed/; one rerun"
+    lane $model $label || exit 1
+    step $model $label $req $out $form
+  fi
 done
 "${PY[@]}" -m bench.board stop < /dev/null > /dev/null
-say "H5 NPU driver done (not scored)"
+say "NPU driver done (not scored)"
