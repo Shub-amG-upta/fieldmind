@@ -1,6 +1,6 @@
 # Findings map: everything we have, how strong it is, how new, and what would make the paper very strong
 
-*As of 2026-11-14 18:45, branch `nd-paper`.*
+*As of 2026-11-14 22:55, branch `nd-paper`. Updated since 18:45: C10, C12, X5, X6 (M9-21 sweep, M9-22 SM8650, M9-23 F1 under way).*
 
 **The paper:** "Same Prompt, Different Answer" (MobiSys 2027). Abstract registration is 27 Nov, the full paper 4 Dec.
 
@@ -65,9 +65,9 @@ Every row points to the report that holds its numbers. All plant data is synthet
 | C7 | **Not activation staging, not weight dequantisation.** Forcing either to 1 thread leaves 0.8–12% bit-identical (2 arms each) | Cause (ruled out) | **Strong** | New | Medium | `m9_stage_sm8750.md` |
 | C8 | **The output copy (VTCM → DDR, fp16 → fp32) carries almost all of it.** One copy thread gives 100% and 93.8% (one slightly-off call in 98) | Cause | Moderate (registered "partial") | New | Medium (C9 supersedes it) | `m9_stage_sm8750.md` |
 | C9 | **Store timing.** A 100 µs wait before the copy, everything else unchanged (6 threads, the same column split), gives 100% / 100% and 0 of 384 reply pairs differing. Splitting the copy by rows instead gives 0.19% / 0.20%; the pinned control 2.2% | **Cause** | **Strong** (pre-registered, palindromic, a direct intervention) | **New**: no paper or issue names an HMX store/copy race | **High** | `m9_wait_row_sm8750.md` |
-| C10 | **At the instruction level, the copy is released before HMX's asynchronous store (`HMX_STORE_AFTER`) has landed** | Hypothesis | **Weak**: inferred from C6 + C8 + C9. No public documentation of the store's completion semantics; the hash probe that would show it directly failed (M3) | New | High if shown | `m9_cause_prereg.md` M9-20; `m9_p1_sm8750.md` |
+| C10 | **At the instruction level, the copy is released before HMX has finished the job.** Code reading: the HMX queue marks a job `done` as soon as the worker function returns, and that function only *issues* the HMX instructions. The sweep (M9-21) fits this: waits of 1–30 µs do nothing, 100 µs removes nearly all of it (100% / 93.5%, one tail call), and waits up to 30 µs cost nothing, as if hidden behind the HMX job. The read-back F1 (M9-23) does not help (first arm 12.8%) | Hypothesis | **Weak–Moderate**: the code reading plus consistent dose-response, but no direct observation (the hash probe failed, M3). The poll test M9-24 tests it | New | High | `m9_sweep_sm8750.md`, `m9_cause_prereg.md` M9-23/24 |
 | C11 | **Why the safe thread count differs by chip and model** (Llama: 1 thread on v75, 3 on v79; Qwen3: 3 and 4) | Hypothesis | **Not known.** Guess: the race window against each thread's share of output columns, which depends on matrix shapes | – | Medium | the four thread reports |
-| C12 | **The same mechanism on the SM8650 (v75)** | Generality | **Not known**: the wait test has not run on v75 | – | **High**: the main gap | – |
+| C12 | **The same fix on the SM8650 (v75).** The 100 µs wait gives 100% / 99.85% with fused attention on (pinned 0.0–0.18%); reading 2, "the wait fixes v75 entirely". Whether v75's fused attention has its own race, which the wait also covers, is not separated | Generality | **Strong** (pre-registered, palindromic, run by Shubham, read by G) | **New** | **High**: closes the one-chip gap | `m9_wait_sm8650.md` |
 
 **The thread relation (C2), bit-identical share in pass A / pass B:**
 
@@ -96,8 +96,8 @@ Every row points to the report that holds its numbers. All plant data is synthet
 | X2 | **3–4 HVX threads,** chip- and model-specific | **Strong** per curve | **1.0–1.1×** on the SM8750 (Qwen3 at 4: 1.44 s vs 1.43 s) | **New** | **High**: usable today, no code change | thread reports |
 | X3 | Matrix multiply off HMX (`MM_SELECT=1`) | Strong (v79) | 5.4× | Minor | Low | `m9_cause_sm8750.md` |
 | X4 | Output copy on 1 thread (patch S-out, f4532b96c) | Moderate | **about 2%** (2.32–2.35 s vs 2.28 s) | New | High | `m9_stage_sm8750.md` |
-| X5 | Fixed 100 µs wait before the copy (patch W, f7a381369) | **Strong** as a test | 19% (2.72–2.75 s vs 2.32 s) | New | Proves the cause; too slow to be the fix | `m9_wait_row_sm8750.md` |
-| X6 | **A real completion wait:** wait only until HMX's store has landed (the right instruction, polling a tile, or moving the queue's "done" signal) | **Not known**, not built | expected about 0% | New | **Highest**: the systems contribution | – |
+| X5 | Fixed 100 µs wait before the copy (patch W, f7a381369) | **Strong** as a test, on **both chips**; but **not complete**: 1 tail call in about 390 at 100 µs (M9-21) | +17–19% (v79), +14–18% (v75) | New | Proves the cause; too slow and probabilistic to be the fix | `m9_wait_row_sm8750.md`, `m9_sweep_sm8750.md`, `m9_wait_sm8650.md` |
+| X6 | **A real completion wait.** F1 (read-back, M9-23): first arm 12.8%, so likely no effect. **F3 (poll, M9-24):** mark every output vector before the job, spin until HMX has overwritten all of them, then mark it done; built, runs after M9-23 | **Not known** (M9-24 running) | expected small | New | **Highest**: the systems contribution | `m9_cause_prereg.md` M9-23/24 |
 | X7 | Fix for the "@" garbage bursts | **Weak**: the wait arms had 0 "@" in 200 calls, against 8 in 300 other calls (post hoc) | – | New | High if confirmed | `m9_wait_row_sm8750.md` |
 
 **Tried, and does not fix it:**
