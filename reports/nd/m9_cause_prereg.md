@@ -480,7 +480,7 @@ threads), in this order:
   are the HMX unit's own store completion (`HMX_STORE_AFTER`) and VTCM bank or allocation behaviour.
 - **If it does,** a follow-up isolates which of the four points is needed. That is a new amendment.
 
-## Amendment M9-17: which multithreaded HVX stage of the HMX matrix multiply carries it (fixed 2026-11-14 about 12:00, BEFORE any build or run)
+## Amendment M9-17: which multithreaded HVX stage of the HMX matrix multiply carries it (fixed 2026-11-14 about 12:05, BEFORE any build or run)
 Human (2026-11-14 about 11:55): "yes" to the stage-by-stage test.
 - **Seen before:** M9-16 (P1 does not remove it) and all earlier results.
 
