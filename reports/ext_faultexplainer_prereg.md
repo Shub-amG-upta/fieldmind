@@ -410,3 +410,11 @@ The runs therefore go to **GitHub Models** (Shubham's decision), with `run --git
 - Tests: 4 pass; mutations caught 4 of 4 (429 not caught, rate limit written as an error row, cap added, token not
   sent).
 - **Everything else in A5 is unchanged.**
+
+**A5, GitHub Models unavailable (2026-11-15 about 04:05):** the one check call failed with a non-JSON reply.
+- `models.github.ai/inference/chat/completions` answers HTTP 200 with the plain-text body "OK", even without a token.
+- **GitHub Models was retired on 30 July 2026** (GitHub changelog), and the old `models.inference.ai.azure.com` host is
+  also gone.
+- No model answered. The error row is kept, moved aside as `results/ext/fe_gpt4o_stage1_try1_github_retired.jsonl`, so
+  that it does not mark that call as done.
+- The A5 rules stand; the platform is open again.
