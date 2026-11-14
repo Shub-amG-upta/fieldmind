@@ -616,3 +616,44 @@ operation (name and shape from the profile lines), and its kind. The same is rep
 
 **What it costs:** the probe slows prompt processing (hashing on the scalar core), so this build's latencies are not
 reported as speeds. Board space: lane logs of about 3 MB per call, pulled to the laptop; deleting them from the board waits for the human's OK.
+
+## Amendment M9-20: is it the timing of HMX's output store, or the column split of the output copy? (fixed 2026-11-14 about 16:15, BEFORE any build or run)
+Human (16:10): "do B and C then".
+- **Seen before:** M9-17 (S-out 100% / 93.8%, the other stages and B0 < 0.95) and the failed M9-19 setup check (no hash data).
+
+**Why:**
+- **The code reading:** the copy itself is fixed arithmetic (`Q6_Wqf32_vmpy_VhfVhf` by 1.0, then an optional `src2` add), and
+  its threads write disjoint column bands.
+- **Two explanations remain for why one copy thread removes the variation:**
+  1. **Store timing:** HMX's `HMX_STORE_AFTER` output may not be complete when the job is marked done. With 6 threads, some
+     thread reads the last-written tiles at once; one thread reaches them much later.
+  2. **The column split** (`transfer_output_chunk_col_chunk_worker_fn`, used when `n_blocks ≥ n_threads`) is wrong in some
+     other way, by thread count.
+
+**Builds** (each: 99b95488c plus one change, committed in its own clone; the same image and preset as the pinned v79
+package):
+- **W (wait):** at the entry of `transfer_output_chunk_threaded`, before any read of the output tiles, a busy-wait of
+  100 µs (`HAP_perf_get_time_us`). The copy then runs as usual on 6 threads with the column split.
+  - **Why 100 µs:** about 10⁵ cycles, far longer than a plausible drain of the store pipeline. It costs time on each copy
+    call, so W's latency is reported but not read as the cost of a fix.
+- **R (row split):** the column-split branch is disabled (`if (0 && …)`). The copy uses the existing row-split path with
+  6 threads, which the code already uses when there are fewer column blocks than threads.
+  - Under explanation 1, R should still vary: the thread holding the last rows reads late-written tiles at once.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, NPU lane, default 6 HVX threads, 20 prompts × 5, cooling 36.0 °C and ≥ 10 min), in
+this palindromic order: W, R, **B0** (pinned, control), R, W. 5 arms. No arm starts after 2026-11-14 23:00.
+- **Validity:** each lane log shows `hvx 6` and the arm's build hash.
+
+**Measures:** as M9-17.
+- **Primary:** bit-identical share, the first two calls of each session set aside.
+- **Secondary:** all calls.
+- **Also reported:** prompts with any variation; reply pairs differing; median latency.
+
+**Reading (primary):**
+1. **"Store timing":** both W ≥ 0.99, both R < 0.95, B0 < 0.95.
+2. **"Column split":** both R ≥ 0.99, both W < 0.95, B0 < 0.95.
+3. **"Both remove it":** both W and both R ≥ 0.99, B0 < 0.95.
+4. **"Neither":** all four < 0.95.
+5. **"Partial":** anything else. B0 ≥ 0.95 makes the run uninformative.
+
+**Expected (a guess, recorded so it can be wrong):** 1, "store timing".
