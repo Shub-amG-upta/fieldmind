@@ -824,3 +824,22 @@ SM8650 NPU against 5.7% on the Mac.
 **A9b, set H (SM8650 NPU, reported only; scored ~02:05):** 4-bit 0.028 vs 8-bit 0.000 "yes" on wrong cases, gap
 **+0.028 [+0.004, +0.074]**. Under the lowercase grammar it was +0.310 [+0.089, +0.570] (A5), so the drop is 91%; the
 upper end lies outside ±0.05 (as on TEP). 1,354 calls per arm, 0 failed. Score `results/echo/scores/a9b_npu8650_setH.json`.
+
+## Result A10 / task #12 (SM8650, default threads; scored 2026-11-15 ~04:15 by the A10 rule; nothing rerun, dropped or re-thresholded)
+4 arms × 1,466 calls, 0 failed; the lane logs show the builds (pinned 99b95488c, wait f7a381369) and `threads 4, hvx 4`.
+Score `results/echo/scores/race_12_npu8650.json`.
+
+| | 4-bit yes on wrong | 8-bit yes on wrong | 4-bit gap |
+|---|---|---|---|
+| pinned build (race present) | – | – | **+0.083** |
+| wait build (race removed) | – | – | **+0.081** |
+| **interaction** (pinned − wait) | | | **+0.003 [−0.004, +0.008]** → **no interaction** |
+
+- **The race alone flips the answer** on 0.75% of 4-bit calls and 0.27% of 8-bit calls (pinned vs wait, same file and
+  prompt).
+- Answer "yes" shares: 4-bit 0.111 (pinned) / 0.108 (wait), 8-bit 0.005 / 0.003.
+- Median call 765 / 902 ms (4-bit) and 859 / 1,058 ms (8-bit): the wait costs about 18–23%, as Gagan measured on the
+  SM8750.
+- **Meaning:** with A9's grammar, the NPU race does not change the 4-bit effect on the one-word check (the expected
+  reading). The race moves answers on under 1% of calls, while 4-bit moves them on about 10%. The two effects are
+  independent.
