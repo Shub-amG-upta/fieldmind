@@ -395,3 +395,18 @@ of 4 caught). Every row records the **served model version** and system fingerpr
 - One ordering in stage 2.
 - A positive result shows the published evaluation **can** be inflated by the leak, and by how much for today's model.
   It does not re-score FaultExplainer's published table.
+
+**A5 platform change, before any call (2026-11-15 about 04:00):** Azure for Students could not host GPT-4o.
+- Region policy: allowed regions Central India, India South Central, Indonesia Central, Malaysia West, UAE North.
+- The UAE North resource has no Standard offer and no Global Standard quota for gpt-4o.
+
+The runs therefore go to **GitHub Models** (Shubham's decision), with `run --github`, label `fe_gpt4o_github`.
+- **Call:** model `openai/gpt-4o`; the same call settings (one user message, temperature 0, seed 12345, no cap); token
+  from `GITHUB_TOKEN` only.
+- **Rate limits:** a rate-limit refusal stops the run without writing a row, so a later run resumes. `--pace 7` keeps
+  calls under about 10 per minute.
+- **Expected duration:** at about 50 calls a day, stage 1 (72 calls) takes about 2 days and stage 2 (180) about 4.
+- **Recorded:** the served model version is recorded per row; GitHub does not let us choose the version.
+- Tests: 4 pass; mutations caught 4 of 4 (429 not caught, rate limit written as an error row, cap added, token not
+  sent).
+- **Everything else in A5 is unchanged.**

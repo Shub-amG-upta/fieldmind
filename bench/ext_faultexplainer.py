@@ -339,9 +339,40 @@ def _post_azure(url: str, text: str, max_tokens: int, timeout: float) -> dict:
     return d
 
 
+class RateLimited(Exception):
+    """The service refused for quota or rate (HTTP 429, or 403 with a rate message): stop without writing a row, so a
+    later rerun resumes at this call."""
+
+
+GITHUB_ENDPOINT = os.environ.get("GITHUB_MODELS_ENDPOINT", "https://models.github.ai/inference/chat/completions")
+GITHUB_MODEL = os.environ.get("GITHUB_MODELS_MODEL", "openai/gpt-4o")
+
+
+def _post_github(url: str, text: str, max_tokens: int, timeout: float) -> dict:
+    """GitHub Models chat completions with FaultExplainer's own settings (azure_body) plus the model id. The token comes
+    from the environment only (GITHUB_TOKEN) and is never logged or written. `url` and `max_tokens` are unused."""
+    import urllib.error
+    body = {"model": GITHUB_MODEL, **azure_body(text)}
+    req = urllib.request.Request(GITHUB_ENDPOINT, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "Accept": "application/json",
+                                          "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}"})
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode(errors="replace")[:300] if hasattr(e, "read") else ""
+        if e.code == 429 or (e.code == 403 and "rate" in msg.lower()):
+            raise RateLimited(f"HTTP {e.code}: {msg}") from None
+        raise
+    d["_latency_ms"] = (time.time() - t0) * 1000
+    d["timings"] = {"served_model": d.get("model"), "system_fingerprint": d.get("system_fingerprint")}
+    return d
+
+
 def run(doc: dict, url: str, model: str, label: str, out_path: str, forms=FORMS, names=None,
         limit: int | None = None, max_tokens: int = MAX_TOKENS, timeout: float = 900.0, post=_post,
-        max_calls: int | None = None) -> str:
+        max_calls: int | None = None, pace_s: float = 0.0) -> str:
     """Every request x form x ordering, once, appended to out_path (resumes: keys already there are
     skipped). Records the reply, its picks, tokens, server timings and laptop time."""
     done = set()
@@ -366,12 +397,16 @@ def run(doc: dict, url: str, model: str, label: str, out_path: str, forms=FORMS,
                     row = {"label": label, "model": model, "id": req["id"], "fault": req["fault"], "form": form,
                            "ordering": oname, "lines": {str(k): v for k, v in lines.items()},
                            "laptop_time": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+                    if pace_s and n_new:
+                        time.sleep(pace_s)                   # stay under a per-minute limit
                     try:
                         d = post(url, prompt, max_tokens, timeout)
                         reply = d["choices"][0]["message"]["content"]
                         row.update(status="ok", reply=reply, picks=picks(reply), usage=d.get("usage"),
                                    timings=d.get("timings"), latency_ms=round(d["_latency_ms"], 1),
                                    finish_reason=d["choices"][0].get("finish_reason"))
+                    except RateLimited as e:               # no row: the next run resumes here
+                        return f"{n_new} new rows -> {out_path} (stopped: rate limit; rerun later) {e}"
                     except Exception as e:                 # recorded, never retried silently
                         row.update(status="error", error=f"{type(e).__name__}: {e}")
                     f.write(json.dumps(row) + "\n")
@@ -622,6 +657,8 @@ def main(argv=None) -> int:
     s.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     s.add_argument("--azure", action="store_true", help="send to Azure OpenAI (env AZURE_OPENAI_*), FaultExplainer's own settings")
     s.add_argument("--max-calls", type=int, default=None, help="stop after this many new calls (a spending guard)")
+    s.add_argument("--github", action="store_true", help="send to GitHub Models (env GITHUB_TOKEN), FaultExplainer's own settings")
+    s.add_argument("--pace", type=float, default=0.0, help="seconds between calls (GitHub Models: about 10 per minute)")
     s = sub.add_parser("score")
     s.add_argument("requests")
     s.add_argument("rows", nargs="+")
@@ -650,7 +687,8 @@ def main(argv=None) -> int:
         doc = json.loads(Path(a.requests).read_text())
         print(run(doc, a.url, a.model, a.label, a.out, forms=a.forms.split(","),
                   names=set(a.only.split(",")) if a.only else None, limit=a.limit, max_tokens=a.max_tokens,
-                  post=_post_azure if a.azure else _post, max_calls=a.max_calls))
+                  post=_post_github if a.github else (_post_azure if a.azure else _post), max_calls=a.max_calls,
+                  pace_s=a.pace))
     else:
         doc = json.loads(Path(a.requests).read_text())
         rows = [json.loads(ln) for p in a.rows for ln in Path(p).read_text().splitlines()]

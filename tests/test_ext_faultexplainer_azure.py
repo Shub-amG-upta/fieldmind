@@ -53,3 +53,31 @@ def test_max_calls_stops_the_run_and_the_key_is_never_written(monkeypatch, tmp_p
     msg = X.run(doc, "u", "m", "lab", str(out), forms=["eval"], names={"original"}, post=post, max_calls=2)
     assert len(calls) == 2 and "stopped at --max-calls" in msg
     assert "secret-key" not in out.read_text()
+
+
+def test_post_github_sends_the_model_and_bearer_token_and_a_429_stops_without_a_row(monkeypatch, tmp_path):
+    import urllib.error
+    seen = {}
+
+    def ok(req, timeout):
+        seen["url"], seen["headers"], seen["body"] = req.full_url, dict(req.header_items()), json.loads(req.data)
+        return _Resp(json.dumps({"model": "gpt-4o-2024-11-20",
+                                 "choices": [{"message": {"content": "IDV(6)"}, "finish_reason": "stop"}]}).encode())
+
+    monkeypatch.setenv("GITHUB_TOKEN", "gh-secret")
+    monkeypatch.setattr(X.urllib.request, "urlopen", ok)
+    d = X._post_github("u", "prompt", 1400, 30)
+    assert seen["url"] == X.GITHUB_ENDPOINT and seen["headers"].get("Authorization") == "Bearer gh-secret"
+    assert seen["body"] == {"model": X.GITHUB_MODEL, **X.azure_body("prompt")}
+    assert d["timings"]["served_model"] == "gpt-4o-2024-11-20"
+
+    def limited(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"rate limit"))
+
+    monkeypatch.setattr(X.urllib.request, "urlopen", limited)
+    monkeypatch.setattr(X, "reorder", lambda p, order: (p, {}))
+    doc = {"requests": [{"id": i, "fault": 5, "prompts": {"eval": "x"}} for i in range(3)]}
+    out = tmp_path / "rows.jsonl"
+    msg = X.run(doc, "u", "m", "lab", str(out), forms=["eval"], names={"original"}, post=X._post_github)
+    assert "rate limit" in msg and (not out.exists() or out.read_text() == "")
+    assert "gh-secret" not in msg
