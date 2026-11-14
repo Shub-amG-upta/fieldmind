@@ -153,3 +153,40 @@ Where a range was open, the stricter choice was taken (the handoff's rule).
 instruction to run this test, after its rules were summarised to him; taken as agreement to the rules as written, with the
 platform changed from the 24 GB Mac to the SM8650 NPU (Settings, Nature, Arms and one limit edited for that, at the same
 time). No model call on this set had been made. Driver: `CONC=1 results/run_h5_npu.sh`, after H5's TEP steps.
+
+## Result (scored 2026-11-14 ~17:00 by the rule above; nothing rerun, dropped or re-thresholded)
+Phone NPU, SM8650 (`ab8f6592`), 2 HVX threads, Llama 3.2 3B. 4 steps × 2,727 one-word calls, **0 failed**. Request file
+sha256 matches (`e0e08f14…`). **Boiler data synthetic.** Score: `results/echo/scores/conclusion_npu8650.json`.
+
+**Primary (RATE subset, 454 requests): AUC of line 1's p(yes), conclusion − per_case**
+
+| arm | per_case | conclusion | difference | reading |
+|---|---|---|---|---|
+| `npu8650_q4_0` | 0.660 | 0.583 | −0.077 [−0.192, +0.034] | undetermined |
+| `npu8650_q8_0` | 0.639 | 0.627 | −0.013 [−0.169, +0.103] | undetermined |
+
+**Overall: undetermined on both arms. The expected rise for the 8-bit did not appear** (−0.013, where ≥ +0.10 was
+needed); both point estimates are at or below zero. Top-pick accuracy moved +0.015 and −0.035 (intervals include 0).
+
+**Also reported:**
+- **No-RATE subset (365 requests, byte-identical prompts in both forms):** difference −0.000 and +0.000, so the SM8650's
+  2-thread run-to-run variation is negligible for this measure.
+- **The code's belief AUC:** 0.809 on the RATE subset, 0.644 on the no-RATE subset.
+
+**Post hoc, not a tested hypothesis** (`results/echo/scores/conclusion_npu8650_posthoc.txt`). The model's own one-word
+signal (per_case form) against the code's belief:
+
+| | code | model 4-bit | model 8-bit | model − code (8-bit) |
+|---|---|---|---|---|
+| RATE subset | 0.809 | 0.660 | 0.639 | −0.170 [−0.365, +0.001] |
+| no-RATE subset | 0.644 | 0.835 | 0.866 | +0.222 [−0.007, +0.380] |
+
+**By family, the split is sharp:**
+- **Family B (tube leak, 210 requests, 4 episodes):** model 1.000 / 1.000, code 0.795.
+- **Family A (water side):** model better on the no-RATE prompts (0.75 / 0.80 against 0.42).
+- **Family C (bed / fuel):** model below chance (0.42–0.49 on RATE prompts, 0.03–0.10 on 53 no-RATE prompts), code
+  0.84–0.89.
+
+This repeats the set H post-hoc pattern on new episodes and on the NPU, so the pattern itself held. **What this test
+rules out is the explanation**, not the pattern: rewriting trend facts as conclusions did not help. The split follows
+the fault family. The few episodes per family (2–6) mean every family figure is fragile.
