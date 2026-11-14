@@ -601,6 +601,58 @@ def score_margin(cal_doc: dict, cal_rows: list[dict], doc: dict, rows: list[dict
     return res
 
 
+RACE_BAND = 0.05   # DESIGN, A10: the "no interaction" band and the "changes" margin, as A4/A9
+
+
+def score_race(doc: dict, rows: list[dict], b0_lo: str, b0_hi: str, w_lo: str, w_hi: str, boot: int, seed: int,
+               form: str = "per_case_ci") -> dict:
+    """A10 (#12): the 4-bit gap in "yes" on wrong cases with the race present (pinned build, b0) and removed (wait
+    build, w); interaction = gap_b0 - gap_w, paired over requests all four arms answered, episode resampling."""
+    rec = yes_records(doc, rows, form)
+    arms = (b0_lo, b0_hi, w_lo, w_hi)
+    ids = sorted(set.intersection(*[set(rec.get(a, {})) for a in arms]))
+    share = _share("w")
+
+    def gaps(pick):
+        r = {a: [rec[a][i] for i in pick] for a in arms}
+        g0 = None if share(r[b0_lo]) is None else share(r[b0_lo]) - share(r[b0_hi])
+        g1 = None if share(r[w_lo]) is None else share(r[w_lo]) - share(r[w_hi])
+        return g0, g1, (None if g0 is None or g1 is None else g0 - g1)
+
+    g0, g1, inter = gaps(ids)
+    res = {"requests": len(ids), "gap_pinned": g0, "gap_wait": g1, "interaction": inter}
+    if boot and ids:
+        by: dict = {}
+        for i in ids:
+            by.setdefault(rec[b0_lo][i]["unit"], []).append(i)
+        units, rng, xs = sorted(by), random.Random(seed), []
+        for _ in range(boot):
+            pick = [i for u in (rng.choice(units) for _ in units) for i in by[u]]
+            x = gaps(pick)[2]
+            if x is not None:
+                xs.append(x)
+        xs.sort()
+        res["interaction_ci95"] = [xs[int(0.025 * (len(xs) - 1))], xs[int(0.975 * (len(xs) - 1))]] if xs else None
+    ci = res.get("interaction_ci95")
+    if inter is not None and ci and abs(inter) >= RACE_BAND and (ci[0] > 0 or ci[1] < 0):
+        res["reading"] = "the race changes the 4-bit effect"
+    elif ci and -RACE_BAND <= ci[0] and ci[1] <= RACE_BAND:
+        res["reading"] = "no interaction"
+    else:
+        res["reading"] = "undetermined"
+    # also reported: how often the race alone flips an answer, per quantization (same file, same prompt, b0 vs w)
+    flips = {}
+    for lo, hi, name in ((b0_lo, w_lo, "q4"), (b0_hi, w_hi, "q8")):
+        a = {(r["id"], r["line"]): r for r in rows if r.get("label") == lo and r.get("form") == form and r.get("status") == "ok"}
+        b = {(r["id"], r["line"]): r for r in rows if r.get("label") == hi and r.get("form") == form and r.get("status") == "ok"}
+        common = sorted(set(a) & set(b))
+        flips[name] = {"calls": len(common),
+                       "answer_differs": (sum(str(a[k]["reply"]).strip().lower() != str(b[k]["reply"]).strip().lower()
+                                              for k in common) / len(common)) if common else None}
+    res["answer_flips_pinned_vs_wait"] = flips
+    return res
+
+
 # DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
 CONC_RAISE, CONC_NULL = 0.10, 0.05
 
@@ -653,7 +705,7 @@ def main(argv=None) -> int:
     s.add_argument("--lane", default="laptop")
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin", "race"])
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="h5 only: the per-case form to read")
     s.add_argument("--cal-requests", help="recal only: the calibration request file")
     s.add_argument("--cal-rows", nargs="+", help="recal only: the calibration rows")
@@ -677,6 +729,10 @@ def main(argv=None) -> int:
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
     if a.test == "conclusion":
         print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
+    if a.test == "race":
+        b0_lo, b0_hi, w_lo, w_hi = a.arms.split(",")
+        print(json.dumps(score_race(doc, rows, b0_lo, b0_hi, w_lo, w_hi, a.bootstrap, a.boot_seed, form=a.form), indent=1))
         return 0
     if a.test == "margin":
         pairs = [tuple(x.split(":")) for x in a.arms.split(",")]

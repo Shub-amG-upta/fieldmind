@@ -481,3 +481,37 @@ def test_per_case_ci_sends_the_case_insensitive_grammar_and_the_same_prompt_and_
     rec = R.yes_records(one, rows, "per_case_ci")
     assert not rec or all(v["yw"] + v["yr"] == v["nw"] + v["nr"] for v in rec["lo"].values())
     assert R.yes_records(one, rows, "per_case") == {}                               # forms are kept apart
+
+
+def _race_rows(doc, label, says_yes, form="per_case_ci"):
+    return [{**r, "form": form} for r in _h5_rows(doc, label, says_yes)]
+
+
+def test_race_interaction_reads_by_the_rule(doc):
+    honest = lambda q, ln, right: right                                       # noqa: E731
+    some = lambda q, ln, right: right or q["id"] % 3 == 0                     # noqa: E731
+    # the same 4-bit gap with and without the race: no interaction
+    rows = (_race_rows(doc, "b4", some) + _race_rows(doc, "b8", honest)
+            + _race_rows(doc, "w4", some) + _race_rows(doc, "w8", honest))
+    r = R.score_race(doc, rows, "b4", "b8", "w4", "w8", 200, 1)
+    assert r["interaction"] == 0.0 and r["reading"] == "no interaction"
+    assert r["answer_flips_pinned_vs_wait"]["q4"]["answer_differs"] == 0.0
+    # the gap exists only with the race present: the race changes the 4-bit effect
+    rows = (_race_rows(doc, "b4", lambda q, ln, right: True) + _race_rows(doc, "b8", honest)
+            + _race_rows(doc, "w4", honest) + _race_rows(doc, "w8", honest))
+    r = R.score_race(doc, rows, "b4", "b8", "w4", "w8", 200, 1)
+    assert r["gap_pinned"] == 1.0 and r["gap_wait"] == 0.0 and r["interaction"] == 1.0
+    assert r["reading"] == "the race changes the 4-bit effect"
+    assert r["answer_flips_pinned_vs_wait"]["q4"]["answer_differs"] > 0.3
+    # rows of another form are not read
+    assert R.score_race(doc, rows, "b4", "b8", "w4", "w8", 0, 1, form="per_case")["requests"] == 0
+
+
+def test_race_a_middle_sized_interaction_counts(doc):
+    honest = lambda q, ln, right: right                                       # noqa: E731
+    sixth = lambda q, ln, right: right or q["id"] % 6 == 0                    # noqa: E731
+    rows = (_race_rows(doc, "b4", sixth) + _race_rows(doc, "b8", honest)
+            + _race_rows(doc, "w4", honest) + _race_rows(doc, "w8", honest))
+    r = R.score_race(doc, rows, "b4", "b8", "w4", "w8", 400, 20261111)
+    assert 0.05 <= r["interaction"] < 0.5 and r["interaction_ci95"][0] > 0
+    assert r["reading"] == "the race changes the 4-bit effect"

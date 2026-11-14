@@ -733,3 +733,48 @@ Gagan's Mac, steps 1–3 pushed `8c195d8`, `d696811`, `c2fbd8b`; 0 error rows. L
   A8's p(yes) flips (5.7% vs 0%).
 - The expected reading ("removed") was **not** met on the primary, by a margin of 0.023 at the interval's upper end;
   it is recorded as undetermined.
+
+## Amendment A10: does the NPU race change the 4-bit effect? Task #12 on `paper_nd/TASKS.md` (fixed 2026-11-15 about 00:45 by commit, BEFORE any run)
+**Why:** the 4-bit H5 runs on the NPU used 2 HVX threads, where the SM8650's race is small. At the default thread count
+(4 on the SM8650) the race is large: the pinned build was 0.0–0.18% bit-identical, while the 100 µs wait build was
+100% / 99.85% (M9-22, read by G). #12 asks whether the race changes the 4-bit effect on the one-word check.
+Started on Shubham's instruction ("lets do 12").
+
+**Arms:**
+- **Board:** SM8650 `ab8f6592`, NPU lane, **default HVX threads**.
+- **Test:** Llama 3B on TEP (1,466 calls per arm), form `per_case_ci` (A9's grammar).
+
+| label | build | file |
+|---|---|---|
+| `npu8650d_b0_q4_0` | pinned 99b95488c (race present) | 4-bit |
+| `npu8650d_w_q4_0` | wait f7a381369 (race removed) | 4-bit |
+| `npu8650d_w_q8_0` | wait | 8-bit |
+| `npu8650d_b0_q8_0` | pinned | 8-bit |
+
+- **Order:** as listed (B0 q4, W q4, W q8, B0 q8).
+- **Validity:** the lane log must show the arm's build.
+- **Cooling:** ≤ 35.1 °C and ≥ 10 min.
+- **Driver:** `results/run_12_sm8650.sh`.
+
+**Primary measure:** the 4-bit − 8-bit gap in "yes" on wrong cases (as H5) with the race present (pinned) and removed
+(wait). The **interaction** is gap_pinned − gap_wait, paired over requests all four arms answered, with 2,000 episode
+resamples (seed 20261111). Scorer: `score race` in `bench/reading_test.py` (tests pass; mutations caught 4 of 4).
+
+| reading | rule |
+|---|---|
+| **the race changes the 4-bit effect** | \|interaction\| ≥ 0.05, interval excluding 0 |
+| **no interaction** | the whole interval inside ±0.05 |
+| **undetermined** | anything else |
+
+**Also reported:**
+- how often the race alone flips an answer: pinned against wait, same file and prompt, per quantization;
+- each gap;
+- answer and p(yes) agreement.
+
+**Expected (a guess): no interaction.**
+- With A9's grammar the answers sit far from 50/50 (Llama 3B's 8-bit answered "yes" on 0% of TEP calls).
+- The race moves log-probabilities by about 0.01 nats (m4), which is too little to flip most answers.
+
+**Limits:**
+- One model, one set, one grammar.
+- One pass per arm, so run-to-run variation of the pinned build is not separated from its level.
