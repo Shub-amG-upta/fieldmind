@@ -820,3 +820,7 @@ SM8650 NPU against 5.7% on the Mac.
 - **Limits:**
   - 150 requests only;
   - the CPU lane differs from the Mac in arithmetic too, so "same as the Mac" is not exact.
+
+**A9b, set H (SM8650 NPU, reported only; scored ~02:05):** 4-bit 0.028 vs 8-bit 0.000 "yes" on wrong cases, gap
+**+0.028 [+0.004, +0.074]**. Under the lowercase grammar it was +0.310 [+0.089, +0.570] (A5), so the drop is 91%; the
+upper end lies outside ±0.05 (as on TEP). 1,354 calls per arm, 0 failed. Score `results/echo/scores/a9b_npu8650_setH.json`.
