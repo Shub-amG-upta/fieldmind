@@ -43,7 +43,7 @@
 |---|---|---|---|---|---|---|
 | 1 | 4 | **Real fix** (store-completion wait) | G | **RUNNING** (F1 built about 21:10, tested about 22:45–23:45) | – | a patch at about 0 cost giving ≥ 99% bit-identical in 2 arms, and its cost measured |
 | 2 | 1 | **Wait sweep** 0/1/5/10/30/100 µs (M9-21) | G | **RUNNING** (to about 22:45) | – | report `reports/nd/m9_sweep_sm8750.md` with the registered reading |
-| 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **READY**: `HANDOFF_SM8650_M9_22.md` | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
+| 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **CLAIMED by S, 2026-11-14 19:49** (RUNNING: M9-22 then M9-13 resume) | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
 | 4 | 6 | **Operation-level determinism audit + bisection tool** | G (#6a harness); #6b/#6c open | **#6a CLAIMED by G, 2026-11-14 19:46** (#6b SM8750 runs, #6c SM8650 runs still OPEN) | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
 | 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | OPEN (needs Gagan's OK) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
 | 6 | 8 | **QNN/Genie on the same chip** | **S** (suggested) | OPEN | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
@@ -124,7 +124,7 @@
 | side | running | next |
 |---|---|---|
 | G | SM8750: #1 sweep (to about 22:45), then #4 F1 test (about 22:45–23:45). Mac: builds for #1 and #4 | #5 (if OK'd), #4 follow-up, #10 draft, #6a if unclaimed |
-| S | – | #7 (when the package arrives), #8 |
+| S | SM8650: #7 M9-22 (from 19:49, about 2 h), then the M9-13 resume (about 1 h 45 min) | A6 score (Shubham's paper), #8 |
 
 ---
 
@@ -137,3 +137,4 @@
 | 2026-11-14 19:18 | G | #4 | RUNNING (M9-23 queued) |
 | 2026-11-14 19:30 | G | board | created |
 | 2026-11-14 19:46 | G | #6a, #10, #3 | CLAIMED (Mac: audit harness, upstream draft, shape model) |
+| 2026-11-14 19:49 | S | #7 | CLAIMED, M9-22 starting on the SM8650 (package b2ea934d…, 26 files verified) |
