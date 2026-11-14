@@ -287,3 +287,49 @@ Laptop replays on Gagan's 24 GB Mac, not NPU results. Full output: `results/echo
 
 **TEP, per plant (A1):** the model's signal is weak on TEP: list AUC 0.48–0.65 against the code's own 0.714; per-case judging
 loses to line 1 on every arm (−0.115 to −0.270, intervals reaching 0). The 7B's boiler gain does not hold on TEP (−0.125).
+
+## Amendment A5: H5 on the phone NPU (PROPOSED 2026-11-14, before any NPU one-word call)
+**Why:** H5 held on TEP (above), but on the 24 GB Mac. The paper is about the phone NPU. This repeats the same test, with
+the same rule, on the NPU. It tests the hardware and runtime, **not new data**: the TEP prompts and their Mac result are
+already known.
+
+1. **Arms.** Llama 3.2 3B, the same two files as `m1_q4_0` / `m2_q8_0` (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`,
+   `Llama-3.2-3B-Instruct-Q8_0-pure.gguf`; the lane loads them only when the board's sha256 matches
+   `bench.board.CANDIDATES`). Labels `npu8750_q4_0`, `npu8750_q8_0` on the SM8750 (`1d9c8f40`), or `npu8650_…` on the
+   SM8650. **Each chip is read on its own, never pooled.** The SM8750 is the primary chip (as in `echo_4bit_prereg.md` A2).
+2. **Lane.** The NPU lane (`--device HTP0 -ngl 99`, `-c 4096 -np 1 --cache-ram 0 -fit off -lv 4`), with
+   `GGML_HEXAGON_NHVX=2`. The arm is not started unless the lane log shows `hwinfo: threads 2, hvx 2`.
+   Reason: default threads gave "@" garbage on the SM8750, and 2 threads gave none in 916 calls.
+   Temperature 0, seed 0, the `yes`/`no` grammar, as on the Mac.
+3. **Sets.** **TEP** (`reports/data/reading_requests_tep.json`, 400 requests, 1,466 one-word calls per arm): **primary**.
+   **Set H** (`reports/data/echo_4bit_requests.json`, 1,354 calls per arm): also reported, not deciding (H5 was found
+   there post hoc).
+4. **Run checks.** An arm with more than 5% failed calls on a set: the file is moved aside and the arm rerun once, at
+   the same settings. Threads are never changed. Cooling before each step (idle + 5 °C, at most 900 s); chip temperature
+   logged before and after. Driver: `results/run_h5_npu.sh`.
+5. **Rule (the A4 rule, unchanged).** The share of one-word calls answering "yes" on a case **not** in the true group,
+   4-bit minus 8-bit, paired over requests both arms answered, 2,000 episode resamples, seed 20261111
+   (`bench/reading_test.py score h5`):
+
+   | reading on TEP | rule |
+   |---|---|
+   | **H5 holds on the NPU** | difference ≥ +0.10, interval excluding 0 |
+   | **no 4-bit effect on the NPU** | whole interval inside ±0.05 |
+   | **undetermined** | anything else |
+
+6. **Also reported, not deciding:**
+   - the same on right cases;
+   - set H's reading;
+   - per call, the share of NPU answers equal to the Mac's answer for the same file and prompt;
+   - median time per call.
+7. **Expected, stated before running:** **holds**. The Mac gap is large (+0.319), and the 4-bit effect on the ranking
+   task was the same size on the Mac and both NPUs (+0.072 / +0.085 / +0.085). That points to the file, not the
+   hardware.
+8. **Seen before this amendment:** the Mac's TEP and set H rows for both files and their H5 scores. No NPU one-word
+   call has been made on either set.
+9. **Time (estimated, not timed on the SM8750):** at the SM8650's median of about 690 ms per one-word call
+   (`results/npu_timing/one_token_sm8650.jsonl`, 135 calls, median 687 ms), about 17 min per arm per set, so about 1.5 h with lane starts and cooling.
+10. **Limits:** one model (Llama 3B), one runtime (llama.cpp's Hexagon backend), 2 threads. The prompts are the same
+    as the Mac's, so this is a hardware replication, not a held-out test.
+
+**Agreed:**

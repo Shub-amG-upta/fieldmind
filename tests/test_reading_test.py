@@ -319,3 +319,39 @@ def test_confirm_reads_h1_h2_h3_by_the_agreed_rule(doc):
     # the one-token call slower than a third of the list call -> H1 fails on time alone
     slow = [dict(r, latency_ms=500) if r.get("form") == "per_case" else r for r in rows]
     assert R.score_confirm(doc, slow, "q4", "q8", 300, 1)["H1"] == "not confirmed"
+
+
+def _h5_rows(doc, label, says_yes):
+    """One per_case row per case line; says_yes(request, line, right) gives the reply."""
+    rows = []
+    for req in doc["requests"]:
+        for line, case in E.case_lines(req["prompt"]).items():
+            _, g = C._right(req, case)
+            yes = says_yes(req, line, g == 1.0)
+            rows.append({"label": label, "id": req["id"], "form": "per_case", "line": line, "status": "ok",
+                         "reply": "yes" if yes else "no", "p_yes": 0.9 if yes else 0.1})
+    return rows
+
+
+def test_h5_reads_yes_on_wrong_cases_by_the_agreed_rule(doc):
+    honest = _h5_rows(doc, "hi", lambda q, ln, right: right)            # yes only on right-group cases
+    # 1. a checker that says yes to everything: wrong-case share 1.0 against 0.0 -> holds
+    r = R.score_h5(doc, _h5_rows(doc, "lo", lambda q, ln, right: True) + honest, "lo", "hi", 200, 1)
+    assert r["yes_on_wrong"]["b"] == 1.0 and r["yes_on_wrong"]["a"] == 0.0 and r["holds"]
+    # 2. "yes" on right cases only must not count as yes on wrong ones -> no difference, does not hold
+    r = R.score_h5(doc, _h5_rows(doc, "lo", lambda q, ln, right: right) + honest, "lo", "hi", 200, 1)
+    assert r["yes_on_wrong"]["diff"] == 0.0 and not r["holds"]
+    # 3. a small shift (yes on wrong cases of one request in twelve): above 0 but below the 0.10 margin -> does not hold
+    r = R.score_h5(doc, _h5_rows(doc, "lo", lambda q, ln, right: right or q["id"] % 12 == 0) + honest,
+                   "lo", "hi", 200, 1)
+    assert 0.02 < r["yes_on_wrong"]["diff"] < 0.10 and not r["holds"]
+    # 4. the arms are not symmetric: the 8-bit saying yes more is not H5
+    r = R.score_h5(doc, honest + _h5_rows(doc, "lo", lambda q, ln, right: True), "hi", "lo", 200, 1)
+    assert r["yes_on_wrong"]["diff"] == -1.0 and not r["holds"]
+    # 5. a large difference carried by one episode: the episode-resampled interval reaches 0 -> does not hold
+    one = lambda q, ln, right: right or q["episode"] == "dev_B03_tube_leak_slow"             # noqa: E731
+    r = R.score_h5(doc, _h5_rows(doc, "lo", one) + honest, "lo", "hi", 400, 20261111)
+    assert r["yes_on_wrong"]["diff"] >= 0.10 and r["yes_on_wrong"]["diff_ci95"][0] <= 0 and not r["holds"]
+    # 6. a failed call is not counted as an answer
+    bad = [{**x, "status": "error"} for x in _h5_rows(doc, "lo", lambda q, ln, right: True)]
+    assert R.score_h5(doc, bad + honest, "lo", "hi", 0, 1)["calls_scored"]["lo"] == 0

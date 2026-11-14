@@ -14,7 +14,7 @@ On the 400 held-out boiler prompts (set H, reports/data/echo_4bit_requests.json)
                every other byte identical (reports/conclusion_test_prereg.md). `run per_case --form conclusion`.
 
     run    list | per_case   against one llama-server
-    score  source | fix | confirm | conclusion      with --arms for the labels to report
+    score  source | fix | confirm | conclusion | h5 with --arms for the labels to report
 
 Rows are laptop replays of the model unless the label starts with npu. Plant data synthetic. No energy.
 """
@@ -374,6 +374,48 @@ def score_confirm(doc: dict, rows: list[dict], low: str, high: str, boot: int, s
     return res
 
 
+H5_MARGIN = 0.10   # DESIGN, reports/reading_test_prereg.md A4 (and A5 for the NPU arms)
+
+
+def yes_records(doc: dict, rows: list[dict], form: str = "per_case") -> dict:
+    """{label: {id: record}} for H5: per scored request, how many one-word calls said "yes" on a case in the wrong
+    fault group (yw of nw) and on a case in the right group (yr of nr). Every answered case line counts."""
+    reqs = {r["id"]: r for r in doc["requests"]}
+    out: dict = {}
+    for r in rows:
+        if r.get("form") != form or r.get("status") != "ok":
+            continue
+        req = reqs[r["id"]]
+        case = E.case_lines(req["prompt"]).get(r["line"])
+        _, g = C._right(req, case)
+        if g is None:
+            continue
+        rec = out.setdefault(r["label"], {}).setdefault(
+            r["id"], {"id": r["id"], "unit": req["episode"], "yw": 0, "nw": 0, "yr": 0, "nr": 0})
+        yes = int(str(r.get("reply", "")).strip().lower() == "yes")
+        k = "r" if g == 1.0 else "w"
+        rec["y" + k] += yes
+        rec["n" + k] += 1
+    return out
+
+
+def _share(k: str):
+    return lambda recs: (sum(r["y" + k] for r in recs) / n) if (n := sum(r["n" + k] for r in recs)) else None
+
+
+def score_h5(doc: dict, rows: list[dict], low: str, high: str, boot: int, seed: int) -> dict:
+    """H5 (A4): share of "yes" on wrong-group cases, low (4-bit) minus high (8-bit), paired over requests both arms
+    answered, episode resampling. Holds if the difference is >= H5_MARGIN and its interval excludes 0."""
+    rec = yes_records(doc, rows)
+    lo, hi = rec.get(low, {}), rec.get(high, {})
+    wrong = _boot_pair(hi, lo, _share("w"), boot, seed)      # low minus high
+    right = _boot_pair(hi, lo, _share("r"), boot, seed)
+    holds = (wrong["diff"] is not None and wrong["diff"] >= H5_MARGIN and bool(wrong.get("diff_ci95"))
+             and wrong["diff_ci95"][0] > 0)
+    calls = {a: sum(r["nw"] + r["nr"] for r in rec.get(a, {}).values()) for a in (low, high)}
+    return {"yes_on_wrong": wrong, "yes_on_right": right, "calls_scored": calls, "holds": holds}
+
+
 # DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
 CONC_RAISE, CONC_NULL = 0.10, 0.05
 
@@ -426,7 +468,7 @@ def main(argv=None) -> int:
     s.add_argument("--lane", default="laptop")
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5"])
     s.add_argument("requests")
     s.add_argument("rows", nargs="+")
     s.add_argument("--arms", required=True)
@@ -447,6 +489,10 @@ def main(argv=None) -> int:
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
     if a.test == "conclusion":
         print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
+    if a.test == "h5":
+        low, high = a.arms.split(",")
+        print(json.dumps(score_h5(doc, rows, low, high, a.bootstrap, a.boot_seed), indent=1))
         return 0
     if a.test == "confirm":
         low, high = a.arms.split(",")
