@@ -873,3 +873,44 @@ P_a, B0_a, P_b, B0_b. No arm starts after 2026-11-15 09:00.
 **Also, a cost reading:** if reading 1 holds, "near-free" means P's median call within 5% of B0's.
 
 **Expected (a guess):** 1, with a cost under 5%.
+
+## Amendment M9-25: garbage at scale, do the "@" bursts on long prompts go away with the wait? (fixed 2026-11-14 about 23:03, BEFORE any run)
+Human (about 23:05): "i give ok for garbage or any other thing just start working". Task #5.
+- **Seen before:** Shubham's F1 FaultExplainer run on the SM8750 (13 Nov): 104 of 108 replies were "@" to the length cap,
+  after 4 good calls. The "@" counts in M9-17, M9-20 and M9-21 (none at 100 µs in 400 calls; 1.9% of calls at the
+  default; S-out 4.5%).
+
+**Design:**
+- **Runner:** Shubham's `fieldmind-bc` `bench/ext_faultexplainer.py run` with its request set
+  (`reports/data/ext_faultexplainer_requests.json`): 9 requests × 3 forms × 4 orderings = 108 calls per arm, prompts of
+  2,470–2,641 tokens, `max_tokens` 1,400. His garbage rule (A2): a reply holding 20 or more "@" in a row.
+- **Model and lane:** Llama 3.2 3B Q4_0, the standard NPU lane (`-c 4096 -np 1`), 6 HVX threads, SM8750.
+
+**Arms**, in this order (cooling 36.0 °C and ≥ 10 min; a fresh server each):
+- **B0:** pinned 99b95488c.
+- **W:** the 100 µs wait, f7a381369.
+- **P:** the poll fix, 1897ac77c, **only if M9-24 reads 1** ("the poll fixes it"); otherwise not run.
+
+No arm starts after 2026-11-15 08:00.
+
+**Measures per arm:** garbage replies (count, share), errors, the index of the first garbage reply, finish reasons.
+Replies are not scored for content.
+
+**Reading:**
+1. **"The wait removes the garbage":** B0 garbage ≥ 5% (≥ 6 of 108), and W garbage = 0 of 108. The same for P, if run.
+2. **"No effect":** W garbage ≥ 5%.
+3. **"Partial":** W garbage 1–5 of 108.
+4. **B0 garbage < 5%:** uninformative (the effect did not appear).
+
+**Expected (a guess):** 1 for W. Low confidence: S-out removed the jitter but not the "@".
+
+## Amendment M9-26: operation-level determinism map on the SM8750 (v79), task #6b (fixed 2026-11-14 about 23:03, BEFORE any run)
+The same design as Shubham's M9-S6c (the SM8650), so the two maps compare.
+- **Tool:** the #6a repeat mode (patch 55dac3750, package `pin-6a-55dac3750`; checksums in `results/nd/m9_opaudit/`).
+- **Arms:** D_a, T1_a, T1_b, D_b. **D** = default 6 HVX threads; **T1** = `GGML_HEXAGON_NHVX=1`.
+- **Groups:** each arm runs `test-backend-ops repeat -b HTP0 -r 10` per operation group (MUL_MAT; FLASH_ATTN_EXT;
+  MUL_MAT_ID; the common element-wise/normalisation group), each capped at 30 min.
+- **Cooling:** 36.0 °C and ≥ 10 min between arms. After M9-25.
+- **Reading:** M9-S6c's rules applied to v79 (an operation is "nondeterministic at default threads" if it differs in both
+  D arms and in neither T1 arm). Parser `bench/nd_opaudit.py`.
+- **Expected:** MUL_MAT varies at D and not at T1.
