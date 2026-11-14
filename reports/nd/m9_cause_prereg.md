@@ -965,6 +965,11 @@ timeouts fire. H2b → Q fixes it, no timeouts. Q's cost (its median against B0_
   **2026-11-15 14:00** so the run can happen at all. Nothing else changes (builds, arms, measures, readings).
 
 ## Amendments M9-27, M9-28, M9-29 (fixed 2026-11-15 about 02:02, BEFORE any run)
+**WITHDRAWN 2026-11-15 about 02:15, BEFORE any run.** This block was written by a second, parallel Claude session that
+had not seen the other session's M9-27 (no-overlap test Q and P20, `ffe74fd`, fixed about 00:05). The numbers collide,
+and its board run would have collided with that queue. Its driver was stopped before any board action. **None of these
+arms ran.** The builds F4 (5d0ba8451, pin-srelock) and master+W100 (8ddbfd97e, master-swait) exist on the laptop only,
+as spare candidates. If they are used later, they get new amendment numbers.
 Started under Gagan's standing OK (2026-11-14 23:05) and rule 8.
 - **Seen before:** M9-20/21/22 (a 100 µs wait works on both chips); M9-23 (read-back) and M9-24 (poll): no effect;
   M9-25 B0 so far 48 of 61 garbage.
