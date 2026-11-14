@@ -87,6 +87,20 @@
   backend and compares bitwise. Use **model-sized shapes** (the race needs many 32-column blocks per thread).
 - **Can be split:** harness (either side's Mac), SM8750 runs (G), SM8650 runs (S). **Claim each part separately**
   (`#6a harness`, `#6b SM8750`, `#6c SM8650`).
+- **#6a status (G, 2026-11-14 21:30):**
+  - **Patch 55dac3750 compiles and runs.** Tested natively on Gagan's Mac (CPU and Metal):
+    - Metal: 1,389 MUL_MAT cases identical over 5 runs, 300 not supported;
+    - CPU: 292 identical over 3 runs.
+
+    So the harness reports no false differences on deterministic backends. The parser `bench/nd_opaudit.py` matches its
+    output lines.
+  - **Caution: one long Metal run crashed** (SIGSEGV) after 1,689 cases, at the start of the large perf cases. The same
+    cases pass when run alone, and the normal `test` mode does not crash, so this looks like a resource build-up over
+    a long run.
+  - **Advice for #6b/#6c:** run the audit in **operation groups** (one `-o` per invocation, for example
+    `-o MUL_MAT`, `-o FLASH_ATTN_EXT`, then the rest), so a crash costs one group, not the whole map.
+  - **Board package** (bin/test-backend-ops plus lib/, with the v75 and v79 libraries): building now, ready about
+    22:10. Gagan AirDrops it to S.
 
 ### #5. Garbage at scale (rank 5), G, needs Gagan's OK
 - **Question:** does the fix remove the "@" bursts at scale? Use Shubham's long FaultExplainer prompts (about 2,600
