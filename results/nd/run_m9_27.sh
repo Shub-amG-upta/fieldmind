@@ -3,7 +3,7 @@
 # pinned control, on the SM8750. Waits for both builds and for M9-24; frees board space only by deleting our own finished
 # build folders (pin-sreadback M9-23, pin-syncht M9-16, pin-sout M9-17; standing OK); pushes bin/llama-server and lib/
 # (sha256 and --version checked); arms Q_a, P20_a, B0_a, Q_b, P20_b at the default 6 HVX threads.
-# Runs after M9-25 and M9-26 (queued behind them; they were not moved).
+# Runs after M9-25 and before M9-26 (human, 2026-11-15 02:10); the M9-26 driver waits for this one.
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0 ALLOW_ERRORS=1
@@ -12,10 +12,10 @@ say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 typeset -A C=(sq 2df84d18b sp20 08c2af20b)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-15 14:00:00' +%s)
-relaunch() { :; }   # queued after M9-25 and M9-26 (the human did not move them); nothing to relaunch
-say "M9-27 driver start; waiting for the Q and P20 builds, M9-25 and M9-26"
+relaunch() { :; }   # M9-26 waits for this driver; nothing to relaunch
+say "M9-27 driver start; waiting for the Q and P20 builds and M9-25"
 for b in sq sp20; do until [ -s ~/nd-m3-build/pin-$b/MANIFEST.sha256 ] && [ -e ~/nd-m3-build/pin-$b/pkg/llama.cpp/lib/libggml-htp-v79.so ]; do sleep 30; done; done
-while pgrep -f "results/nd/run_m9_2[45].sh" > /dev/null || pgrep -f "results/nd/run_6b_sm8750.sh" > /dev/null; do sleep 60; done   # after M9-25 and M9-26
+while pgrep -f "results/nd/run_m9_25.sh" > /dev/null; do sleep 60; done   # after M9-25, before M9-26 (human, 02:10)
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8750 not connected; stop"; relaunch; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 for d in pin-sreadback pin-syncht pin-sout; do

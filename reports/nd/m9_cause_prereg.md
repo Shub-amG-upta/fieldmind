@@ -1009,3 +1009,6 @@ Started under Gagan's standing OK (2026-11-14 23:05) and rule 8.
   2. **"No effect":** both QW < 0.95.
   3. **"Partial":** otherwise. Both Q0 ≥ 0.95: uninformative.
 - **Expected (a guess):** 1.
+- **Second order change to M9-27, 2026-11-15 02:10, BEFORE any M9-27 call (human: "move Q up, ahead of the M9-26
+  audit"):** M9-27 runs **after M9-25 and before M9-26**; the M9-26 driver now waits for `run_m9_27.sh` (both drivers
+  restarted at 02:08; neither had made a call). The 14:00 limit stays. Nothing else changes.

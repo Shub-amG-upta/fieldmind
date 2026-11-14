@@ -17,7 +17,7 @@ cool() { local c; while true; do c=$(temp); now=$(date +%s); [[ -n $c && $c != N
 say "M9-26 driver start"
 grep -q '^## Amendment M9-26' reports/nd/m9_cause_prereg.md || { say "M9-26 not in the pre-registration; stop"; exit 1; }
 [ -x $PKG/bin/test-backend-ops ] && [ -e $PKG/lib/libggml-htp-v79.so ] || { say "package incomplete at $PKG; stop"; exit 1; }
-while pgrep -f "results/nd/run_m9_2[45].sh|results/nd/run_m9_27_29.sh" > /dev/null; do sleep 60; done
+while pgrep -f "results/nd/run_m9_2[45].sh|results/nd/run_m9_27.sh|results/nd/run_m9_27_29.sh" > /dev/null; do sleep 60; done
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "board is $soc; stop"; exit 1; }
 need=$(du -sk $PKG/lib $PKG/bin/test-backend-ops | awk '{s+=$1} END {print int(s/1024)+50}')
