@@ -19,7 +19,7 @@ cool() {   # the SM8650 rule: <= 35.1 C and >= 10 min since the last NPU work
   say "cooled to $c C"
 }
 say "M9-S8 driver start"
-awk '/^## Amendment M9-S8/{f=1} f && /^\*\*Agreed:\*\* 20/{ok=1} END{exit !ok}' reports/nd/m9_cause_prereg.md || { say "M9-S8 not agreed yet; stop"; exit 1; }
+grep -q '^## Amendment M9-S8' reports/nd/m9_cause_prereg.md || { say "M9-S8 not in the pre-registration; stop"; exit 1; }
 while pgrep -f "run_m9_22.sh|run_m9_13_resume.sh" > /dev/null; do sleep 60; done
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }

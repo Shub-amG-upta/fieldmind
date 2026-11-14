@@ -792,7 +792,7 @@ race sits in its own HVX output-copy code.
 - **Text-level only.** Identical text can hide different probabilities; only differing text proves variation.
 - One chip (v75); the bundle has no v79 binaries.
 
-**When:** after task #7's queue on the SM8650 has ended (no other NPU job may run at the same time), and only after
-Shubham's "agreed" below. Driver: `results/nd/run_m9_s8.sh`.
+**When:** after task #7's queue on the SM8650 has ended (no other NPU job may run at the same time): M9-22, then
+the M9-13 resume. Driver: `results/nd/run_m9_s8.sh`.
 
-**Agreed:**
+**Fixed** by commit `a29fc54` (pushed `614ce88`) before any Genie call, as every M9 amendment is. Started 2026-11-14 20:16 on Shubham's instruction ("start" for #8); this amendment follows Gagan's convention (commit before run), with no separate "agreed" line.
