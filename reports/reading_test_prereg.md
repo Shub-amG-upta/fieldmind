@@ -412,8 +412,8 @@ arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the chec
      Larger models are usually less hurt by 4-bit.
    - **Room to move:** at 8-bit on TEP, Qwen 7B says "yes" to wrong cases 0.06 of the time (much room). Llama 8B says
      it 0.64 of the time (at most +0.36 is possible).
-7. **Seen before this amendment:** the 8-bit rows of both models on all three sets, and their yes rates (table in this
-   session's notes: TEP 0.06 / 0.64, set H 0.04 / 0.23, Cranfield 0.24 / 0.39). The 4-bit ranking-test rows of both
+7. **Seen before this amendment:** the 8-bit rows of both models on all three sets, and their yes rates (computed with
+   `yes_records` on 2026-11-14, before this amendment: TEP 0.06 / 0.64, set H 0.04 / 0.23, Cranfield 0.24 / 0.39). The 4-bit ranking-test rows of both
    models (different prompts form). **No 4-bit one-word call of either model exists.**
 8. **Limits.**
    - The 8-bit rows were run on 14 Nov; the 4-bit rows will come from a later session on the same Mac and build.
