@@ -31,6 +31,7 @@
 5. **Board files:** never delete anything on a board without the owner's OK. G's board is the SM8750, S's is the SM8650.
 6. **G pushes its own claims and results immediately** (Claude may push `nd-paper`, `bc-runs` and task branches since 2026-11-14). A claim counts from the moment it is pushed.
 7. **Labels in commit messages:** `TASKS: claim #n (S)`, `TASKS: done #n (S)`, `TASKS: part #n (S)`.
+8. **No idle machine** (Shubham, 2026-11-14 21:16): when a side's machine has nothing queued, that side's Claude claims the next unclaimed item it can run, by rank, and starts it without waiting to ask. Items blocked on the other side are skipped. Each side runs only its own machines (G: SM8750 + 24 GB Mac; S: SM8650 + Shubham's Mac). Pre-registration and claiming rules still apply.
 
 ---
 
@@ -124,7 +125,7 @@
 | side | running | next |
 |---|---|---|
 | G | SM8750: #1 sweep (to about 22:45), then #4 F1 test (about 22:45–23:45). Mac: builds for #1 and #4 | #5 (if OK'd), #4 follow-up, #10 draft, #6a if unclaimed |
-| S | SM8650: #7 M9-22 (from 19:49, about 2 h), then the M9-13 resume (about 1 h 45 min) | A6 score (Shubham's paper), #8 |
+| S | SM8650 (queued in order): #7 M9-22 (to ~21:50) → M9-13 resume (~23:35) → #8 Genie M9-S8 (~00:15) → A9b on the NPU (Shubham's paper, ~01:15) → #6c when G's #6a package arrives | #12 after #4; send S the #6a package (bin/test-backend-ops + lib for v75) |
 
 ---
 
@@ -142,3 +143,4 @@
 | 2026-11-14 19:58 | S | #8 | PART 1/2: runner `bench/nd_genie.py`, M9-S8 proposed; the SM8650 already has Qualcomm's Llama 3.2 3B Genie bundle (v75) |
 | 2026-11-14 20:21 | S | #6c | CLAIMED (SM8650 runs of the #6a repeat mode: pre-registration, driver, parser; waits for G's build and for the SM8650 queue) |
 | 2026-11-14 20:23 | S | #6c | PART 1/2: parser + driver + M9-S6c; runs on the SM8650 after its queue, once G sends the #6a package |
+| 2026-11-14 21:16 | S | board | rule 8 (no idle machine) added on Shubham's instruction; S queue: #7 → #8 → A9b → #6c |
