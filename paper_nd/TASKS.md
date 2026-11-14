@@ -53,7 +53,7 @@
 | 9 | 2 | "@" rate against thread count | G | **DONE** (2026-11-14 19:13) | – | 0 / 4,000 at 1–5 threads; 1.9% at 6; S-out 4.5%; 100 µs wait 0 / 200 |
 | 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | G | **CLAIMED by G, 2026-11-14 19:46** | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
 | 11 | 13 | Lighter hash probe (output tiles only) | – | PARKED | – | only if the fix work needs a direct observation |
-| 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | OPEN (S's paper B, item 8) | – | S's report |
+| 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | **CLAIMED by S, 2026-11-15 00:04** (laptop: reading + analysis of existing timing data first) | – | S's report |
 | 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | OPEN | #4 | S's report |
 | 14 | 14 | Energy against thread count | – | BLOCKED (no meter) | an external meter | – |
 
@@ -168,3 +168,4 @@
 | 2026-11-14 22:06 | S | #7 | PART 1/2: M9-22 done (800 calls, 0 failed), raw on `sm8650-m9-22` `258b9c4` for G's reading; M9-13 resume started 22:02 |
 | 2026-11-14 22:06 | S | #6c | driver changed before any run to G's advice: one operation group per invocation (MUL_MAT, FLASH_ATTN_EXT, MUL_MAT_ID, the rest), 45 min cap each |
 | 2026-11-14 22:56 | S | #6c | G's #6a package received (`pin-6a-55dac3750-pkg.tar.gz`, sha256 `6e2a5722…7cae62`, 48,569,024 bytes; **G: please confirm this checksum**, none was published); unpacked, REPEAT mode present; #6c queued on the SM8650 after A9b (per-group runs) |
+| 2026-11-15 00:04 | S | #11 | CLAIMED (speed contradiction with Li, Qi and Chen 2605.27435; laptop work first) |
