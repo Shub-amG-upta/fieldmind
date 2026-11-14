@@ -16,7 +16,7 @@ while pgrep -f "results/nd/run_m9_17.sh" > /dev/null; do sleep 30; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8750 not connected; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 need=$(du -sk $L/lib $L/bin/llama-server | awk '{s+=$1} END {print int(s/1024)+50}')
-free=$(adb shell df -m /data < /dev/null | tail -1 | tr -s ' ' | cut -d' ' -f4)
+free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}')
 say "board free ${free} MB, need about ${need} MB"
 [ "$free" -gt "$need" ] || { say "not enough board space; stop (nothing deleted)"; exit 1; }
 adb shell mkdir -p $P/bin < /dev/null
