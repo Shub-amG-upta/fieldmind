@@ -46,7 +46,7 @@
 | 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **CLAIMED by S, 2026-11-14 19:49** (RUNNING: M9-22 then M9-13 resume) | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
 | 4 | 6 | **Operation-level determinism audit + bisection tool** | G (#6a harness); #6b/#6c open | **#6a CLAIMED by G, 2026-11-14 19:46** (#6b SM8750 runs, #6c SM8650 runs still OPEN) | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
 | 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | OPEN (needs Gagan's OK) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
-| 6 | 8 | **QNN/Genie on the same chip** | **S** | **CLAIMED by S, 2026-11-14 19:54** (laptop groundwork: bundle / conversion, runner) | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
+| 6 | 8 | **QNN/Genie on the same chip** | **S** | **PART 1/2 (S), 2026-11-14 19:58**: built (Genie bundle of Llama 3.2 3B found on the SM8650; runner + tests; M9-S8 PROPOSED, needs Shubham's "agreed"); board run after #7 | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
 | 7 | 9 | **GSM8K / m6 with the fix** | G | OPEN | #4 done | identical runs no longer swing; report |
 | 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | **CLAIMED by G, 2026-11-14 19:46** (draft only) | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
 | 9 | 2 | "@" rate against thread count | G | **DONE** (2026-11-14 19:13) | – | 0 / 4,000 at 1–5 threads; 1.9% at 6; S-out 4.5%; 100 µs wait 0 / 200 |
@@ -139,3 +139,4 @@
 | 2026-11-14 19:46 | G | #6a, #10, #3 | CLAIMED (Mac: audit harness, upstream draft, shape model) |
 | 2026-11-14 19:49 | S | #7 | CLAIMED, M9-22 starting on the SM8650 (package b2ea934d…, 26 files verified) |
 | 2026-11-14 19:54 | S | #8 | CLAIMED (QNN/Genie: find or build a Llama 3B bundle for v75/v79, runner; board run later, pre-registered) |
+| 2026-11-14 19:58 | S | #8 | PART 1/2: runner `bench/nd_genie.py`, M9-S8 proposed; the SM8650 already has Qualcomm's Llama 3.2 3B Genie bundle (v75) |
