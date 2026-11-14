@@ -17,12 +17,13 @@ SETH=reports/data/echo_4bit_requests.json
 mkdir -p results/echo
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | $VPY -c 'import json,sys; d=json.load(sys.stdin); print(d["cpu_max_c"], d.get("npu_max_c"))'; }
-# Cooling: the SM8750 rule of reports/ext_faultexplainer_prereg.md A2 (idle 33.8 C + 5 = 38.8 C, at most 900 s).
+# Cooling (A5 section 4): idle + 5 C, at most 900 s. Idle is measured below, after 2 min with no lane, as in
+# results/run_sm8650_6_1_2.sh (the SM8750's own idle was 33.8 C, so 38.8 C, reports/ext_faultexplainer_prereg.md A2).
 cool() {
   local t0=$(date +%s) c
   while true; do
     c=$(temp | cut -d' ' -f1)
-    [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c <= ${COOL_C:-38.8})}" && break
+    [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c <= $COOL_C)}" && break
     [ $(( $(date +%s) - t0 )) -ge 900 ] && break
     sleep 20
   done
@@ -35,6 +36,10 @@ case $soc in SM8750*) chip=npu8750 ;; SM8650*) chip=npu8650 ;; *) say "unknown c
 say "H5 NPU driver start: board $ANDROID_SERIAL $soc, labels ${chip}_q4_0 / ${chip}_q8_0"
 "${PY[@]}" -m bench.board stop < /dev/null > /dev/null
 [[ -z "$(adb shell pidof llama-server < /dev/null | tr -d '\r')" ]] || { say "a llama-server is still running; stop"; exit 1; }
+if [ -z "${COOL_C:-}" ]; then
+  sleep 120; idle=$(temp | cut -d' ' -f1); COOL_C=$(awk "BEGIN{print $idle + 5}")
+  say "idle $idle C after 2 min with no lane; cooling target $COOL_C C"
+fi
 
 lane() {  # model label: start the NPU lane at 2 HVX threads and check it (A5 section 2)
   local model=$1 label=$2 info=results/echo/lane_h5_$2.txt
@@ -52,10 +57,10 @@ step() {  # model label requests out
       --label $label --out $out < /dev/null >> $LOG 2>&1
   say "$label ${out:t}: end rc=$?, temp $(temp); rows, failed = $(failed $out)"
 }
-for pair in "$Q4:${chip}_q4_0" "$Q8:${chip}_q8_0"; do
+for pair in "${Q4}:${chip}_q4_0" "${Q8}:${chip}_q8_0"; do
   model=${pair%%:*}; label=${pair#*:}
   lane $model $label || exit 1
-  for spec in "$TEP:results/echo/reading_per_case_${label}_tep.jsonl:1466" "$SETH:results/echo/reading_per_case_${label}.jsonl:1354"; do
+  for spec in "${TEP}:results/echo/reading_per_case_${label}_tep.jsonl:1466" "${SETH}:results/echo/reading_per_case_${label}.jsonl:1354"; do
     req=${spec%%:*}; rest=${spec#*:}; out=${rest%%:*}; want=${rest#*:}
     step $model $label $req $out
     read n nf <<< "$(failed $out)"
