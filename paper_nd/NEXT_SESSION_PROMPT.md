@@ -55,6 +55,15 @@ about 23:20.
 - **Mac:** the "master + poll" build (658d9ed46 on master adde94c11, ND_IMAGE v0.8 digest e39e5e9c…) is building in
   `~/nd-m3-build/master-spoll`, for an upstream PR.
 
+## Update at 23:30
+**M9-24 P_a (the first poll arm) = 15.3%,** the pinned range. The poll fix likely fails (reading 2, "no effect", if P_b
+also < 0.95). Candidate explanations to consider next, **not tested**:
+- (a) HMX writes the marker words early, or out of order, before the rest of each vector, so the markers are overwritten
+  before the tile is complete;
+- (b) the "done-at-issue" hypothesis is wrong, and the variation comes from elsewhere in the 30–100 µs window.
+
+The 100 µs wait remains the only intervention that removes it, on both chips.
+
 ## Next steps
 1. **When M9-24 ends:** compute the reading (both P ≥ 0.99 and both B0 < 0.95 → "the poll fixes it"; cost near-free if
    P's median is within 5% of B0's). Write `result.json`, then `reports/nd/m9_poll_sm8750.md` and an INDEX row. Commit and
