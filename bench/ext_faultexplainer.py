@@ -313,8 +313,35 @@ def _post(url: str, text: str, max_tokens: int, timeout: float) -> dict:
     return d
 
 
+AZURE_API_VERSION = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-10-21")   # DESIGN: a GA chat-completions version
+
+
+def azure_body(text: str) -> dict:
+    """FaultExplainer's own call (backend/app.py get_full_response): one user message, temperature 0, seed 12345, no
+    output cap. Nothing else is sent."""
+    return {"messages": [{"role": "user", "content": text}], "temperature": 0, "seed": SEED}
+
+
+def _post_azure(url: str, text: str, max_tokens: int, timeout: float) -> dict:
+    """Azure OpenAI chat completions. Endpoint, deployment and key come from the environment only (never logged or
+    written): AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_DEPLOYMENT, AZURE_OPENAI_API_KEY. `url` and `max_tokens` are unused."""
+    ep = os.environ["AZURE_OPENAI_ENDPOINT"].rstrip("/")
+    dep = os.environ["AZURE_OPENAI_DEPLOYMENT"]
+    req = urllib.request.Request(f"{ep}/openai/deployments/{dep}/chat/completions?api-version={AZURE_API_VERSION}",
+                                 data=json.dumps(azure_body(text)).encode(),
+                                 headers={"Content-Type": "application/json",
+                                          "api-key": os.environ["AZURE_OPENAI_API_KEY"]})
+    t0 = time.time()
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        d = json.loads(r.read())
+    d["_latency_ms"] = (time.time() - t0) * 1000
+    d["timings"] = {"served_model": d.get("model"), "system_fingerprint": d.get("system_fingerprint")}
+    return d
+
+
 def run(doc: dict, url: str, model: str, label: str, out_path: str, forms=FORMS, names=None,
-        limit: int | None = None, max_tokens: int = MAX_TOKENS, timeout: float = 900.0, post=_post) -> str:
+        limit: int | None = None, max_tokens: int = MAX_TOKENS, timeout: float = 900.0, post=_post,
+        max_calls: int | None = None) -> str:
     """Every request x form x ordering, once, appended to out_path (resumes: keys already there are
     skipped). Records the reply, its picks, tokens, server timings and laptop time."""
     done = set()
@@ -333,6 +360,8 @@ def run(doc: dict, url: str, model: str, label: str, out_path: str, forms=FORMS,
                     key = (label, req["id"], form, oname)
                     if key in done:
                         continue
+                    if max_calls is not None and n_new >= max_calls:
+                        return f"{n_new} new rows -> {out_path} (stopped at --max-calls)"
                     prompt, lines = reorder(req["prompts"][form], order)
                     row = {"label": label, "model": model, "id": req["id"], "fault": req["fault"], "form": form,
                            "ordering": oname, "lines": {str(k): v for k, v in lines.items()},
@@ -591,6 +620,8 @@ def main(argv=None) -> int:
     s.add_argument("--only", default=None, help="comma-separated orderings")
     s.add_argument("--limit", type=int, default=None)
     s.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
+    s.add_argument("--azure", action="store_true", help="send to Azure OpenAI (env AZURE_OPENAI_*), FaultExplainer's own settings")
+    s.add_argument("--max-calls", type=int, default=None, help="stop after this many new calls (a spending guard)")
     s = sub.add_parser("score")
     s.add_argument("requests")
     s.add_argument("rows", nargs="+")
@@ -618,7 +649,8 @@ def main(argv=None) -> int:
     elif a.what == "run":
         doc = json.loads(Path(a.requests).read_text())
         print(run(doc, a.url, a.model, a.label, a.out, forms=a.forms.split(","),
-                  names=set(a.only.split(",")) if a.only else None, limit=a.limit, max_tokens=a.max_tokens))
+                  names=set(a.only.split(",")) if a.only else None, limit=a.limit, max_tokens=a.max_tokens,
+                  post=_post_azure if a.azure else _post, max_calls=a.max_calls))
     else:
         doc = json.loads(Path(a.requests).read_text())
         rows = [json.loads(ln) for p in a.rows for ln in Path(p).read_text().splitlines()]

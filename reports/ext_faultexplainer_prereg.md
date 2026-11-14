@@ -353,3 +353,45 @@ the 90 cases; 2,000 case resamples, seed 20261111. The exact sign test on the di
 - **Declared:** one smoke call on Shubham's laptop (4-bit file, not an arm, case 0, `eval_noleak`) checked the command
   end to end (45 s; picks parsed). Its reply is not used.
 - **Time (estimated from that call, not timed on the Mac):** 3B about 1.5–2 h, Qwen 7B about 4–5 h.
+
+## Amendment A5: does GPT-4o use the leak? (fixed 2026-11-15 about 03:40 by commit, BEFORE any cloud call)
+Shubham's decision: run on his Azure for Students credit. **What is sent:** only FaultExplainer's public prompts (TEP is
+public simulated data; the prompt text is FaultExplainer's). Nothing of FieldMind is sent. The key is read from the
+environment and never written.
+
+**Call:** Azure OpenAI chat completions, FaultExplainer's own settings (`backend/app.py` `get_full_response`): one user
+message, temperature 0, seed 12345, no output cap (`bench/ext_faultexplainer.py run --azure`; tests 3 pass; mutations 4
+of 4 caught). Every row records the **served model version** and system fingerprint. Label `fe_gpt4o_azure`.
+
+**Stages:**
+
+| stage | cases | forms × orderings | calls | role |
+|---|---|---|---|---|
+| 1 | FaultExplainer's own 9 (`ext_faultexplainer_requests.json`) | `eval`, `eval_noleak` × the 4 orderings | 72 | reported |
+| 2 | the 90 new cases (A4) | `eval`, `eval_noleak` × `original` | 180 | **primary** |
+
+- **Spending guard:** `--max-calls`. About 250 calls in all; estimated a few US dollars at list prices (not checked
+  against the subscription's current rates).
+
+**Primary (stage 2):** A4's rule and measure for this arm. First pick = true fault, `eval` − `eval_noleak`, paired over
+90 cases, 2,000 case resamples, seed 20261111.
+- **"the leak is used":** ≥ +0.10, interval excluding 0;
+- **"no leak effect":** whole interval inside ±0.05;
+- **undetermined:** anything else.
+
+**Also reported:**
+- stage 1, the same measure on the 9 published cases;
+- **stage 1 `eval` / `original` picks against FaultExplainer's published GPT-4o Table 1** (how close today's model is to
+  the one in the paper);
+- top-3 accuracy (exact and alias) per form;
+- `eval_noleak` against chance (0.20).
+
+**Expected:** no stated direction.
+- GPT-4o is much stronger than the 3B and may ignore the instruction's number.
+- Table 1 shows its first pick equal to the fault number on 2 of 11 faults, which the leak could explain.
+
+**Limits:**
+- Today's served GPT-4o may not be the version FaultExplainer used in 2024; the served version is recorded and named.
+- One ordering in stage 2.
+- A positive result shows the published evaluation **can** be inflated by the leak, and by how much for today's model.
+  It does not re-score FaultExplainer's published table.
