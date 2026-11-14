@@ -515,3 +515,18 @@ def test_race_a_middle_sized_interaction_counts(doc):
     r = R.score_race(doc, rows, "b4", "b8", "w4", "w8", 400, 20261111)
     assert 0.05 <= r["interaction"] < 0.5 and r["interaction_ci95"][0] > 0
     assert r["reading"] == "the race changes the 4-bit effect"
+
+
+def test_platform_reads_a_yes_share_difference(doc):
+    honest = lambda q, ln, right: right                                       # noqa: E731
+    more = lambda q, ln, right: right or q["id"] % 4 == 0                     # noqa: E731
+    rows = _race_rows(doc, "npu", more) + _race_rows(doc, "cpu", honest)
+    r = R.score_platform(doc, rows, "npu", "cpu", 400, 20261111)
+    assert r["yes_share"]["diff"] >= 0.03 and r["reading"] == "the NPU path adds the shift"
+    same = R.score_platform(doc, _race_rows(doc, "npu", honest) + _race_rows(doc, "cpu", honest), "npu", "cpu", 200, 1)
+    assert same["yes_share"]["diff"] == 0.0 and same["reading"] == "same on both"
+    rec = R.yes_records(doc, _race_rows(doc, "cpu", honest), "per_case_ci")["cpu"].values()
+    want = sum(r["nr"] for r in rec) / sum(r["nr"] + r["nw"] for r in rec)                  # yes on every right case
+    assert abs(same["yes_share"]["a"] - want) < 1e-12 and want > 0
+    rev = R.score_platform(doc, rows, "cpu", "npu", 200, 1)
+    assert rev["yes_share"]["diff"] < 0 and rev["reading"] != "the NPU path adds the shift"

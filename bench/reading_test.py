@@ -653,6 +653,24 @@ def score_race(doc: dict, rows: list[dict], b0_lo: str, b0_hi: str, w_lo: str, w
     return res
 
 
+PLAT_SAME, PLAT_DIFF = 0.02, 0.03   # DESIGN, A9c
+
+
+def score_platform(doc: dict, rows: list[dict], a: str, b: str, boot: int, seed: int, form: str = "per_case_ci") -> dict:
+    """A9c: share of "yes" answers over every case line, arm a minus arm b, paired over requests both answered."""
+    rec = yes_records(doc, rows, form)
+    tot = lambda rs: (sum(r["yw"] + r["yr"] for r in rs) / n) if (n := sum(r["nw"] + r["nr"] for r in rs)) else None  # noqa: E731
+    p = _boot_pair(rec.get(b, {}), rec.get(a, {}), tot, boot, seed)          # a minus b
+    ci = p.get("diff_ci95")
+    if p["diff"] is not None and ci and p["diff"] >= PLAT_DIFF and ci[0] > 0:
+        reading = "the NPU path adds the shift"
+    elif ci and -PLAT_SAME <= ci[0] and ci[1] <= PLAT_SAME:
+        reading = "same on both"
+    else:
+        reading = "undetermined"
+    return {"yes_share": p, "reading": reading}
+
+
 # DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
 CONC_RAISE, CONC_NULL = 0.10, 0.05
 
@@ -705,7 +723,7 @@ def main(argv=None) -> int:
     s.add_argument("--lane", default="laptop")
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin", "race"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin", "race", "platform"])
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="h5 only: the per-case form to read")
     s.add_argument("--cal-requests", help="recal only: the calibration request file")
     s.add_argument("--cal-rows", nargs="+", help="recal only: the calibration rows")
@@ -729,6 +747,10 @@ def main(argv=None) -> int:
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
     if a.test == "conclusion":
         print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
+    if a.test == "platform":
+        x, y = a.arms.split(",")
+        print(json.dumps(score_platform(doc, rows, x, y, a.bootstrap, a.boot_seed, form=a.form), indent=1))
         return 0
     if a.test == "race":
         b0_lo, b0_hi, w_lo, w_hi = a.arms.split(",")

@@ -795,3 +795,28 @@ SM8650 `ab8f6592`, 2 HVX threads, Llama 3B, `per_case_ci`, 1,466 calls per arm, 
   0.3%), against 5.7% / 0.0% on the Mac. So the genuine 4-bit shift in the model's own judgement is about twice as
   large on this NPU path as on the Mac's Metal path. Not explained; a candidate is the NPU's different arithmetic,
   untested.
+
+### A9c: is the larger remaining 4-bit shift on the NPU caused by the NPU path? (fixed 2026-11-15 about 01:20 by commit, BEFORE any run)
+Shubham's instruction ("queue this also"), after A9b found the 4-bit model answering "Yes" on 10.7% of TEP calls on the
+SM8650 NPU against 5.7% on the Mac.
+- **Arms:** the SM8650's **CPU lane** (`--device none`, 6 threads), the same two files (`cpu8650_q4_0`,
+  `cpu8650_q8_0`), form `per_case_ci`.
+- **Set:** the **first 150 TEP requests** (CPU calls are slow).
+- **Driver:** `results/run_a9c_cpu.sh`, after #12 and before #6c.
+- **Primary:** the 4-bit share of "Yes" answers over every case line, NPU (A9b rows) minus CPU, paired over the same
+  requests, 2,000 episode resamples (`score platform`; tests pass; mutations caught 3 of 3).
+
+  | reading | rule |
+  |---|---|
+  | **the NPU path adds the shift** | NPU − CPU ≥ +0.03, interval excluding 0 |
+  | **same on both** | the whole interval inside ±0.02 |
+  | **undetermined** | anything else |
+
+- **Also reported:**
+  - the Mac (A9) on the same requests;
+  - the 8-bit shares;
+  - the 4-bit − 8-bit gap per platform.
+- **Expected (a guess):** "the NPU path adds the shift", with the CPU close to the Mac.
+- **Limits:**
+  - 150 requests only;
+  - the CPU lane differs from the Mac in arithmetic too, so "same as the Mac" is not exact.
