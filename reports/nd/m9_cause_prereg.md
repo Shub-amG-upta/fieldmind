@@ -617,8 +617,8 @@ operation (name and shape from the profile lines), and its kind. The same is rep
 **What it costs:** the probe slows prompt processing (hashing on the scalar core), so this build's latencies are not
 reported as speeds. Board space: lane logs of about 3 MB per call, pulled to the laptop; deleting them from the board waits for the human's OK.
 
-## Amendment M9-20: is it the timing of HMX's output store, or the column split of the output copy? (fixed 2026-11-14 about 16:15, BEFORE any build or run)
-Human (16:10): "do B and C then".
+## Amendment M9-20: is it the timing of HMX's output store, or the column split of the output copy? (fixed 2026-11-14 about 16:29, BEFORE any build or run)
+Human (about 16:25): "do B and C then".
 - **Seen before:** M9-17 (S-out 100% / 93.8%, the other stages and B0 < 0.95) and the failed M9-19 setup check (no hash data).
 
 **Why:**
