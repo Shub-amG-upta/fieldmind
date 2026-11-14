@@ -427,3 +427,59 @@ arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the chec
 **A5, SM8650, set H (reported only, scored 2026-11-14 ~18:00):** "yes" on wrong cases 4-bit 0.452 vs 8-bit 0.142,
 **+0.310 [+0.089, +0.570]** (1,354 calls per arm, 0 failed); right cases 0.793 vs 0.608. Mac on set H (post hoc, A4): 0.43
 vs 0.07. Same direction; the queue ended 17:54, board lane stopped. Score: `results/echo/scores/h5_npu8650_setH.json`.
+
+## Amendment A7: can one threshold per model remove the 4-bit yes-bias? (PROPOSED 2026-11-14 ~19:10, before any threshold is fitted or any recalibrated figure computed)
+**Why:** H5 shows the 4-bit one-word check says "yes" to wrong cases far more than 8-bit. On set H the ranking signal
+differs less (p(yes) AUC 0.769 vs 0.839), so the bias may be mostly a shift toward "yes". A shift can be undone by
+reading p(yes) against a per-model threshold instead of taking the model's yes/no answer. That would be a free fix.
+
+1. **Arms and data (no new model call):** Llama 3.2 3B, 4-bit and 8-bit, `per_case` rows already collected:
+
+   | platform | calibration set (threshold fitted here) | test set (read here) |
+   |---|---|---|
+   | Mac | set H, `m1_q4_0` / `m2_q8_0` | TEP, the same labels, `_tep` |
+   | SM8650 NPU | set H, `npu8650_q4_0` / `npu8650_q8_0` | TEP, `_tep` |
+
+2. **The threshold.** For each arm, on the calibration set, over every answered case line of a scored request:
+   - t = the p(yes) cut that maximises Youden's J (share of "yes" on right-group cases minus share on wrong-group
+     cases), with "yes" meaning p(yes) ≥ t;
+   - ties go to the higher t;
+   - candidate cuts are the observed p(yes) values.
+
+   t is fixed before the test set is read and is never refitted.
+3. **Primary measure (per platform, on TEP):** the H5 gap after recalibration, i.e. the share of p(yes) ≥ t on
+   wrong-group cases, 4-bit minus 8-bit. Paired over requests, 2,000 episode resamples of TEP, seed 20261111; t is held
+   fixed inside the resamples.
+4. **Outcome rules, per platform:**
+
+   | reading | rule |
+   |---|---|
+   | **the threshold removes the yes-bias** | the whole interval of the recalibrated gap inside ±0.05, **and** 4-bit's Youden J on TEP with t is at least its J with the model's own yes/no answer |
+   | **the threshold does not remove it** | recalibrated gap ≥ +0.10, interval excluding 0 |
+   | **undetermined** | anything else |
+
+   **Overall:** "a free fix" only if both platforms read "removes".
+5. **Also reported, not deciding:**
+   - each arm's t;
+   - the yes rates on right and wrong cases before and after;
+   - Youden J before and after;
+   - the same on Cranfield (not held out).
+6. **Expected, stated before computing: undetermined is most likely.**
+   - The plant shift is large: the 8-bit's "yes on wrong" rate is 0.07 on set H but 0.60 on TEP (Mac), so a threshold
+     fitted on the boiler may not carry over to TEP.
+   - A fix, if any, is more likely on the NPU pair, where the 8-bit's set H and TEP rates are closer (0.14 vs 0.71).
+     This is a guess.
+7. **Seen before this amendment:**
+   - both arms' yes rates on all sets;
+   - p(yes) AUCs on set H and TEP;
+   - every A5 / H5 figure.
+
+   Not seen: p(yes) distributions or any threshold.
+8. **Limits.**
+   - One model.
+   - Youden's J is one choice of cut. Another rule (for example, matching the 8-bit's rate) could read differently;
+     that rule is not tested here.
+   - The threshold does not change any ranking (AUC is unchanged by a cut), only the yes/no decision.
+9. **Code:** `score recal` in `bench/reading_test.py`, tested on synthetic rows before it touches real ones.
+
+**Agreed:**
