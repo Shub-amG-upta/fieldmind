@@ -44,13 +44,13 @@
 | 1 | 4 | **Real fix** (store-completion wait) | G | **RUNNING** (F1 built about 21:10, tested about 22:45–23:45) | – | a patch at about 0 cost giving ≥ 99% bit-identical in 2 arms, and its cost measured |
 | 2 | 1 | **Wait sweep** 0/1/5/10/30/100 µs (M9-21) | G | **RUNNING** (to about 22:45) | – | report `reports/nd/m9_sweep_sm8750.md` with the registered reading |
 | 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **READY**: `HANDOFF_SM8650_M9_22.md` | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
-| 4 | 6 | **Operation-level determinism audit + bisection tool** | OPEN | OPEN | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
+| 4 | 6 | **Operation-level determinism audit + bisection tool** | G (#6a harness); #6b/#6c open | **#6a CLAIMED by G, 2026-11-14 19:46** (#6b SM8750 runs, #6c SM8650 runs still OPEN) | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
 | 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | OPEN (needs Gagan's OK) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
 | 6 | 8 | **QNN/Genie on the same chip** | **S** (suggested) | OPEN | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
 | 7 | 9 | **GSM8K / m6 with the fix** | G | OPEN | #4 done | identical runs no longer swing; report |
-| 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | OPEN | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
+| 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | **CLAIMED by G, 2026-11-14 19:46** (draft only) | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
 | 9 | 2 | "@" rate against thread count | G | **DONE** (2026-11-14 19:13) | – | 0 / 4,000 at 1–5 threads; 1.9% at 6; S-out 4.5%; 100 µs wait 0 / 200 |
-| 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | OPEN | OPEN | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
+| 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | G | **CLAIMED by G, 2026-11-14 19:46** | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
 | 11 | 13 | Lighter hash probe (output tiles only) | – | PARKED | – | only if the fix work needs a direct observation |
 | 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | OPEN (S's paper B, item 8) | – | S's report |
 | 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | OPEN | #4 | S's report |
@@ -136,3 +136,4 @@
 | 2026-11-14 19:16 | G | #1 | RUNNING (M9-21) |
 | 2026-11-14 19:18 | G | #4 | RUNNING (M9-23 queued) |
 | 2026-11-14 19:30 | G | board | created |
+| 2026-11-14 19:46 | G | #6a, #10, #3 | CLAIMED (Mac: audit harness, upstream draft, shape model) |
