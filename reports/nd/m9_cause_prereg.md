@@ -809,7 +809,14 @@ around them.
 
 **Arms** (SM8650 `ab8f6592`, NPU backend `HTP0`, `-r 10`):
 - **Order:** D_a, T1_a, T1_b, D_b (palindromic). **D** = default HVX threads; **T1** = `GGML_HEXAGON_NHVX=1`.
-- Each arm is capped at 90 min on the board; a cut arm is reported as partial.
+- **Changed before any run (2026-11-14 ~22:10), on G's advice** (TASKS #6a status: a long Metal run crashed): each arm
+  runs in **operation groups**, one invocation each, capped at 45 min:
+  1. `MUL_MAT`;
+  2. `FLASH_ATTN_EXT`;
+  3. `MUL_MAT_ID`;
+  4. `ADD,MUL,RMS_NORM,ROPE,SOFT_MAX,GET_ROWS,CPY,CONT,SCALE,SILU,SWIGLU,SET_ROWS`.
+
+  A group that crashes or is cut is reported as partial for that group only.
 - Cooling: the SM8650 rule, ≤ 35.1 °C and ≥ 10 min.
 - Driver `results/nd/run_6c_sm8650.sh`. It runs after the SM8650 queue (M9-22, M9-13 resume, M9-S8), with sha256
   checks on push.

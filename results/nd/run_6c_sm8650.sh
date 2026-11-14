@@ -2,12 +2,12 @@
 # Task #6c / amendment M9-S6c: the #6a repeat mode (test-backend-ops repeat, patch 55dac3750) on the SM8650 NPU.
 # Needs G's #6a build: $PKG/bin/test-backend-ops and $PKG/lib (with libggml-htp-v75.so), and $PKG/../files.sha256 if
 # G ships one. Waits for the SM8650 queue (M9-22, M9-13 resume, M9-S8). Arms D_a T1_a T1_b D_b (D = default HVX threads,
-# T1 = GGML_HEXAGON_NHVX=1), each capped at ARM_MIN minutes on the board. Never deletes anything.
+# T1 = GGML_HEXAGON_NHVX=1), each run per operation group (GROUP_MIN minutes each). Never deletes anything.
 #   PKG=~/nd-m3-build/pin-6a/pkg/llama.cpp nohup caffeinate -dimsu zsh results/nd/run_6c_sm8650.sh > results/nd/6c.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592}
-PKG=${PKG:?set PKG to the #6a package folder (bin/, lib/)}; BACKEND=${BACKEND:-HTP0}; REPS=${REPS:-10}; ARM_MIN=${ARM_MIN:-90}
+PKG=${PKG:?set PKG to the #6a package folder (bin/, lib/)}; BACKEND=${BACKEND:-HTP0}; REPS=${REPS:-10}
 OUT=results/nd/m9_opaudit_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log; P=/data/local/tmp/llm/nd_m3/pin-6a
 PY=(env -u PYTHONPATH .venv/bin/python)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
@@ -29,13 +29,22 @@ ls_=$(cd $PKG && { find ./lib -type f; echo ./bin/test-backend-ops; } | sort | x
 [[ "$bs" == "$ls_" ]] || { say "push: sha256 mismatch; stop"; exit 1; }
 say "pushed $(echo "$ls_" | wc -l | tr -d ' ') files, equal by sha256"
 last=$(( $(date +%s) - 600 ))
+# Operation groups, one invocation each (G's advice, TASKS #6a status 21:30: a long run crashed on Metal), each capped
+# at GROUP_MIN minutes. The arm file is the concatenation of its groups' output.
+GROUPS_=(MUL_MAT FLASH_ATTN_EXT MUL_MAT_ID "ADD,MUL,RMS_NORM,ROPE,SOFT_MAX,GET_ROWS,CPY,CONT,SCALE,SILU,SWIGLU,SET_ROWS")
+GROUP_MIN=${GROUP_MIN:-45}
 for arm in D_a T1_a T1_b D_b; do
   [ -s $OUT/$arm.txt ] && grep -q "^ARM_END" $OUT/$arm.txt && { say "arm $arm done before, skipped"; continue; }
   case ${arm%_*} in D) envs="";; T1) envs="GGML_HEXAGON_NHVX=1";; esac
   cool $last; say "arm $arm env '$envs' start, temp $(temp)"
-  adb shell "cd $P && $envs LD_LIBRARY_PATH=$P/lib ADSP_LIBRARY_PATH=$P/lib timeout $((ARM_MIN*60)) ./bin/test-backend-ops repeat -b $BACKEND -r $REPS > $P/$arm.txt 2>&1; echo ARM_END rc=\$? >> $P/$arm.txt" < /dev/null
-  adb pull $P/$arm.txt $OUT/$arm.txt < /dev/null | tail -1; last=$(date +%s)
-  say "arm $arm end: $(tail -1 $OUT/$arm.txt), REPEAT lines $(grep -c '^REPEAT' $OUT/$arm.txt), temp $(temp)"
+  : > $OUT/$arm.txt
+  for g in $GROUPS_; do
+    adb shell "cd $P && $envs LD_LIBRARY_PATH=$P/lib ADSP_LIBRARY_PATH=$P/lib timeout $((GROUP_MIN*60)) ./bin/test-backend-ops repeat -b $BACKEND -r $REPS -o $g > $P/$arm.part.txt 2>&1; echo GROUP_END $g rc=\$? >> $P/$arm.part.txt" < /dev/null
+    adb pull $P/$arm.part.txt $OUT/$arm.part.txt < /dev/null > /dev/null; cat $OUT/$arm.part.txt >> $OUT/$arm.txt; rm -f $OUT/$arm.part.txt
+    say "arm $arm group $g: $(grep '^GROUP_END' $OUT/$arm.txt | tail -1), REPEAT lines so far $(grep -c '^REPEAT' $OUT/$arm.txt)"
+  done
+  echo "ARM_END" >> $OUT/$arm.txt; last=$(date +%s)
+  say "arm $arm end, temp $(temp)"
 done
 "${PY[@]}" -m bench.nd_opaudit summarise $OUT/D_a.txt $OUT/T1_a.txt $OUT/T1_b.txt $OUT/D_b.txt > $OUT/summary.json 2>&1
 say "M9-S6c done"
