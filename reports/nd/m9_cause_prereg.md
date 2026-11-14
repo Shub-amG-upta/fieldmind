@@ -842,3 +842,34 @@ every arm are compared.
 - The test's random inputs are not model activations.
 - Shapes are those in test-backend-ops (eval + perf), not every shape the model uses.
 - "Identical" over 10 runs does not prove "never varies".
+
+## Amendment M9-24: a poll fix, the job is marked done only when HMX has written its output (fixed 2026-11-14 about 22:44, BEFORE any run)
+Started under task-board rule 8 (no idle machine).
+- **Seen before:** M9-21 (1–30 µs no effect, 100 µs 100% / 93.5%; the wait's cost is hidden up to 30 µs); M9-23 F1_a
+  (read-back) 12.8%. The rest of M9-23 is running.
+- **Code reading (pinned `hmx-queue.c`):** the queue thread sets `done` as soon as `hmx_matmul_worker_fn` returns,
+  and that function only *issues* the HMX instructions. **If HMX executes them asynchronously, the copy is released
+  while HMX is still computing.** That fits 30 µs not being enough, and a read-back not helping (the loads return stale
+  values instead of stalling).
+
+**Build F3** (1897ac77c: 99b95488c plus ~15 lines in `hmx_matmul_worker_fn`):
+- **Before the job:** write a marker (0xFFFFFFFF, two fp16 NaNs) into the last 32-bit word of every 128-byte vector of
+  every output tile, then `syncht`.
+- **After issuing the job:** spin until every marker has been overwritten, then return, so the job is marked done.
+- **Guard:** a 2 ms timeout per job, counted in `nd_poll_timeouts` (not read on the board; a timeout would show as
+  variation).
+- Nothing else changes: 6 threads, the column split, no wait.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min; after M9-23):
+P_a, B0_a, P_b, B0_b. No arm starts after 2026-11-15 09:00.
+
+**Measures:** as M9-17. Also reported: "@" failed calls; median latency against B0 (laptop load noted).
+
+**Reading (primary):**
+1. **"The poll fixes it":** both P ≥ 0.99 and both B0 < 0.95.
+2. **"No effect":** both P < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes it uninformative.
+
+**Also, a cost reading:** if reading 1 holds, "near-free" means P's median call within 5% of B0's.
+
+**Expected (a guess):** 1, with a cost under 5%.
