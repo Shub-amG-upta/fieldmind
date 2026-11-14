@@ -697,3 +697,39 @@ Added under Shubham's standing instruction to keep idle boards working through t
 - **Driver:** `ONLY_CI=1 results/run_h5_npu.sh`, after the SM8650's #7 and #8 queue.
 - **Rule:** A9's, read per platform. The old-grammar NPU gap (+0.234, A5) is shown beside it.
 - **Expected:** removed.
+
+## Result A9 (Mac; scored 2026-11-14 ~22:55 by the A9 rule; nothing rerun, dropped or re-thresholded)
+Gagan's Mac, steps 1–3 pushed `8c195d8`, `d696811`, `c2fbd8b`; 0 error rows. Laptop replays, not NPU. Scores
+`results/echo/scores/a9_*.json`.
+
+**Primary (Llama 3B, TEP): "yes" on wrong cases, 4-bit − 8-bit, case-insensitive grammar**
+
+| grammar | 4-bit | 8-bit | gap [95%] |
+|---|---|---|---|
+| lowercase only (A4) | 0.921 | 0.602 | +0.319 [+0.253, +0.374] |
+| **with "Yes"/"No" (A9)** | **0.040** | **0.000** | **+0.040 [+0.020, +0.073]** |
+
+**Reading by the rule: undetermined.** The interval's upper end (+0.073) is outside ±0.05, so "removed" is not met;
+"remains" (≥ +0.10) is not met either. The gap fell from +0.319 to +0.040, **an 87% reduction**.
+
+**Also reported:**
+
+| model / set | gap, lowercase grammar | gap, with "Yes"/"No" | reading |
+|---|---|---|---|
+| Llama 3B, set H | 0.43 vs 0.07 (post hoc) | +0.003 [+0.000, +0.009] | removed |
+| Qwen 7B, TEP | +0.064 [+0.030, +0.107] | +0.008 [+0.002, +0.018] | removed |
+| Llama 8B, TEP | −0.257 [−0.318, −0.180] | −0.063 [−0.110, −0.005] | undetermined |
+
+- **The answer now equals the model's own preference on 100% of calls, in all 8 arms** (answer "yes" ⇔ p(yes) ≥
+  0.5). Every answer is capitalised ("Yes"/"No").
+- Under the old grammar, agreement was 12–97%.
+- With the new grammar, the 3B answers "yes" on 5.7% (4-bit) and 0.0% (8-bit) of TEP calls, against 93.5% / 62.6%
+  before.
+
+**What it means:**
+- **The mechanism is confirmed in substance.** Allowing the model's own spelling makes the answer match its own
+  judgement everywhere, and removes most of the 4-bit gap: by the rule on set H and for Qwen 7B, 87% on the primary.
+- **What is left is a small real 4-bit effect on the model's own judgement:** +0.04 on TEP for Llama 3B, matching
+  A8's p(yes) flips (5.7% vs 0%).
+- The expected reading ("removed") was **not** met on the primary, by a margin of 0.023 at the interval's upper end;
+  it is recorded as undetermined.
