@@ -479,8 +479,9 @@ bench/harness.py    gains --arch single|multi and --mode lockstep|realtime
 2. Build in small commits. Add or extend tests in `tests/` for every new rule above that the phase touches.
 3. Run the phase's check from the plan's build order. Report the numbers in a table next to the previous phase's.
 4. If a number moves and you cannot say why, stop and say so instead of adjusting things until it looks right.
-5. Commit with the phase name in the message. Do not push.
-6. Work through every step without stopping to ask me. When a decision is needed, choose the more conservative option (the one that changes less, or keeps the old behaviour), record it under "Decisions taken" in the report with your reasoning, and continue. Only stop if a step would delete data, push, or change files outside this repo.
+5. Commit with the phase name in the message. Push the working branch after committing (HUMAN DECISION 2026-11-14: Claude
+   may push `nd-paper`, `bc-runs` and task branches such as `sm8650-*`; never `main`, never a force-push).
+6. Work through every step without stopping to ask me. When a decision is needed, choose the more conservative option (the one that changes less, or keeps the old behaviour), record it under "Decisions taken" in the report with your reasoning, and continue. Only stop if a step would delete data, push to a branch other than the working ones above, or change files outside this repo.
 
 ### Keep/revert rule for single-agent belief steps (Phase 0a)
 
