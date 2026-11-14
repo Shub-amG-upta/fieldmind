@@ -29,3 +29,4 @@ One row per run. All plant data is synthetic. Status is `kept`, or `rejected` wi
 | m9_master_sm8750 | M9-14: current llama.cpp master adde94c11 on v79, 2 passes. Reading: persists (default 5.7% / 1.7%); 1 and 3 threads 100%, 6 threads 6-10% | `reports/nd/m9_master_sm8750.md` |
 | m9_threads_qwen3_sm8750 | M9-15: Qwen3 thread sweep 1-6 on v79, 2 passes. Threshold at k=4 (1-4 threads 100% both passes; 5: 76/89%; 6: 12/6%); 4 threads as fast as default | `reports/nd/m9_threads_qwen3_sm8750.md` |
 | m9_p1_sm8750 | M9-16: patch P1 (syncht at every HVX/HMX hand-off; 29->58 syncht in the binary) on v79. Reading: does not remove it (P1 0.19% / 7.7% vs pinned 0.38%); no cost | `reports/nd/m9_p1_sm8750.md` |
+| m9_coldstart_sm8750 | M9-18: cold start, 5 fresh sessions at U4F settings (`-ub 4 -fa off`), 45 calls. Reading: absent (0 of 5); all 45 calls identical and equal to U4F's later calls | `reports/nd/m9_coldstart_sm8750.md` |
