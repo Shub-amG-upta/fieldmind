@@ -482,4 +482,4 @@ reading p(yes) against a per-model threshold instead of taking the model's yes/n
    - The threshold does not change any ranking (AUC is unchanged by a cut), only the yes/no decision.
 9. **Code:** `score recal` in `bench/reading_test.py`, tested on synthetic rows before it touches real ones.
 
-**Agreed:**
+**Agreed:** 2026-11-14 19:34 (laptop time) by Shubham ("agree"), after A7 was explained to him; as written, unchanged. No threshold had been fitted and no recalibrated figure computed.
