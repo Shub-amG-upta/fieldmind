@@ -375,7 +375,7 @@ Full output: `results/echo/scores/cranfield_all.txt`.
   copied about 100%.
 - H1 and H2 are not met.
 
-## Amendment A6: H5 on two more models (PROPOSED 2026-11-14, before any 4-bit one-word call of these models)
+## Amendment A6: H5 on two more models (PROPOSED 2026-11-14, AGREED 2026-11-14, before any 4-bit one-word call of these models)
 **Why:** H5 holds for Llama 3.2 3B on the Mac and on the SM8650 NPU. It has been tested on **one model only**: the other
 arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the check toward "yes" in other models too.
 
@@ -422,4 +422,4 @@ arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the chec
 9. **Time (estimated from the 8-bit arms' median 0.76–0.93 s per call, not timed at 4-bit):** about 45 min per
    model for the three sets, so about 1.5 h.
 
-**Agreed:**
+**Agreed:** 2026-11-14 18:16 (laptop time) by Gagan: asked "Do you agree to A6 as written?", answered "Yes, agree and run". Agreed as written, unchanged. No 4-bit one-word call of either model had been made.
