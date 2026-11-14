@@ -1,0 +1,41 @@
+#!/bin/zsh
+# Task #6c / amendment M9-S6c: the #6a repeat mode (test-backend-ops repeat, patch 55dac3750) on the SM8650 NPU.
+# Needs G's #6a build: $PKG/bin/test-backend-ops and $PKG/lib (with libggml-htp-v75.so), and $PKG/../files.sha256 if
+# G ships one. Waits for the SM8650 queue (M9-22, M9-13 resume, M9-S8). Arms D_a T1_a T1_b D_b (D = default HVX threads,
+# T1 = GGML_HEXAGON_NHVX=1), each capped at ARM_MIN minutes on the board. Never deletes anything.
+#   PKG=~/nd-m3-build/pin-6a/pkg/llama.cpp nohup caffeinate -dimsu zsh results/nd/run_6c_sm8650.sh > results/nd/6c.out 2>&1 < /dev/null &
+set -u
+cd "${0:A:h}/../.."
+export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592}
+PKG=${PKG:?set PKG to the #6a package folder (bin/, lib/)}; BACKEND=${BACKEND:-HTP0}; REPS=${REPS:-10}; ARM_MIN=${ARM_MIN:-90}
+OUT=results/nd/m9_opaudit_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log; P=/data/local/tmp/llm/nd_m3/pin-6a
+PY=(env -u PYTHONPATH .venv/bin/python)
+say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
+temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["cpu_max_c"])'; }
+cool() { local c; while true; do c=$(temp); now=$(date +%s); [[ -n $c && $c != None ]] && [ $((now-$1)) -ge 600 ] && awk "BEGIN{exit !($c <= 35.1)}" && break; sleep 30; done; say "cooled to $c C"; }
+say "M9-S6c driver start"
+grep -q '^## Amendment M9-S6c' reports/nd/m9_cause_prereg.md || { say "M9-S6c not in the pre-registration; stop"; exit 1; }
+[ -x $PKG/bin/test-backend-ops ] && [ -e $PKG/lib/libggml-htp-v75.so ] || { say "package incomplete at $PKG; stop"; exit 1; }
+while pgrep -f "run_m9_22.sh|run_m9_13_resume.sh|run_m9_s8.sh" > /dev/null; do sleep 60; done
+while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
+soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
+need=$(du -sk $PKG/lib $PKG/bin/test-backend-ops | awk '{s+=$1} END {print int(s/1024)+50}')
+free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}')
+say "board free ${free} MB, need about ${need} MB"; [ "$free" -gt "$need" ] || { say "not enough space; stop (nothing deleted)"; exit 1; }
+adb shell mkdir -p $P/bin < /dev/null
+adb push $PKG/lib $P/ < /dev/null | tail -1 | tee -a $LOG; adb push $PKG/bin/test-backend-ops $P/bin/ < /dev/null | tail -1 | tee -a $LOG
+bs=$(adb shell "cd $P && find . -type f | sort | xargs sha256sum" < /dev/null | tr -d '\r' | tr -s ' ')
+ls_=$(cd $PKG && { find ./lib -type f; echo ./bin/test-backend-ops; } | sort | xargs shasum -a 256 | tr -s ' ')
+[[ "$bs" == "$ls_" ]] || { say "push: sha256 mismatch; stop"; exit 1; }
+say "pushed $(echo "$ls_" | wc -l | tr -d ' ') files, equal by sha256"
+last=$(( $(date +%s) - 600 ))
+for arm in D_a T1_a T1_b D_b; do
+  [ -s $OUT/$arm.txt ] && grep -q "^ARM_END" $OUT/$arm.txt && { say "arm $arm done before, skipped"; continue; }
+  case ${arm%_*} in D) envs="";; T1) envs="GGML_HEXAGON_NHVX=1";; esac
+  cool $last; say "arm $arm env '$envs' start, temp $(temp)"
+  adb shell "cd $P && $envs LD_LIBRARY_PATH=$P/lib ADSP_LIBRARY_PATH=$P/lib timeout $((ARM_MIN*60)) ./bin/test-backend-ops repeat -b $BACKEND -r $REPS > $P/$arm.txt 2>&1; echo ARM_END rc=\$? >> $P/$arm.txt" < /dev/null
+  adb pull $P/$arm.txt $OUT/$arm.txt < /dev/null | tail -1; last=$(date +%s)
+  say "arm $arm end: $(tail -1 $OUT/$arm.txt), REPEAT lines $(grep -c '^REPEAT' $OUT/$arm.txt), temp $(temp)"
+done
+"${PY[@]}" -m bench.nd_opaudit summarise $OUT/D_a.txt $OUT/T1_a.txt $OUT/T1_b.txt $OUT/D_b.txt > $OUT/summary.json 2>&1
+say "M9-S6c done"

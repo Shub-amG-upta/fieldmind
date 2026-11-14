@@ -796,3 +796,42 @@ race sits in its own HVX output-copy code.
 the M9-13 resume. Driver: `results/nd/run_m9_s8.sh`.
 
 **Fixed** by commit `a29fc54` (pushed `614ce88`) before any Genie call, as every M9 amendment is. Started 2026-11-14 20:16 on Shubham's instruction ("start" for #8); this amendment follows Gagan's convention (commit before run), with no separate "agreed" line.
+
+## Amendment M9-S6c: operation-level determinism map on the SM8650 (v75), task #6c, Shubham's side (fixed 2026-11-14 about 20:45, BEFORE any run)
+**Why:** M9-17 and M9-20 located the SM8750's variation in the matrix multiply's output copy. On v75 most of it came from
+fused attention (m9). An operation map from G's #6a harness shows which NPU operations vary, op by op, without the model
+around them.
+
+**Tool:**
+- G's #6a build: `test-backend-ops repeat`, patch `55dac3750` on 99b95488c. It builds each case once, fills its inputs
+  once, runs it N times on one backend (restoring inputs each time), and compares the output bit for bit.
+- It covers the eval cases plus the model-sized perf cases.
+
+**Arms** (SM8650 `ab8f6592`, NPU backend `HTP0`, `-r 10`):
+- **Order:** D_a, T1_a, T1_b, D_b (palindromic). **D** = default HVX threads; **T1** = `GGML_HEXAGON_NHVX=1`.
+- Each arm is capped at 90 min on the board; a cut arm is reported as partial.
+- Cooling: the SM8650 rule, ≤ 35.1 °C and ≥ 10 min.
+- Driver `results/nd/run_6c_sm8650.sh`. It runs after the SM8650 queue (M9-22, M9-13 resume, M9-S8), with sha256
+  checks on push.
+- **Parser:** `bench/nd_opaudit.py`; tests `tests/test_nd_opaudit.py` (3 pass; mutations caught 5 of 5).
+
+**Measures:** per operation, the cases run, the cases with any differing run, and the worst case (differing runs, bytes
+differing). "Not supported" and failed cases are counted separately and never as identical. Only cases present in
+every arm are compared.
+
+**Reading (primary):**
+1. **"Operation map":** the operations with at least one nondeterministic case in **both** D arms.
+2. **"Threads explain it":** every operation in (1) is identical in **both** T1 arms.
+3. **"Not only threads":** some operation in (1) also varies in both T1 arms.
+4. **"No variation at operation level":** (1) is empty. This would mean the model-level variation needs the whole
+   graph, not a single op.
+
+**Expected (a guess):**
+- (1) holds, with the matrix multiply (`MUL_MAT`) on model-sized shapes and fused attention (`FLASH_ATTN_EXT`) in the
+  map, and element-wise operations identical;
+- then (2): 1 thread made every model call identical on v75 (M9-11).
+
+**Limits:**
+- The test's random inputs are not model activations.
+- Shapes are those in test-backend-ops (eval + perf), not every shape the model uses.
+- "Identical" over 10 runs does not prove "never varies".
