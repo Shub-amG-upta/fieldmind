@@ -81,3 +81,32 @@ def test_post_github_sends_the_model_and_bearer_token_and_a_429_stops_without_a_
     msg = X.run(doc, "u", "m", "lab", str(out), forms=["eval"], names={"original"}, post=X._post_github)
     assert "rate limit" in msg and (not out.exists() or out.read_text() == "")
     assert "gh-secret" not in msg
+
+
+def test_post_openai_sends_the_snapshot_and_settings_and_stops_on_429(monkeypatch, tmp_path):
+    import urllib.error
+    seen = {}
+
+    def ok(req, timeout):
+        seen["url"], seen["headers"], seen["body"] = req.full_url, dict(req.header_items()), json.loads(req.data)
+        return _Resp(json.dumps({"model": "gpt-4o-2024-08-06", "system_fingerprint": "fp_y",
+                                 "choices": [{"message": {"content": "IDV(6)"}, "finish_reason": "stop"}]}).encode())
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret")
+    monkeypatch.setattr(X.urllib.request, "urlopen", ok)
+    d = X._post_openai("u", "prompt", 1400, 30)
+    assert seen["url"] == "https://api.openai.com/v1/chat/completions"
+    assert seen["headers"].get("Authorization") == "Bearer sk-secret"
+    assert seen["body"] == {"model": "gpt-4o-2024-08-06", "messages": [{"role": "user", "content": "prompt"}],
+                            "temperature": 0, "seed": 12345}
+    assert d["timings"]["served_model"] == "gpt-4o-2024-08-06"
+
+    def quota(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b"insufficient_quota"))
+
+    monkeypatch.setattr(X.urllib.request, "urlopen", quota)
+    monkeypatch.setattr(X, "reorder", lambda p, order: (p, {}))
+    out = tmp_path / "rows.jsonl"
+    msg = X.run({"requests": [{"id": 0, "fault": 5, "prompts": {"eval": "x"}}]}, "u", "m", "lab", str(out),
+                forms=["eval"], names={"original"}, post=X._post_openai)
+    assert "rate limit" in msg and (not out.exists() or out.read_text() == "") and "sk-secret" not in msg

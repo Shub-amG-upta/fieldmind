@@ -418,3 +418,16 @@ The runs therefore go to **GitHub Models** (Shubham's decision), with `run --git
 - No model answered. The error row is kept, moved aside as `results/ext/fe_gpt4o_stage1_try1_github_retired.jsonl`, so
   that it does not mark that call as done.
 - The A5 rules stand; the platform is open again.
+
+**A5 platform: the OpenAI API (fixed 2026-11-15 about 04:20 by commit, before any OpenAI call).** Shubham pays about
+$10 with a $10 limit.
+- **Model:** **`gpt-4o-2024-08-06`**, pinned. GPT-4o is deprecated on the OpenAI API, but both snapshots (2024-08-06,
+  2024-11-20) are callable until their shutdown on 14 January 2027 (OpenAI deprecations page, seen 2026-11-15).
+- **Why that snapshot:** to our understanding, it is the one the "gpt-4o" alias pointed to when FaultExplainer ran its
+  evaluation (late 2024). That is not confirmed from their code, which sends "gpt-4o".
+- **Call:** `run --openai`, label `fe_gpt4o_openai`, FaultExplainer's settings (one user message, temperature 0, seed
+  12345, no cap); key from `OPENAI_API_KEY` only.
+- **Stops:** a 429 (rate or quota) stops the run without a row.
+- **Recorded:** the served model and system fingerprint, per row.
+- Tests 5 pass; mutations caught 3 of 3 (snapshot not pinned, 429 not caught, temperature changed).
+- **Stages, rule and everything else in A5 unchanged.**

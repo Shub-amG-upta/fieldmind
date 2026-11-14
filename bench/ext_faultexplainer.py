@@ -370,6 +370,32 @@ def _post_github(url: str, text: str, max_tokens: int, timeout: float) -> dict:
     return d
 
 
+OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions"
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-2024-08-06")   # A5: the snapshot "gpt-4o" pointed to in late 2024
+
+
+def _post_openai(url: str, text: str, max_tokens: int, timeout: float) -> dict:
+    """OpenAI chat completions with FaultExplainer's own settings (azure_body) plus the model snapshot. The key comes
+    from the environment only (OPENAI_API_KEY) and is never logged or written. A 429 (rate or quota) stops the run."""
+    import urllib.error
+    body = {"model": OPENAI_MODEL, **azure_body(text)}
+    req = urllib.request.Request(OPENAI_ENDPOINT, data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json",
+                                          "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"})
+    t0 = time.time()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode(errors="replace")[:300] if hasattr(e, "read") else ""
+        if e.code == 429:
+            raise RateLimited(f"HTTP 429: {msg}") from None
+        raise RuntimeError(f"HTTP {e.code}: {msg}") from None
+    d["_latency_ms"] = (time.time() - t0) * 1000
+    d["timings"] = {"served_model": d.get("model"), "system_fingerprint": d.get("system_fingerprint")}
+    return d
+
+
 def run(doc: dict, url: str, model: str, label: str, out_path: str, forms=FORMS, names=None,
         limit: int | None = None, max_tokens: int = MAX_TOKENS, timeout: float = 900.0, post=_post,
         max_calls: int | None = None, pace_s: float = 0.0) -> str:
@@ -657,6 +683,7 @@ def main(argv=None) -> int:
     s.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     s.add_argument("--azure", action="store_true", help="send to Azure OpenAI (env AZURE_OPENAI_*), FaultExplainer's own settings")
     s.add_argument("--max-calls", type=int, default=None, help="stop after this many new calls (a spending guard)")
+    s.add_argument("--openai", action="store_true", help="send to the OpenAI API (env OPENAI_API_KEY), FaultExplainer's own settings")
     s.add_argument("--github", action="store_true", help="send to GitHub Models (env GITHUB_TOKEN), FaultExplainer's own settings")
     s.add_argument("--pace", type=float, default=0.0, help="seconds between calls (GitHub Models: about 10 per minute)")
     s = sub.add_parser("score")
@@ -687,7 +714,8 @@ def main(argv=None) -> int:
         doc = json.loads(Path(a.requests).read_text())
         print(run(doc, a.url, a.model, a.label, a.out, forms=a.forms.split(","),
                   names=set(a.only.split(",")) if a.only else None, limit=a.limit, max_tokens=a.max_tokens,
-                  post=_post_github if a.github else (_post_azure if a.azure else _post), max_calls=a.max_calls,
+                  post=(_post_openai if a.openai else _post_github if a.github else _post_azure if a.azure else _post),
+                  max_calls=a.max_calls,
                   pace_s=a.pace))
     else:
         doc = json.loads(Path(a.requests).read_text())
