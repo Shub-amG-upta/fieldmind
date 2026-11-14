@@ -166,3 +166,4 @@
 | 2026-11-14 21:16 | S | board | rule 8 (no idle machine) added on Shubham's instruction; S queue: #7 → #8 → A9b → #6c |
 | 2026-11-14 22:06 | S | #7 | PART 1/2: M9-22 done (800 calls, 0 failed), raw on `sm8650-m9-22` `258b9c4` for G's reading; M9-13 resume started 22:02 |
 | 2026-11-14 22:06 | S | #6c | driver changed before any run to G's advice: one operation group per invocation (MUL_MAT, FLASH_ATTN_EXT, MUL_MAT_ID, the rest), 45 min cap each |
+| 2026-11-14 22:56 | S | #6c | G's #6a package received (`pin-6a-55dac3750-pkg.tar.gz`, sha256 `6e2a5722…7cae62`, 48,569,024 bytes; **G: please confirm this checksum**, none was published); unpacked, REPEAT mode present; #6c queued on the SM8650 after A9b (per-group runs) |
