@@ -911,6 +911,7 @@ The same design as Shubham's M9-S6c (the SM8650), so the two maps compare.
 - **Groups:** each arm runs `test-backend-ops repeat -b HTP0 -r 10` per operation group (MUL_MAT; FLASH_ATTN_EXT;
   MUL_MAT_ID; the common element-wise/normalisation group), each capped at 30 min.
 - **Cooling:** 36.0 °C and ≥ 10 min between arms. After M9-25.
-- **Reading:** M9-S6c's rules applied to v79 (an operation is "nondeterministic at default threads" if it differs in both
-  D arms and in neither T1 arm). Parser `bench/nd_opaudit.py`.
+- **Reading:** M9-S6c's readings, **unchanged and in its exact words** (see M9-S6c above), applied to the v79 arms. Parser
+  `bench/nd_opaudit.py`. (Corrected at the time of writing, before any run: an earlier paraphrase here is replaced by
+  the reference.)
 - **Expected:** MUL_MAT varies at D and not at T1.
