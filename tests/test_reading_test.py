@@ -355,3 +355,55 @@ def test_h5_reads_yes_on_wrong_cases_by_the_agreed_rule(doc):
     # 6. a failed call is not counted as an answer
     bad = [{**x, "status": "error"} for x in _h5_rows(doc, "lo", lambda q, ln, right: True)]
     assert R.score_h5(doc, bad + honest, "lo", "hi", 0, 1)["calls_scored"]["lo"] == 0
+
+
+def _recal_rows(doc, label, p_of):
+    """per_case rows whose p(yes) is p_of(request, line, right); the model's own answer is "yes" when p >= 0.3."""
+    rows = []
+    for req in doc["requests"]:
+        for line, case in E.case_lines(req["prompt"]).items():
+            _, g = C._right(req, case)
+            p = p_of(req, line, g == 1.0)
+            rows.append({"label": label, "id": req["id"], "form": "per_case", "line": line, "status": "ok",
+                         "reply": "yes" if p >= 0.3 else "no", "p_yes": p})
+    return rows
+
+
+def test_recal_threshold_removes_a_pure_shift_and_not_a_lost_ranking(doc):
+    hi = _recal_rows(doc, "hi", lambda q, ln, right: 0.6 if right else 0.2)          # separates; says yes to right only
+    shifted = _recal_rows(doc, "lo", lambda q, ln, right: 0.8 if right else 0.5)     # same ranking, shifted up
+    blind = _recal_rows(doc, "lo", lambda q, ln, right: 0.8)                          # no ranking left
+    # 1. a pure shift: the 4-bit says yes to every wrong case, but a threshold fitted on the calibration set undoes it
+    r = R.score_recal(doc, shifted + hi, doc, shifted + hi, "lo", "hi", 200, 1)
+    assert r["threshold"]["lo"] == 0.8 and r["threshold"]["hi"] == 0.6
+    assert r["recal_gap_yes_on_wrong"]["diff"] == 0.0 and r["reading"] == "the threshold removes the yes-bias"
+    assert r["lo"]["youden_model_answer"] == 0.0 and r["lo"]["youden_threshold"] == 1.0
+    # 2. no ranking left: no threshold can separate, the gap stays -> "does not remove it"
+    r = R.score_recal(doc, blind + hi, doc, blind + hi, "lo", "hi", 200, 1)
+    assert r["recal_gap_yes_on_wrong"]["diff"] == 1.0 and r["reading"] == "the threshold does not remove it"
+    # 3. the threshold comes from the calibration set only: fitted on a set where the 4-bit is not shifted, it fails
+    #    on a test set where it is
+    calm = _recal_rows(doc, "lo", lambda q, ln, right: 0.6 if right else 0.2)
+    far = _recal_rows(doc, "lo", lambda q, ln, right: 0.9 if right else 0.7)          # shifted past the fitted cut
+    r = R.score_recal(doc, calm + hi, doc, far + hi, "lo", "hi", 200, 1)
+    assert r["threshold"]["lo"] == 0.6 and r["recal_gap_yes_on_wrong"]["diff"] == 1.0
+    assert r["reading"] == "the threshold does not remove it"
+
+
+def test_recal_ties_go_to_the_higher_cut_and_a_worse_j_blocks_removes(doc):
+    # cuts 0.7 and 0.9 both give J = 0.5 (0.8 gives 0): the higher one is chosen
+    pts = [(1, "e", 0.7, True, True), (2, "e", 0.9, True, True), (3, "e", 0.1, False, False), (4, "e", 0.8, False, True)]
+    assert R.fit_threshold(pts) == 0.9
+    # the 4-bit's own answers separate perfectly, its p(yes) does not: the gap closes (both arms flat at 0.9), but the
+    # threshold makes the 4-bit worse than its own answers -> not "removes"
+    lo = []
+    for req in doc["requests"]:
+        for line, case in E.case_lines(req["prompt"]).items():
+            _, g = C._right(req, case)
+            lo.append({"label": "lo", "id": req["id"], "form": "per_case", "line": line, "status": "ok",
+                       "reply": "yes" if g == 1.0 else "no", "p_yes": 0.9})
+    hi = _recal_rows(doc, "hi", lambda q, ln, right: 0.9)
+    r = R.score_recal(doc, lo + hi, doc, lo + hi, "lo", "hi", 200, 1)
+    assert r["recal_gap_yes_on_wrong"]["diff"] == 0.0
+    assert r["lo"]["youden_model_answer"] == 1.0 and r["lo"]["youden_threshold"] == 0.0
+    assert r["reading"] == "undetermined"

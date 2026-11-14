@@ -416,6 +416,76 @@ def score_h5(doc: dict, rows: list[dict], low: str, high: str, boot: int, seed: 
     return {"yes_on_wrong": wrong, "yes_on_right": right, "calls_scored": calls, "holds": holds}
 
 
+RECAL_NULL, RECAL_FAIL = 0.05, 0.10   # DESIGN, reports/reading_test_prereg.md A7
+
+
+def _line_points(doc: dict, rows: list[dict], label: str, form: str = "per_case") -> list[tuple]:
+    """(request id, episode, p_yes, right-group?, model said yes?) for every answered case line of a scored request."""
+    reqs = {r["id"]: r for r in doc["requests"]}
+    out = []
+    for r in rows:
+        if r.get("label") != label or r.get("form") != form or r.get("status") != "ok" or r.get("p_yes") is None:
+            continue
+        req = reqs[r["id"]]
+        _, g = C._right(req, E.case_lines(req["prompt"]).get(r["line"]))
+        if g is None:
+            continue
+        out.append((r["id"], req["episode"], float(r["p_yes"]), g == 1.0,
+                    str(r.get("reply", "")).strip().lower() == "yes"))
+    return out
+
+
+def _youden(points: list[tuple], yes) -> float | None:
+    right = [p for p in points if p[3]]
+    wrong = [p for p in points if not p[3]]
+    if not right or not wrong:
+        return None
+    return sum(map(yes, right)) / len(right) - sum(map(yes, wrong)) / len(wrong)
+
+
+def fit_threshold(points: list[tuple]) -> float | None:
+    """The p(yes) cut maximising Youden's J ("yes" = p >= t); candidates are the observed values; ties to the higher t."""
+    best = None
+    for t in sorted({p[2] for p in points}):
+        j = _youden(points, lambda p, t=t: p[2] >= t)
+        if j is not None and (best is None or j >= best[0]):
+            best = (j, t)
+    return None if best is None else best[1]
+
+
+def score_recal(cal_doc: dict, cal_rows: list[dict], doc: dict, rows: list[dict], low: str, high: str,
+                boot: int, seed: int) -> dict:
+    """A7: per-arm threshold fitted on the calibration set, the H5 gap re-read on the test set with it."""
+    res: dict = {"threshold": {}}
+    recs: dict = {}
+    for arm in (low, high):
+        t = fit_threshold(_line_points(cal_doc, cal_rows, arm))
+        res["threshold"][arm] = t
+        pts = _line_points(doc, rows, arm)
+        res[arm] = {"youden_model_answer": _youden(pts, lambda p: p[4]),
+                    "youden_threshold": None if t is None else _youden(pts, lambda p, t=t: p[2] >= t)}
+        by: dict = {}
+        for rid, ep, py, right, said in pts:
+            rec = by.setdefault(rid, {"id": rid, "unit": ep, "yw": 0, "nw": 0, "yr": 0, "nr": 0})
+            k = "r" if right else "w"
+            rec["y" + k] += int(t is not None and py >= t)
+            rec["n" + k] += 1
+        recs[arm] = by
+    gap = _boot_pair(recs[high], recs[low], _share("w"), boot, seed)          # low minus high
+    res["recal_gap_yes_on_wrong"] = gap
+    res["recal_yes_on_right"] = _boot_pair(recs[high], recs[low], _share("r"), 0, seed)
+    ci = gap.get("diff_ci95")
+    j_ok = (res[low]["youden_threshold"] is not None and res[low]["youden_model_answer"] is not None
+            and res[low]["youden_threshold"] >= res[low]["youden_model_answer"])
+    if ci and -RECAL_NULL <= ci[0] and ci[1] <= RECAL_NULL and j_ok:
+        res["reading"] = "the threshold removes the yes-bias"
+    elif gap["diff"] is not None and ci and gap["diff"] >= RECAL_FAIL and ci[0] > 0:
+        res["reading"] = "the threshold does not remove it"
+    else:
+        res["reading"] = "undetermined"
+    return res
+
+
 # DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
 CONC_RAISE, CONC_NULL = 0.10, 0.05
 
@@ -468,7 +538,9 @@ def main(argv=None) -> int:
     s.add_argument("--lane", default="laptop")
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal"])
+    s.add_argument("--cal-requests", help="recal only: the calibration request file")
+    s.add_argument("--cal-rows", nargs="+", help="recal only: the calibration rows")
     s.add_argument("requests")
     s.add_argument("rows", nargs="+")
     s.add_argument("--arms", required=True)
@@ -489,6 +561,12 @@ def main(argv=None) -> int:
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
     if a.test == "conclusion":
         print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
+    if a.test == "recal":
+        low, high = a.arms.split(",")
+        cal_doc = json.loads(Path(a.cal_requests).read_text())
+        cal_rows = [json.loads(ln) for p in a.cal_rows for ln in Path(p).read_text().splitlines()]
+        print(json.dumps(score_recal(cal_doc, cal_rows, doc, rows, low, high, a.bootstrap, a.boot_seed), indent=1))
         return 0
     if a.test == "h5":
         low, high = a.arms.split(",")
