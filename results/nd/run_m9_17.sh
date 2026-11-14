@@ -12,6 +12,7 @@ typeset -A C=(act b843b3b57 deq 04ba154d5 out f4532b96c)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-14 22:00:00' +%s)
 say "M9-17 driver start; waiting for the three builds"
 for st in act deq out; do until [ -s ~/nd-m3-build/pin-s$st/MANIFEST.sha256 ] && [ -e ~/nd-m3-build/pin-s$st/pkg/llama.cpp/lib/libggml-htp-v79.so ]; do sleep 30; done; done
+while pgrep -f "results/nd/run_m9_18.sh" > /dev/null; do sleep 30; done   # M9-18 uses the board first
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8750 not connected; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 for st in act deq out; do
