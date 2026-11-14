@@ -333,3 +333,7 @@ already known.
     as the Mac's, so this is a hardware replication, not a held-out test.
 
 **Agreed:** 2026-11-14 12:18 (laptop time) by Shubham ("i have connected 8650 run it on them"), given as the instruction to run A5 after it was shown to him; taken as agreement to A5 as written, unchanged. Run first on the **SM8650** (`ab8f6592`, labels `npu8650_q4_0` / `npu8650_q8_0`), read on its own; the SM8750 (primary chip) is still to run. No NPU one-word call had been made.
+
+**A5, SM8650 run cancelled (2026-11-14 12:20, laptop time):** stopped by Shubham ("H5 cannot run in8650") during the
+driver's idle-temperature wait, before any model call. The first start (12:18) had also made no call (a path bug in the
+driver, fixed). So no NPU one-word row exists on either chip; A5 stands for the SM8750 as written.
