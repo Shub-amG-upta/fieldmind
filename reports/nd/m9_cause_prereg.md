@@ -657,3 +657,61 @@ this palindromic order: W, R, **B0** (pinned, control), R, W. 5 arms. No arm sta
 5. **"Partial":** anything else. B0 ≥ 0.95 makes the run uninformative.
 
 **Expected (a guess, recorded so it can be wrong):** 1, "store timing".
+
+## Amendment M9-21: wait sweep on the SM8750, how long must the copy wait? (fixed 2026-11-14 about 19:09, BEFORE any of these builds is run)
+Human (about 19:05): "right now we have 8750, 8650 and this mac plan accordingly"; OK to delete our own sweep builds from
+the SM8750 as needed.
+- **Seen before:** M9-20 (W = 100 µs: 100% / 100%; pinned 2.2%).
+
+**Builds:** 99b95488c plus the M9-20 W change with the wait set to **1, 5, 10 and 30 µs** (commits 644e7cef3, b62c3ca97,
+bde0fa447, a0ed4b466). 100 µs is f7a381369 (M9-20). **0 µs is the pinned build.**
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, NPU lane, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min):
+- **Order (palindromic):** W0, W1, W5, W10, W30, W100, W100, W30, W10, W5, W1, W0. 12 arms.
+- **Board space:** each build is pushed just before its arm and deleted from the board after its last arm (human OK).
+  Every push is checked by sha256 and `--version`. No arm starts after 2026-11-15 06:00.
+
+**Measures:** as M9-17 (primary: the first two calls set aside). Also reported: "@" failed calls per arm, median latency.
+
+**Reading (primary; pass A is the first six arms, pass B the last six):**
+1. **"Threshold at w\*":** w\* is the smallest wait with both passes ≥ 0.99, and every smaller wait is < 0.95 in both passes.
+   The store needs between the next-smaller value and w\*.
+2. **"Graded":** no threshold, but Kendall tau-b (share against wait, over all 12 arms) ≥ +0.6, and the two passes'
+   signs agree.
+3. **"No dose-response":** anything else with W100 ≥ 0.99 in both passes.
+4. **"Not reproduced":** W100 < 0.99 in either pass (M9-20 not reproduced).
+
+**Secondary (descriptive):** "@" calls at waits ≥ w\* against W0.
+
+**Expected (a guess):** a threshold at 5 or 10 µs.
+
+## Amendment M9-22: the wait test on the SM8650 (v75), run by Shubham (fixed 2026-11-14 about 19:09, BEFORE any run)
+Human (about 19:05): "make a handoff to give to shubham so he can run it there".
+
+**Why:** on v75 the carrier was mostly HMX fused attention (m9: `-fa off` 94%, `FA_SELECT=1` 89.5%). The W change
+covers only the matrix-multiply output copy.
+
+**Build:** W, f7a381369 (100 µs), its `libggml-htp-v75.so`. The pinned build is the control.
+
+**Arms** (SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, default HVX threads, 20 prompts × 5; the SM8650 cooling rule
+35.1 °C and ≥ 10 min):
+- **Order:** W, Bf, B0, Wf, Wf, B0, Bf, W. 8 arms.
+  - **W:** wait build, fused attention on (the default).
+  - **Wf:** wait build, `-fa off`.
+  - **B0:** pinned.
+  - **Bf:** pinned, `-fa off`.
+- **Validity:** each lane log shows the arm's build and the expected flags.
+
+**Measures:** as M9-17. Also reported: failed or far-off calls.
+
+**Reading (primary):**
+1. **"Same race, matrix-multiply part":** both Wf ≥ 0.99 and both Bf < 0.99. Then v75's remaining variation is in fused
+   attention, which W does not cover.
+2. **"The wait fixes v75 entirely":** both W ≥ 0.99.
+3. **"No effect on v75":** both Wf < 0.99 and both W < 0.95.
+4. **"Partial":** anything else. B0 ≥ 0.95 makes it uninformative.
+
+**Expected (a guess):** 1.
+
+**Afterwards on the same board:** the 7 pending M9-13 arms (master on v75), as pre-registered under M9-13, with a new
+deadline.
