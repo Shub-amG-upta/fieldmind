@@ -1,0 +1,138 @@
+# Task board: the 14 items (shared by Gagan's side and Shubham's side)
+
+*Branch `nd-paper`. Board created 2026-11-14 19:30 (laptop time).*
+
+**This file is the one place that says who is doing what.** Read §1 before touching any item.
+
+**Two sides:**
+
+| side | who | machines |
+|---|---|---|
+| **G** | Gagan, with Claude | Gagan's 24 GB Mac + the **SM8750** (`1d9c8f40`) |
+| **S** | Shubham | Shubham's Mac + the **SM8650** (`ab8f6592`) |
+
+---
+
+## 1. Rules (so no two people do the same work)
+
+1. **Before starting an item:** pull, check its row is not claimed, change its status to `CLAIMED by S` (or G), with the
+   date and time, commit and push. **Only then start.**
+   ```
+   git pull --rebase origin nd-paper
+   # edit paper_nd/TASKS.md: the item's Status cell -> "CLAIMED by S, 2026-11-15 10:20"
+   git commit -am "TASKS: claim #6 (S)" && git push origin nd-paper
+   ```
+2. **The first claim pushed wins.** If your push is rejected because someone pushed first, pull again and check before
+   starting.
+3. **When you finish a piece:** update the row: status `DONE` (or `PART n/m`), the result in one line, and the commit or
+   report. Commit and push the same way. **Push results as soon as they exist,** not in batches.
+4. **Every board run is pre-registered first,** as an amendment in `reports/nd/m9_cause_prereg.md`, committed before the
+   first call. Results are not rerun, dropped or re-thresholded after looking.
+5. **Board files:** never delete anything on a board without the owner's OK. G's board is the SM8750, S's is the SM8650.
+6. **G's commits are pushed by Gagan,** so a G claim counts from the moment it is pushed.
+7. **Labels in commit messages:** `TASKS: claim #n (S)`, `TASKS: done #n (S)`, `TASKS: part #n (S)`.
+
+---
+
+## 2. The board
+
+**Status:** `RUNNING`, `READY`, `CLAIMED by X`, `OPEN`, `DONE`, `PARKED`, `BLOCKED`.
+**Rank:** importance × how realistic by the abstract deadline (27 Nov). See `paper_nd/FINDINGS_MAP.md` §9.
+
+| rank | # | item | owner | status | prerequisite | what "done" means |
+|---|---|---|---|---|---|---|
+| 1 | 4 | **Real fix** (store-completion wait) | G | **RUNNING** (F1 built about 21:10, tested about 22:45–23:45) | – | a patch at about 0 cost giving ≥ 99% bit-identical in 2 arms, and its cost measured |
+| 2 | 1 | **Wait sweep** 0/1/5/10/30/100 µs (M9-21) | G | **RUNNING** (to about 22:45) | – | report `reports/nd/m9_sweep_sm8750.md` with the registered reading |
+| 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **READY**: `HANDOFF_SM8650_M9_22.md` | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
+| 4 | 6 | **Operation-level determinism audit + bisection tool** | OPEN | OPEN | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
+| 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | OPEN (needs Gagan's OK) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
+| 6 | 8 | **QNN/Genie on the same chip** | **S** (suggested) | OPEN | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
+| 7 | 9 | **GSM8K / m6 with the fix** | G | OPEN | #4 done | identical runs no longer swing; report |
+| 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | OPEN | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
+| 9 | 2 | "@" rate against thread count | G | **DONE** (2026-11-14 19:13) | – | 0 / 4,000 at 1–5 threads; 1.9% at 6; S-out 4.5%; 100 µs wait 0 / 200 |
+| 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | OPEN | OPEN | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
+| 11 | 13 | Lighter hash probe (output tiles only) | – | PARKED | – | only if the fix work needs a direct observation |
+| 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | OPEN (S's paper B, item 8) | – | S's report |
+| 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | OPEN | #4 | S's report |
+| 14 | 14 | Energy against thread count | – | BLOCKED (no meter) | an external meter | – |
+
+---
+
+## 3. Details for each item
+
+### #4. Real fix (rank 1), G, RUNNING
+- **Cause:** the HVX output copy reads HMX's output before HMX's store has landed (`reports/nd/m9_wait_row_sm8750.md`).
+- **Candidates:**
+  - **F1, read-back** (M9-23, cf06b19cf): the HMX thread loads the last word of every output tile before the job is
+    marked done;
+  - **F2, a sized wait:** the smallest wait from #1.
+- **Next, if both fail:** other completion signals (a dependent HMX instruction; polling the last tile).
+- **Files:** `reports/nd/m9_cause_prereg.md` (M9-23), `results/nd/run_m9_23.sh`, `results/nd/m9_readback_sm8750/`.
+
+### #1. Wait sweep (rank 2), G, RUNNING
+- M9-21: 12 arms on the SM8750, `results/nd/run_m9_21.sh`, `results/nd/m9_sweep_sm8750/` (analysis.py, selftest 8 pass).
+
+### #7. SM8650 wait test (rank 3), S, READY
+- **Everything is in `HANDOFF_SM8650_M9_22.md`:** the code, the package and its checksums, board checks, run and
+  hand-back.
+- **Order:** M9-22 (8 arms, about 2 h), then `run_m9_13_resume.sh` (7 arms, about 1 h 45 min).
+- **Claim it before starting** (§1), and push the raw results on branch `sm8650-m9-22`.
+
+### #6. Operation-level determinism audit (rank 4), OPEN
+- **Goal:** for every NPU operation, run it N times on identical inputs and compare outputs bit for bit, at 1 and at the
+  default thread count, on both chips. Then bisect each varying operation by serialising or delaying its stages (the
+  M9-17 / M9-20 method).
+- **Start:** `tests/test-backend-ops.cpp` in llama.cpp at 99b95488c. Add a mode that runs each case twice on the same
+  backend and compares bitwise. Use **model-sized shapes** (the race needs many 32-column blocks per thread).
+- **Can be split:** harness (either side's Mac), SM8750 runs (G), SM8650 runs (S). **Claim each part separately**
+  (`#6a harness`, `#6b SM8750`, `#6c SM8650`).
+
+### #5. Garbage at scale (rank 5), G, needs Gagan's OK
+- **Question:** does the fix remove the "@" bursts at scale? Use Shubham's long FaultExplainer prompts (about 2,600
+  tokens; his F3 run had 104 of 108 "@").
+- **Note (#2):** S-out still had 4.5% "@", so one cause for both symptoms is not assumed.
+- **Files to reuse:** `fieldmind-bc` `bench/ext_faultexplainer.py` and its request set.
+
+### #8. QNN/Genie (rank 6), S suggested
+- **Question:** does Qualcomm's own runtime vary on the same chip, prompts and model family?
+- **Steps:**
+  1. find a ready Llama 3.2 3B (or similar) bundle for the SM8750 or SM8650 (Qualcomm AI Hub, Genie), or convert one
+     with QAIRT;
+  2. a runner that records the reply and, if possible, log-probabilities;
+  3. pre-register;
+  4. 20 prompts (`reports/data/nd_m9_first20.json`) × 5 calls.
+- **Board time is needed only for the final run,** so coordinate it with G (the SM8750) or use the SM8650.
+
+### #9. GSM8K / m6 with the fix (rank 7), G, after #4
+- Rerun m8b (GSM8K, 100 questions, 2 sessions) on the fixed build; the 69–73% swing should disappear.
+
+### #10. Upstream (rank 8), G drafts; Gagan files
+- **The draft:** the mechanism, the stage test, wait vs row split, the cost, the patch. It is posted only when Gagan
+  decides.
+
+### #3. Shape model (rank 10), OPEN
+- **Write the rule first,** for example "the model must predict the safe count exactly for all 4 curves, with no fitted
+  parameter". Laptop only.
+
+### #11, #12 (ranks 12–13), S
+- His paper B items. Use the board rules for any board time.
+
+---
+
+## 4. What each side has right now (update when it changes)
+
+| side | running | next |
+|---|---|---|
+| G | SM8750: #1 sweep (to about 22:45), then #4 F1 test (about 22:45–23:45). Mac: builds for #1 and #4 | #5 (if OK'd), #4 follow-up, #10 draft, #6a if unclaimed |
+| S | – | #7 (when the package arrives), #8 |
+
+---
+
+## 5. Log (append one line per claim or done)
+
+| when | who | item | what |
+|---|---|---|---|
+| 2026-11-14 19:13 | G | #2 | DONE ("@" against threads) |
+| 2026-11-14 19:16 | G | #1 | RUNNING (M9-21) |
+| 2026-11-14 19:18 | G | #4 | RUNNING (M9-23 queued) |
+| 2026-11-14 19:30 | G | board | created |
