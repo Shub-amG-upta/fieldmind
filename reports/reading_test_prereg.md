@@ -423,3 +423,7 @@ arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the chec
    model for the three sets, so about 1.5 h.
 
 **Agreed:**
+
+**A5, SM8650, set H (reported only, scored 2026-11-14 ~18:00):** "yes" on wrong cases 4-bit 0.452 vs 8-bit 0.142,
+**+0.310 [+0.089, +0.570]** (1,354 calls per arm, 0 failed); right cases 0.793 vs 0.608. Mac on set H (post hoc, A4): 0.43
+vs 0.07. Same direction; the queue ended 17:54, board lane stopped. Score: `results/echo/scores/h5_npu8650_setH.json`.
