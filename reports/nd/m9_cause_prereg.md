@@ -432,3 +432,50 @@ failed calls recorded (M9-6). Both run after M9-9 ends.
   reported beside it.
 - **Expected (from the earlier SM8750 Qwen3 arms, M9-2):** 1 and 2 threads at 100%, 6 threads varying. No prediction
   for 3–5.
+
+## Amendment M9-16: patch P1, a full memory sync at every HVX↔HMX hand-off (fixed 2026-11-14 about 09:10, BEFORE any build or run)
+Human (2026-11-14, about 09:05): "run A" (patched builds for the cause search).
+
+**Why this patch:**
+- On v79 the variation needs the HMX matrix multiply (M9-1 `MM_SELECT=1`; M9-9 U4F apart from cold start).
+- It is present in both the synchronous and the pipelined HMX loop (M9-9).
+- The order of additions is fixed in the code (`NOVELTY_REVIEW.md` §6b).
+- **So the hypothesis tested is memory visibility at the hand-offs:** HVX threads write tiles into VTCM, then the HMX unit
+  reads them; the HMX unit writes results, then HVX threads read them. The code signals these hand-offs only with C11
+  atomics (`work-queue.c`, `hmx-queue.[ch]`).
+
+**Patch P1** (to the pinned 99b95488c, nothing else): `asm volatile("syncht" ::: "memory")` (the instruction the codebase
+uses in `htp-fence.h`) inserted at:
+1. **thread pool, worker:** after `task->func(...)`, before the barrier decrement (`work-queue.c`);
+2. **thread pool, main thread:** after its own share `func(n, 0, data)`, before its barrier decrement;
+3. **HMX queue thread:** after `d->func(d->data)`, before `done` is incremented (`hmx-queue.c`);
+4. **HMX queue push:** before the descriptor is written and `idx_write` published (`hmx-queue.h`).
+
+**Build:** a separate clone, with the patch committed so `--version` prints its own hash, never 99b95488c.
+- Built with the same image and preset as the pinned v79 package (`bench/nd_build_m3.sh`, default image digest
+  `c012b817…`).
+- Pushed to `/data/local/tmp/llm/nd_m3/pin-syncht`, every file checked by sha256.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, NPU lane, 20 agent prompts × 5, cooling 36.0 °C and ≥ 10 min, default 6 HVX
+threads), in this order:
+- P1A: patched;
+- B0: pinned 99b95488c, the control, in the same window;
+- P1B: patched again.
+
+**Validity:** the lane log shows `hvx 6` and the expected `--version` hash.
+
+**Measures:**
+- **Primary (fixed now, because of the cold-start effect, M9-9 and M9-12):** the bit-identical share with **the first two
+  calls of each session set aside**.
+- **Secondary:** the share over all calls.
+- **Also reported:** reply pairs differing; median latency against B0; failed calls.
+
+**Reading (primary measure):**
+1. **"P1 removes it":** P1A and P1B ≥ 0.99, and B0 < 0.95.
+2. **"P1 does not remove it":** P1A and P1B < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 makes the run uninformative, and that is reported.
+
+**Expected (a guess, recorded so it can be wrong):** P1 removes it.
+- **If it does not,** missing ordering for ordinary C11-visible memory is ruled out as the cause, and the next candidates
+  are the HMX unit's own store completion (`HMX_STORE_AFTER`) and VTCM bank or allocation behaviour.
+- **If it does,** a follow-up isolates which of the four points is needed. That is a new amendment.
