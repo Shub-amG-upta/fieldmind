@@ -615,5 +615,4 @@ operation (name and shape from the profile lines), and its kind. The same is rep
 **Expected (a guess, recorded so it can be wrong):** 4, "HMX result varies for identical inputs".
 
 **What it costs:** the probe slows prompt processing (hashing on the scalar core), so this build's latencies are not
-reported as speeds. Board space: lane logs of about 3 MB per call, pulled to the laptop; deleting them from the board waits for the human.s OK
-(our own files).
+reported as speeds. Board space: lane logs of about 3 MB per call, pulled to the laptop; deleting them from the board waits for the human's OK.
