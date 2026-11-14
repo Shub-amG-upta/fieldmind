@@ -21,6 +21,7 @@ Rows are laptop replays of the model unless the label starts with npu. Plant dat
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import math
 import random
@@ -486,6 +487,118 @@ def score_recal(cal_doc: dict, cal_rows: list[dict], doc: dict, rows: list[dict]
     return res
 
 
+MARGIN_AUC_OK, MARGIN_AUC_NO, MARGIN_GAP_OK, MARGIN_GAP_BAND = 0.70, 0.60, 0.05, 0.10   # DESIGN, A8
+
+
+def _logit(p: float) -> float:
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def flip_points(doc: dict, rows: list[dict], low: str, high: str) -> list[dict]:
+    """A8: one point per case line answered (status ok, p_yes present) by both files of a model, scored requests."""
+    reqs = {r["id"]: r for r in doc["requests"]}
+    by: dict = {}
+    for r in rows:
+        if r.get("label") in (low, high) and r.get("form") == "per_case" and r.get("status") == "ok" \
+                and r.get("p_yes") is not None:
+            by.setdefault((r["id"], r["line"]), {})[r["label"]] = float(r["p_yes"])
+    pts = []
+    for (rid, line), v in sorted(by.items()):
+        if low not in v or high not in v:
+            continue
+        req = reqs[rid]
+        if C._right(req, E.case_lines(req["prompt"]).get(line))[1] is None:
+            continue
+        z4, z8 = _logit(v[low]), _logit(v[high])
+        pts.append({"id": rid, "unit": req["episode"], "margin": abs(z8), "flip": (v[low] >= 0.5) != (v[high] >= 0.5),
+                    "dz": z4 - z8})
+    return pts
+
+
+def fit_flip_curve(pts: list[dict], iters: int = 50) -> tuple[float, float]:
+    """Logistic regression flip ~ a + b * margin by Newton's method (two parameters)."""
+    a, b = 0.0, 0.0
+    for _ in range(iters):
+        ga = gb = haa = hab = hbb = 0.0
+        for p in pts:
+            x, y = p["margin"], 1.0 if p["flip"] else 0.0
+            q = 1 / (1 + math.exp(-(a + b * x)))
+            ga += y - q
+            gb += (y - q) * x
+            w = q * (1 - q)
+            haa += w
+            hab += w * x
+            hbb += w * x * x
+        det = haa * hbb - hab * hab
+        if det <= 1e-12:
+            break
+        a += (hbb * ga - hab * gb) / det
+        b += (haa * gb - hab * ga) / det
+    return a, b
+
+
+def _curve(a: float, b: float):
+    return lambda m: 1 / (1 + math.exp(-(a + b * m)))
+
+
+def _decompose(pts: list[dict]) -> dict:
+    if not pts:
+        return {"calls": 0}
+    dz = [p["dz"] for p in pts]
+    return {"calls": len(pts), "flip_rate": sum(p["flip"] for p in pts) / len(pts),
+            "near_share_margin_lt_1": sum(p["margin"] < 1 for p in pts) / len(pts),
+            "median_abs_dz": _median([abs(x) for x in dz]), "mean_dz": sum(dz) / len(dz),
+            "share_dz_positive": sum(x > 0 for x in dz) / len(dz)}
+
+
+def score_margin(cal_doc: dict, cal_rows: list[dict], doc: dict, rows: list[dict], pairs: list[tuple[str, str]],
+                 boot: int, seed: int) -> dict:
+    """A8: the flip curve fitted on the calibration set (pooled over models), read on the test set."""
+    cal = {lo: flip_points(cal_doc, cal_rows, lo, hi) for lo, hi in pairs}
+    test = {lo: flip_points(doc, rows, lo, hi) for lo, hi in pairs}
+    a, b = fit_flip_curve([p for v in cal.values() for p in v])
+    f = _curve(a, b)
+    pooled = [p for v in test.values() for p in v]
+    auc = F.auc([-p["margin"] for p in pooled if p["flip"]], [-p["margin"] for p in pooled if not p["flip"]])
+    res: dict = {"curve": {"a": a, "b": b}, "test_auc_neg_margin": auc, "models": {}}
+
+    def gap(pts):
+        return (sum(p["flip"] for p in pts) - sum(f(p["margin"]) for p in pts)) / len(pts) if pts else None
+
+    units = sorted({p["unit"] for p in pooled})
+    rng = random.Random(seed)
+    draws = {lo: [] for lo in test}
+    for _ in range(boot):
+        pick = collections.Counter(rng.choice(units) for _ in units)
+        for lo, pts in test.items():
+            sample = [p for p in pts for _ in range(pick.get(p["unit"], 0))]
+            g = gap(sample)
+            if g is not None:
+                draws[lo].append(g)
+    ok_all, beyond = True, False
+    for lo, pts in test.items():
+        g = gap(pts)
+        xs = sorted(draws[lo])
+        ci = [xs[int(0.025 * (len(xs) - 1))], xs[int(0.975 * (len(xs) - 1))]] if xs else None
+        res["models"][lo] = {"test": _decompose(pts), "fit_set": _decompose(cal[lo]),
+                             "predicted_flip_rate": (sum(f(p["margin"]) for p in pts) / len(pts)) if pts else None,
+                             "gap_observed_minus_predicted": g, "gap_ci95": ci}
+        if g is None or ci is None or abs(g) > MARGIN_GAP_OK or ci[0] < -MARGIN_GAP_BAND or ci[1] > MARGIN_GAP_BAND:
+            ok_all = False
+        if g is not None and ci is not None and abs(g) > MARGIN_GAP_BAND and (ci[0] > 0 or ci[1] < 0):
+            beyond = True
+    if auc is not None and auc < MARGIN_AUC_NO:
+        res["reading"] = "margin does not predict flips"
+    elif auc is not None and auc >= MARGIN_AUC_OK and ok_all:
+        res["reading"] = "one curve explains the model differences"
+    elif auc is not None and auc >= MARGIN_AUC_OK and beyond:
+        res["reading"] = "margin matters, but models differ beyond it"
+    else:
+        res["reading"] = "undetermined"
+    return res
+
+
 # DESIGN, reports/conclusion_test_prereg.md (the handoff's values; its rule "the larger margin, the stricter rule"):
 CONC_RAISE, CONC_NULL = 0.10, 0.05
 
@@ -538,7 +651,7 @@ def main(argv=None) -> int:
     s.add_argument("--lane", default="laptop")
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
-    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal"])
+    s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin"])
     s.add_argument("--cal-requests", help="recal only: the calibration request file")
     s.add_argument("--cal-rows", nargs="+", help="recal only: the calibration rows")
     s.add_argument("requests")
@@ -561,6 +674,12 @@ def main(argv=None) -> int:
     print("Laptop replays of the model, not NPU results, except labels starting with npu. Synthetic plant data.")
     if a.test == "conclusion":
         print(json.dumps(score_conclusion(doc, rows, a.arms.split(","), a.bootstrap, a.boot_seed), indent=1))
+        return 0
+    if a.test == "margin":
+        pairs = [tuple(x.split(":")) for x in a.arms.split(",")]
+        cal_doc = json.loads(Path(a.cal_requests).read_text())
+        cal_rows = [json.loads(ln) for p in a.cal_rows for ln in Path(p).read_text().splitlines()]
+        print(json.dumps(score_margin(cal_doc, cal_rows, doc, rows, pairs, a.bootstrap, a.boot_seed), indent=1))
         return 0
     if a.test == "recal":
         low, high = a.arms.split(",")

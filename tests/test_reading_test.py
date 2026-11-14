@@ -407,3 +407,54 @@ def test_recal_ties_go_to_the_higher_cut_and_a_worse_j_blocks_removes(doc):
     assert r["recal_gap_yes_on_wrong"]["diff"] == 0.0
     assert r["lo"]["youden_model_answer"] == 1.0 and r["lo"]["youden_threshold"] == 0.0
     assert r["reading"] == "undetermined"
+
+
+def _margin_rows(doc, lo, hi, p4_of):
+    """per_case rows for one model: p8 spread over (0, 1) by a fixed hash of (id, line); p4 = p4_of(p8, id, line)."""
+    rows = []
+    for req in doc["requests"]:
+        for line in E.case_lines(req["prompt"]):
+            p8 = ((req["id"] * 37 + line * 101) % 997 + 0.5) / 997
+            rows.append({"label": hi, "id": req["id"], "form": "per_case", "line": line, "status": "ok", "p_yes": p8})
+            rows.append({"label": lo, "id": req["id"], "form": "per_case", "line": line, "status": "ok",
+                         "p_yes": p4_of(p8, req["id"], line)})
+    return rows
+
+
+def _shift(dz):
+    return lambda p, i, ln: 1 / (1 + math.exp(-(math.log(p / (1 - p)) + dz)))
+
+
+def test_margin_one_curve_when_models_share_the_perturbation_and_not_when_one_is_pushed_harder(doc):
+    pairs = [("a4", "a8"), ("b4", "b8")]
+    same = _margin_rows(doc, "a4", "a8", _shift(0.5)) + _margin_rows(doc, "b4", "b8", _shift(0.5))
+    r = R.score_margin(doc, same, doc, same, pairs, 200, 1)
+    assert r["test_auc_neg_margin"] >= 0.9
+    assert all(abs(m["gap_observed_minus_predicted"]) <= 0.05 for m in r["models"].values())
+    assert r["reading"] == "one curve explains the model differences"
+    harder = _margin_rows(doc, "a4", "a8", _shift(0.3)) + _margin_rows(doc, "b4", "b8", _shift(1.2))
+    r = R.score_margin(doc, harder, doc, harder, pairs, 200, 1)
+    assert r["models"]["b4"]["gap_observed_minus_predicted"] > 0.10 > r["models"]["a4"]["gap_observed_minus_predicted"]
+    assert r["models"]["b4"]["test"]["median_abs_dz"] > r["models"]["a4"]["test"]["median_abs_dz"]
+    assert r["reading"] == "margin matters, but models differ beyond it"
+
+
+def test_margin_flips_unrelated_to_the_margin_read_as_not_predicting(doc):
+    rand = lambda p, i, ln: (1 - p) if (i * 7 + ln * 3) % 5 == 0 else p          # noqa: E731
+    rows = _margin_rows(doc, "a4", "a8", rand) + _margin_rows(doc, "b4", "b8", rand)
+    r = R.score_margin(doc, rows, doc, rows, [("a4", "a8"), ("b4", "b8")], 100, 1)
+    assert r["test_auc_neg_margin"] < 0.60 and r["reading"] == "margin does not predict flips"
+    d = r["models"]["a4"]["test"]
+    assert 0 < d["flip_rate"] < 0.4 and d["calls"] > 100
+
+
+def test_flip_point_uses_the_8bit_margin_and_the_decomposition_keeps_size_and_sign_apart(doc):
+    req = next(r for r in doc["requests"] if C._right(r, E.case_lines(r["prompt"]).get(1))[1] is not None)
+    rows = [{"label": "a8", "id": req["id"], "form": "per_case", "line": 1, "status": "ok", "p_yes": 0.9},
+            {"label": "a4", "id": req["id"], "form": "per_case", "line": 1, "status": "ok", "p_yes": 0.4}]
+    (p,) = R.flip_points(doc, rows, "a4", "a8")
+    assert abs(p["margin"] - math.log(9)) < 1e-9 and p["flip"] is True
+    assert abs(p["dz"] - (math.log(0.4 / 0.6) - math.log(9))) < 1e-9
+    down = _margin_rows(doc, "a4", "a8", _shift(-1.2))
+    d = R._decompose(R.flip_points(doc, down, "a4", "a8"))
+    assert abs(d["median_abs_dz"] - 1.2) < 1e-6 and d["mean_dz"] < 0 and d["share_dz_positive"] == 0.0
