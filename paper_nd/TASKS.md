@@ -46,7 +46,7 @@
 | 2 | 1 | **Wait sweep** 0/1/5/10/30/100 µs (M9-21) | G | **RUNNING** (to about 22:45) | – | report `reports/nd/m9_sweep_sm8750.md` with the registered reading |
 | 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **PART 1/2 (S), 2026-11-14 22:06**: M9-22 raw results pushed on `sm8650-m9-22` (`258b9c4`, 8 arms × 100, 0 failed, not read); M9-13 resume RUNNING (from 22:02) | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
 | 4 | 6 | **Operation-level determinism audit + bisection tool** | G (#6a harness); #6b/#6c open | **#6a CLAIMED by G, 2026-11-14 19:46** ; **#6c CLAIMED by S, 2026-11-14 20:21** (PART 1/2, 2026-11-14 20:23: parser `bench/nd_opaudit.py`, driver `results/nd/run_6c_sm8650.sh`, M9-S6c fixed; **needs G's #6a package** with bin/test-backend-ops and lib/ for v75); #6b SM8750 runs still OPEN | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
-| 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | OPEN (needs Gagan's OK) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
+| 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | **CLAIMED by G, 2026-11-14 23:04** (M9-25; Gagan's OK 23:05; runs after M9-24, about 00:20–03:30) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
 | 6 | 8 | **QNN/Genie on the same chip** | **S** | **PART 1/2 (S), 2026-11-14 19:58**: built (Genie bundle of Llama 3.2 3B found on the SM8650; runner + tests; M9-S8 PROPOSED, needs Shubham's "agreed"); board run after #7 | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
 | 7 | 9 | **GSM8K / m6 with the fix** | G | OPEN | #4 done | identical runs no longer swing; report |
 | 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | **PART 1/2**: draft `paper_nd/UPSTREAM_ISSUE_DRAFT.md` written (fix section waits for M9-24) | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
@@ -156,6 +156,7 @@
 | 2026-11-14 19:16 | G | #1 | RUNNING (M9-21) |
 | 2026-11-14 19:18 | G | #4 | RUNNING (M9-23 queued) |
 | 2026-11-14 19:30 | G | board | created |
+| 2026-11-14 23:04 | G | #5, #6b | CLAIMED (M9-25 garbage at scale, M9-26 SM8750 op map; overnight queue) |
 | 2026-11-14 22:35 | G | #7 | READ: M9-22 reading 2, the 100 us wait fixes v75 entirely (W 100% / 99.85%); report reports/nd/m9_wait_sm8650.md |
 | 2026-11-14 19:46 | G | #6a, #10, #3 | CLAIMED (Mac: audit harness, upstream draft, shape model) |
 | 2026-11-14 19:49 | S | #7 | CLAIMED, M9-22 starting on the SM8650 (package b2ea934d…, 26 files verified) |
