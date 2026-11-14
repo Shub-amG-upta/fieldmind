@@ -29,7 +29,7 @@
 4. **Every board run is pre-registered first,** as an amendment in `reports/nd/m9_cause_prereg.md`, committed before the
    first call. Results are not rerun, dropped or re-thresholded after looking.
 5. **Board files:** never delete anything on a board without the owner's OK. G's board is the SM8750, S's is the SM8650.
-6. **G's commits are pushed by Gagan,** so a G claim counts from the moment it is pushed.
+6. **G pushes its own claims and results immediately** (Claude may push `nd-paper`, `bc-runs` and task branches since 2026-11-14). A claim counts from the moment it is pushed.
 7. **Labels in commit messages:** `TASKS: claim #n (S)`, `TASKS: done #n (S)`, `TASKS: part #n (S)`.
 
 ---
