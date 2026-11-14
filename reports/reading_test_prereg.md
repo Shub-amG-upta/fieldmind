@@ -341,3 +341,23 @@ driver, fixed). So no NPU one-word row exists on either chip; A5 stands for the 
 **A5, SM8650 run restarted (2026-11-14 12:22):** the cancellation above was a misreading. Shubham's "H5 cannot run in8650" was a
 question; he then asked to run it there ("i was asking run the 2 things we built right now on 8650"). The SM8650 run is
 reported on its own, as section 1 says; the SM8750 is still to run.
+
+## Result A5: H5 on the SM8650 NPU (scored 2026-11-14 13:20, by the A5 rule; nothing rerun, dropped or re-thresholded)
+Phone NPU results, SM8650 (`ab8f6592`, Hexagon v75), Llama 3.2 3B, 2 HVX threads (lane logs show `threads 2, hvx 2`).
+TEP, 400 requests, 1,466 one-word calls per arm, **0 failed**. TEP is simulated plant data (Tennessee Eastman).
+Score: `results/echo/scores/h5_npu8650_tep.json`.
+
+| | 4-bit | 8-bit | 4-bit − 8-bit | reading |
+|---|---|---|---|---|
+| **"yes" on wrong cases (decides)** | 0.944 | 0.710 | **+0.234 [+0.178, +0.280]** | **H5 holds on the SM8650 NPU** |
+| "yes" on right cases (reported) | 0.993 | 0.818 | +0.175 [+0.069, +0.304] | – |
+| Mac (A4), for comparison | 0.921 | 0.602 | +0.319 [+0.253, +0.374] | confirmed |
+
+- **Independent count** (per call, from the case lines and the request's target, not the scorer's bootstrap path): 1,114 / 1,180 =
+  0.944 and 838 / 1,180 = 0.710; same as the scorer.
+- **Same reply as the Mac**, same file and prompt: 4-bit 96.5%, 8-bit 86.4% of 1,466 calls. The NPU's 8-bit says "yes" to wrong
+  cases more than the Mac's 8-bit (0.710 vs 0.602), so the gap is smaller than on the Mac (+0.234 vs +0.319). Not explained;
+  2-thread run-to-run variation on the SM8650 and the backend's different arithmetic are candidates, neither tested.
+- **Median time per call:** 805 ms (4-bit), 969 ms (8-bit), including heat: the chip reached 70 °C and 77.5 °C by the end of
+  each arm.
+- Still to run: the SM8750 (primary chip). This SM8650 reading stands on its own and is not pooled.
