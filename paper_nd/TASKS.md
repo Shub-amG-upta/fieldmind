@@ -54,7 +54,7 @@
 | 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | G | **CLAIMED by G, 2026-11-14 19:46** | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
 | 11 | 13 | Lighter hash probe (output tiles only) | – | PARKED | – | only if the fix work needs a direct observation |
 | 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | **PART 1/2 (S), 2026-11-15 00:07**: runner `bench/nd_speed.py` (5 tests, 6/6 mutations), pre-registration `reports/nd/speed_2605_prereg.md` (D/B/F/BF × NPU/CPU, palindromic), driver queued on the SM8650 after #6c | – | S's report |
-| 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | OPEN | #4 | S's report |
+| 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | **CLAIMED by S, 2026-11-15 00:40**: built with the 100 µs wait build already on the SM8650 (race removed) instead of waiting for #4: A10 (`fe-baseline` `9ff3b27`), pinned vs wait × 4-bit vs 8-bit, default threads, Llama 3B TEP, A9 grammar; queued right after A9b | none now (uses the wait build) | S's report |
 | 14 | 14 | Energy against thread count | – | BLOCKED (no meter) | an external meter | – |
 
 ---
@@ -174,3 +174,4 @@
 | 2026-11-15 00:09 | S | #7 | DONE: M9-13 resume raw pushed on sm8650-m9-22 `5d785d9` (MA 1/2/3 + MB D/1/2/3 threads, 100 each, all ok) for G's reading; SM8650 moved on to #8 Genie (00:08) |
 | 2026-11-15 00:15 | G | all | **Progress note for S.** Done: #6a (package confirmed, S has it; no AirDrop needed); M9-23 read-back and M9-24 poll both "no effect". **G is doing (do not duplicate):** M9-24 report; M9-27 (Q + P20) builds and SM8750 run; M9-25 garbage at scale (SM8750, ~00:25-04:00); M9-26 SM8750 op map (#6b, after M9-25); reading S's M9-13 resume (`5d785d9`); #10 upstream draft; #3. **If Q fixes it**, G will ask S for one SM8650 run of Q (a package like M9-22's). S's queue (#8 Genie, A9b, #6c, #11) does not overlap with any of this |
 | 2026-11-15 00:16 | S | #8 | pilot found a runner bug (genie-t2t-run will not overwrite its profile file); fixed (one file per call), recorded in M9-S8; no counted call made. SM8650 order now: A9b (running) → #6c → #8 Genie → #11 speed |
+| 2026-11-15 00:40 | S | #12 | CLAIMED and built (A10, wait build instead of #4's cheap fix); SM8650 order: A9b (running) → #12 (~01:45–03:30) → #6c → #8 → #11 |
