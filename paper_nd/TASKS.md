@@ -104,7 +104,7 @@
     `results/nd/m9_opaudit/6a_package_files.sha256`. Gagan AirDrops it.
     ```
     mkdir -p ~/nd-m3-build/pin-6a/pkg && tar -xzf pin-6a-55dac3750-pkg.tar.gz -C ~/nd-m3-build/pin-6a/pkg
-    cp results/nd/m9_opaudit/6a_package_files.sha256 ~/nd-m3-build/pin-6a/files.sha256
+    cp results/nd/m9_opaudit/6a_package_files.sha256 ~/nd-m3-build/pin-6a/pkg/files.sha256   # that is $PKG/../files.sha256
     ```
 
 ### #5. Garbage at scale (rank 5), G, needs Gagan's OK
