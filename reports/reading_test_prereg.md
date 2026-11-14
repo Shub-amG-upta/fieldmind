@@ -374,3 +374,52 @@ Full output: `results/echo/scores/cranfield_all.txt`.
 - **H3's rule is met here** (4-bit copies line 1 more: 1.000 vs 0.816, +0.184 [+0.086, +0.258]), unlike TEP, where both arms
   copied about 100%.
 - H1 and H2 are not met.
+
+## Amendment A6: H5 on two more models (PROPOSED 2026-11-14, before any 4-bit one-word call of these models)
+**Why:** H5 holds for Llama 3.2 3B on the Mac and on the SM8650 NPU. It has been tested on **one model only**: the other
+arms ran the one-word check at 8-bit only. A6 asks whether 4-bit pushes the check toward "yes" in other models too.
+
+1. **Models.** Qwen2.5 7B and Llama 3.1 8B. Their 4-bit files are the ones the 4-bit test used (`RUNLOG_4bit.txt`):
+
+   | label (new) | file | sha256 |
+   |---|---|---|
+   | `m3_qwen25_7b_q4_0` | `Qwen2.5-7B-Instruct-Q4_0-pure-embq8.gguf` | `723c8cf9…6831c1e` |
+   | `m4_llama31_8b_q4_0` | `Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf` | `cc8f3ba7…5ee4a6` |
+
+   The 8-bit side is the existing rows of `m3_qwen25_7b_q8_0` and `m4_llama31_8b_q8_0`, already run and already read.
+   Qwen3 1.7B is left out: at 8-bit it says "yes" to every case (1.00 on all three sets), so 4-bit cannot push it further.
+2. **Platform.** Gagan's 24 GB Mac, `bench/reading_test_runs.sh`, the same flags as every reading-test arm (pinned
+   llama.cpp `99b95488c`, `-c 4096 -np 1 -ngl 99 --cache-ram 0`, temperature 0, seed 0, the `yes`/`no` grammar).
+   Laptop replays, not NPU results. Neither model has run on a board, and they don't fit there.
+3. **Sets.** **TEP** (1,466 calls per arm): **primary**. Set H (1,354) and Cranfield (304, not held out): also reported.
+4. **Rule (A4's, unchanged), per model on TEP:**
+
+   | reading | rule |
+   |---|---|
+   | **H5 holds for that model** | yes on wrong cases, 4-bit − 8-bit, ≥ +0.10, interval excluding 0 |
+   | **no 4-bit effect for that model** | the whole interval inside ±0.05 |
+   | **undetermined** | anything else |
+
+   **Overall:**
+   - **"general across models"** only if H5 holds for **both** models;
+   - **"specific to Llama 3B"** if both read "no 4-bit effect";
+   - otherwise reported per model.
+5. **Run checks.** More than 5% failed calls in an arm: rerun it once, at the same settings. Nothing is rerun, dropped or
+   re-thresholded after the scores are seen.
+6. **Expected, stated before running: no stated direction.**
+   - **For:** Llama 3B's gap was large on every set.
+   - **Against:** the 4-bit ranking test found no 4-bit loss for either model (7B 0.877 vs 0.827, 8B 0.844 vs 0.811).
+     Larger models are usually less hurt by 4-bit.
+   - **Room to move:** at 8-bit on TEP, Qwen 7B says "yes" to wrong cases 0.06 of the time (much room). Llama 8B says
+     it 0.64 of the time (at most +0.36 is possible).
+7. **Seen before this amendment:** the 8-bit rows of both models on all three sets, and their yes rates (table in this
+   session's notes: TEP 0.06 / 0.64, set H 0.04 / 0.23, Cranfield 0.24 / 0.39). The 4-bit ranking-test rows of both
+   models (different prompts form). **No 4-bit one-word call of either model exists.**
+8. **Limits.**
+   - The 8-bit rows were run on 14 Nov; the 4-bit rows will come from a later session on the same Mac and build.
+   - On the Mac, repeated calls are expected to be identical, but this was not measured for these two models.
+   - Two models, one family each (Qwen, Llama).
+9. **Time (estimated from the 8-bit arms' median 0.76–0.93 s per call, not timed at 4-bit):** about 45 min per
+   model for the three sets, so about 1.5 h.
+
+**Agreed:**

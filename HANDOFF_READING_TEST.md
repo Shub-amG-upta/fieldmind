@@ -139,3 +139,43 @@ git add -f results/echo/reading_per_case_*_conc.jsonl results/echo/reading_concl
 git commit -m "conclusion test: Mac runs (not scored)"
 ```
 Same rule: **no score, rerun or drop after looking.** Leave the server logs out.
+
+---
+
+## 7. H5 on two more models (only after Amendment A6 is agreed; about 1.5 h)
+**What it tests:** whether 4-bit makes the one-word check say "yes" to wrong cases more often for Qwen 7B and Llama 8B,
+as it does for Llama 3B. The rules are in `reports/reading_test_prereg.md`, Amendment A6.
+
+**What runs:** one-word checks only (`per_case`), at 4-bit, for 2 models × 3 sets. The 8-bit side already exists.
+
+**Get the code:**
+```
+git fetch mine fe-baseline && git merge FETCH_HEAD
+env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py     # expect all pass
+G=~/fieldmind-build/gguf
+shasum -a 256 $G/Qwen2.5-7B-Instruct-Q4_0-pure-embq8.gguf $G/Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf
+# must print 723c8cf957d64cfae588ff0065fc5ead83b58d65f61d7fbe4b496f4fb6831c1e and cc8f3ba748a7722fb10bf7ef952c61c031a284d9317cec215ed1a6ba595ee4a6
+```
+
+**Run (TEP first, then set H, then Cranfield):**
+```
+G=~/fieldmind-build/gguf
+ARMS=(m3_qwen25_7b_q4_0 $G/Qwen2.5-7B-Instruct-Q4_0-pure-embq8.gguf  m4_llama31_8b_q4_0 $G/Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf)
+REQ=reports/data/reading_requests_tep.json SUFFIX=_tep TESTS=per_case caffeinate -dimsu bench/reading_test_runs.sh $ARMS
+TESTS=per_case caffeinate -dimsu bench/reading_test_runs.sh $ARMS
+REQ=reports/data/reading_requests_cranfield.json SUFFIX=_cranfield TESTS=per_case caffeinate -dimsu bench/reading_test_runs.sh $ARMS
+```
+- Use exactly these labels. Expect per arm: 1,466 rows (`_tep`), 1,354 (set H, no suffix), 304 (`_cranfield`), all
+  `"status": "ok"`.
+
+**Hand back:**
+```
+git add -f results/echo/reading_per_case_m3_qwen25_7b_q4_0*.jsonl results/echo/reading_per_case_m4_llama31_8b_q4_0*.jsonl results/echo/RUNLOG_reading.txt
+git commit -m "H5 on two more models (A6): Mac runs, not scored"
+```
+Push and tell Shubham. **No score, rerun or drop after looking.** Scoring (Shubham's laptop), per model:
+```
+env -u PYTHONPATH .venv/bin/python bench/reading_test.py score h5 reports/data/reading_requests_tep.json \
+  results/echo/reading_per_case_m3_qwen25_7b_q4_0_tep.jsonl results/echo/reading_per_case_m3_qwen25_7b_q8_0_tep.jsonl \
+  --arms m3_qwen25_7b_q4_0,m3_qwen25_7b_q8_0 --bootstrap 2000
+```
