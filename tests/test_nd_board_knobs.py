@@ -26,7 +26,8 @@ def test_server_flags_are_appended_after_the_standard_flags():
 
 
 @pytest.mark.parametrize("env", ["GGML_HEXAGON_NHVX=1;rm", "LD_PRELOAD=x", "GGML_HEXAGON_NHVX=$(id)",
-                                 "GGML_HEXAGON_PROFILE=1", "GGML_HEXAGON_NHVX="])
+                                 "GGML_HEXAGON_PROFILE=1", "GGML_HEXAGON_PROFILE=2", "GGML_HEXAGON_PROFILE=33",
+                                 "GGML_HEXAGON_OPTRACE=123456", "GGML_HEXAGON_NHVX="])
 def test_variables_outside_the_whitelist_are_refused(env):
     with pytest.raises(ValueError):
         board.nd_knobs(env, "")
@@ -48,3 +49,9 @@ def test_start_refuses_bad_settings_before_touching_the_board(monkeypatch):
     with pytest.raises(ValueError):
         board.start_lane("npu", "m.gguf", nd_env=["LD_PRELOAD=x"])
     assert calls == []
+
+
+def test_the_m9_19_probe_settings_are_accepted():
+    env = ["GGML_HEXAGON_PROFILE=3", "GGML_HEXAGON_OPTRACE=16384"]
+    assert board.nd_knobs(" ".join(env), "") == (env, [])
+    assert board.lane_command("npu", "m.gguf", nd_env=env).split("./bin/llama-server", 1)[0].endswith(" ".join(env) + " ")

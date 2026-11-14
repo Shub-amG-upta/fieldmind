@@ -163,7 +163,9 @@ def check_model(model_file: str, serial: str = "") -> str:
 # Only Hexagon backend variables (read by ggml-hexagon.cpp at the pinned commit) and a few
 # server flags may be changed; values are plain numbers or on/off/auto, so nothing can be
 # injected into the board shell. Unset (the default) = the standard lane command, unchanged.
-_ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|OPBATCH|OPQUEUE|HOSTBUF)=[0-9]{1,4}$")
+_ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|OPBATCH|OPQUEUE|HOSTBUF)=[0-9]{1,4}$"
+                         # M9-19 hash probe only: trace mode (3) and its buffer size; other profile modes stay refused
+                         r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$")
 _ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None}
 
 
