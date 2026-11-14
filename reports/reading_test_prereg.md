@@ -332,4 +332,4 @@ already known.
 10. **Limits:** one model (Llama 3B), one runtime (llama.cpp's Hexagon backend), 2 threads. The prompts are the same
     as the Mac's, so this is a hardware replication, not a held-out test.
 
-**Agreed:**
+**Agreed:** 2026-11-14 12:18 (laptop time) by Shubham ("i have connected 8650 run it on them"), given as the instruction to run A5 after it was shown to him; taken as agreement to A5 as written, unchanged. Run first on the **SM8650** (`ab8f6592`, labels `npu8650_q4_0` / `npu8650_q8_0`), read on its own; the SM8750 (primary chip) is still to run. No NPU one-word call had been made.
