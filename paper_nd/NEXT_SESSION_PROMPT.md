@@ -71,6 +71,10 @@ The 100 µs wait remains the only intervention that removes it, on both chips.
 - **Cost of polling:** P median 2.45–2.48 s vs B0 2.36 s (it waits, but not long enough, or on the wrong thing).
 - **The real fix is still open.** Only the 100 µs wait works.
 
+## Update at 00:55
+**M9-25 B0 (pinned):** 17 of the first 27 FaultExplainer calls are "@" garbage (from call 9), 0 errors. Garbage replies
+run to the 1,400-token cap, so B0 takes about 1.3 min per call: B0 ends about 02:40, W about 05:00–05:30, then M9-26.
+
 ## Next steps
 1. **When M9-24 ends:** compute the reading (both P ≥ 0.99 and both B0 < 0.95 → "the poll fixes it"; cost near-free if
    P's median is within 5% of B0's). Write `result.json`, then `reports/nd/m9_poll_sm8750.md` and an INDEX row. Commit and
