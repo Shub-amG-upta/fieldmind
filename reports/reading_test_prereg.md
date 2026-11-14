@@ -596,3 +596,47 @@ which direction.
 - "Yes" here is p(yes) ≥ 0.5, not the model's sampled answer (the two can differ slightly).
 - Three models, one size each.
 - Post hoc in motivation; only the TEP reading is a test.
+
+## Result A8 and a measurement finding: the yes/no grammar picks between two tokens the model does not want (2026-11-14 ~21:20)
+
+**A8 as fixed (scores `results/echo/scores/margin_tep.json`, `margin_cranfield.json`, `margin_npu8650_tep.json`):**
+- **TEP:** AUC of −margin for flips 0.895 → **"margin matters, but models differ beyond it."** Llama 8B flips less than
+  the curve predicts (−0.143 [−0.168, −0.112]); Llama 3B +0.026, Qwen 7B +0.016.
+- **Decomposition (TEP / set H):**
+  - Llama 3B: 4-bit pushes the yes/no logit up by about 1 on 100% of calls.
+  - Qwen 7B: +0.9 / +1.7 on 78% / 96% of calls, but few of its calls sit near 50/50 (3–4%).
+  - Llama 8B: a small push (|Δz| 0.30 on TEP) with no consistent direction on TEP (mean −0.14) but +0.61 on set H;
+    63% of its TEP calls sit near 50/50.
+
+**A8 measures p(yes) ≥ 0.5, and that is not the model's grammar answer.** The flip rates here (Llama 3B on TEP: 5.7%)
+are far below H5's answer-based gap (+0.32). The same rows show the two disagree:
+
+| set | arm | answer "yes" | p(yes) ≥ 0.5 | agree |
+|---|---|---|---|---|
+| TEP | Llama 3B 4-bit | 0.935 | 0.057 | **0.122** |
+| TEP | Llama 3B 8-bit | 0.626 | 0.000 | 0.374 |
+| TEP | Qwen 7B 4-bit / 8-bit | 0.188 / 0.119 | 0.046 / 0.025 | 0.857 / 0.906 |
+| TEP | Llama 8B 4-bit / 8-bit | 0.420 / 0.655 | 0.402 / 0.464 | 0.973 / 0.809 |
+
+**Diagnostic probe (not a test; `results/echo/grammar_probe/`, laptop llama-server at the pinned build, 12 TEP
+one-word prompts per file):**
+- **Without the grammar, Llama 3B answers "No." on 24 of 24 calls** (4-bit and 8-bit).
+- Its first token is capitalised: "No" at log-probability −0.03 to −0.58, "Yes" at −0.82 to −3.46.
+- **The grammar `root ::= "yes" | "no"` allows only lowercase tokens.** These sit at log-probability −8 to −11, about
+  10⁻⁴ to 10⁻⁵.
+- Under the grammar, the reply is decided between two tokens the model essentially never wants; 4-bit tips that choice
+  toward "yes". `yes_prob` takes the best of every spelling (`Yes` included), so p(yes) reflects the model's own
+  capitalised answer, not the grammar's choice.
+
+**What this changes:**
+- **H5 / A5 / A6 measure the grammar-constrained answer.** They hold as measured: that is what the agent receives.
+  But the **"4-bit makes the checker a yes-man" reading is withdrawn.**
+  - The model's own answer stays "No".
+  - The effect is a **grammar–tokenizer mismatch (lowercase-only grammar against a model that answers capitalised)**,
+    amplified by quantization.
+  - It also explains A6's model- and plant-dependent directions.
+- **Not affected:**
+  - the p(yes)-based measures (reading-test AUCs, per-case picks, H4, A7, A8, the conclusion test);
+  - the list-form tests, whose grammar is ID-based.
+- **The obvious check, not yet run:** the same TEP one-word test with a case-insensitive grammar (`"yes" | "no" | "Yes" |
+  "No"`). If the 4-bit gap disappears, the mechanism is confirmed. It must be fixed by commit before running.
