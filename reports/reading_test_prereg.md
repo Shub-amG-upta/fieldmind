@@ -778,3 +778,20 @@ resamples (seed 20261111). Scorer: `score race` in `bench/reading_test.py` (test
 **Limits:**
 - One model, one set, one grammar.
 - One pass per arm, so run-to-run variation of the pinned build is not separated from its level.
+
+## Result A9b, TEP (SM8650 NPU; scored 2026-11-15 ~01:10 by the A9 rule; set H still running)
+SM8650 `ab8f6592`, 2 HVX threads, Llama 3B, `per_case_ci`, 1,466 calls per arm, 0 failed. Score
+`results/echo/scores/a9b_npu8650_tep.json`.
+
+| grammar (NPU) | 4-bit | 8-bit | gap [95%] |
+|---|---|---|---|
+| lowercase only (A5) | 0.944 | 0.710 | +0.234 [+0.178, +0.280] |
+| **with "Yes"/"No" (A9b)** | **0.083** | **0.003** | **+0.080 [+0.056, +0.117]** |
+
+- **Reading by the rule: undetermined.** The interval is not inside ±0.05, and the point estimate is below +0.10.
+- The gap fell by **66%** (Mac: 87%).
+- **The answer equals the model's own p(yes) ≥ 0.5 on 100% of calls in both arms**, as on the Mac.
+- **What remains is larger on the NPU than on the Mac:** the 4-bit model answers "Yes" on 10.7% of TEP calls (8-bit:
+  0.3%), against 5.7% / 0.0% on the Mac. So the genuine 4-bit shift in the model's own judgement is about twice as
+  large on this NPU path as on the Mac's Metal path. Not explained; a candidate is the NPU's different arithmetic,
+  untested.
