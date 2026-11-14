@@ -535,3 +535,64 @@ Scores: `results/echo/scores/h5_a6_<model>_<set>.json`.
   the data**, so a quantized checker has to be re-validated per model and per plant.
 - The pre-stated expectation was "no stated direction", with the 4-bit ranking test's "no loss" for these two models
   weighing against generality.
+
+## Amendment A8: why does 4-bit flip one model's yes/no and not another's? (fixed 2026-11-14 about 20:55 by commit, BEFORE any margin, flip or shift figure is computed)
+**Why:** A6 showed the 4-bit effect on the one-word check depends on the model and the plant (Llama 3B +0.32, Qwen 7B
++0.06, Llama 8B −0.26 / +0.26).
+
+**Hypothesis:** 4-bit perturbs the model's yes/no logit by a small amount. A call flips only when the 8-bit answer sat
+near the tipping point. If so, models differ mainly in how many of their calls sit near it. Started on Shubham's
+instruction ("yes"); fixed by commit before computing (the M9 convention).
+
+**Data (no new model call):** `per_case` rows, scored requests, every case line answered by both files of a model:
+
+| model | 4-bit label | 8-bit label |
+|---|---|---|
+| Llama 3.2 3B | `m1_q4_0` | `m2_q8_0` |
+| Qwen2.5 7B | `m3_qwen25_7b_q4_0` | `m3_qwen25_7b_q8_0` |
+| Llama 3.1 8B | `m4_llama31_8b_q4_0` | `m4_llama31_8b_q8_0` |
+
+- **Fitting set:** set H.
+- **Test set:** TEP (held out).
+- **Also reported:** Cranfield, and Llama 3B on the SM8650 NPU (`npu8650_*`).
+
+**Definitions, per call:**
+- z = logit(p(yes)), with p clipped to [1e-6, 1 − 1e-6].
+- **margin** = |z₈|.
+- **flip** = (p₄ ≥ 0.5) ≠ (p₈ ≥ 0.5).
+- **shift** Δz = z₄ − z₈.
+
+**The curve:** one logistic fit on set H, pooled over the three models: P(flip) = σ(a + b·margin). Fixed after fitting,
+never refitted.
+
+**Primary (TEP):**
+- (i) the pooled AUC of −margin for "the call flipped";
+- (ii) per model, observed flip rate minus the rate the curve predicts from that model's own TEP margins, with 95%
+  intervals from 2,000 episode resamples of TEP (seed 20261111), the curve held fixed.
+
+| reading | rule |
+|---|---|
+| **one curve explains the model differences** | AUC ≥ 0.70, and for every model the gap is within ±0.05 with its interval within ±0.10 |
+| **margin matters, but models differ beyond it** | AUC ≥ 0.70, and some model's gap is beyond ±0.10 with its interval excluding 0 |
+| **margin does not predict flips** | AUC < 0.60 |
+| **undetermined** | anything else |
+
+**Also reported, per model and set (descriptive; this is the decomposition):**
+- the share of calls with margin < 1 (near the tipping point);
+- the perturbation size, median |Δz|;
+- the bias, mean Δz and the share of calls with Δz > 0.
+
+So any difference between models is split into: how many calls sit near the point, how hard 4-bit pushes, and in
+which direction.
+
+**Expected, stated before computing:** **"margin matters, but models differ beyond it."**
+- Flips near the tipping point are close to automatic, so the AUC should be high.
+- Llama 3B's 4-bit effect was one-directional (toward "yes"), which suggests a bias, not just noise, so its flip rate
+  may exceed the pooled curve.
+
+**Seen before:** the yes rates and H5 / A6 / A7 figures. **Not seen:** any margin, flip rate or Δz.
+
+**Limits:**
+- "Yes" here is p(yes) ≥ 0.5, not the model's sampled answer (the two can differ slightly).
+- Three models, one size each.
+- Post hoc in motivation; only the TEP reading is a test.
