@@ -518,3 +518,30 @@ this palindromic order: S-act, S-deq, S-out, **B0** (pinned, control), S-out, S-
 4. **"Partial":** anything else. B0 ≥ 0.95 makes the run uninformative.
 
 **Expected (a guess, recorded so it can be wrong):** "no single HVX stage".
+
+## Amendment M9-18: is the cold-start effect real on the SM8750? (fixed 2026-11-14 about 12:20, BEFORE these runs)
+Human (12:16): "yea sure run that" (a short run in the gap before M9-17's builds).
+- **Seen before:** in M9-9 U4F (`-ub 4 -fa off`, 6 threads, SM8750), the session's first two calls differed from their
+  prompts' later calls, with changed replies, and every other call was identical. One session only. Also on the SM8650:
+  M9-12 (Qwen3, 1 thread, the first call) and m9 B2.
+
+**Design:**
+- **Setting:** SM8750, Llama 3.2 3B Q4_0, pinned build, U4F's settings (`-ub 4 -fa off`, default 6 HVX threads), where
+  everything except cold start was repeatable.
+- **Sessions:** 5 fresh server sessions (S1…S5), each with the first 3 requests of `nd_m9_first20.json`
+  (`reports/data/nd_m9_first3.json`) × 3 passes, i.e. 9 calls.
+- **Cooling:** 36.0 °C and ≥ 10 min between sessions.
+- **No session starts after 13:25,** so that M9-17 is not delayed. M9-17's driver waits for this one.
+
+**Measure, per session:**
+- **"First-call outlier":** call 1 (prompt 0, pass 0) has a log-probability sequence different from that prompt's passes
+  1 and 2, which agree with each other.
+- **The same check for call 2** (prompt 1, pass 0).
+- **Also:** whether the outlier is identical across sessions (as on the SM8650).
+
+**Reading:**
+1. **"Cold start replicates":** a call-1 or call-2 outlier in ≥ 3 of 5 sessions.
+2. **"Absent":** none in 5.
+3. **"Occasional":** 1–2 of 5.
+
+**Expected:** no prediction.
