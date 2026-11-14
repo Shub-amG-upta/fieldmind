@@ -915,3 +915,45 @@ The same design as Shubham's M9-S6c (the SM8650), so the two maps compare.
   `bench/nd_opaudit.py`. (Corrected at the time of writing, before any run: an earlier paraphrase here is replaced by
   the reference.)
 - **Expected:** MUL_MAT varies at D and not at T1.
+
+## Amendment M9-27: does the copy go wrong because it overlaps the *next* HMX job? (fixed 2026-11-15 about 00:05, BEFORE any run)
+Human (about 23:55): "yeah do it" (Q and P20 run after M9-24, ahead of M9-25 and M9-26; time-boxed: if Q fails, the
+mechanism is written up as open).
+- **Seen before:** M9-24 P_a (the poll) 15.3% against B0_a 4.2%; its other arms are still running when this is fixed.
+- **Code reading (pinned `matmul-ops.c`, both pipelined loops):** each iteration submits HMX job C_i, *then* pops
+  C_{i−1} and runs the 6-thread HVX copy of C_{i−1}'s output, so **that copy always runs while HMX computes C_i.** The
+  queue's done flag, the pop and the worker pool's barrier look correct. Every other HMX matmul site is push-then-pop.
+  In existing pinned data (M9-24 B0_a, M9-23 B0_b) the first token's distribution, which comes from prefill (the
+  pipelined path), varies on 20 / 20 prompts.
+- **Hypotheses (interpretations, not readings):**
+  - **H1:** C_{i−1} is marked done before HMX has finished it (the one M9-23 and M9-24 tested).
+  - **H2a:** HMX holds C_{i−1}'s last store until its next instruction (C_i's) runs.
+  - **H2b:** an HMX job writing VTCM while HVX threads read VTCM gives wrong reads (a concurrency hazard).
+
+**Build Q** (2df84d18b: 99b95488c plus a reorder in both pipelined loops): pop C_{i−1} and copy D_{i−1} **before**
+submitting C_i. Nothing else changes: 6 threads, the column split, no wait. The dequantisation of A_{i+1} still overlaps C_i.
+
+**Build P20** (08c2af20b: F3 1897ac77c with the poll's per-job timeout raised from 2 ms to 20 ms). Nothing else changes.
+
+Both are built incrementally in a copy of pin-spoll's source tree and build folder (same image digest, same preset);
+`--version` and sha256 are checked on the board as always.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min; after M9-24, before
+M9-25): Q_a, P20_a, B0_a, Q_b, P20_b. No arm starts after 2026-11-15 08:00.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: "@" failed calls; median call.
+
+**Reading Q (primary):**
+1. **"No overlap fixes it":** both Q ≥ 0.99 and B0_a < 0.95.
+2. **"No effect":** both Q < 0.95.
+3. **"Partial":** anything else. B0_a ≥ 0.95 makes it uninformative.
+
+**Reading P20 (timeouts):** against the mean of M9-24's P_a and P_b medians, call it m_P.
+1. **"Timeouts fire":** both P20 medians ≥ m_P + 0.5 s.
+2. **"No timeouts":** both P20 medians within 5% of m_P.
+3. **"Unclear":** anything else.
+
+**What each hypothesis predicts** (interpretation only): H1 → Q no effect, no timeouts. H2a → Q no effect (or worse),
+timeouts fire. H2b → Q fixes it, no timeouts. Q's cost (its median against B0_a) is reported, not read.
+
+**Expected (a guess):** Q reading 1, P20 "no timeouts" (H2b). Low confidence.
