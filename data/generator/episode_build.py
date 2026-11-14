@@ -288,6 +288,31 @@ def dev_catalogue() -> list[EpisodeSpec]:
     return out
 
 
+# Conclusion-test set (HANDOFF_CONCLUSION_TEST.md, 2026-11-14): the dev fault specs (families A-E, the same count per
+# family as dev_catalogue(), no N) with one NEW seed each, ids dev2_*, written to data/episodes_dev2 (never data/episodes
+# or data/episodes_dev). Seeds = reporting seed + 2000 (2100-2604): disjoint from the reporting seeds (100-604), the dev
+# seeds (1100-1604, retries +10000/+20000) and the dev no-fault seeds (1100-1111). Severities unchanged.
+CONC_SEED_OFFSET = 2000
+
+
+def conclusion_catalogue() -> list[EpisodeSpec]:
+    import copy
+    out: list[EpisodeSpec] = []
+
+    def conc_id(eid: str) -> str:
+        return "dev2_" + eid[len("ep_"):]
+
+    for s in catalogue():
+        if s.family == "N":
+            continue
+        d = copy.deepcopy(s)
+        d.episode_id = conc_id(s.episode_id)
+        d.seed = s.seed + CONC_SEED_OFFSET
+        d.repeat_of = conc_id(s.repeat_of) if s.repeat_of else None
+        out.append(d)
+    return out
+
+
 # =======================================================================
 #  Ground truth, derived from the simulation rather than asserted
 # =======================================================================
@@ -455,7 +480,7 @@ def build_episode(spec: EpisodeSpec, out_dir: Path,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", dest="which", choices=["report", "dev"],
+    ap.add_argument("--set", dest="which", choices=["report", "dev", "conclusion"],
                     default="report", help="report: the 30 reporting episodes; "
                     "dev: the disjoint development set (default out data/episodes_dev)")
     ap.add_argument("--out", default=None)
@@ -464,16 +489,16 @@ def main():
                     help="skip the validation gate (debugging only)")
     args = ap.parse_args()
 
-    out = Path(args.out or ("data/episodes_dev" if args.which == "dev"
-                            else "data/episodes"))
-    specs = [s for s in (dev_catalogue() if args.which == "dev" else catalogue())
-             if args.only in s.episode_id]
+    out = Path(args.out or {"dev": "data/episodes_dev", "conclusion": "data/episodes_dev2"}.get(args.which,
+                                                                                              "data/episodes"))
+    cat = {"dev": dev_catalogue, "conclusion": conclusion_catalogue}.get(args.which, catalogue)
+    specs = [s for s in cat() if args.only in s.episode_id]
     fams: dict[str, int] = {}
     n_ok = n_fail = 0
     for spec in specs:
         gt = build_episode(spec, out, validate=not args.no_validate)
-        if gt is None and args.which == "dev":
-            # Dev only: retry with a fresh seed, never a changed severity.
+        if gt is None and args.which in ("dev", "conclusion"):
+            # Dev sets only: retry with a fresh seed, never a changed severity.
             base_seed = spec.seed
             for off in DEV_RETRY_OFFSETS[1:]:
                 spec.seed = base_seed + off
