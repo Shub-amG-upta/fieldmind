@@ -715,3 +715,27 @@ covers only the matrix-multiply output copy.
 
 **Afterwards on the same board:** the 7 pending M9-13 arms (master on v75), as pre-registered under M9-13, with a new
 deadline.
+
+## Amendment M9-23: a cheap fix, read back HMX's output before the job is marked done (fixed 2026-11-14 about 19:18, BEFORE any run)
+Human (about 19:15): "why are we not doing realfix right now".
+- **Seen before:** M9-20 (a 100 µs wait gives 100% / 100%); P1 (`syncht` on the HMX thread does nothing). M9-21 is running.
+
+**Idea:** a load from an address that a pending store is writing normally waits for that store. If HMX's output stores obey
+that ordering, the HMX queue thread can make them complete before it marks the job done, at almost no cost.
+
+**Build F1** (cf06b19cf: 99b95488c plus 9 lines in `hmx_matmul_worker_fn`): after `core_dot_chunk_fp16`, a volatile load
+of the last 32-bit word of every output tile the job stored, before the function returns (and the job is marked done).
+Nothing else changes: 6 threads, the column split, no wait.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min; after M9-21):
+F1_a, B0_a, F1_b, B0_b. No arm starts after 2026-11-15 08:00.
+
+**Measures:** as M9-17. Also reported: "@" failed calls, and median latency of F1 against B0 (laptop load noted).
+
+**Reading (primary):**
+1. **"Read-back fixes it":** both F1 ≥ 0.99 and both B0 < 0.95.
+2. **"No effect":** both F1 < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes it uninformative.
+
+**Expected (a guess):** 2, "no effect". HMX's store path probably isn't ordered with scalar loads, as P1's `syncht`
+suggests. That would point the fix at a sized wait (M9-21's threshold) instead.
