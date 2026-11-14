@@ -89,7 +89,7 @@ _IDV = re.compile(r"IDV\s*\(\s*(\d{1,2})\s*\)")
 _LIST_HEAD = "**Available Root Causes**:\n"
 
 
-def _feature_comparison(repo: Path):
+def _feature_comparison(repo: Path, app_file: Path | None = None):
     """FaultExplainer's generate_feature_comparison, compiled from backend/app.py's own source
     (the module itself imports openai/fastapi at top level, which this audit does not need)."""
     import pandas as pd
@@ -98,7 +98,7 @@ def _feature_comparison(repo: Path):
     fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "generate_feature_comparison"]
     if len(fn) != 1:
         raise SystemExit(f"{path}: generate_feature_comparison not found exactly once")
-    ns = {"os": os, "pd": pd, "__file__": str(path)}
+    ns = {"os": os, "pd": pd, "__file__": str(app_file or path)}
     exec(compile(ast.Module(body=fn, type_ignores=[]), str(path), "exec"), ns)  # noqa: S102
     return ns["generate_feature_comparison"]
 
@@ -151,6 +151,113 @@ def build(repo: Path) -> dict:
                                  "app": P["SYSTEM_MESSAGE"] + body}})
     return {"source": "github.com/li-group/FaultExplainer", "commit": EXT_COMMIT, "undetected": undetected,
             "requests": reqs}
+
+
+def _fd_model_class(repo: Path):
+    """FaultExplainer's FaultDetectionModel (both class blocks of backend/model.py), compiled from the file's own source
+    WITHOUT its module-level example (which trains on ./backend/data and writes files when imported)."""
+    path = repo / "backend" / "model.py"
+    tree = ast.parse(path.read_text())
+    keep = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.ClassDef))]
+    if sum(isinstance(n, ast.ClassDef) and n.name == "FaultDetectionModel" for n in keep) != 2:
+        raise SystemExit(f"{path}: expected the two FaultDetectionModel blocks")
+    ns: dict = {"__name__": "fe_model"}
+    exec(compile(ast.Module(body=keep, type_ignores=[]), str(path), "exec"), ns)  # noqa: S102
+    return ns["FaultDetectionModel"]
+
+
+def _in_dir(d: Path, fn):
+    old = os.getcwd()
+    os.chdir(d)
+    try:
+        return fn()
+    finally:
+        os.chdir(old)
+
+
+def fe_pipeline(repo: Path, work: Path):
+    """Train FaultExplainer's model as its own script does (on backend/data/fault0.csv) inside `work`, and return
+    process(raw_df, name) -> the processed frame (t2_stat, anomaly, t2_<feature> columns), computed by its own
+    process_files_in_folder."""
+    import pandas as pd
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "backend" / "stats").mkdir(parents=True, exist_ok=True)
+    model = _fd_model_class(repo)()
+    train = pd.read_csv(repo / "backend" / "data" / "fault0.csv").drop(columns=["time"])
+    _in_dir(work, lambda: model.fit(train))
+    def process(raw, name):
+        src, out = work / "in", work / "out"
+        src.mkdir(exist_ok=True); out.mkdir(exist_ok=True)
+        for f in src.glob("*.csv"):
+            f.unlink()
+        raw.to_csv(src / f"{name}.csv", index=False)
+        _in_dir(out, lambda: model.process_files_in_folder(str(src)))
+        return pd.read_csv(out / f"{name}.csv")
+    return process
+
+
+def request_from(fd, fault: int, P: dict, gfc, latex, rid: int, extra: dict | None = None) -> dict | None:
+    """test_explain.py's selection on one processed frame: first window of WINDOW consecutive anomalies, the TOP_K
+    largest t2 contributions there, the feature comparison up to that row; None if PCA never detects the fault."""
+    fd = fd.copy()
+    fd["anomaly"] = fd["anomaly"].astype(bool)
+    run = fd["anomaly"].rolling(window=WINDOW).sum() == WINDOW
+    if not run.any():
+        return None
+    idx = run.idxmax()
+    t2 = [c for c in fd.columns if c.startswith("t2_") and c != "t2_stat"]
+    import pandas as pd
+    vals = pd.to_numeric(fd.loc[idx, t2], errors="coerce")
+    top = [c.split("t2_")[-1] for c in vals.sort_values(ascending=False).head(TOP_K).index]
+    upto = fd.iloc[:idx + 1]
+    comparison = gfc({f: upto[f].tolist() for f in top if f in upto.columns}, f"fault{fault}.csv")
+    body = f"{P['EXPLAIN_ROOT']}\n{comparison}"
+    return {"id": rid, "fault": fault, "aliases": list(ALIASES.get(fault, ())), "top_features": top,
+            "anomaly_index": int(idx), **(extra or {}),
+            "prompts": {"eval": P["SYSTEM_MESSAGE"] + body + latex(fault),
+                        "eval_noleak": P["SYSTEM_MESSAGE"] + body + latex(NOLEAK_LABEL),
+                        "app": P["SYSTEM_MESSAGE"] + body}}
+
+
+RIETH_FILE = "TEP_Faulty_Training.RData"   # CITED: FaultExplainer's backend/data/fault<i>.csv equals this file's run 1
+                                           # (checked 2026-11-15: max abs difference 0.0 on fault 5)
+
+
+def build_runs(repo: Path, faults, runs, work: Path) -> dict:
+    """FaultExplainer's own pipeline on NEW Rieth 2017 runs of the same faults (run 1 is FaultExplainer's own data).
+    Each run's raw file is given to generate_feature_comparison through a per-run work folder, with FaultExplainer's
+    stats file (written by its own fit) beside it."""
+    import shutil
+    import pandas as pd
+    sys.path.insert(0, str(ROOT))
+    from data.tep.convert import read_block
+    head = (repo / ".git" / "HEAD").read_text().strip()
+    commit = (repo / ".git" / head.split(" ", 1)[1]).read_text().strip() if head.startswith("ref:") else head
+    if commit != EXT_COMMIT:
+        raise SystemExit(f"{repo}: checkout is at {commit}, the audit is registered for {EXT_COMMIT}")
+    P = runpy.run_path(str(repo / "backend" / "prompts.py"))
+    latex = _latex_suffix_fn(repo)
+    process = fe_pipeline(repo, work)
+    cols = pd.read_csv(repo / "backend" / "data" / "fault0.csv", nrows=1).columns.tolist()   # time + 52 names
+    time_col = pd.read_csv(repo / "backend" / "data" / "fault0.csv")["time"]
+    reqs, undetected = [], []
+    for run in runs:
+        for i in faults:
+            raw = pd.DataFrame(read_block(RIETH_FILE, run, i), columns=cols[1:])
+            raw.insert(0, "time", time_col.to_numpy()[:len(raw)])
+            app_dir = work / f"app_r{run}_f{i}"
+            (app_dir / "data").mkdir(parents=True, exist_ok=True)
+            (app_dir / "stats").mkdir(exist_ok=True)
+            raw.to_csv(app_dir / "data" / f"fault{i}.csv", index=False)
+            shutil.copy(work / "backend" / "stats" / "features_mean_std.csv", app_dir / "stats" / "features_mean_std.csv")
+            gfc = _feature_comparison(repo, app_dir / "app.py")
+            r = request_from(process(raw, f"fault{i}_run{run}"), i, P, gfc, latex, len(reqs), {"run": run})
+            if r is None:
+                undetected.append([run, i])
+            else:
+                reqs.append(r)
+    return {"source": "github.com/li-group/FaultExplainer", "commit": EXT_COMMIT, "data": f"Rieth 2017 {RIETH_FILE}",
+            "runs": list(runs), "faults": list(faults), "undetected": undetected, "requests": reqs}
 
 
 def root_lines(prompt: str) -> dict[int, int]:
@@ -468,6 +575,12 @@ def main(argv=None) -> int:
     s = sub.add_parser("build")
     s.add_argument("repo")
     s.add_argument("--out", required=True)
+    s = sub.add_parser("build-runs", help="FaultExplainer's own pipeline on new Rieth runs of its evaluation faults")
+    s.add_argument("repo")
+    s.add_argument("--runs", required=True, help="e.g. 2-11")
+    s.add_argument("--faults", default="5,6,7,8,10,11,12,13,14")
+    s.add_argument("--work", required=True)
+    s.add_argument("--out", required=True)
     s = sub.add_parser("run")
     s.add_argument("requests")
     s.add_argument("--url", required=True)
@@ -487,6 +600,11 @@ def main(argv=None) -> int:
         Path(a.out).write_text(json.dumps(doc, indent=1))
         print(f"{len(doc['requests'])} requests (faults {[r['fault'] for r in doc['requests']]}); "
               f"not detected by PCA: {doc['undetected']}")
+    elif a.what == "build-runs":
+        lo, hi = (int(x) for x in a.runs.split("-"))
+        doc = build_runs(Path(a.repo), [int(x) for x in a.faults.split(",")], range(lo, hi + 1), Path(a.work))
+        Path(a.out).write_text(json.dumps(doc, indent=1))
+        print(f"{len(doc['requests'])} requests from runs {a.runs}; not detected by PCA (run, fault): {doc['undetected']}")
     elif a.what == "baseline":
         print("Code only: no model is called. Not an agent result and not FaultExplainer's own method.")
         print(baseline(json.loads(Path(a.requests).read_text()), a.out, label=a.label, limit=a.limit))

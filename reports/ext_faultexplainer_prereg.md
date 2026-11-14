@@ -290,3 +290,66 @@ heavily on one cause, IDV(13) "Reaction kinetics, slow drift", which is in its t
 top-3 accuracy (4–5 of 9) is a little above chance (3.38) and its own constant answer (2–4), and level with the word-
 overlap code baseline. No pre-registered outcome fires. 4-bit and 8-bit look alike; with 9 faults no difference is
 claimed.
+
+## Amendment A4: does FaultExplainer's evaluation leak change the answers? Replication on 90 new cases (fixed 2026-11-15 about 03:10 by commit, BEFORE any model call on these cases)
+Started on Shubham's instruction ("yes"). **Why:** FaultExplainer's evaluation prompt (`test_explain.py`) asks the model to
+start with "Fault <i> …", where `<i>` is the true fault number, matching option "<i>. IDV(<i>)". On the 9 published
+cases, a post-hoc paired comparison (not this file's A2 rule, which was not met) found:
+- **Llama 3B 4-bit:** the true fault became the first pick only with the leak in 8 pairs vs 0 (p = 0.008);
+- **8-bit:** 8 vs 1 (p = 0.04);
+- without the leak, top-3 accuracy was at chance.
+
+A4 tests this on new cases.
+
+**Cases:** `reports/data/ext_faultexplainer_runs2_11.json` (sha256 `8933c0b6…`), built by `bench/ext_faultexplainer.py
+build-runs`.
+- **Source:** the same 9 faults (5, 6, 7, 8, 10, 11, 12, 13, 14) from **Rieth 2017 runs 2–11**. FaultExplainer's own data
+  is that dataset's run 1, exactly (max difference 0.0).
+- **Their pipeline, unchanged:**
+  - its own `FaultDetectionModel` (class source compiled from `backend/model.py`, trained on its `fault0.csv`);
+  - its own `process_files_in_folder`;
+  - `test_explain.py`'s selection;
+  - `generate_feature_comparison`;
+  - `prompts.py`.
+- **Check: run 1 through this pipeline gives 9 of 9 prompts byte-identical to the published-data build,** with t2
+  contributions within 2e-12 of FaultExplainer's published `frontend/public/fault5.csv` and identical anomaly flags.
+- 90 cases, all detected by PCA; 87 distinct top-6 feature sets.
+- The leak text is in every `eval` prompt and in no `eval_noleak` prompt.
+
+**Arms:** Gagan's 24 GB Mac, the reading test's flags, `--only original`, forms `eval`, `eval_noleak`, `app`
+(270 calls per arm). Answer cap 1,400 tokens (as A1).
+
+| label | model |
+|---|---|
+| `fe_m2_q8_0` | Llama 3.2 3B Q8_0 (primary) |
+| `fe_m3_qwen25_7b_q8_0` | Qwen2.5 7B Q8_0 (primary, second family) |
+
+**Primary, per arm:** the share of cases whose **first pick is the true fault**, `eval` minus `eval_noleak`. Paired over
+the 90 cases; 2,000 case resamples, seed 20261111. The exact sign test on the discordant pairs is reported beside it.
+
+| reading | rule |
+|---|---|
+| **the leak is used** | difference ≥ +0.10, interval excluding 0 |
+| **no leak effect** | the whole interval inside ±0.05 |
+| **undetermined** | anything else |
+
+**Overall:** "FaultExplainer's evaluation prompt changes the answers" if both arms read "the leak is used".
+
+**Also reported:**
+- top-3 accuracy (exact, and A1's alias rule) in each form;
+- `eval_noleak` against chance (3 of 15 = 0.20) and against the code baseline (`baseline` on these cases);
+- the most frequent cause in the top three, and its share;
+- `app` against `eval_noleak`.
+
+**Expected:** "the leak is used" for the 3B; no stated direction for Qwen 7B.
+
+**Seen before:** the 9 run-1 cases' results (A1–A3 and the post-hoc paired result above). No call on runs 2–11.
+
+**Limits:**
+- Small open models, not GPT-4o, so this does not show that FaultExplainer's published GPT-4o numbers are inflated,
+  only whether the prompt's leak is used.
+- One ordering.
+- TEP is simulated.
+- **Declared:** one smoke call on Shubham's laptop (4-bit file, not an arm, case 0, `eval_noleak`) checked the command
+  end to end (45 s; picks parsed). Its reply is not used.
+- **Time (estimated from that call, not timed on the Mac):** 3B about 1.5–2 h, Qwen 7B about 4–5 h.
