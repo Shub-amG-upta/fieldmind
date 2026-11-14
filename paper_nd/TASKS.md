@@ -99,8 +99,13 @@
     a long run.
   - **Advice for #6b/#6c:** run the audit in **operation groups** (one `-o` per invocation, for example
     `-o MUL_MAT`, `-o FLASH_ATTN_EXT`, then the rest), so a crash costs one group, not the whole map.
-  - **Board package** (bin/test-backend-ops plus lib/, with the v75 and v79 libraries): building now, ready about
-    22:10. Gagan AirDrops it to S.
+  - **Board package: READY (22:17).** `pin-6a-55dac3750-pkg.tar.gz` (46 MB, sha256 `6e2a5722…7cae62`) holds
+    `llama.cpp/bin/test-backend-ops` and `llama.cpp/lib/` (v73/v75/v79/v81). Per-file sha256:
+    `results/nd/m9_opaudit/6a_package_files.sha256`. Gagan AirDrops it.
+    ```
+    mkdir -p ~/nd-m3-build/pin-6a/pkg && tar -xzf pin-6a-55dac3750-pkg.tar.gz -C ~/nd-m3-build/pin-6a/pkg
+    cp results/nd/m9_opaudit/6a_package_files.sha256 ~/nd-m3-build/pin-6a/files.sha256
+    ```
 
 ### #5. Garbage at scale (rank 5), G, needs Gagan's OK
 - **Question:** does the fix remove the "@" bursts at scale? Use Shubham's long FaultExplainer prompts (about 2,600
