@@ -361,3 +361,16 @@ Score: `results/echo/scores/h5_npu8650_tep.json`.
 - **Median time per call:** 805 ms (4-bit), 969 ms (8-bit), including heat: the chip reached 70 °C and 77.5 °C by the end of
   each arm.
 - Still to run: the SM8750 (primary chip). This SM8650 reading stands on its own and is not pooled.
+
+## Result: Cranfield (scored 2026-11-14 ~15:20, report only per A1; nothing rerun, dropped or re-thresholded)
+Gagan's Mac, all 5 arms, 0 error rows (commit `05a4dff`). Laptop replays, not NPU. **Not held out:** these are set R's scored
+Cranfield prompts (the 4-bit ranking test looked at them before), so nothing here confirms or refutes a hypothesis.
+Full output: `results/echo/scores/cranfield_all.txt`.
+
+- **No model reads Cranfield usefully.** List AUC 0.47–0.63 and one-word AUC 0.45–0.67 against the code's 0.631; the 3B arms
+  are at chance (0.49–0.53). Line 1 is right on only 18.4% of requests, so there is little to find.
+- **One-by-one judging gains nothing on any arm** (−0.028 to +0.028, all intervals spanning 0).
+- **H5's rule is met here too:** "yes" on wrong cases 4-bit 0.425 vs 8-bit 0.043, **+0.382 [+0.215, +0.478]** (304 calls per arm).
+- **H3's rule is met here** (4-bit copies line 1 more: 1.000 vs 0.816, +0.184 [+0.086, +0.258]), unlike TEP, where both arms
+  copied about 100%.
+- H1 and H2 are not met.
