@@ -224,6 +224,8 @@ including 0): the model's signal mostly overlaps the code's.
 requests, 2 threads) is planned on a board when one is attached; it is a measurement, reported, with no threshold.
 
 ## Amendment A3: one more prediction for TEP (PROPOSED 2026-11-14, before any TEP row is read or scored)
+
+**Agreed 2026-11-14 11:31 (laptop time) by Shubham ("yeah i agree"), as written, unchanged. Committed before any TEP row existed on this laptop; agreed after the TEP rows were pushed but before any was read or scored.**
 **Why:** a post-hoc look at set H (2026-11-14) found the model's per-case signal depends on the **kind of fact** shown.
 On water-side prompts, whose facts include explanatory BALANCE and VALIDITY sentences ("water is being lost between the
 feed meter and the drum"), the 8-bit 3B's p(yes) AUC is 0.90 against the code's 0.76 (1.00 against 0.39 on
@@ -249,6 +251,8 @@ signal is high on explanation-type facts and low on numeric-only facts, and whet
 explanations (by code) restores it.
 
 ## Amendment A4: the 4-bit checker says yes too easily (PROPOSED 2026-11-14, before any TEP row is read or scored)
+
+**Agreed 2026-11-14 11:31 (laptop time) by Shubham ("yeah i agree"), as written, unchanged. Committed before any TEP row existed on this laptop; agreed after the TEP rows were pushed but before any was read or scored.**
 **Why (post hoc on set H):** in the one-word checks the 4-bit 3B said "yes" to a case in the wrong fault group on 43% of
 calls, the 8-bit on 7%; to a right case 70% and 40%. The ranking signal differs little (AUC 0.769 vs 0.839), so the gap is
 mostly a shift toward "yes". Related work: "Compressed and Compliant?" (NeurIPS 2026, sycophancy across quantization);
