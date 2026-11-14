@@ -179,3 +179,33 @@ env -u PYTHONPATH .venv/bin/python bench/reading_test.py score h5 reports/data/r
   results/echo/reading_per_case_m3_qwen25_7b_q4_0_tep.jsonl results/echo/reading_per_case_m3_qwen25_7b_q8_0_tep.jsonl \
   --arms m3_qwen25_7b_q4_0,m3_qwen25_7b_q8_0 --bootstrap 2000
 ```
+
+---
+
+## 8. Amendment A9: the yes/no grammar with capital letters (about 2 h; fixed by commit, run now)
+**Why:** the old grammar allowed only lowercase `yes` / `no`, which the model almost never wants (it answers "No").
+`per_case_ci` also allows "Yes" / "No". **Same prompts, same files, only the grammar differs.**
+
+```
+git fetch mine fe-baseline && git merge FETCH_HEAD
+env -u PYTHONPATH .venv/bin/python -m pytest -q tests/test_reading_test.py     # expect 28 passed
+G=~/fieldmind-build/gguf
+L3=(m1_q4_0 $G/board/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf  m2_q8_0 $G/Llama-3.2-3B-Instruct-Q8_0-pure.gguf)
+# step 1 (primary, about 20 min): Llama 3B on TEP
+REQ=reports/data/reading_requests_tep.json SUFFIX=_tep TESTS=per_case_ci caffeinate -dimsu bench/reading_test_runs.sh $L3
+# step 2 (about 20 min): Llama 3B on set H
+TESTS=per_case_ci caffeinate -dimsu bench/reading_test_runs.sh $L3
+# step 3 (about 90 min): Qwen 7B and Llama 8B on TEP
+REQ=reports/data/reading_requests_tep.json SUFFIX=_tep TESTS=per_case_ci caffeinate -dimsu bench/reading_test_runs.sh \
+  m3_qwen25_7b_q4_0 $G/Qwen2.5-7B-Instruct-Q4_0-pure-embq8.gguf  m3_qwen25_7b_q8_0 $G/Qwen2.5-7B-Instruct-Q8_0-pure.gguf \
+  m4_llama31_8b_q4_0 $G/Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf  m4_llama31_8b_q8_0 $G/Meta-Llama-3.1-8B-Instruct-Q8_0-pure.gguf
+```
+Expect files `results/echo/reading_per_case_ci_<label>_tep.jsonl` (1,466 rows) and `reading_per_case_ci_<label>.jsonl`
+(1,354 rows), all `"status": "ok"`.
+
+**Hand back after each step** (so it can be scored as it lands):
+```
+git add -f results/echo/reading_per_case_ci_*.jsonl results/echo/RUNLOG_reading.txt
+git commit -m "A9 per_case_ci: Mac runs, step <n> (not scored)" && git push origin bc-runs
+```
+**No score, rerun or drop after looking.**

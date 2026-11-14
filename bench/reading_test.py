@@ -40,6 +40,7 @@ BOOT_SEED = C.BOOT_SEED           # CITED: reports/echo_prereg.md (Amendment A1)
 LIST_FORMS = ("no_belief", "no_example", "neither")
 QUESTION = "Does this case explain the facts? Answer yes or no."
 YES_NO_GBNF = 'root ::= "yes" | "no"'
+YES_NO_CI_GBNF = 'root ::= "yes" | "no" | "Yes" | "No"'   # A9: the model's own capitalised answer allowed
 _BELIEF = re.compile(r"(?m)^WORLD MODEL: .*\n?")
 
 
@@ -149,12 +150,13 @@ def run_list(doc: dict, backend, out_path: str, label: str, forms=LIST_FORMS) ->
     return counts
 
 
-PER_CASE_FORMS = ("per_case", "conclusion")
+PER_CASE_FORMS = ("per_case", "conclusion", "per_case_ci")
+FORM_GRAMMAR = {"per_case": YES_NO_GBNF, "conclusion": YES_NO_GBNF, "per_case_ci": YES_NO_CI_GBNF}
 
 
 def form_prompt(prompt: str, form: str) -> str:
     """The request prompt a per-case form starts from: unchanged, or with its RATE facts as conclusions."""
-    if form == "per_case":
+    if form in ("per_case", "per_case_ci"):
         return prompt
     if form == "conclusion":
         from bench import conclusion_rules
@@ -171,7 +173,7 @@ def run_per_case(doc: dict, backend, out_path: str, label: str, form: str = "per
                 if (label, req["id"], form, line) in done:
                     continue
                 reply = backend.generate(per_case_prompt(base, line), role="diagnostician", max_tokens=2,
-                                         grammar=YES_NO_GBNF, top_logprobs=C.TOP_LOGPROBS)
+                                         grammar=FORM_GRAMMAR[form], top_logprobs=C.TOP_LOGPROBS)
                 counts[reply.status] = counts.get(reply.status, 0) + 1
                 f.write(json.dumps({"label": label, "id": req["id"], "form": form, "line": line,
                                     "status": reply.status, "reply": reply.text, "p_yes": yes_prob(reply.token_probs),
@@ -404,10 +406,10 @@ def _share(k: str):
     return lambda recs: (sum(r["y" + k] for r in recs) / n) if (n := sum(r["n" + k] for r in recs)) else None
 
 
-def score_h5(doc: dict, rows: list[dict], low: str, high: str, boot: int, seed: int) -> dict:
+def score_h5(doc: dict, rows: list[dict], low: str, high: str, boot: int, seed: int, form: str = "per_case") -> dict:
     """H5 (A4): share of "yes" on wrong-group cases, low (4-bit) minus high (8-bit), paired over requests both arms
     answered, episode resampling. Holds if the difference is >= H5_MARGIN and its interval excludes 0."""
-    rec = yes_records(doc, rows)
+    rec = yes_records(doc, rows, form)
     lo, hi = rec.get(low, {}), rec.get(high, {})
     wrong = _boot_pair(hi, lo, _share("w"), boot, seed)      # low minus high
     right = _boot_pair(hi, lo, _share("r"), boot, seed)
@@ -652,6 +654,7 @@ def main(argv=None) -> int:
     s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="per_case only: the per-case form")
     s = sub.add_parser("score")
     s.add_argument("test", choices=["source", "fix", "confirm", "conclusion", "h5", "recal", "margin"])
+    s.add_argument("--form", default="per_case", choices=PER_CASE_FORMS, help="h5 only: the per-case form to read")
     s.add_argument("--cal-requests", help="recal only: the calibration request file")
     s.add_argument("--cal-rows", nargs="+", help="recal only: the calibration rows")
     s.add_argument("requests")
@@ -689,7 +692,7 @@ def main(argv=None) -> int:
         return 0
     if a.test == "h5":
         low, high = a.arms.split(",")
-        print(json.dumps(score_h5(doc, rows, low, high, a.bootstrap, a.boot_seed), indent=1))
+        print(json.dumps(score_h5(doc, rows, low, high, a.bootstrap, a.boot_seed, form=a.form), indent=1))
         return 0
     if a.test == "confirm":
         low, high = a.arms.split(",")

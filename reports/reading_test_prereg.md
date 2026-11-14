@@ -640,3 +640,51 @@ one-word prompts per file):**
   - the list-form tests, whose grammar is ID-based.
 - **The obvious check, not yet run:** the same TEP one-word test with a case-insensitive grammar (`"yes" | "no" | "Yes" |
   "No"`). If the 4-bit gap disappears, the mechanism is confirmed. It must be fixed by commit before running.
+
+## Amendment A9: does allowing "Yes" / "No" remove the 4-bit gap? (fixed 2026-11-14 about 21:40 by commit, BEFORE any run of it on the Mac)
+**Why:** the probe above showed the one-word grammar allows only lowercase `yes` / `no`, tokens the model almost never
+wants, while its own answer is a capitalised "No". **If that mismatch is the mechanism behind H5, a grammar that also
+allows the capitalised answer should remove the 4-bit gap.** Started on Shubham's instruction ("lets do it on mac 24gb").
+
+**Change:** a new one-word form `per_case_ci`.
+- The prompt is byte-identical to `per_case`.
+- The grammar is `root ::= "yes" | "no" | "Yes" | "No"` (`YES_NO_CI_GBNF` in `bench/reading_test.py`).
+- "Yes" counts as yes.
+- Tests: 28 pass; mutations caught 3 of 3 (grammar not sent, capitals dropped, prompt changed).
+
+**Arms:** Gagan's 24 GB Mac, `bench/reading_test_runs.sh` with `TESTS=per_case_ci`, the same files and flags as A4/A6.
+
+| step | arms | set | calls per arm | role |
+|---|---|---|---|---|
+| 1 | Llama 3B `m1_q4_0`, `m2_q8_0` | TEP | 1,466 | **primary** |
+| 2 | the same | set H | 1,354 | reported |
+| 3 | Qwen 7B and Llama 8B, 4-bit and 8-bit | TEP | 1,466 | reported |
+
+**Primary (Llama 3B, TEP):** "yes" on wrong cases (answer-based, as H5), 4-bit − 8-bit, under the new grammar; 2,000
+episode resamples, seed 20261111.
+
+| reading | rule |
+|---|---|
+| **the capital-letter grammar removes the 4-bit gap** | the whole interval inside ±0.05 |
+| **the gap remains** | ≥ +0.10, interval excluding 0 |
+| **undetermined** | anything else |
+
+**Also reported:**
+- the agreement between the answer and p(yes) ≥ 0.5 per arm (expected above 0.9);
+- the answer yes rates;
+- the A4 gap under the old grammar (+0.319) beside the new one;
+- set H;
+- the other two models.
+
+**Expected, stated before running: removed.**
+
+**Seen before this amendment:**
+- the probe (24 calls without a grammar, all "No.");
+- **a 7-call pilot of `per_case_ci` on this laptop** (first 2 TEP requests, 4-bit file), run only to check that the
+  server accepts the grammar: all 7 answered "No".
+
+Nothing else under the new grammar.
+
+**Limits:**
+- One prompt template.
+- Only the case of the first letter changes. Other spellings (" yes", "YES") are still not allowed.

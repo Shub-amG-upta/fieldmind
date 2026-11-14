@@ -458,3 +458,26 @@ def test_flip_point_uses_the_8bit_margin_and_the_decomposition_keeps_size_and_si
     down = _margin_rows(doc, "a4", "a8", _shift(-1.2))
     d = R._decompose(R.flip_points(doc, down, "a4", "a8"))
     assert abs(d["median_abs_dz"] - 1.2) < 1e-6 and d["mean_dz"] < 0 and d["share_dz_positive"] == 0.0
+
+
+def test_per_case_ci_sends_the_case_insensitive_grammar_and_the_same_prompt_and_counts_Yes_as_yes(doc, tmp_path):
+    seen = []
+
+    class Fake:
+        def generate(self, prompt, role, max_tokens, grammar=None, top_logprobs=None):
+            seen.append((prompt, grammar))
+            return SimpleNamespace(status="ok", text="Yes", token_probs=[{"token": "Yes", "logprob": -0.1, "top": []}],
+                                   model="m", prefill_tokens=1, decode_tokens=1, latency_ms=1.0)
+
+    one = {**doc, "requests": doc["requests"][:1]}
+    R.run_per_case(one, Fake(), str(tmp_path / "ci.jsonl"), "lo", form="per_case_ci")
+    R.run_per_case(one, Fake(), str(tmp_path / "pc.jsonl"), "lo", form="per_case")
+    n = len(seen) // 2
+    assert all(g == R.YES_NO_CI_GBNF for _, g in seen[:n]) and all(g == R.YES_NO_GBNF for _, g in seen[n:])
+    assert [p for p, _ in seen[:n]] == [p for p, _ in seen[n:]]                   # identical prompts
+    assert '"Yes"' in R.YES_NO_CI_GBNF and '"No"' in R.YES_NO_CI_GBNF
+    rows = [json.loads(ln) for ln in open(tmp_path / "ci.jsonl")]
+    assert all(r["form"] == "per_case_ci" and r["reply"] == "Yes" for r in rows)
+    rec = R.yes_records(one, rows, "per_case_ci")
+    assert not rec or all(v["yw"] + v["yr"] == v["nw"] + v["nr"] for v in rec["lo"].values())
+    assert R.yes_records(one, rows, "per_case") == {}                               # forms are kept apart

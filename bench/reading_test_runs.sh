@@ -19,7 +19,7 @@ SET_H=reports/data/echo_4bit_requests.json
 REQ=${REQ:-$SET_H}
 SUFFIX=${SUFFIX:-}
 TESTS=(${=${TESTS:-list per_case}})
-for t in $TESTS; do case $t in list|per_case|conclusion) ;; *) echo "unknown test in TESTS: $t"; exit 2;; esac; done
+for t in $TESTS; do case $t in list|per_case|conclusion|per_case_ci) ;; *) echo "unknown test in TESTS: $t"; exit 2;; esac; done
 [ "$REQ" = "$SET_H" ] || [ -n "$SUFFIX" ] || { echo "REQ is not set H: give SUFFIX (e.g. _tep) so set H's files are not mixed in"; exit 2; }
 LIM=(${LIMIT:+--limit} ${LIMIT:-})
 mkdir -p $OUT
@@ -40,7 +40,7 @@ while (( $# >= 2 )); do
   fi
   for t in $TESTS; do
     log "$label $t$SUFFIX start"
-    if [ $t = conclusion ]; then run=(per_case --form conclusion); else run=($t); fi
+    case $t in conclusion|per_case_ci) run=(per_case --form $t);; *) run=($t);; esac
     "${PY[@]}" bench/reading_test.py run $run $REQ --url $URL --model ${gguf:t} --label $label \
         --out $OUT/reading_${t}_$label$SUFFIX.jsonl $LIM >> $OUT/RUNLOG_reading.txt 2>&1 || log "$label $t$SUFFIX FAILED"
     log "$label $t$SUFFIX end"

@@ -174,7 +174,7 @@ def test_the_two_forms_share_one_file_and_a_rerun_sends_nothing(doc, tmp_path):
     for f in RT.PER_CASE_FORMS:
         RT.run_per_case(d, fake, str(out), "x", form=f)
     n = fake.calls
-    assert n == 2 * sum(len(RT.case_texts(r["prompt"])) for r in d["requests"])
+    assert n == len(RT.PER_CASE_FORMS) * sum(len(RT.case_texts(r["prompt"])) for r in d["requests"])
     for f in RT.PER_CASE_FORMS:
         assert RT.run_per_case(d, fake, str(out), "x", form=f) == {}
     assert fake.calls == n
