@@ -71,6 +71,12 @@ if [ "${CONC:-0}" = 1 ]; then
 fi
 QUEUE+=("$Q4|$L4|$SETH|$E/reading_per_case_${L4}.jsonl|1354|per_case"
         "$Q8|$L8|$SETH|$E/reading_per_case_${L8}.jsonl|1354|per_case")
+if [ "${ONLY_CI:-0}" = 1 ]; then   # A9 on the NPU (reports/reading_test_prereg.md, A9b): the case-insensitive grammar only
+  QUEUE=("$Q4|$L4|$TEP|$E/reading_per_case_ci_${L4}_tep.jsonl|1466|per_case_ci"
+         "$Q8|$L8|$TEP|$E/reading_per_case_ci_${L8}_tep.jsonl|1466|per_case_ci"
+         "$Q4|$L4|$SETH|$E/reading_per_case_ci_${L4}.jsonl|1354|per_case_ci"
+         "$Q8|$L8|$SETH|$E/reading_per_case_ci_${L8}.jsonl|1354|per_case_ci")
+fi
 loaded=""
 for entry in $QUEUE; do
   parts=("${(@s:|:)entry}"); model=$parts[1]; label=$parts[2]; req=$parts[3]; out=$parts[4]; want=$parts[5]; form=$parts[6]

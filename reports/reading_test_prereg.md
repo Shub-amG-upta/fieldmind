@@ -688,3 +688,12 @@ Nothing else under the new grammar.
 **Limits:**
 - One prompt template.
 - Only the case of the first letter changes. Other spellings (" yes", "YES") are still not allowed.
+
+### A9b: the same test on the SM8650 NPU (fixed 2026-11-14 about 21:20 by commit, BEFORE any run)
+Added under Shubham's standing instruction to keep idle boards working through the list.
+- **Board:** SM8650 (`ab8f6592`), the A5 settings: NPU lane, 2 HVX threads, checked in the lane log.
+- **Arms:** Llama 3B `npu8650_q4_0` / `npu8650_q8_0`, form `per_case_ci`.
+- **Sets:** TEP (primary for this platform, 1,466 calls per arm), then set H (reported).
+- **Driver:** `ONLY_CI=1 results/run_h5_npu.sh`, after the SM8650's #7 and #8 queue.
+- **Rule:** A9's, read per platform. The old-grammar NPU gap (+0.234, A5) is shown beside it.
+- **Expected:** removed.
