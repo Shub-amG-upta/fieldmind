@@ -546,7 +546,7 @@ Human (12:16): "yea sure run that" (a short run in the gap before M9-17's builds
 
 **Expected:** no prediction.
 
-## Amendment M9-19: hash test, do HMX's inputs or its outputs change between repeat calls? (fixed 2026-11-14 about 13:10, BEFORE any patch, build or run)
+## Amendment M9-19: hash test, do HMX's inputs or its outputs change between repeat calls? (fixed 2026-11-14 about 13:02, BEFORE any patch, build or run)
 Human (2026-11-14 about 13:00): "yes prepare for hash test".
 - **Seen before:** M9-16 (P1 does not remove it), M9-18 sessions 1–4. M9-17 is not finished.
 
@@ -615,5 +615,5 @@ operation (name and shape from the profile lines), and its kind. The same is rep
 **Expected (a guess, recorded so it can be wrong):** 4, "HMX result varies for identical inputs".
 
 **What it costs:** the probe slows prompt processing (hashing on the scalar core), so this build's latencies are not
-reported as speeds. Board space: lane logs of about 3 MB per call, pulled and then deleted from the board's log folder
+reported as speeds. Board space: lane logs of about 3 MB per call, pulled to the laptop; deleting them from the board waits for the human.s OK
 (our own files).
