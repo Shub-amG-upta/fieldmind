@@ -1,4 +1,65 @@
-# The nondeterminism paper: where we are (2026-11-13, 21:50)
+# The nondeterminism paper: where we are (2026-11-14, 12:45)
+
+> **Update 14 Nov (new since 13 Nov 21:50), in short:**
+> 1. **The thread relation is complete: four curves, all pre-registered, two passes each.**
+>
+>    | model, chip | bit-identical share by HVX thread count (pass A / pass B) | repeatable up to | registered reading |
+>    |---|---|---|---|
+>    | Llama 3B, SM8650 (v75) | 1: 100/100 · 2: 86/84 · 3: 46/33 · 4: 0/0 | 1 | threshold at 1 |
+>    | Qwen3 1.7B, SM8650 | 1: 97\*/97\* · 2: 100/100 · 3: 100/100 · 4: 89/77 | 3 (post hoc) | none |
+>    | Llama 3B, SM8750 (v79) | 1–3: 100/100 · 4: 96/100 · 5: 67/57 · 6: 0.5/0.0 | 3 (4 borderline) | graded (tau-b −0.81) |
+>    | Qwen3 1.7B, SM8750 | 1–4: 100/100 · 5: 76/89 · 6: 12/6 | 4 | threshold at 4 |
+>
+>    - **Adding a thread never made answers more repeatable,** on any chip or model.
+>    - **The safe count depends on chip and model:** higher on v79 than on v75, and one higher for Qwen3 than for Llama on
+>      both chips.
+>    - **On the SM8750, a deterministic setting is nearly free:** Qwen3 at 4 threads is as fast as the default (1.44 s
+>      against 1.43 s); Llama at 3 threads costs 1.1×.
+>    - Reports: `m9_threads_sm8750.md`, `m9_threads_qwen3_sm8750.md` (and the SM8650 pair below).
+> 2. **Current llama.cpp still varies** (M9-14, `m9_master_sm8750.md`).
+>    - **The build:** master `adde94c11` (11 Nov), 54 Hexagon commits after our pin, including rewrites of the matrix
+>      multiply and the thread pool.
+>    - **SM8750:** the default gives 5.7% / 1.7% bit-identical. 1 and 3 threads give 100%, 6 threads 10% / 6%.
+>    - **SM8650:** the first master arm gives 0.0% at the default. The other 7 arms (M9-13) wait for that board.
+>    - **So the effect is not tied to an old version.**
+> 3. **Cause search: two candidates ruled out, one test queued.**
+>    - **Ruled out, M9-9 (`m9_loop_sm8750.md`): the overlap of HVX threads and the HMX unit.** The variation is just as
+>      present in HMX's synchronous loop as in its pipelined one. It goes away only when the matrix multiply leaves HMX.
+>      The registered control read 94.5%, so the run's main points stay unread. Post hoc: the control's whole residual is
+>      the cold-start effect (finding 4).
+>    - **Ruled out, M9-16 (`m9_p1_sm8750.md`): plain missing memory ordering at the HVX↔HMX hand-offs.**
+>      - Patch P1 puts a full `syncht` memory sync at 4 hand-off points. The binary has 29 → 58 `syncht` instructions.
+>      - Still varies: 0.19% and 7.7%, against 0.38% unpatched. Speed is unchanged.
+>    - **Queued, M9-17: the stage-by-stage test.** Three patched builds each force one multithreaded HVX stage to a
+>      single thread (activation staging, weight dequantisation, output copy). 7 arms, with the pinned build as control.
+>      - **Builds:** 1 of 3 done at 12:40.
+>      - **Results:** about 16:00.
+>      - **What it shows:** whether one HVX stage carries the variation, or whether it sits in the HMX unit or its
+>        firmware.
+> 4. **The cold-start effect, now seen on both chips.** The first one or two calls after a server start can differ from
+>    all later calls, deterministically, and on the SM8750 the reply can differ too.
+>    - **Rule since M9-16:** the primary measure sets aside 2 warm-up calls per server start.
+>    - **Under test, M9-18:** 5 fresh sessions on the SM8750, to see how often it happens. Sessions 1–2 are done; session
+>      1 had no outlier. It ends about 13:10.
+> 5. **Energy: the on-board gauge fails, measured anyway on your instruction.**
+>    - **Shubham's power probe (TA's fuel-gauge method) on the SM8750: FAIL.** Full load on 8 CPU cores moves the reading
+>      by only +0.030 W. Idle noise is 0.024 W, and the battery is an emulated "Debug_Board".
+>    - **Perfetto can't help:** the board has no `IPowerStats` service, so there are no power rails, and its battery
+>      counters are the same gauge.
+>    - **HUMAN DECISION (14 Nov): measure with the TA's method anyway.** Pre-registered in
+>      `reports/nd/energy_fuelgauge_prereg.md` (`436a431`).
+>      - **The arms:** NPU at 6 threads, CPU lane, NPU at 3 threads; 20 calls each.
+>      - **The outputs:** energy per call, and the NPU/CPU and 3-vs-6-thread ratios.
+>      - **The label:** every number is "fuel-gauge reading (failed validity probe)". A ratio counts only if both arms move
+>        the gauge by ≥ 0.5 W and ≥ 5× its idle noise.
+>    - **Timing:** runs after M9-18, about 13:15–13:55.
+> 6. **Shubham's work on this Mac and the boards:**
+>    - his SM8650 8-bit arm, redone in one session after a board reboot: 400/400;
+>    - the reading test on TEP: all 5 arms done, not scored;
+>    - the reading test on Cranfield: running, on its last model at 12:40;
+>    - his power probe: done on the SM8750 (FAIL, above).
+>
+> \* Only one call: the first call after each server start (the cold-start effect).
 
 > **Update 13 Nov evening (new since 11:30), in short:**
 > 1. **The thread count is a relation, not just a switch.** Repeatability never improved when a thread was added, on any
@@ -48,7 +109,7 @@ Agent's Decisions.*
 - **Branch:** `nd-paper`. One report per module in `reports/nd/`; every run listed in `reports/nd/INDEX.md`.
 
 All plant data is synthetic. In the agent runs, the agent runs on the laptop and only the model calls run on the board. No
-energy is measured.
+energy is measured validly (fuel-gauge readings from a failed gauge are labelled as such, update 14 Nov item 5).
 
 **Contents:**
 1. The paper in one paragraph
@@ -96,8 +157,14 @@ It then gives practical advice for anyone running or benchmarking LLMs on phone 
 | m9 follow-ups (SM8750, 13 Nov night) | **Qwen3** (M9-2), **all 100 agent prompts** (M9-3), **temperature control** (M9-5) | **done**: `reports/nd/m9_qwen3_sm8750.md`, `m9_llama100_sm8750.md`, `m9_temp_sm8750.md` |
 | m10 | **Benchmark reliability** (post hoc, existing GSM8K data) | **done**: `reports/nd/m10_bench_reliability.md` |
 | m9 M9-7 B (SM8750, 13 Nov) | gemma and Qwen2.5 at the default and 2 threads | **done**: `reports/nd/m9_small_sm8750.md` |
-| m9 M9-8 (SM8750) | **thread sweep 1–6**, two passes | **pass A done** (13 Nov 15:56–17:29); pass B waits for the board (with Shubham) |
-| m9 M9-9 (SM8750) | **batch-size test:** which HMX loop carries it | pre-registered, not run (board with Shubham) |
+| m9 M9-8 (SM8750) | **thread sweep 1–6**, Llama, two passes | **done** (pass B 13 Nov 23:59 – 14 Nov 01:30): graded, `m9_threads_sm8750.md` |
+| m9 M9-9 (SM8750) | **batch-size test:** which HMX loop carries it | **done** 14 Nov 01:30–03:30: control 94.5% so not read; post hoc both loops vary, `m9_loop_sm8750.md` |
+| m9 M9-13 / M9-14 | **current llama.cpp master** on both chips | SM8750 **done** (persists), `m9_master_sm8750.md`; SM8650 1 of 8 arms (0.0%), rest wait for the board |
+| m9 M9-15 (SM8750) | thread sweep 1–6, Qwen3, two passes | **done**: threshold at 4, `m9_threads_qwen3_sm8750.md` |
+| m9 M9-16 (SM8750) | patch P1: memory sync at every HVX↔HMX hand-off | **done**: does not remove it, `m9_p1_sm8750.md` |
+| m9 M9-17 (SM8750) | stage-by-stage single-thread patches | builds running; results about 16:00 |
+| m9 M9-18 (SM8750) | cold-start check, 5 fresh sessions | running; ends about 13:10 |
+| energy (SM8750) | fuel-gauge readings, TA's method (gauge failed its probe) | pre-registered; runs about 13:15–13:55 |
 | m9 M9-11 / M9-12 (SM8650) | **thread sweep 1–4**, Llama and Qwen3, two passes | **done** 17:34–21:43: `m9_threads_sm8650.md`, `m9_threads_qwen3_sm8650.md` |
 | novelty review | what published work already has, and what is new | **done**: `paper_nd/NOVELTY_REVIEW.md` (with the first kernel-source reading) |
 | m7 | Writing the paper, and the related-work check | drafts: `paper_nd/00_abstract.md`, `05_why.md`, `06_how_far.md`, `07_advice.md` |
@@ -209,6 +276,13 @@ means two answers to the same prompt.
 | 12 Nov 21:16–23:50 | m9 replication (amendment M9-1) | the same 20 prompts × 5, 8 arms incl. new `NHVX=2` | **1 thread 100% (2.1×), 2 threads 100% (1.26×)**, `MM_SELECT=1` 100%, HMX off 100%; `-fa off` and `FA_SELECT=1` no effect; baselines 0.2% / 11.9% | `results/nd/m9_cause_sm8750/` |
 | 13 Nov 15:21–15:56 | M9-7 B | gemma and Qwen2.5, default and 2 threads | gemma 84.8% → 100% at 2 threads, replies never change; Qwen2.5 100% at the default | `results/nd/m9_small_sm8750/` |
 | 13 Nov 15:56–17:29 | M9-8 pass A | Llama, 1–6 threads | 100 / 100 / 100 / 96.0 / 66.9 / 0.5% | `results/nd/m9_threads_sm8750/` |
+| 13 Nov 23:59 – 14 Nov 01:30 | M9-8 pass B | Llama, 1–6 threads (after the board came back rebooted) | 100 / 100 / 100 / 100 / 57.3 / 0.0%; reading: graded | `results/nd/m9_threads_sm8750/` |
+| 14 Nov 01:30–03:30 | M9-9 | batch size: HMX pipelined vs synchronous loop vs HVX | both HMX loops vary (0.2–8.3%); HVX 94.5% (100% without the first 2 calls) | `results/nd/m9_loop_sm8750/` |
+| 14 Nov 03:30–05:33 | M9-14 | llama.cpp master `adde94c11`: default, 1, 3, 6 threads | 5.7 / 1.7% at the default; 1 and 3 threads 100% | `results/nd/m9_master_sm8750/` |
+| 14 Nov 05:33–08:12 | M9-15 | Qwen3, 1–6 threads, two passes | 100% up to 4, 76–89% at 5, 6–12% at 6; threshold at 4 | `results/nd/m9_threads_qwen3_sm8750/` |
+| 14 Nov 09:43–10:26 | M9-16 | patch P1 (`syncht` at the hand-offs) | 0.19% / 7.7% against 0.38%: no effect | `results/nd/m9_p1_sm8750/` |
+| 14 Nov 11:27 | Shubham's power probe | fuel gauge: 30 s idle / 30 s full CPU load / 30 s idle | FAIL: step +0.030 W | `fieldmind-bc: results/power_probe/` |
+| 14 Nov 12:06 – | M9-18 | cold start: 5 fresh sessions, 3 prompts × 3 | running | `results/nd/m9_coldstart_sm8750/` |
 
 **SM8650 again** (`ab8f6592`, connected 13 Nov 17:34 after the SM8750 went to Shubham):
 
@@ -282,10 +356,12 @@ Delete them before the board goes back, **only with your OK**.
 - **Today:** a solid workshop paper, a borderline MobiSys one.
 - **Improved tonight:** the thread *relation* on two chips and two models is a much stronger result than the switch. It
   partly answers "you turned a knob".
-- **Still missing for a strong paper:**
-  1. the code-level cause, with a fix (laptop and board, 3–7 days, not guaranteed);
-  2. evidence beyond llama.cpp: the current llama.cpp master (half a day) and Qualcomm's own runtime (2–3 days);
-  3. the SM8750's pass B.
+- **Still missing for a strong paper** (status 14 Nov):
+  1. the code-level cause, with a fix. Two candidates are ruled out (pipeline overlap, hand-off memory ordering); the
+     stage test M9-17 is running. A cheap fix exists already in practice: 3–4 threads on the SM8750 at 1.0–1.1×.
+  2. evidence beyond llama.cpp: **current master done** (still varies, SM8750); Qualcomm's own runtime (2–3 days) not
+     started.
+  3. ~~the SM8750's pass B~~ **done** (graded).
 - **Energy:** deferred. A power meter may be available in about 2 weeks.
 - **Correction to the advice below:** "2 threads is cheap and deterministic" holds on the SM8750 only. On the SM8650 only
   1 thread is safe for Llama.
@@ -344,8 +420,10 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
    18 new ones in m6 (`reports/nd/m6_decisions.md`).
 7. **The agent runs on the laptop** in the decision runs; only model calls run on the board. Laptop timings are not board
    timings.
-8. **No energy measurements.** The SM8750's on-board battery readings are an emulation ("Debug_Board") and do not follow
-   load. An external power meter is needed.
+8. **No valid energy measurements.** The SM8750's battery gauge is an emulation ("Debug_Board") and does not follow load:
+   Shubham's probe FAILed, +0.030 W step under full CPU load. There is no `IPowerStats` service, so Perfetto has no power
+   rails either. Fuel-gauge readings are being taken on the human's instruction (14 Nov) and are labelled as from a
+   failed gauge. Real energy still needs an external power meter.
 9. **The CPU's per-boot effect:** only 3 boots seen, cause unknown. One unexplained CPU burst in a GSM8K session.
 10. **Heat:** the m2 heat test on the SM8650 was weak; on the SM8750, M9-5 controlled for it. In M9-5 the hot two-thread
     arm started at 75.7 °C, not above 80 °C.
@@ -386,7 +464,7 @@ Additions 1 to 3 in section 9 answer reviewer points 1 and 2. They move the pape
 |---|---|---|
 | **Thu 12 Nov** | **done:** m6 runs (to 18:01) and m9 (18:17–20:29) on the SM8650. SM8750 set up (20:50); m9 replication done (21:16–23:50) | related-work check, incl. llama.cpp issues (done); m8b and m9 reports (done); pushes (done at about 22:30) |
 | **Fri 13 Nov** | **done overnight:** Qwen3, 100 prompts, temperature control (SM8750); Shubham's S1, S2 and F3. **Done in the day:** gemma and Qwen2.5 (SM8750); thread sweep pass A (SM8750); thread sweeps for Llama and Qwen3 (SM8650). S3 paused at 11:24 | **done:** m6, m10 and m1c reports; abstract and sections 5–7 drafts; citations checked; novelty review; first kernel reading |
-| **Sat 14 Nov** | when the SM8750 is back: thread sweep pass B, then the batch-size test M9-9 (about 4 h) | kernel reading continued; figure of repeatability against threads; Shubham's 4-bit laptop run scored |
+| **Sat 14 Nov** | **done:** M9-8 pass B, M9-9, M9-14 (master), M9-15 (Qwen3 sweep), M9-16 (patch P1), Shubham's power probe. **Running:** M9-18 (to about 13:10), fuel-gauge run (about 13:15–13:55), M9-17 stage test (to about 16:00) | done: reports for each run; pin-vs-master code reading (`NOVELTY_REVIEW.md` §6c). Shubham's reading test: TEP done, Cranfield running |
 | **Sun 15 – Tue 17 Nov** | **#1**, root cause and deterministic mode, one setting at a time | update section 4 (How often); start section 5 (Why) |
 | **Wed 18 – Thu 19 Nov** | **#3**, Adreno GPU, and Genie if models are available; **#5**, model dependence; **#7** if time | figures: Figure 1 (near-tie gaps where answers split), Figure 2 (how far a change travels in the agent) |
 | **Fri 20 – Tue 24 Nov** | spare board time for re-runs | draft sections 1, 6, 7, 8; **abstract draft by Tue 24 Nov**; advisor review |
