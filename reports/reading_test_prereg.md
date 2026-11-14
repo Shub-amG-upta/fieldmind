@@ -505,3 +505,33 @@ Thresholds fitted on set H, read on TEP. Score files: `results/echo/scores/recal
 - So the NPU's "removes" reading is met as written, but it equalises the bias rather than removing it. A per-model
   threshold fitted on one plant does not carry to another.
 - The expectation stated before computing ("undetermined is most likely; a fix more likely on the NPU") matched.
+
+## Result A6: H5 on two more models (scored 2026-11-14 ~20:00 by the A6 rule; nothing rerun, dropped or re-thresholded)
+Mac rows: Gagan's 24 GB Mac (A6 agreed by Gagan 18:16; runs pushed `04171c1`), 0 error rows. Laptop replays, not NPU.
+Scores: `results/echo/scores/h5_a6_<model>_<set>.json`.
+
+**Primary (TEP): "yes" on wrong cases, 4-bit − 8-bit**
+
+| model | 4-bit | 8-bit | gap [95%] | reading |
+|---|---|---|---|---|
+| Qwen2.5 7B | 0.128 | 0.064 | +0.064 [+0.030, +0.107] | undetermined (same direction, below +0.10) |
+| Llama 3.1 8B | 0.379 | 0.636 | **−0.257 [−0.318, −0.180]** | undetermined (**opposite direction**) |
+
+**Overall: neither "general across models" nor "specific to Llama 3B" by the rule; reported per model.**
+
+**Also reported:**
+
+| model | set H | Cranfield |
+|---|---|---|
+| Qwen2.5 7B | +0.050 [+0.027, +0.068] | +0.004 [−0.052, +0.095] |
+| Llama 3.1 8B | **+0.259 [+0.097, +0.399]** (the H5 rule is met on set H) | −0.091 [−0.197, −0.038] |
+
+**What it means:**
+- **The large 4-bit yes-bias is Llama 3B's.** Qwen 7B moves the same way but by only +0.05–0.06.
+- **Llama 8B's 4-bit moves either way, depending on the plant:** far more "yes" on the boiler, far less on TEP and
+  Cranfield.
+- So "4-bit makes the checker a yes-man" does not generalise. What generalises is weaker and still practical:
+  **4-bit changes the checker's yes-rate by large amounts (up to ±0.26), in a direction that depends on the model and
+  the data**, so a quantized checker has to be re-validated per model and per plant.
+- The pre-stated expectation was "no stated direction", with the 4-bit ranking test's "no loss" for these two models
+  weighing against generality.
