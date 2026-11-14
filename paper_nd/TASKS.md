@@ -156,6 +156,7 @@
 | 2026-11-14 19:16 | G | #1 | RUNNING (M9-21) |
 | 2026-11-14 19:18 | G | #4 | RUNNING (M9-23 queued) |
 | 2026-11-14 19:30 | G | board | created |
+| 2026-11-14 22:35 | G | #7 | READ: M9-22 reading 2, the 100 us wait fixes v75 entirely (W 100% / 99.85%); report reports/nd/m9_wait_sm8650.md |
 | 2026-11-14 19:46 | G | #6a, #10, #3 | CLAIMED (Mac: audit harness, upstream draft, shape model) |
 | 2026-11-14 19:49 | S | #7 | CLAIMED, M9-22 starting on the SM8650 (package b2ea934d…, 26 files verified) |
 | 2026-11-14 19:54 | S | #8 | CLAIMED (QNN/Genie: find or build a Llama 3B bundle for v75/v79, runner; board run later, pre-registered) |
