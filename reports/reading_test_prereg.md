@@ -483,3 +483,25 @@ reading p(yes) against a per-model threshold instead of taking the model's yes/n
 9. **Code:** `score recal` in `bench/reading_test.py`, tested on synthetic rows before it touches real ones.
 
 **Agreed:** 2026-11-14 19:34 (laptop time) by Shubham ("agree"), after A7 was explained to him; as written, unchanged. No threshold had been fitted and no recalibrated figure computed.
+
+## Result A7 (scored 2026-11-14 ~19:35 by the A7 rule; nothing refitted, rerun or re-thresholded)
+Thresholds fitted on set H, read on TEP. Score files: `results/echo/scores/recal_mac_tep.json`, `recal_npu8650_tep.json`,
+`recal_mac_cranfield.json`.
+
+| platform | t 4-bit / 8-bit | yes on wrong after, 4-bit / 8-bit | gap [95%] | Youden J 4-bit: own answer → t | reading |
+|---|---|---|---|---|---|
+| Mac | 0.158 / 0.048 | 0.881 / 0.958 | −0.076 [−0.104, −0.047] | 0.068 → 0.101 | undetermined |
+| SM8650 NPU | 0.208 / 0.104 | 0.864 / 0.855 | +0.009 [−0.015, +0.031] | 0.049 → 0.108 | **removes (by the rule)** |
+| Cranfield, Mac (reported) | 0.158 / 0.048 | 0.256 / 0.457 | −0.201 [−0.315, −0.119] | 0.155 → 0.244 | – |
+
+**Overall: not "a free fix".** The rule needed both platforms; the Mac reads undetermined.
+
+**What the numbers show:**
+- **The thresholds fitted on set H are low** (0.05–0.21): on the boiler both arms said "no" to too many right cases,
+  so the best cut there means saying "yes" more.
+- **On TEP, the gap closes because the 8-bit now also says "yes" to most wrong cases** (0.86–0.96), not because the
+  4-bit says it less.
+- **The check barely separates right from wrong on TEP with any cut** (Youden J 0.03–0.11).
+- So the NPU's "removes" reading is met as written, but it equalises the bias rather than removing it. A per-model
+  threshold fitted on one plant does not carry to another.
+- The expectation stated before computing ("undetermined is most likely; a fix more likely on the NPU") matched.
