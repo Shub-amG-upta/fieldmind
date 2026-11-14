@@ -64,6 +64,13 @@ also < 0.95). Candidate explanations to consider next, **not tested**:
 
 The 100 µs wait remains the only intervention that removes it, on both chips.
 
+## Update at 00:00 (15 Nov)
+**M9-24 reading: "no effect"** (P_a 15.3%, P_b 5.8%; B0_a 4.2%; B0_b was still running and cannot change the reading).
+- `results/nd/m9_poll_sm8750/result.json` is **already written** (f734bad), so M9-25 runs B0 and W only.
+- **To do:** after B0_b finishes, refresh result.json with B0_b, then write `reports/nd/m9_poll_sm8750.md` and the INDEX row.
+- **Cost of polling:** P median 2.45–2.48 s vs B0 2.36 s (it waits, but not long enough, or on the wrong thing).
+- **The real fix is still open.** Only the 100 µs wait works.
+
 ## Next steps
 1. **When M9-24 ends:** compute the reading (both P ≥ 0.99 and both B0 < 0.95 → "the poll fixes it"; cost near-free if
    P's median is within 5% of B0's). Write `result.json`, then `reports/nd/m9_poll_sm8750.md` and an INDEX row. Commit and
