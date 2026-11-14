@@ -479,3 +479,42 @@ threads), in this order:
 - **If it does not,** missing ordering for ordinary C11-visible memory is ruled out as the cause, and the next candidates
   are the HMX unit's own store completion (`HMX_STORE_AFTER`) and VTCM bank or allocation behaviour.
 - **If it does,** a follow-up isolates which of the four points is needed. That is a new amendment.
+
+## Amendment M9-17: which multithreaded HVX stage of the HMX matrix multiply carries it (fixed 2026-11-14 about 12:00, BEFORE any build or run)
+Human (2026-11-14 about 11:55): "yes" to the stage-by-stage test.
+- **Seen before:** M9-16 (P1 does not remove it) and all earlier results.
+
+**Why:**
+- **Remaining code-level candidates** inside the HMX matrix-multiply path (M9-9, M9-16) are the three stages run by HVX
+  worker threads around each HMX job (`htp/matmul-ops.c`, pinned 99b95488c):
+  - activation staging into VTCM tiles (`transfer_activation_chunk_threaded`);
+  - weight dequantisation into fp16 tiles (`dequantize_tiled_weight_chunk_to_fp16_tiles`);
+  - the output copy out of VTCM (`transfer_output_chunk_threaded`).
+- **If none carries it,** the variation is inside the HMX job itself or its hardware or firmware.
+
+**Builds** (each: 99b95488c plus one line, committed in its own clone, so `--version` prints its own hash; the same image
+and preset as the pinned v79 package):
+- **S-act:** `n_threads = 1;` at the top of `transfer_activation_chunk_threaded` (it then takes its one-task path; its
+  scratch share stays within the original bounds);
+- **S-deq:** `n_threads = 1;` at the top of `dequantize_tiled_weight_chunk_to_fp16_tiles` (it has a one-thread path);
+- **S-out:** `n_threads = 1;` at the top of `transfer_output_chunk_threaded` (it has a one-thread path).
+
+Every other operation keeps all 6 HVX threads.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, NPU lane, default 6 HVX threads, 20 prompts × 5, cooling 36.0 °C and ≥ 10 min), in
+this palindromic order: S-act, S-deq, S-out, **B0** (pinned, control), S-out, S-deq, S-act. 7 arms. No arm starts after
+2026-11-14 22:00.
+- **Validity:** each lane log shows `hvx 6`, and the build hash matches the arm.
+
+**Measures:**
+- **Primary:** the bit-identical share with the first two calls of each session set aside (as M9-16).
+- **Secondary:** all calls.
+- **Also reported:** reply pairs differing; median latency against B0.
+
+**Reading (primary measure):**
+1. **"Stage X carries it":** both arms of X ≥ 0.99, both arms of each other stage < 0.95, and B0 < 0.95.
+2. **"Several stages":** two or more stages have both arms ≥ 0.99.
+3. **"No single HVX stage":** every stage arm < 0.95. The variation is then inside the HMX job or below the code.
+4. **"Partial":** anything else. B0 ≥ 0.95 makes the run uninformative.
+
+**Expected (a guess, recorded so it can be wrong):** "no single HVX stage".
