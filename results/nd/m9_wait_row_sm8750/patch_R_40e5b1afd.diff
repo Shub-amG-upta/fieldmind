@@ -1,0 +1,26 @@
+From 40e5b1afdc7a9adafe813bb0beb9c8e3baa1f16e Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <pranav.gangwal@gmail.com>
+Date: Sat, 14 Nov 2026 16:30:11 +0530
+Subject: [PATCH] nd R: output copy uses the row split (column split disabled);
+ on top of 99b95488c
+
+---
+ ggml/src/ggml-hexagon/htp/matmul-ops.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 9dfd35649..4f975e586 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -2532,7 +2532,7 @@ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst,
+     if (n_rows <= 0) return;
+ 
+     uint32_t n_blocks = (uint32_t)n_cols / 32;
+-    if (n_threads > 1 && n_blocks >= (uint32_t)n_threads) {
++    if (0 && n_threads > 1 && n_blocks >= (uint32_t)n_threads) {  // nd M9-20 R: column split disabled, row split used
+         struct fastdiv_values n_threads_div = (n_threads == (int)ctx->n_threads) ? ctx->n_threads_div : init_fastdiv_values(n_threads);
+         output_transfer_col_chunk_state_t col_state;
+         col_state.dst = dst;
+-- 
+2.54.0 (Apple Git-157)
+
