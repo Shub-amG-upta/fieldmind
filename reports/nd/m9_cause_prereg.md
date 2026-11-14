@@ -960,3 +960,6 @@ M9-25): Q_a, P20_a, B0_a, Q_b, P20_b. No arm starts after 2026-11-15 08:00.
 timeouts fire. H2b → Q fixes it, no timeouts. Q's cost (its median against B0_a) is reported, not read.
 
 **Expected (a guess):** Q reading 1, P20 "no timeouts" (H2b). Low confidence.
+- **Correction to M9-27, 2026-11-15 00:50, BEFORE any M9-27 call:** M9-25 and M9-26 were not moved (the human did not
+  stop their drivers), so M9-27 runs **after M9-26**. The "no arm starts after" time is moved from 08:00 to
+  **2026-11-15 14:00** so the run can happen at all. Nothing else changes (builds, arms, measures, readings).
