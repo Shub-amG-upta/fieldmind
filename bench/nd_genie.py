@@ -27,7 +27,7 @@ import time
 BUNDLE = "/data/local/tmp/genie_bundle"
 CONFIG = "genie_config_fieldmind.json"          # top-k 1 (greedy); its sha256 is recorded in every row
 PROMPT_FILE = "_nd_genie_prompt.txt"
-PROFILE_FILE = "_nd_genie_profile.json"
+PROFILE_FILE = "_nd_genie_profile_{tag}.json"   # one file per call: genie-t2t-run will not overwrite one
 TIMEOUT_S = 180.0                              # DESIGN (range 60-300): one call, model load included
 
 
@@ -75,14 +75,14 @@ class Board:
         finally:
             os.unlink(local)
 
-    def generate(self) -> tuple[int, str, str]:
+    def generate(self, tag: str) -> tuple[int, str, str]:
         cmd = (f"cd {BUNDLE} && LD_LIBRARY_PATH={BUNDLE} ADSP_LIBRARY_PATH={BUNDLE} ./genie-t2t-run -c {CONFIG} "
-               f"--prompt_file {PROMPT_FILE} --profile {PROFILE_FILE}")
+               f"--prompt_file {PROMPT_FILE} --profile {PROFILE_FILE.format(tag=tag)}")
         p = _sh(self.serial, cmd)
         return p.returncode, p.stdout, p.stderr
 
-    def profile(self) -> dict:
-        txt = _sh(self.serial, f"cat {BUNDLE}/{PROFILE_FILE}", 30).stdout
+    def profile(self, tag: str) -> dict:
+        txt = _sh(self.serial, f"cat {BUNDLE}/{PROFILE_FILE.format(tag=tag)}", 30).stdout
         try:
             ev = {e["type"]: e for c in json.loads(txt).get("components", []) for e in c.get("events", [])}
         except (ValueError, AttributeError):
@@ -112,12 +112,13 @@ def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
                 if not board.push_prompt(prompt_text(req)):
                     row |= {"status": "error", "error": "prompt push: sha256 mismatch", "reply": None}
                 else:
+                    tag = f"{session}_{rep}_{req['id']}"
                     t0 = time.perf_counter()
-                    rc, out, err = board.generate()
+                    rc, out, err = board.generate(tag)
                     reply = parse_reply(out)
                     row |= {"status": "ok" if rc == 0 and reply is not None else "error", "rc": rc, "reply": reply,
                             "latency_ms": (time.perf_counter() - t0) * 1000, "stderr_tail": err[-300:]}
-                    row |= board.profile()
+                    row |= board.profile(tag)
                 counts[row["status"]] += 1
                 f.write(json.dumps(row) + "\n")
                 f.flush()

@@ -797,6 +797,9 @@ the M9-13 resume. Driver: `results/nd/run_m9_s8.sh`.
 
 **Fixed** by commit `a29fc54` (pushed `614ce88`) before any Genie call, as every M9 amendment is. Started 2026-11-14 20:16 on Shubham's instruction ("start" for #8); this amendment follows Gagan's convention (commit before run), with no separate "agreed" line.
 
+**Runner fix before any counted call (2026-11-15 00:20):** the pilot's second call failed because `genie-t2t-run` will
+not overwrite its `--profile` output file. The runner now writes one profile file per call (`_nd_genie_profile_<session>_<rep>_<id>.json`); a test fails if a name is reused. The pilot is rerun; its first rows are kept as `pilot_try1_profilebug.jsonl`. No G1/G2 call had been made. Nothing else changed.
+
 ## Amendment M9-S6c: operation-level determinism map on the SM8650 (v75), task #6c, Shubham's side (fixed 2026-11-14 about 20:45, BEFORE any run)
 **Why:** M9-17 and M9-20 located the SM8750's variation in the matrix multiply's output copy. On v75 most of it came from
 fused attention (m9). An operation map from G's #6a harness shows which NPU operations vary, op by op, without the model

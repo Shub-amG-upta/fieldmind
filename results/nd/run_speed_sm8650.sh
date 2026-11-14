@@ -14,7 +14,7 @@ temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/pyth
 cool() { local c; while true; do c=$(temp); now=$(date +%s); [[ -n $c && $c != None ]] && [ $((now-$1)) -ge 120 ] && awk "BEGIN{exit !($c <= 35.1)}" && break; sleep 20; done; say "cooled to $c C"; }
 say "speed driver start"
 [ -f reports/nd/speed_2605_prereg.md ] || { say "pre-registration missing; stop"; exit 1; }
-while pgrep -f "queue_s_sm8650.sh|queue_s2_sm8650.sh|run_m9_22.sh|run_m9_13_resume.sh|run_m9_s8.sh|run_6c_sm8650.sh|run_h5_npu.sh" > /dev/null; do sleep 60; done
+while pgrep -f "queue_s_sm8650.sh|queue_s2_sm8650.sh|run_m9_s8.sh|run_m9_22.sh|run_m9_13_resume.sh|run_m9_s8.sh|run_6c_sm8650.sh|run_h5_npu.sh" > /dev/null; do sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 last=0
 for lane in npu cpu; do

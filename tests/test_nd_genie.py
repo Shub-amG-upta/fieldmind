@@ -15,6 +15,7 @@ class FakeBoard:
         self.wobble, self.push_ok = wobble or {}, push_ok
         self.calls: dict = {}
         self.current = None
+        self.tags = set()
 
     def sha256(self, name):
         return "cfgsha"
@@ -25,14 +26,16 @@ class FakeBoard:
         self.current = text
         return self.push_ok
 
-    def generate(self):
+    def generate(self, tag):
+        assert tag not in self.tags, "a profile file name was reused"
+        self.tags.add(tag)
         rid = int(self.current.split("prompt number ")[1].split("<|eot_id|>")[0])
         n = self.calls.get(rid, 0)
         self.calls[rid] = n + 1
         reply = f"answer {rid}" + (" (other)" if n in self.wobble.get(rid, ()) else "")
         return 0, f"Using libGenie.so\n\n[PROMPT]: ...\n\n[BEGIN]: {reply}[END]\n\n", ""
 
-    def profile(self):
+    def profile(self, tag):
         return {"prompt_tokens": 10, "gen_tokens": 3}
 
 
