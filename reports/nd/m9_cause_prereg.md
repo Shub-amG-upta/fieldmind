@@ -963,3 +963,44 @@ timeouts fire. H2b → Q fixes it, no timeouts. Q's cost (its median against B0_
 - **Correction to M9-27, 2026-11-15 00:50, BEFORE any M9-27 call:** M9-25 and M9-26 were not moved (the human did not
   stop their drivers), so M9-27 runs **after M9-26**. The "no arm starts after" time is moved from 08:00 to
   **2026-11-15 14:00** so the run can happen at all. Nothing else changes (builds, arms, measures, readings).
+
+## Amendments M9-27, M9-28, M9-29 (fixed 2026-11-15 about 02:02, BEFORE any run)
+Started under Gagan's standing OK (2026-11-14 23:05) and rule 8.
+- **Seen before:** M9-20/21/22 (a 100 µs wait works on both chips); M9-23 (read-back) and M9-24 (poll): no effect;
+  M9-25 B0 so far 48 of 61 garbage.
+- **Common settings:** SM8750, 6 HVX threads, 20 prompts × 5 (`nd_m9_first20.json`); cooling 36.0 °C and ≥ 10 min.
+- **Order:** after M9-25 and before M9-26 (whose driver is made to wait for these). No arm starts after 2026-11-15 14:00.
+- **Measures:** as M9-17. Also reported: "@" failed calls; median latency against the arm's control.
+- **Board space:** our finished builds pin-syncht (P1), pin-sreadback (F1) and pin-spoll (F3) are deleted before the pushes
+  (standing OK). Every push is checked by sha256 and `--version`.
+
+### M9-27: F4, release and re-take HMX after each job
+- **Build F4** (5d0ba8451: 99b95488c plus 2 lines in `hmx-queue.c`): `hmx_unlock(q); hmx_lock(q);` right after each job's
+  `d->func`, before `done` is set. If releasing HMX makes it finish its outstanding work, the copy is released only
+  after HMX is done.
+- **Arms:** R_a, B0_a, R_b, B0_b (Llama 3.2 3B Q4_0; B0 = pinned).
+- **Reading:**
+  1. **"Relock fixes it":** both R ≥ 0.99, both B0 < 0.95.
+  2. **"No effect":** both R < 0.95.
+  3. **"Partial":** otherwise. Both B0 ≥ 0.95: uninformative.
+- **Also:** the cost (R's median against B0's).
+- **Expected (a guess):** 1, at a cost under 10%.
+
+### M9-28: the 100 µs wait on current llama.cpp master
+- **Builds:** master + W100 (8ddbfd97e: adde94c11 plus the same wait at the entry of `transfer_output_chunk_threaded`);
+  control = master adde94c11 (already on the board).
+- **Arms:** MW_a, M0_a, MW_b, M0_b (Llama 3.2 3B Q4_0).
+- **Reading:**
+  1. **"The wait works on master":** both MW ≥ 0.99, both M0 < 0.95.
+  2. **"No effect on master":** both MW < 0.95.
+  3. **"Partial":** otherwise. Both M0 ≥ 0.95: uninformative.
+- **Expected (a guess):** 1.
+
+### M9-29: the 100 µs wait with Qwen3-1.7B (pinned + W)
+- **Builds:** W (f7a381369) against pinned.
+- **Arms:** QW_a, Q0_a, QW_b, Q0_b (`Qwen3-1.7B-Q4_0-pure-embq8.gguf`).
+- **Reading:**
+  1. **"The wait works for Qwen3":** both QW ≥ 0.99, both Q0 < 0.95.
+  2. **"No effect":** both QW < 0.95.
+  3. **"Partial":** otherwise. Both Q0 ≥ 0.95: uninformative.
+- **Expected (a guess):** 1.
