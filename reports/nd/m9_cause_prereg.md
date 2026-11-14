@@ -545,3 +545,75 @@ Human (12:16): "yea sure run that" (a short run in the gap before M9-17's builds
 3. **"Occasional":** 1–2 of 5.
 
 **Expected:** no prediction.
+
+## Amendment M9-19: hash test, do HMX's inputs or its outputs change between repeat calls? (fixed 2026-11-14 about 13:10, BEFORE any patch, build or run)
+Human (2026-11-14 about 13:00): "yes prepare for hash test".
+- **Seen before:** M9-16 (P1 does not remove it), M9-18 sessions 1–4. M9-17 is not finished.
+
+**Why:**
+- M9-17 tests the HVX stages indirectly, by forcing one stage to a single thread.
+- This test measures directly where, inside one repeat call, the first bit differs from another repeat call. It records a
+  32-bit hash of the data at each step.
+
+**The probe build** (99b95488c plus a patch to the NPU library only, committed in its own clone; the same image and preset
+as the pinned v79 package). The host library and the server are unchanged.
+- **Hash:** FNV-1a over 32-bit words. A job's hash is folded into its operation's running hash in job order (the HMX queue
+  thread runs jobs one at a time, in push order).
+- **Per HMX matrix-multiply operation, six hashes:**
+
+  | kind | taken on | what |
+  |---|---|---|
+  | 0 `act` | HMX queue thread, before each job | the activation tiles the job reads (`n_row_tiles × n_dot_tiles` tiles of 2,048 bytes) |
+  | 1 `wt` | the same | the weight tiles (`n_col_tiles × n_dot_tiles` tiles) |
+  | 2 `sc` | the same | the 256-byte column-scale block |
+  | 3 `out_hmx` | HMX queue thread, after each job (after a `syncht`) | the output tiles as HMX left them |
+  | 4 `out_used` | main thread, at entry to `transfer_output_chunk_threaded` | the output tiles the HVX copy then reads |
+  | 6 `njobs` | | the number of HMX jobs (a check, not a hash) |
+- **Per operation of every type:** kind 5 `dst`, the hash of each output tensor after the operation. The range is cache
+  flushed and invalidated first, so DMA writes are seen.
+- **Transport:** each hash is a trace event (new id 50, `info` = kind × 4096 + operation index in the batch; the 32-bit field
+  holds the hash), returned through the existing `GGML_HEXAGON_PROFILE=3` trace buffers. Every other trace event is
+  dropped in this build. The unchanged host prints these as `trace-evt UNKNOWN … info … start <hash>` at `-lv 4`.
+- **Not covered:** the mixture-of-experts output path (`transfer_output_chunk_scattered_threaded`; Llama does not use it),
+  and the inside of fused attention (its `dst` is covered).
+- **Checks on the build:** the patch's functions appear in the compiled library; `--version` prints the probe commit.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, NPU lane, pinned settings plus `GGML_HEXAGON_PROFILE=3` and
+`GGML_HEXAGON_OPTRACE=16384`; cooling 36.0 °C and ≥ 10 min; after M9-17):
+- **H6:** the default 6 HVX threads.
+- **H1:** `GGML_HEXAGON_NHVX=1` (known 100% bit-identical: the control).
+- **Order:** H6, H1. One server session each, with `reports/data/nd_m9_first3.json` × 5 passes (15 calls).
+- **Set aside:** the session's first 2 calls (the M9-16 rule).
+
+**Matching events to calls:** the lane log is split at each request's start line. Within a call, events are in
+execution order (batch, operation, kind). Calls of the same prompt run the same graph, so their sequences line up
+position by position until the first difference.
+
+**Validity (all must hold, or the arm is not read):**
+- **V1, the control:** H1 has no differing event between the kept calls of any prompt. If it does, the probe itself is
+  unreliable: reported, not read.
+- **V2, sensitivity:** H6's kept calls differ in their bit-identical share as before (`bench.nd_probs`, < 0.95), and at
+  least one event differs. If no event differs although the probabilities do, the probe misses it: "probe blind". If the
+  probabilities stop varying, the probe changed the timing enough to hide it: "probe perturbs".
+- **V3:** no trace buffer overflowed (the per-thread counts the host logs are below 16,384 in every batch).
+
+**Measure (H6):** for each prompt, the first position, in execution order, where any kept call's event differs from the
+first kept call's. The earliest such position over the 3 prompts is the **first divergence**. Report its batch, its
+operation (name and shape from the profile lines), and its kind. The same is reported per prompt.
+
+**Reading (at the first divergence; the operations before it are, by definition, identical):**
+1. **"HMX inputs vary: activation staging"**: kind 0 differs.
+2. **"HMX inputs vary: weight dequantisation"**: kind 1 differs (the weights themselves are constant).
+3. **"HMX inputs vary: scales"**: kind 2 differs.
+4. **"HMX result varies for identical inputs"**: kinds 0–2 equal, kind 3 differs, and kind 4 differs too.
+5. **"HMX store not complete when read"**: kinds 0–2 equal and exactly one of kinds 3 and 4 differs.
+6. **"Output copy or conversion"**: kinds 0–4 equal and kind 5 differs, in an HMX matrix multiply.
+7. **"Outside the HMX matrix multiply: <operation>"**: the first differing event is the kind 5 of an operation with no
+   HMX job.
+8. **"No event differs before the replies split"**: only when V2 says "probe blind".
+
+**Expected (a guess, recorded so it can be wrong):** 4, "HMX result varies for identical inputs".
+
+**What it costs:** the probe slows prompt processing (hashing on the scalar core), so this build's latencies are not
+reported as speeds. Board space: lane logs of about 3 MB per call, pulled and then deleted from the board's log folder
+(our own files).
