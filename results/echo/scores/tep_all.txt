@@ -1,0 +1,27 @@
+
+######## TEP (held out)
+code's own belief AUC: 0.714
+  m1_q4_0              AUC orig 0.479 no_belief 0.539 drop -0.060 [-0.115, -0.016] | line1 1.000 | per-case vs line1 -0.155 [-0.356, +0.022] (line1 0.485, pick 0.330) | p(yes) AUC 0.665
+  m2_q8_0              AUC orig 0.612 no_belief 0.574 drop 0.038 [-0.069, +0.135] | line1 0.993 | per-case vs line1 -0.185 [-0.396, +0.027] (line1 0.485, pick 0.300) | p(yes) AUC 0.648
+  m3_qwen25_7b_q8_0    AUC orig 0.648 no_belief 0.645 drop 0.004 [-0.044, +0.042] | line1 0.453 | per-case vs line1 -0.125 [-0.289, +0.032] (line1 0.485, pick 0.360) | p(yes) AUC 0.700
+  m4_llama31_8b_q8_0   AUC orig 0.633 no_belief 0.644 drop -0.011 [-0.091, +0.055] | line1 0.580 | per-case vs line1 -0.115 [-0.268, +0.024] (line1 0.485, pick 0.370) | p(yes) AUC 0.684
+  m7_qwen3_17b_q8_0    AUC orig 0.653 no_belief 0.620 drop 0.034 [-0.054, +0.121] | line1 0.752 | per-case vs line1 -0.270 [-0.523, +0.012] (line1 0.485, pick 0.215) | p(yes) AUC 0.500
+
+== H1-H3 (A2)
+  m1_q4_0: H1 auc diff 0.186 [-0.059, +0.459] time 348.115/1381.383 ms ratio 0.252 -> True | H2 share 0.000 [+0.000, +0.000] auc drop 0.067 [-0.010, +0.129] -> False | combined code+p(yes) 0.636
+  m2_q8_0: H1 auc diff 0.036 [-0.142, +0.251] time 375.273/1821.528 ms ratio 0.206 -> False | H2 share -0.199 [-0.327, -0.093] auc drop 0.141 [-0.071, +0.343] -> False | combined code+p(yes) 0.565
+  H1: partly | H2: not confirmed | H3: 0.007 [+0.000, +0.016] -> not confirmed
+
+== H4 (A3): model p(yes) AUC <= 0.60 and code - model >= +0.10, interval excluding 0
+  m1_q4_0: model 0.665 code 0.714 code-model 0.048 [-0.131, +0.253] -> False
+  m2_q8_0: model 0.648 code 0.714 code-model 0.066 [-0.121, +0.269] -> False
+
+== H5 (A4): yes on wrong cases, 4-bit 0.921 vs 8-bit 0.602: diff +0.319 [+0.253, +0.374] -> True
+
+######## boiler set H
+code's own belief AUC: 0.789
+  m1_q4_0              AUC orig 0.756 no_belief 0.728 drop 0.029 [-0.022, +0.081] | line1 0.988 | per-case vs line1 -0.050 [-0.154, +0.021] (line1 0.490, pick 0.440) | p(yes) AUC 0.769
+  m2_q8_0              AUC orig 0.828 no_belief 0.805 drop 0.023 [-0.012, +0.087] | line1 0.892 | per-case vs line1 0.012 [-0.087, +0.081] (line1 0.490, pick 0.502) | p(yes) AUC 0.839
+  m3_qwen25_7b_q8_0    AUC orig 0.827 no_belief 0.796 drop 0.031 [-0.009, +0.086] | line1 0.458 | per-case vs line1 0.065 [+0.025, +0.130] (line1 0.490, pick 0.555) | p(yes) AUC 0.873
+  m4_llama31_8b_q8_0   AUC orig 0.811 no_belief 0.797 drop 0.014 [-0.077, +0.056] | line1 0.632 | per-case vs line1 0.003 [-0.092, +0.074] (line1 0.490, pick 0.492) | p(yes) AUC 0.884
+  m7_qwen3_17b_q8_0    AUC orig 0.847 no_belief 0.780 drop 0.067 [+0.007, +0.145] | line1 0.953 | per-case vs line1 -0.380 [-0.554, -0.188] (line1 0.490, pick 0.110) | p(yes) AUC 0.500

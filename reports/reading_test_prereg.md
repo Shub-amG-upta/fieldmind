@@ -263,3 +263,27 @@ arXiv 2602.06181 (4-bit changes behaviour 4–6× more than 8-bit on bias tests)
 | **H5** | **At 4-bit the one-word checker accepts wrong cases more often** | share of `per_case` calls answering "yes" on a case **not** in the true group, `m1_q4_0` minus `m2_q8_0`, ≥ +0.10, interval excluding 0 (2,000 episode resamples, seed 20261111; scored requests only; every case line counts) |
 
 Also reported, not deciding: the same on right cases, and on Cranfield (not held out).
+
+## Result: TEP (held out) and the full set H (scored 2026-11-14 after A1–A4 were agreed; nothing rerun, dropped or re-thresholded)
+Laptop replays on Gagan's 24 GB Mac, not NPU results. Full output: `results/echo/scores/tep_all.txt`.
+
+**Confirmation hypotheses on TEP:**
+
+| | result | reading |
+|---|---|---|
+| **H1** one-token check keeps the signal at ≤ 1/3 the time | 4-bit: +0.186 [−0.059, +0.459], time 0.25 → holds; 8-bit: +0.036 [−0.142, +0.251], time 0.21 → fails (lower end below −0.10) | **partly** |
+| **H2** the example lets the model depart | 4-bit copies 100% either way; 8-bit copies *less* without the example (−0.199) | **not confirmed** (opposite direction on 8-bit) |
+| **H3** 4-bit defers more | line-1 share 4-bit minus 8-bit +0.007 (both ≈ 1.0) | **not confirmed** |
+| **H4** weak model signal on numeric-only facts | model p(yes) AUC 0.665 / 0.648 (above 0.60); code 0.714, gap +0.05 / +0.07, intervals include 0 | **not confirmed** |
+| **H5** 4-bit checker says yes to wrong cases more | **0.921 vs 0.602, +0.319 [+0.253, +0.374]** | **confirmed** |
+
+**Set H, all five arms (the primary set; overall rules):**
+- "Evidence-reading" stays met (by `m2_q8_0`, interim result).
+- **"A fix exists": met by Qwen2.5 7B only** — per-case pick 0.555 against line 1 0.490, **+0.065 [+0.025, +0.130]**. By the
+  agreed wording: **"a fix for models larger than the phone runs today."** All 3B arms: no gain or undetermined; Llama 8B
+  +0.003 (undetermined).
+- Qwen3 1.7B: per-case p(yes) carries no signal (AUC 0.500 on both sets, pick accuracy 0.11): the model does not answer the
+  yes/no form usefully (it also failed MMLU's format). Recorded, not explained.
+
+**TEP, per plant (A1):** the model's signal is weak on TEP: list AUC 0.48–0.65 against the code's own 0.714; per-case judging
+loses to line 1 on every arm (−0.115 to −0.270, intervals reaching 0). The 7B's boiler gain does not hold on TEP (−0.125).
