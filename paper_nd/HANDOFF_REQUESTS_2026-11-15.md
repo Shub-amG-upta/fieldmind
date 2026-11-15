@@ -4,7 +4,7 @@ Two things are waiting on a person. Nothing else on Shubham's side is blocked.
 
 | # | who | what | blocks |
 |---|---|---|---|
-| 1 | **Gagan** | AirDrop the fixed #6a package to Shubham's Mac | M9-S6c2 (the SM8650 operation-map rerun) |
+| 1 | ~~Gagan~~ | ~~AirDrop the fixed #6a package~~ **DONE 14:47**: tarball sha256 ok, 26 files equal to G's checksums; M9-S6c2 runs after M9-S31 | – |
 | 2 | **Shubham** (Gagan: OK the spend) | OpenAI credit, limit and API key | A5 (GPT-4o on FaultExplainer) |
 
 ---
