@@ -1353,3 +1353,7 @@ in this order: **UB4_a** (`-ub 4`), **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**. N
 3. **"Partial":** anything else.
 
 **Expected (a guess):** 1.
+- **Addition to M9-37, 2026-11-15 about 20:45, BEFORE any M9-37 call:** M9-33 found a one-time shift late in a hot
+  session (UB1_b, from call 82; as M9-22's Wf_a). The registered reading is unchanged. **Also reported for every M9-37
+  arm, as a secondary measure fixed now:** the per-call listing of differences and the share over passes 1–4 alone, so a
+  late shift is shown apart from per-call variation.
