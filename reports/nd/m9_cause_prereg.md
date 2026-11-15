@@ -1377,7 +1377,7 @@ varied, plus the format our models use (Q4_0) and the remaining grid at the same
 - Package `/data/local/tmp/llm/nd_m3/pin-6afix`, checked by sha256 (binary and `libggml-htp-v75.so`) against the laptop
   copy.
 - Cooling ≤ 35.1 °C and ≥ 10 min between arms.
-- Runs after the gate stage 1 drivers (`results/nd/run_6c3_sm8650.sh`). No arm starts after 2026-11-17 12:00.
+- Runs right after the SM8650 energy queue, **before** the gate stage 1 (Shubham ~21:30: "queue this new thing to top"; changed before any run). Driver `results/nd/run_6c3_sm8650.sh`. No arm starts after 2026-11-17 12:00.
 
 **Measure, per case:**
 - **odd runs** = min(k, runs − k), where k is the harness's `differing_runs`. The harness counts runs differing from run

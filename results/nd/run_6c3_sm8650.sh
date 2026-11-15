@@ -13,9 +13,9 @@ say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["cpu_max_c"])'; }
 cool() { local c; while true; do c=$(temp); now=$(date +%s); [[ -n $c && $c != None ]] && [ $((now-$1)) -ge 600 ] && awk "BEGIN{exit !($c <= 35.1)}" && break; sleep 30; done; say "cooled to $c C"; }
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-17 12:00:00' +%s)
-say "M9-S6c3 driver start; waiting for the gate stage 1 drivers"
+say "M9-S6c3 driver start; waiting for the SM8650 energy queue (runs before the gate stage 1)"
 grep -q '^## Amendment M9-S6c3' reports/nd/m9_cause_prereg.md || { say "M9-S6c3 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_stage1_sm8650.sh|run_stage1b_sm8650.sh|queue_energy_sm8650.sh|run_energy2_sm8650.sh" > /dev/null; do sleep 60; done
+while pgrep -f "queue_energy_sm8650.sh|run_energy2_sm8650.sh" > /dev/null; do sleep 60; done
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 for f in bin/test-backend-ops lib/libggml-htp-v75.so lib/libggml-hexagon.so; do
