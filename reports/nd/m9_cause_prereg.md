@@ -1078,3 +1078,30 @@ apart: the same reading on the perf cases only (the cases M9-26 lacked).
 
 **Expected (a guess):** MUL_MAT's prefill-sized Q4_0 case varies at D and not at T1 (reading 1 then 2). Low confidence:
 the test's random inputs are not model activations.
+
+### Result M9-S6c (scored 2026-11-15 ~07:45 by the M9-S6c rule; nothing rerun, dropped or re-thresholded)
+SM8650 `ab8f6592`, G's #6a package (checksum confirmed by G). Arms D_a, T1_a, T1_b, D_b (`-r 10`).
+- **Coverage:** 4,814 cases ran in every arm, plus 5,857 "not supported", 0 failed.
+- **Every one of the 16 group runs ended with a segmentation fault (rc 139)** at the first model-sized perf case. This
+  is the crash G saw on Metal at the same case count (TASKS log 06:44). The model-sized cases are therefore missing.
+- Summary: `results/nd/m9_opaudit_sm8650/summary.json`.
+
+**Reading by the rule: 4, "no variation at operation level".** No case was nondeterministic in any arm, at default
+threads or at 1 thread. Covered:
+- FLASH_ATTN_EXT 2,595 cases;
+- MUL_MAT 904;
+- MUL_MAT_ID 405;
+- ROPE 287;
+- CPY 138;
+- SOFT_MAX 84;
+- the element-wise ops.
+
+**What it does and does not show (read with the coverage above):**
+- **The largest MUL_MAT that ran is m = k = 2,880 with n = 32: a single 32-column block.** M9-20 located the race in
+  the output copy across many 32-column blocks per thread, so these test shapes are too small to trigger it.
+- So the map shows that **the NPU's operations are bit-repeatable at test-suite shapes** on v75 (4,814 cases × 10 runs
+  × 4 arms). It is a clean negative control.
+- It **says nothing about model-sized shapes**, which crashed. "No variation at operation level" must not be read as
+  "the model's variation needs the whole graph": the decisive shapes were not run.
+- **Next:** after G fixes the repeat mode for perf cases (or adds a per-shape filter), rerun only the model-sized
+  MUL_MAT and FLASH_ATTN_EXT cases on both chips.
