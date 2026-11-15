@@ -92,3 +92,25 @@ def test_the_fingerprint_sees_a_difference_in_the_last_bit_of_a_logprob():
     a = [{"id": 1, "logprob": -0.5, "top": {"1": -0.5}}]
     b = [{"id": 1, "logprob": -0.5000000000000001, "top": {"1": -0.5}}]
     assert nd_tune.record_hash(a) != nd_tune.record_hash(b)
+
+
+def test_need_300_rejects_a_rate_that_need_100_usually_misses():
+    # a 1% per-call rate: need=100 accepts it about 0.99**100 = 37% of the time, need=300 about 5%
+    acc100 = sum(run({4: 0.01, 3: 0.0}, need=100, seed=s)[1]["chosen"] == 4 for s in range(200))
+    acc300 = sum(run({4: 0.01, 3: 0.0}, need=300, seed=s)[1]["chosen"] == 4 for s in range(200))
+    assert acc300 < 25 < 50 < acc100
+
+
+def _row(pid, lp, status="ok"):
+    return {"id": pid, "status": status, "tokens": [{"id": 1, "logprob": lp, "top": {}}] if status == "ok" else []}
+
+
+def test_odd_calls_counts_the_minority_record_per_prompt():
+    # prompt 1's odd call is its last, prompt 2's is its first: only a per-prompt majority gets both right
+    rows = [_row(0, -9.0), _row(1, -9.0)]                         # the 2 set-aside calls: never counted
+    for rep in range(5):
+        rows += [_row(0, -0.5), _row(1, -0.7 if rep != 4 else -0.71), _row(2, -0.3 if rep != 0 else -0.31)]
+    rows.append(_row(0, 0.0, status="error"))
+    r = nd_tune.odd_calls(rows)
+    assert (r["calls"], r["failed"], r["odd"]) == (16, 1, 2)
+    assert r["odd_calls"] == [{"call": 4, "id": 2}, {"call": 2 + 3 * 4 + 1, "id": 1}]

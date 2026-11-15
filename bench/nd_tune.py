@@ -72,6 +72,24 @@ def probe(url: str, requests: list[dict], caller, need: int = NEED, warmup: int 
             "median_ms": statistics.median(lat)}
 
 
+def odd_calls(rows: list[dict], skip: int = WARMUP) -> dict:
+    """M9-S39 / M9-39 secondary measure (reported, not gating): after the first `skip` calls, the calls whose full token
+    record differs from the most common record of the same prompt. Failed calls are counted apart."""
+    by: dict = {}
+    failed = 0
+    for i, r in enumerate(rows[skip:], start=skip):
+        if r.get("status") != "ok" or not r.get("tokens"):
+            failed += 1
+            continue
+        by.setdefault(r["id"], []).append((i, record_hash(r["tokens"])))
+    odd = []
+    for pid, calls in by.items():
+        hashes = [h for _, h in calls]
+        common = max(set(hashes), key=hashes.count)
+        odd += [{"call": i, "id": pid} for i, h in calls if h != common]
+    return {"calls": len(rows) - skip, "failed": failed, "odd": len(odd), "odd_calls": sorted(odd, key=lambda o: o["call"])}
+
+
 def tune(candidates: list[int], start, stop, probe_fn) -> dict:
     """candidates: thread counts to try, any order (tried from the largest down).
     start(n) -> url; stop() -> None; probe_fn(url) -> probe() result."""
@@ -98,7 +116,12 @@ def main(argv=None) -> int:
     r.add_argument("--need", type=int, default=NEED)
     r.add_argument("--pkg", default=None, help="board package folder (default: the pinned one)")
     r.add_argument("--out", required=True)
+    o = sub.add_parser("odd", help="odd calls in a validation .jsonl (M9-S39 / M9-39 secondary measure)")
+    o.add_argument("rows")
     a = ap.parse_args(argv)
+    if a.cmd == "odd":
+        print(json.dumps(odd_calls([json.loads(ln) for ln in open(a.rows) if ln.strip()])))
+        return 0
 
     from bench import board, nd_probs
     board.drop_pythonpath()

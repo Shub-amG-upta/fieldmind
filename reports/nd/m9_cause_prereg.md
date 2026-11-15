@@ -1450,3 +1450,47 @@ Also reported:
 **Expected (a guess):** "undetermined" or "longer prompts are more repeatable" up to a few hundred tokens. Low confidence.
 
 **Limits:** one chip, one model, one thread count. Prompts cut mid-text. The FaultExplainer prompt family only.
+
+## Amendments M9-S39 and M9-39: the tuner with a longer check, 300 identical calls to accept (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham (2026-11-16 ~03:05): "yeah do it", on registering a longer tuner check after M9-35's Qwen3 "partial".
+- **Seen before:** M9-35's result (`reports/nd/m9_tuner_sm8750.md`): Llama chose 3, 500 / 500 identical ("works");
+  Qwen3 chose 4, one odd call of 500 (call 438), share 0.978 ("partial"). The four thread curves (M9-8, M9-11, M9-12,
+  M9-15). **No call with `--need 300`.**
+- **Why:** with 100 calls, zero differences only bounds the per-call difference rate below about 3% (rule of three).
+  300 calls bound it below about 1%. A 0.2% rate (one call in 500) is still caught only about 45% of the time
+  (1 − 0.998^300); this amendment does not claim to catch it.
+- **What changes from M9-35:** only `--need 300` (tuner code `bench/nd_tune.py` unchanged; `need` was already a
+  parameter). **The reading rule is unchanged** (no rule that tolerates an odd call is added, because it would be fixed
+  after seeing M9-35's odd call). M9-35's result is not re-read.
+
+**Design (both boards):**
+1. **Tune:** `bench.nd_tune run --need 300`, 2 warm-up calls per start, prompts `reports/data/nd_m9_first20.json` in
+   rotation; candidates from the board's default thread count down to 1. Record the chosen count and the wall time.
+2. **Validate:** a fresh server at the chosen count, `nd_m9_first20.json` × 25 = 500 calls.
+3. **Reference:** a fresh server at the default, `nd_m9_first20.json` × 5 = 100 calls.
+Cooling before each step (the board's rule, ≥ 10 min). Pinned build 99b95488c. Driver `results/nd/run_tune300.sh BOARD`.
+
+| | M9-S39 (Shubham's side) | M9-39 (Gagan's side, request) |
+|---|---|---|
+| board | SM8650 `ab8f6592` (v75) | SM8750 `1d9c8f40` (v79) |
+| candidates | 4, 3, 2, 1 | 6, 5, 4, 3, 2, 1 |
+| model order | Qwen3 1.7B, then Llama 3.2 3B (both Q4_0) | Qwen3 1.7B, then Llama 3.2 3B |
+| cooling | ≤ 35.1 °C | ≤ 36.0 °C |
+| when | after M9-S38 on the SM8650; no step starts after 2026-11-17 12:00 | after M9-37, when Gagan chooses; no step starts after 2026-11-18 12:00 |
+
+**Measures (as M9-35):** the validation's bit-identical share (M9-17 primary, first 2 calls set aside), failed ("@")
+calls, median call against the reference's median. **Also reported, not gating (fixed now):** odd calls in the
+validation, i.e. calls whose full token record differs from the most common record of the same prompt.
+
+**Reading, per model (M9-35's, unchanged):**
+1. **"The tuner works":** chosen count ≥ 2, validation share ≥ 0.99, and 0 failed calls in the validation.
+2. **"The tuner's choice is unsafe":** validation share < 0.95.
+3. **"Partial":** anything else (including a choice of 1, or none).
+
+**Expected (guesses, from the thread curves):**
+- SM8650: **Qwen3 chooses 3** (M9-12: 3 threads 100% / 100%, 4 threads 89 / 77%), reading 1. **Llama chooses 1**
+  (M9-11: 2 threads 85.8 / 83.8%), so reading 3 "partial" by rule (a choice of 1), with a validation share near 1.
+- SM8750: Qwen3 chooses 4 or 3; Llama 3. Whether Qwen3's validation has an odd call again: no guess.
+
+**Limits:** one session per model per board; arm order fixed (no counterbalancing); 300 calls still cannot rule out a
+rate near 0.2%.
