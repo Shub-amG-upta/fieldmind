@@ -352,6 +352,43 @@ long-term contribution but is tight for 4 Dec.
 - **Shubham's numbers.** I copied them from his reports and commit messages on `fe-baseline`. I did not recompute them.
 - **Power counters on the SM8650 board.** I checked only the SM8750.
 
+## 12. What the MobiSys main track accepts (added 11:30, from the 2026 public reviews)
+
+I read the public review summaries on the MobiSys 2026 accepted-papers page (the first 31 papers; the page is long).
+
+**Two kinds of paper get in**
+1. **A system built on an insight about the workload, with a large measured gain.** "Act Before It's Too Late" (GPU
+   frequency control for LLM inference, over 40% power saved; praised for "a system-level perspective" with no model
+   change). FBLayout (2.2–5.7× faster fine-tuning on mobile GPUs). Agent-X ("design is grounded in a clear understanding
+   of the agent workload"). KVSwap.
+2. **A study that makes something hidden visible, explains it deeply, shows how widespread it is, and shows the
+   consequences.** "Analysis of Always-Listening Services on Android" ("makes previously hidden aspects ... observable").
+   "Fragile Deliveries" (reviewers "appreciated the deep explanation ... and the comprehensive evaluation of the
+   prevalence"). GeoTwins (scale and care; the reviewer warns it "is fundamentally a measurement study" and that claims
+   must be "tied more directly to the empirical findings").
+
+**What reviewers push back on:** one platform only (KVSwap was tested on a Jetson alone), robustness, and unclear
+motivation. None of these 31 papers targets a phone NPU.
+
+**The "Phase Matters" paper (arXiv 2606.27906)** was published in the MobiSys 2026 **workshops** (6 pages), not the
+main conference. That is a different bar: one device, one model, no system.
+
+**Where our paper sits against the second template**
+
+| what reviewers praised | ours today | gap |
+|---|---|---|
+| hidden behaviour made visible | yes: temperature 0 is not repeatable; garbage with no error | – |
+| deep explanation | located to one stage; a wait removes it | **the cause** |
+| prevalence | 2 chips, 4 models, 2 llama.cpp versions | **wider: more models, a third chip, other runtimes** |
+| consequences | 88% garbage on long prompts; GSM8K swing; agent decisions | GSM8K rerun (#9) |
+| a countermeasure | fewer threads; the wait | **the tuner (8.1)**, which also makes it a paper of the first kind |
+
+**One change to the plan:** prevalence deserves more weight than section 3.4 gave it. Add a cheap sweep: 6–8 common
+4-bit models × the chips we have (SM8750, SM8650, and the v73 phone in its working setting), at the default thread count
+and at the safe one. About 15 minutes per model and setting.
+
+Source: https://sigmobile.org/mobisys/2026/accepted_papers/ and https://arxiv.org/abs/2606.27906
+
 ## Sources
 - MobiSys 2027 call for papers: https://www.sigmobile.org/mobisys/2027/call_for_papers/
 - Cai et al., "Is Your NPU Ready for LLMs?": https://arxiv.org/abs/2607.05475
