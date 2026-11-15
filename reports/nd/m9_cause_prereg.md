@@ -1023,3 +1023,37 @@ Started under Gagan's standing OK (2026-11-14 23:05) and rule 8.
 - **Second order change to M9-27, 2026-11-15 02:10, BEFORE any M9-27 call (human: "move Q up, ahead of the M9-26
   audit"):** M9-27 runs **after M9-25 and before M9-26**; the M9-26 driver now waits for `run_m9_27.sh` (both drivers
   restarted at 02:08; neither had made a call). The 14:00 limit stays. Nothing else changes.
+
+### Result M9-S8 (scored 2026-11-15 ~06:40 by the M9-S8 rule; nothing rerun, dropped or re-thresholded)
+SM8650 `ab8f6592`, the Llama 3.2 3B Genie bundle (QNN HTP v75), `genie_config_nd_cap60.json`, 20 prompts × 5 calls per
+session.
+- **Calls:** G1 99 of 100 ok (one segmentation fault, G1 prompt 11 rep 0; 1% < 5%); G2 100 of 100 ok.
+- Median call 4.4 s; 45–60 tokens generated.
+
+| session | reply-identical prompts | differing reply pairs |
+|---|---|---|
+| G1 | 20 / 20 (1.0) | 0 / 196 |
+| G2 | 20 / 20 (1.0) | 0 / 200 |
+
+- **Reading: 1, "Genie is repeatable here"** (both sessions 1.0, 0 differing pairs). The expected reading.
+- **Independent check:** the replies of each prompt are also identical **across** the two sessions (20 of 20 prompts:
+  one reply over all 10 calls).
+- **Also reported:** the same text-level measure on llama.cpp's saved runs on this board, same 20 prompts × 5, default
+  threads (M9-22):
+
+  | run | reply-identical prompts | differing pairs |
+  |---|---|---|
+  | pinned B0_a | 14 / 20 | 36 / 200 |
+  | pinned B0_b | 13 / 20 | 36 / 200 |
+  | wait W_a | 20 / 20 | 0 / 200 |
+  | wait W_b | 19 / 20 | 4 / 200 |
+
+- **Meaning:** on the same chip, with the same prompts and the same model family, **Qualcomm's own runtime gave the same
+  text every time**, while llama.cpp's pinned build varied on 6–7 of 20 prompts. That fits the cause found in M9-20:
+  the variation sits in llama.cpp's own Hexagon output-copy code, not in the chip.
+- **Limits:** as stated in M9-S8.
+  - Different weights (AI Hub's quantization).
+  - Text only.
+  - A 60-token cap without grammar.
+  - A new process per call.
+  - One chip.
