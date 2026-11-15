@@ -1250,3 +1250,46 @@ confidence. UB1 is slow: about 35 s of prompt reading per call (722 tokens at ab
   was stopped after 21 of its 100 calls; its files are kept unread in `results/nd/m9_ubatch_sm8750/aborted_UB1_a_1506/`.
   When the board is back, M9-33 restarts from UB1_a with nothing else changed; the aborted calls are not used. The
   "no arm starts after" time (2026-11-16 02:00) stays.
+
+## Amendments M9-34, M9-35, M9-36: energy of the fix, the tuner on the board, energy along the thread curve (fixed 2026-11-15 about 17:41, BEFORE any run)
+Human (about 17:45): "resume running stuff". M9-34 and M9-36 follow Shubham's handoff `paper_nd/HANDOFF_ENERGY_NEXT.md`
+(E1, E2). M9-35 is the tuner of plan 8.1. All three run on the SM8750 after M9-33 and after Shubham's shape test
+(`reports/nd/shape3_prereg.md`), in the order M9-34, M9-35, M9-36. No arm starts after 2026-11-16 10:00.
+
+**Energy method (M9-34, M9-36): `reports/nd/energy_fuelgauge_prereg.md`, unchanged** (logger `fg_log.sh` through
+`su 0`, 2 warm-up calls kept apart, 30 s idle, the calls, 30 s idle, clock sync at both ends; analysis
+`results/nd/energy_fuelgauge_sm8750/analysis.py`, now taking the arm list as an argument, checked to reproduce the
+committed `result.json` exactly). **Human decision (15 Nov, relayed by Shubham from the TA):** energy is reported from the
+fuel-gauge readings as read. **Label kept from the 14 Nov pre-registration:** every number is a "fuel-gauge reading
+(failed validity probe)" on a dev board whose battery is emulated; it is never called the board's energy without that label.
+Calls per arm: `reports/data/nd_m9_first20.json` × 3 = 60. Cooling 36.0 °C and ≥ 10 min before each arm.
+
+### M9-34 (E1): the energy cost of the fix
+Llama 3.2 3B Q4_0. Arms, in this order: **N6_a** (pinned 99b95488c, default 6 HVX threads), **W6_a** (the 100 µs wait,
+f7a381369, package `pin-swait`, 6 threads), **N3_a** (pinned, `GGML_HEXAGON_NHVX=3`), **N3_b**, **W6_b**, **N6_b**.
+**Reported:** gross and above-idle J per call per arm, and the ratios W6/N6, N3/N6, W6/N3 in each pass. A ratio "agrees"
+if both passes fall on the same side of 1. No pass/fail reading (as-read decision).
+
+### M9-36 (E2): energy along the thread curve
+Llama 3.2 3B Q4_0, pinned. Arms, one pass, in this order: **N4, N1, N6, C** (the CPU lane), **N3, N5, N2** (`Nk` =
+`GGML_HEXAGON_NHVX=k`). **Reported:** J per call against k, beside the bit-identical share at the same k (M9-8), and each
+Nk/N6 and Nk/C. No pass/fail reading.
+
+### M9-35: the tuner on the board (`bench/nd_tune.py`, 7d9559d)
+For **Llama 3.2 3B Q4_0**, then **Qwen3 1.7B Q4_0**, pinned build:
+1. **Tune:** candidates 6, 5, 4, 3, 2, 1; 2 warm-up calls per start; 100 identical calls to accept; prompts
+   `nd_m9_first20.json` in rotation. Record the chosen count and the wall time.
+2. **Validate:** a fresh server at the chosen count, `nd_m9_first20.json` × 25 = 500 calls.
+3. **Reference:** a fresh server at the default, `nd_m9_first20.json` × 5 = 100 calls (cost reference, same session).
+Cooling 36.0 °C and ≥ 10 min before each of the three steps.
+
+**Measures:** the validation's bit-identical share (M9-17 primary, first 2 calls set aside), failed ("@") calls, median
+call against the reference's median.
+
+**Reading, per model:**
+1. **"The tuner works":** chosen count ≥ 2, validation share ≥ 0.99, and 0 failed calls in the validation.
+2. **"The tuner's choice is unsafe":** validation share < 0.95.
+3. **"Partial":** anything else (including a choice of 1, or none).
+
+**Expected (from the offline replay, `7d9559d`):** Llama chosen 3 or 4, Qwen3 chosen 4; both reading 1; cost within
+1.1× of the default.

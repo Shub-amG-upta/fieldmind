@@ -75,9 +75,9 @@ def arm_result(meta: dict, s: list, n_calls: int, call_s: list[float]) -> dict:
             "readable": readable, "reading": "readable" if readable else "below the gauge's resolution"}
 
 
-def ratios(res: dict) -> dict:
+def ratios(res: dict, pairs=(("N6", "C"), ("N3", "C"), ("N3", "N6"))) -> dict:
     out = {}
-    for a, b in (("N6", "C"), ("N3", "C"), ("N3", "N6")):
+    for a, b in pairs:
         ra, rb = res.get(a), res.get(b)
         if not ra or not rb or ra.get("gross_J_per_call") is None or rb.get("gross_J_per_call") is None:
             out[f"{a}/{b}"] = "missing"; continue
@@ -88,9 +88,9 @@ def ratios(res: dict) -> dict:
     return out
 
 
-def load(d: Path) -> dict:
+def load(d: Path, arms=("N6", "C", "N3"), pairs=(("N6", "C"), ("N3", "C"), ("N3", "N6"))) -> dict:
     res = {}
-    for arm in ("N6", "C", "N3"):
+    for arm in arms:
         if not (d / f"{arm}.json").exists():
             continue
         meta = json.loads((d / f"{arm}.json").read_text())
@@ -103,7 +103,7 @@ def load(d: Path) -> dict:
         r = arm_result(meta, samples((d / f"{arm}.csv").read_text(), (o1 + o2) / 2), len(ok), call_s)
         r["clock_offset_diff_s"] = round(abs(o1 - o2), 4)
         res[arm] = r
-    return {"arms": res, "ratios": ratios(res)}
+    return {"arms": res, "ratios": ratios(res, pairs)}
 
 
 def selftest() -> int:
@@ -134,4 +134,9 @@ def selftest() -> int:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
-    print(json.dumps(load(Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent), indent=1))
+    # optional: --arms A,B,C --pairs A/B,C/D (M9-34, M9-36); default: the original N6, C, N3
+    a = sys.argv[1:]
+    arms = a[a.index("--arms") + 1].split(",") if "--arms" in a else ("N6", "C", "N3")
+    pairs = tuple(tuple(x.split("/")) for x in a[a.index("--pairs") + 1].split(",")) if "--pairs" in a else (("N6", "C"), ("N3", "C"), ("N3", "N6"))
+    d = next((Path(x) for x in a if not x.startswith("--") and x not in (",".join(arms), ",".join("/".join(q) for q in pairs))), Path(__file__).parent)
+    print(json.dumps(load(d, arms, pairs), indent=1))
