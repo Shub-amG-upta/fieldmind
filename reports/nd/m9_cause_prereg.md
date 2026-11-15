@@ -1221,3 +1221,28 @@ SM8650 is idle while M9-S6c2 waits for its package (task-board rule 8).
 Low confidence.
 
 **Afterwards on the same board:** M9-S6c2, unchanged (its driver waits for this one).
+
+## Amendment M9-33: does the variation need many rows at once? The micro-batch size (fixed 2026-11-15 about 14:45, BEFORE any run)
+Under the standing OK; the SM8750 has been idle since 13:01 (rule 8). (M9-32 is the phone's power probe.)
+- **Seen before:** M9-30 (no single operation varies, including a 512-row multiply) and M9-31 (fusion off and batch 1:
+  no effect). M9-9: `-ub 32` still varies (8.3%, with fused attention off). `-ub 1` has never been run on the SM8750.
+  The v73 phone only gives correct answers with `-ub 1 -fa off`. A fork (cera, PR 540) calls the HMX path "racy below
+  8" rows on v79.
+- **Question:** with the prompt read 1 row at a time, every operation of a call is single-row (as in decoding). If that
+  is repeatable, the fault needs the multi-row path; if not, it is also in the single-row path that every decode uses.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **UB1_a** (`-ub 1`), **UB8_a** (`-ub 8`), **B0_a** (default, `-ub 512`), **UB8_b**, **UB1_b**.
+Nothing else changes (fused attention stays on). No arm starts after 2026-11-16 02:00.
+
+**Validity:** the lane log's `n_ubatch` equals the setting. An arm with more than 20 failed calls is reported, not read.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside); failed calls; median call.
+
+**Reading, for each setting separately:**
+1. **"Repeatable":** both of its arms ≥ 0.99 and B0_a < 0.95.
+2. **"Varies":** both of its arms < 0.95.
+3. **"Partial":** anything else. B0_a ≥ 0.95 makes the run uninformative.
+
+**Expected (a guess):** UB1 "repeatable" (decoding alone has looked stable: one-token arithmetic), UB8 "varies". Low
+confidence. UB1 is slow: about 35 s of prompt reading per call (722 tokens at about 21 per second), about 1 h per arm.
