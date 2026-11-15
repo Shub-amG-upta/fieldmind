@@ -17,7 +17,7 @@ CF=(cf_F1_1.2_air_line_blockage cf_F2_2.2_water_line_blockage cf_F3_3.2_top_sepa
 TEP=(tep_board_F01_r1 tep_board_F02_r1 tep_board_F03_r1 tep_board_F04_r1 tep_board_F05_r1 tep_board_F06_r1 tep_board_F07_r1 tep_board_F08_r1 tep_board_F09_r1 tep_board_F10_r1 tep_board_F11_r1 tep_board_F12_r1 tep_board_F13_r1 tep_board_F14_r1 tep_board_F15_r1 tep_board_F16_r1 tep_board_F17_r1 tep_board_F18_r1 tep_board_F19_r1 tep_board_F20_r1 tep_board_N_r1 tep_board_N_r2)
 say "gate stage 1b (B, D) driver start; waiting for the SM8650 energy queue"
 grep -q '^# Gate stage 1: the gate measured on the board' reports/gate_stage1_prereg.md || { say "pre-registration missing; stop"; exit 1; }
-while pgrep -f "run_stage1_sm8650.sh|queue_energy_sm8650.sh|run_energy2_sm8650.sh|run_6c2_sm8650.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_stage1_sm8650.sh|queue_energy_sm8650.sh|run_energy2_sm8650.sh|run_6c2_sm8650.sh|run_6c3_sm8650.sh" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "board not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 arm() {   # arm plant episode

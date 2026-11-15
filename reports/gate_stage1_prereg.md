@@ -134,3 +134,7 @@ episodes, seed 20261111.
     fault, but no run here had its own guard.
   - The guard does not trigger at normal running temperatures.
 - **Rules, measures and readings unchanged.** No episode had started.
+
+## Amendment 4 (2026-11-15 ~21:30, before any board run): start order only
+The gate drivers now also wait for M9-S6c3 (nd-paper), which Shubham moved ahead of the gate. The start is about 1 h
+later. Nothing else changes.
