@@ -1293,3 +1293,42 @@ call against the reference's median.
 
 **Expected (from the offline replay, `7d9559d`):** Llama chosen 3 or 4, Qwen3 chosen 4; both reading 1; cost within
 1.1× of the default.
+
+## Amendments M9-S34, M9-S36: the SM8650 twins of M9-34 and M9-36 (energy of the fix; energy along the thread curve) (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side (handoff `paper_nd/HANDOFF_ENERGY_NEXT.md`, S-E1 and S-E2; Shubham ~18:00: "more energy details we get
+the better"). They run on the SM8650 `ab8f6592` right after M9-S6c2, by `results/nd/queue_energy_sm8650.sh`. No arm
+starts after 2026-11-16 10:00.
+- **Seen before:** the SM8650 fuel-gauge run of 14 Nov (`fe-baseline` 71293e3); M9-34 and M9-36's text. No M9-34 or
+  M9-36 result exists yet.
+- **S-E3 (Genie) is not registered.** Our Genie runner starts a new process for every call, so a call's energy would
+  include the model load. It is not comparable with a llama-server call.
+
+**Energy method: M9-34's, unchanged.**
+- `reports/nd/energy_fuelgauge_prereg.md`, Gagan's logger `fg_log.sh` through `su 0`.
+- 2 warm-up calls kept apart; 30 s idle; the calls; 30 s idle; clock sync at both ends.
+- Analysis `results/nd/energy_fuelgauge_sm8750/analysis.py` with `--arms`/`--pairs`.
+- Driver `results/nd/run_energy2_sm8650.sh`: M9-34's driver with the SM8650 serial and the SM8650 cooling rule
+  (35.1 °C and ≥ 10 min).
+- Calls per arm: `reports/data/nd_m9_first20.json` × 3 = 60.
+- **Human decision (15 Nov):** readings as read. **Label kept:** every number is a "fuel-gauge reading (failed
+  validity probe)" from a dev board; never called the board's energy without that label.
+
+### M9-S34 (S-E1): the energy cost of the fix on v75
+Llama 3.2 3B Q4_0. Arms, in this order:
+- **N4_a:** pinned 99b95488c, default 4 HVX threads.
+- **W4_a:** the 100 µs wait, f7a381369, board package `/data/local/tmp/llm/nd_m3/pin-swait` pushed and checked in
+  M9-22. Its `libggml-htp-v75.so` is checked by sha256 against the laptop package before the first arm.
+- **N1_a:** pinned, `GGML_HEXAGON_NHVX=1`, the safe count for Llama on v75.
+- **N1_b, W4_b, N4_b.**
+
+**Reported:** gross and above-idle J per call per arm; the ratios W4/N4, N1/N4 and W4/N1 in each pass. A ratio "agrees"
+if both passes fall on the same side of 1. No pass/fail reading (as-read decision).
+
+### M9-S36 (S-E2): energy along the v75 thread curve
+Llama 3.2 3B Q4_0, pinned. Arms, one pass, in this order: **N3, N1, N4, C** (the CPU lane), **N2** (`Nk` =
+`GGML_HEXAGON_NHVX=k`; 4 is this chip's maximum).
+
+**Reported:** J per call against k, beside the bit-identical share at the same k (`reports/nd/m9_threads_sm8650.md`:
+100 / 100, 85.8 / 83.8, 45.7 / 32.9, 0 / 0%), and each Nk/N4 and Nk/C. No pass/fail reading.
+
+**Time (estimate):** 11 arms × (start, 2 warm-up calls, 60 calls of 3–6 s, 1 min idle) + cooling ≈ **3–3.5 h**.
