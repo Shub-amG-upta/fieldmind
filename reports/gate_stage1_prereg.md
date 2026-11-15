@@ -138,3 +138,17 @@ episodes, seed 20261111.
 ## Amendment 4 (2026-11-15 ~21:30, before any board run): start order only
 The gate drivers now also wait for M9-S6c3 (nd-paper), which Shubham moved ahead of the gate. The start is about 1 h
 later. Nothing else changes.
+
+## Amendment 5 (2026-11-16 ~03:05, before any TEP result was scored or read): order and cutoffs only
+Shubham ("do 1,2,3") after the TEP time estimate rose: the first TEP episode took 22 min (A) and 20 min (C), so A/C on
+TEP needs about 15 h, not the ~9 h planned. Only the episode timing was looked at; no TEP accuracy, call count or
+skip count was read.
+- **The stage 1 driver keeps running unchanged** (its 18:00 cutoff cannot be changed in a running script).
+- **A new driver, `results/gate/run_after_tep_sm8650.sh`, starts when it ends**, and runs, in this order:
+  1. any **A or C arm the stage 1 driver did not finish** (same episodes, same alternating order; an arm counts as
+     finished only with an `rc=0` line in the log), so the cutoff cannot drop part of the primary test;
+  2. the **M9-S38 prompt-length sweep** (nd-paper, unchanged), moved ahead of A2 and B/D;
+  3. any **A2 arm not finished**;
+  4. **B and D** (`run_stage1b_sm8650.sh`).
+- **Cutoffs:** A/C rest, A2 and B/D: no arm starts after **2026-11-17 12:00** (were 2026-11-16 18:00 and 23:00).
+- **Nothing else changes:** arms, episodes, rule, measures, readings and the scoring script are as registered.

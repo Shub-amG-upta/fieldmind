@@ -10,7 +10,7 @@ PY=(env -u PYTHONPATH .venv/bin/python)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["cpu_max_c"])' 2>/dev/null; }
 cool() { local t0=$(date +%s) c; while true; do c=$(temp); [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c <= 35.1)}" && break; [ $(( $(date +%s) - t0 )) -ge 900 ] && break; sleep 20; done; say "cool: $c C after $(( $(date +%s) - t0 )) s"; }
-DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-16 23:00:00' +%s)
+DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-17 12:00:00' +%s)   # amendment 5 (was 2026-11-16 23:00)
 typeset -A OV=(boiler configs/v3.yaml cf configs/v3.yaml,configs/cranfield.yaml tep configs/v3.yaml,configs/tep.yaml)
 BOILER=(dev_A01_fcv_seize dev_A02_fcv_seize_fast dev_B01_tube_leak dev_B02_tube_leak_fast dev_C01_wet_coal dev_C02_feeder_trip dev_D01_high_cv_coal dev_D03_high_cv_severe dev_N01_normal dev_N02_normal)
 CF=(cf_F1_1.2_air_line_blockage cf_F2_2.2_water_line_blockage cf_F3_3.2_top_separator_input_blockage cf_F4_4.2_open_direct_bypass cf_F5_5.1_slugging_conditions cf_F6_6.1_pressurization_of_the_2in_line)
