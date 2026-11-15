@@ -172,3 +172,22 @@ def test_health_counts_failures_and_refuses_an_arm_above_five_percent():
     assert h["bad_arm"]["garbage"] == 2 and h["bad_arm"]["garbage_share"] == 0.1 and h["bad_arm"]["may_be_scored"] is False
     assert h["bad_arm"]["answer_tokens_min_median_max"] == [600, 600, 1400]
     assert "picks" not in json.dumps(h)
+
+
+def test_score_leak_pairs_cases_and_reads_by_the_rule():
+    def rows(lab, leak_first, noleak_first, n=40):
+        out = []
+        for i in range(n):
+            for form, firsts in (("eval", leak_first), ("eval_noleak", noleak_first)):
+                out.append({"label": lab, "id": i, "fault": 6, "form": form, "ordering": "original", "status": "ok",
+                            "picks": [6, 1, 2] if i in firsts else [1, 6, 2]})
+        return out
+    used = X.score_leak(rows("a", set(range(20)), set(range(2))), "a", boot=400)
+    assert used["diff"] == 0.45 and used["leak_only"] == 18 and used["noleak_only"] == 0 and used["reading"] == "the leak is used"
+    none = X.score_leak(rows("b", set(range(5)), set(range(5))), "b", boot=400)
+    assert none["diff"] == 0.0 and none["reading"] == "no leak effect"
+    small = X.score_leak(rows("c", set(range(15)), set(), n=200), "c", boot=400)   # +0.075, CI clear of 0, below the +0.10 margin
+    assert small["diff"] == 0.075 and small["ci95"][0] > 0 and small["reading"] == "undetermined"
+    bad = rows("d", set(range(20)), set()) + [{"label": "d", "id": 99, "fault": 6, "form": f, "ordering": "shuffle_a",
+                                               "status": "ok", "picks": [6]} for f in ("eval", "eval_noleak")]
+    assert X.score_leak(bad, "d", boot=0)["cases"] == 40                       # other orderings are not read

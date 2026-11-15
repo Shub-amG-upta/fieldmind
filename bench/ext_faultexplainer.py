@@ -548,6 +548,42 @@ STOP = frozenset({"the", "and", "for", "with", "from", "into", "that", "this", "
 _CAUSE = re.compile(r"(\d+)\.\s+IDV\((\d+)\)\s*(.*)")
 
 
+LEAK_USED, LEAK_NONE = 0.10, 0.05   # DESIGN, reports/ext_faultexplainer_prereg.md A4
+
+
+def score_leak(rows: list[dict], label: str, boot: int = 2000, seed: int = 20261111, ordering: str = "original") -> dict:
+    """A4: share of cases whose first pick is the true fault, eval minus eval_noleak, paired over cases both forms
+    answered (status ok), case resampling; the exact sign test on the discordant pairs."""
+    import math
+    import random
+    by = {}
+    for r in rows:
+        if r.get("label") == label and r.get("ordering") == ordering and r.get("status") == "ok":
+            by.setdefault(r["id"], {})[r["form"]] = r
+    ids = sorted(i for i, v in by.items() if "eval" in v and "eval_noleak" in v)
+    first = lambda r: bool(r.get("picks")) and r["picks"][0] == r["fault"]          # noqa: E731
+    pairs = [(first(by[i]["eval"]), first(by[i]["eval_noleak"])) for i in ids]
+    diff = (sum(a for a, _ in pairs) - sum(b for _, b in pairs)) / len(pairs) if pairs else None
+    rng, xs = random.Random(seed), []
+    for _ in range(boot if pairs else 0):
+        smp = [pairs[rng.randrange(len(pairs))] for _ in pairs]
+        xs.append((sum(a for a, _ in smp) - sum(b for _, b in smp)) / len(smp))
+    xs.sort()
+    ci = [xs[int(0.025 * (len(xs) - 1))], xs[int(0.975 * (len(xs) - 1))]] if xs else None
+    up = sum(a and not b for a, b in pairs)
+    down = sum(b and not a for a, b in pairs)
+    n = up + down
+    p = min(1.0, sum(math.comb(n, k) for k in range(n + 1) if abs(k - n / 2) >= abs(up - n / 2)) / 2 ** n) if n else None
+    if diff is not None and ci and diff >= LEAK_USED and ci[0] > 0:
+        reading = "the leak is used"
+    elif ci and -LEAK_NONE <= ci[0] and ci[1] <= LEAK_NONE:
+        reading = "no leak effect"
+    else:
+        reading = "undetermined"
+    return {"cases": len(pairs), "first_true_leak": sum(a for a, _ in pairs), "first_true_noleak": sum(b for _, b in pairs),
+            "diff": diff, "ci95": ci, "leak_only": up, "noleak_only": down, "sign_p": p, "reading": reading}
+
+
 def content_words(text: str) -> set[str]:
     """Lower case, letters only, at least MIN_WORD characters, not in STOP."""
     return {w for w in re.split(r"[^a-z]+", text.lower()) if len(w) >= MIN_WORD and w not in STOP}

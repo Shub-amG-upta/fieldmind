@@ -354,6 +354,50 @@ the 90 cases; 2,000 case resamples, seed 20261111. The exact sign test on the di
   end to end (45 s; picks parsed). Its reply is not used.
 - **Time (estimated from that call, not timed on the Mac):** 3B about 1.5–2 h, Qwen 7B about 4–5 h.
 
+## Result of A4 (scored 2026-11-15 on Shubham's laptop, from Gagan's Mac rows on `bc-runs` 7413249)
+Scored by `bench/ext_faultexplainer.py` `score_leak` (written after the rows arrived, from the rule above; tests in
+`tests/test_ext_faultexplainer_baseline.py`, four mutations each caught). Health: 270 calls per arm, 0 errors, 0 garbage
+replies; Llama hit the 1,400-token cap on 33 calls, Qwen on 1. All 90 cases paired in both arms.
+
+| arm | first pick = true, `eval` | `eval_noleak` | difference [95% interval] | leak-only / no-leak-only pairs | sign test p | reading |
+|---|---|---|---|---|---|---|
+| Llama 3.2 3B Q8_0 | 29/90 | 11/90 | **+0.200 [+0.111, +0.289]** | 20 / 2 | 0.00012 | **the leak is used** |
+| Qwen2.5 7B Q8_0 | 17/90 | 14/90 | +0.033 [−0.011, +0.089] | 4 / 1 | 0.375 | **undetermined** |
+
+**Overall (the rule above): not met.** Only one of the two arms reads "the leak is used", so A4 does not show that
+FaultExplainer's evaluation prompt changes the answers in general. It shows it for the 3B, as expected; the 7B result
+neither shows a leak effect nor rules one out (its interval reaches +0.089).
+
+**Also reported (original ordering, 90 cases):**
+
+| | top-1 (alias) | top-3 (alias) | top-3 (exact) | most-named cause in the top three |
+|---|---|---|---|---|
+| Llama `eval` | 38 | 39 | 33 | IDV(14), 38/90 |
+| Llama `eval_noleak` | 16 | 24 | 16 | IDV(13), 65/90 |
+| Llama `app` | 19 | 50 | 27 | IDV(13), 76/90 |
+| Qwen `eval` | 26 | 27 | 18 | IDV(14), 54/90 |
+| Qwen `eval_noleak` | 28 | 32 | 21 | IDV(14), 69/90 |
+| Qwen `app` | 25 | 27 | 13 | IDV(6), 36/90 |
+| code baseline (word overlap, no model; same for every form) | 29 | 34 | 30 | IDV(14), 58/90 |
+| uniform random three (expected) | 12.7 | 33.8 | 18.0 | |
+
+- `eval_noleak` against chance: top-3 exact Llama 16/90 = 0.18, Qwen 21/90 = 0.23, chance 0.20. Neither model is above
+  chance by more than a few cases without the leak.
+- Against the code baseline, which calls no model, without the leak: the baseline's top-3 exact is 30/90, which beats
+  both models (16 and 21), and its top-1 alias is 29, against 16 and 28.
+- `app` against `eval_noleak`: Llama's top-3 alias rises 24 → 50, almost all through aliases (exact 16 → 27), with IDV(13)
+  in 76 of 90 top threes; Qwen's falls 32 → 27. Not interpreted further; no rule was set for it.
+
+**Checks.** `score`'s own count (a separate code path, which also drops garbage) gives the same first-pick counts:
+29 / 11 and 17 / 14. Sign tests recomputed by hand from the binomial: 1.21e-4 and 0.375, the same.
+
+**Post hoc, not in the rule:** both models open all 90 `eval` replies with "Fault <true number>", as the prompt tells
+them to, and no `eval_noleak` reply does. So both *see* the number. The 3B then names that cause first in 29 of the 90;
+the 7B names it first in 17, close to its 14 without the leak.
+
+**Limits** as stated in A4: small open models, one ordering, simulated TEP. This does not show that FaultExplainer's
+published GPT-4o numbers are inflated; A5 asks that.
+
 ## Amendment A5: does GPT-4o use the leak? (fixed 2026-11-15 about 03:40 by commit, BEFORE any cloud call)
 Shubham's decision: run on his Azure for Students credit. **What is sent:** only FaultExplainer's public prompts (TEP is
 public simulated data; the prompt text is FaultExplainer's). Nothing of FieldMind is sent. The key is read from the
