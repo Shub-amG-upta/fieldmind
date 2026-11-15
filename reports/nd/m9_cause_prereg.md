@@ -1403,3 +1403,50 @@ Low confidence.
 **Limits:**
 - The harness pauses between runs. A fault that needs back-to-back work may show less here.
 - K-quants are not what our models use; Q4_0 is the control.
+
+## Amendment M9-S38: does the bit-identical share change with prompt length (50 to 2,500 tokens)? (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side ("yes", 2026-11-16 ~00:50).
+- **Why:** in #3 part 2 (SM8750, 75–215 tokens), prompt length tracked the bit-identical share (τ +0.36 / +0.45) better
+  than the shape predictor did. That was seen after the fact, in a test not designed for it.
+- **Seen before:** that observation; M9-25 (long FaultExplainer prompts give "@" garbage on the SM8750 at the pinned
+  build); the four thread curves. **No call at these lengths and this setting.**
+
+**Design:**
+- **Board:** SM8650 `ab8f6592`, pinned 99b95488c, Llama 3.2 3B Q4_0.
+  - NPU lane at `GGML_HEXAGON_NHVX=3`, where agent prompts are partly repeatable (45.7 / 32.9%, `m9_threads_sm8650`).
+  - Validity: the lane log reads `hwinfo: threads 3`.
+- **Prompts:**
+  - The first 6 FaultExplainer TEP prompts (`eval_noleak`, about 2,600 tokens; `reports/data/nd_length_sources.json`),
+    each wrapped by the server's chat template and tokenized by the server.
+  - `prepare` refuses a source shorter than 2,500 tokens.
+  - Each source is cut to its first T tokens.
+- **Lengths T:** 50, 75, 110, 160, 230, 330, 480, 700, 1000, 1400, 1900, 2500.
+  - Pass LA order: 700, 50, 1400, 160, 2500, 330, 75, 1000, 230, 1900, 110, 480. Pass LB: the reverse.
+  - Each pass has its own server start.
+- **Calls:** `/completion` with the token ids; temperature 0, no prompt cache, 16 answer tokens, top-20
+  log-probabilities. 6 sources × 5 reps per length per pass = 360 calls per pass.
+- **Cooling:** ≤ 35.1 °C and ≥ 10 min before each pass.
+- **Order:** runs after the gate stage 1 drivers. No pass starts after 2026-11-17 12:00.
+- **Tools:** `bench/nd_length_sweep.py` (tests `tests/test_nd_length_sweep.py`: 6 pass; mutations caught 6 of 6).
+  Driver `results/nd/run_length_sm8650.sh`.
+
+**Measure:** per pass and length, `bench.nd_probs`'s bit-identical share, pooled over the 6 sources. The session's
+first 2 calls are set aside.
+
+**Reading:** Kendall τ-b between length and share over the 12 lengths, per pass.
+
+| reading | rule |
+|---|---|
+| **longer prompts are more repeatable** | τ ≥ +0.40 in both passes |
+| **longer prompts are less repeatable** | τ ≤ −0.40 in both passes |
+| **no length trend** | \|τ\| < 0.20 in both passes |
+| **undetermined** | anything else |
+
+Also reported:
+- the share by length (a non-monotone shape is described, not tested);
+- answers that are "@" garbage;
+- failed calls.
+
+**Expected (a guess):** "undetermined" or "longer prompts are more repeatable" up to a few hundred tokens. Low confidence.
+
+**Limits:** one chip, one model, one thread count. Prompts cut mid-text. The FaultExplainer prompt family only.
