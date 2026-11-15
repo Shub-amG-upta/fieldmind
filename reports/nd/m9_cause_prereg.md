@@ -1452,7 +1452,7 @@ Also reported:
 **Limits:** one chip, one model, one thread count. Prompts cut mid-text. The FaultExplainer prompt family only.
 
 ## Amendments M9-S39 and M9-39: the tuner with a longer check, 300 identical calls to accept (fixed 2026-11-16 by commit, BEFORE any run)
-Shubham (2026-11-16 ~03:05): "yeah do it", on registering a longer tuner check after M9-35's Qwen3 "partial".
+Shubham (2026-11-16 ~02:50): "yeah do it", on registering a longer tuner check after M9-35's Qwen3 "partial".
 - **Seen before:** M9-35's result (`reports/nd/m9_tuner_sm8750.md`): Llama chose 3, 500 / 500 identical ("works");
   Qwen3 chose 4, one odd call of 500 (call 438), share 0.978 ("partial"). The four thread curves (M9-8, M9-11, M9-12,
   M9-15). **No call with `--need 300`.**
