@@ -1246,3 +1246,7 @@ Nothing else changes (fused attention stays on). No arm starts after 2026-11-16 
 
 **Expected (a guess):** UB1 "repeatable" (decoding alone has looked stable: one-token arithmetic), UB8 "varies". Low
 confidence. UB1 is slow: about 35 s of prompt reading per call (722 tokens at about 21 per second), about 1 h per arm.
+- **M9-33 paused, 2026-11-15 15:06 (human, 15:05: the SM8750 is being disconnected for a while):** the first arm, UB1_a,
+  was stopped after 21 of its 100 calls; its files are kept unread in `results/nd/m9_ubatch_sm8750/aborted_UB1_a_1506/`.
+  When the board is back, M9-33 restarts from UB1_a with nothing else changed; the aborted calls are not used. The
+  "no arm starts after" time (2026-11-16 02:00) stays.
