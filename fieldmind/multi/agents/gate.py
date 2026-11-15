@@ -282,6 +282,9 @@ class GateMemoryAgent:
             hyps, info = merge_rules.hybrid(live, model, merge_rules.total_offsets(offsets, dec),
                                             self.flat_ids)
             self._log_offsets(info, offsets, dec)
+        elif self.merge_rule == "first_shown":
+            shown = [c.get("case_id") for c in (bb.read("retrieval") or {}).get("cases", [])]
+            hyps, info = merge_rules.first_shown(live, shown, self.flat_ids)
         else:
             raise ValueError(f"unknown merge_rule {self.merge_rule!r}")
         claims = dict(claims, hypotheses=hyps,

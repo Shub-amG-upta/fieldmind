@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import math
 
-RULES = ("model", "belief_only", "tiebreak", "nudge", "hybrid")
+RULES = ("model", "belief_only", "tiebreak", "nudge", "hybrid", "first_shown")
 BAND = 0.35
 STEP = 0.35
 CAP = 1.2
@@ -237,3 +237,12 @@ def hybrid(live: list, model_hyps: list[dict], offsets: dict, flat_ids,
                            "model_flat_ignored": [m.get("case_ref") for m in model_hyps
                                                   if m.get("case_ref") in flat_ids],
                            "offsets": {k: round(v, 4) for k, v in sorted(offsets.items())}}
+
+
+def first_shown(live: list, shown_ids: list[str], flat_ids) -> tuple[list[dict], dict]:
+    """Gate stage 1, arm "code trick" (reports/gate_plan.md): `hybrid` with the retriever's shown
+    order standing in for the model's ranking and no offsets. On weak or tied ticks the first live,
+    non-flat case the prompt would show leads; on clear ticks belief's order. No model is read."""
+    hyps, info = hybrid(live, [{"case_ref": c} for c in shown_ids], {}, flat_ids)
+    info = dict(info, rule="first_shown", why=info["why"].replace("model's ranking first", "shown order first"))
+    return hyps, info

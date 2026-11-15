@@ -85,6 +85,9 @@ class DiagnosticianAgent:
         if self.bev_sw["clear_skip"] != "off" and not (self.split and self.on_change):
             raise ValueError("multi.bev.clear_skip needs multi.split and multi.split_on_change "
                              "(it skips a side whose evidence changed)")
+        for idea in ("unsure_only", "no_llm"):
+            if self.bev_sw[idea] != "off" and not self.split:
+                raise ValueError(f"multi.bev.{idea} needs multi.split (it skips one side's call)")
         if self.bev_sw["empty_skip"] != "off" and not self.split:
             raise ValueError("multi.bev.empty_skip needs multi.split (it skips one side's call)")
         if self.bev_sw["one_code"] != "off" and not (self.split and self.bev_sw["explain"] == "on"):
@@ -191,6 +194,12 @@ class DiagnosticianAgent:
             fp = self.fingerprint(bb, s, self.raw_notes, self.bev_notes, self.sides)
             if self.on_change and s in cached and cached[s]["fingerprint"] == fp:
                 continue
+            if self.bev_sw["no_llm"] != "off" and self._gate_skip(bb, s, tick, "no_llm"):
+                if self.bev_sw["no_llm"] == "on":
+                    continue                    # gate stage 1: no model at all
+            if self.bev_sw["unsure_only"] != "off" and self._gate_skip(bb, s, tick, "unsure_only"):
+                if self.bev_sw["unsure_only"] == "on":
+                    continue                    # the gate: belief is clear, the model would not lead
             if self.bev_sw["clear_skip"] != "off" and self._clear_skip(bb, cached, s, tick):
                 if self.bev_sw["clear_skip"] == "on":
                     continue                    # no call; the gate re-uses nothing (evidence changed)
@@ -211,6 +220,18 @@ class DiagnosticianAgent:
                                              else "changed")
             jobs.append(job)
         return jobs
+
+    def _gate_skip(self, bb, side: str, tick: int, idea: str) -> bool:
+        """Gate (reports/gate_plan.md). unsure_only: skip while belief's regime is clear, read with
+        the merge rule's own `regime` and constants (BAND 0.35, WEAK 0.0); the deployed hybrid rule
+        lets the model lead only on weak or tied ticks. no_llm: skip always. Logged either way."""
+        live = [h for h in bb.read("belief") if not h.retired]
+        reg = merge_rules.regime(live)
+        hit = idea == "no_llm" or reg == "clear"
+        if hit:
+            self.skip_log.append({"agent": "bev", "idea": idea, "mode": self.bev_sw[idea],
+                                  "evidence_tick": tick, "side": side, "regime": reg, "skipped": True})
+        return hit
 
     def _clear_skip(self, bb, cached: dict, side: str, tick: int) -> bool:
         """clear_skip (code only, reports/bev_ideas.md): belief has a clear

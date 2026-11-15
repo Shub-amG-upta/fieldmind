@@ -34,16 +34,20 @@ ROLE = "decider"        # the backend role: bev-decide (the mock answers it as b
 PRIORITY = 3
 MODES = ("off", "shadow", "on")
 IDEAS = ("explain", "first", "actions", "unknown", "verifier", "notes",
-         "text_reader", "rt_fallback", "clear_skip", "empty_skip", "one_code")
+         "text_reader", "rt_fallback", "clear_skip", "empty_skip", "one_code",
+         "unsure_only", "no_llm")
 # empty_skip (explain_v2, reports/accuracy_fixes.md): code only, no model call for a side
 # whose prompt would show NO case (the answer can only be "r":[])
 # one_code (explain_v2): with explain on, a side shown exactly ONE case gets the code answer
 # {"r":[1]} instead of a Llama call (shadow: Llama is still asked; the log says whether it agreed)
-CODE_ONLY = ("clear_skip", "empty_skip", "one_code")          # no bev call
+# unsure_only (the gate, reports/gate_plan.md): code only, no diagnostician call for a side while
+# belief's regime is clear (merge_rules.regime); the hybrid rule lets the model lead only on weak
+# or tied ticks. no_llm (gate stage 1, arms "never" and "code trick"): no diagnostician call at all.
+CODE_ONLY = ("clear_skip", "empty_skip", "one_code", "unsure_only", "no_llm")   # no bev call
 # decision 1: the rest are lockstep only. explain runs in real time as a two-stage job
 # (scheduling study, reports/sched_stage_a.md): the side's ranking is held until its bev
 # follow-up returns. one_code is code only and runs wherever explain does.
-REALTIME_OK = ("rt_fallback", "clear_skip", "empty_skip", "explain", "one_code")
+REALTIME_OK = ("rt_fallback", "clear_skip", "empty_skip", "explain", "one_code", "unsure_only", "no_llm")
 # explain_prompt (explain_v2): v1 = diag_rank_only.txt (its example answer {"r":[2,1]} was
 # copied by Llama on 60 % of Cranfield board answers, putting line 2 first); v2 =
 # diag_rank_only_v2.txt, the same prompt with no example (the grammar fixes the shape)
