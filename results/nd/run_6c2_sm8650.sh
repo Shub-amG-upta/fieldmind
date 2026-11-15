@@ -32,7 +32,7 @@ want=$(awk '{print $2}' $FILES_SHA | grep -E '^llama\.cpp/(lib/|bin/test-backend
 [[ "$want" == "$have" ]] || { say "package file list differs from $FILES_SHA; stop"; exit 1; }
 say "package: $(echo "$have" | wc -l | tr -d ' ') files equal to G's checksums"
 [ -x $PKG/bin/test-backend-ops ] && [ -e $PKG/lib/libggml-htp-v75.so ] || { say "package incomplete at $PKG; stop"; exit 1; }
-while pgrep -f "run_speed_sm8650.sh|run_6c_sm8650.sh|run_m9_s8.sh|run_a9c_cpu.sh|run_12_sm8650.sh|run_h5_npu.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s31.sh|run_speed_sm8650.sh|run_6c_sm8650.sh|run_m9_s8.sh|run_a9c_cpu.sh|run_12_sm8650.sh|run_h5_npu.sh" > /dev/null; do sleep 60; done
 adb shell "[ -e $P ]" < /dev/null && { say "board folder $P exists; stop (nothing deleted or overwritten)"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }

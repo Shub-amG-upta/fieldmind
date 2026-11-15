@@ -1183,3 +1183,41 @@ Human (about 10:50): "yea sure" (try the energy method on the phone; it may run 
 - **PASS** (Shubham's rule, `bench/power_probe.py`): load − mean(idle) ≥ 0.5 W **and** ≥ 5 × |idle1 − idle2|. Also
   reported: the counter's step size, and whether `current_now` follows the load.
 - **If it fails,** no energy number is taken from this phone. If it passes, the energy runs are a new amendment.
+
+## Amendment M9-S31: the SM8650 twin of M9-31, op fusion and op batching on v75 (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side, claimed from TASKS 10:45 ("S: the SM8650 twin of M9-31 is free to claim (same arms, env only)"); the
+SM8650 is idle while M9-S6c2 waits for its package (task-board rule 8).
+- **Seen before:** M9-31's text; M9-30's report (no single operation varies on the SM8750); on the SM8650, M9-22's pinned
+  control at default threads (B0 bit-identical share 0.0018 and 0.0, `hwinfo: threads 4, hvx 4, hmx 1`) and m9's
+  finding that on v75 the variation is carried mostly by fused attention (`-fa off` 94%). **No M9-31 result** (none was
+  pushed when this was written).
+- **Note:** M9-31's op fusion (`GGML_HEXAGON_OPFUSION`) is the backend's fusing of operations before they run, which is
+  not the same switch as fused attention (`-fa`). This twin tests M9-31's two switches only.
+
+**Design: M9-31's, unchanged except for the board.**
+- **Board:** SM8650 `ab8f6592` (v75), pinned 99b95488c, Llama 3.2 3B Q4_0 (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`),
+  NPU lane at the default HVX threads (4 on this chip), 20 prompts × 5 (`reports/data/nd_m9_first20.json`).
+- **Cooling:** the SM8650 rule, ≤ 35.1 °C and ≥ 10 min.
+- **Arms, in this order:**
+  - FU0_a (`GGML_HEXAGON_OPFUSION=0`);
+  - OB1_a (`GGML_HEXAGON_OPBATCH=1`);
+  - B0_a, B0_b;
+  - OB1_b, FU0_b.
+- **Deadline:** no arm starts after 2026-11-15 23:00.
+- **Driver:** `results/nd/run_m9_s31.sh` (M9-31's driver with the SM8650 serial and cooling); output
+  `results/nd/m9_fusion_sm8650/`.
+
+**Validity, measures and reading: M9-31's, in its exact words:**
+- **Validity:** OB1 counts only if the lane log prints `n-ops 1`. FU0 has no log line for the setting; the arm's
+  `start.txt` records the environment, and the report says so. An arm whose server does not start, or with more than 20
+  failed calls, is reported as failed, not read.
+- **Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: failed calls; median call.
+- **Reading, for each switch separately:**
+  1. **"It fixes it":** both of its arms ≥ 0.99 and both B0 < 0.95.
+  2. **"No effect":** both of its arms < 0.95.
+  3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes the run uninformative.
+
+**Expected (a guess):** "no effect" for both. On v75 the carrier is fused attention, which neither switch turns off.
+Low confidence.
+
+**Afterwards on the same board:** M9-S6c2, unchanged (its driver waits for this one).
