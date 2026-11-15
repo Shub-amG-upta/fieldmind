@@ -86,3 +86,11 @@ calls.
 
 **Flat cases used for (b):** boiler RCA-09, RCA-10, RCA-15; Cranfield none; TEP PF-03, PF-09, PF-10, PF-15 (read from
 each library by `flat_case_ids`).
+
+## Energy, final (2026-11-15 ~22:50, as registered: M9-S34's pinned default-thread arms)
+- **J per call** = mean gross of N4_a (0.1773) and N4_b (0.1737) = **0.1755 J**. Magnitudes; the gauge reads negative.
+  Fuel-gauge reading as read (failed validity probe); it follows call time.
+- **Saved by the gate over these runs:** 2,035 skipped calls × 0.1755 J = **357 J**, 0.039 J per tick (9,142 ticks).
+  Replaces the provisional 423 J (R4, 0.208 J at 2 threads).
+- Arithmetic checked by a separate one-line computation: 357.142 J, 0.03907 J per tick, equal.
+- `results/gate/step0b_final_M9S34.json`.
