@@ -1,0 +1,63 @@
+# Gate step 0b: the real saving, the code trick, the gate's accuracy, and the energy. Pre-registration
+
+**Fixed by commit BEFORE any of these numbers is computed.** Shubham ("ok start and also measure energy", 2026-11-15).
+Follows stage 0 (`reports/gate_stage0_prereg.md`: undetermined; unsure-tick gain +0.191) and the corrected plan
+(stage 0 checks done on the same saved runs, so the code version is the same). Dev runs only; synthetic plants.
+
+## Data
+- **Runs:** stage 0's saved board dev runs (`bevideas_A1`, `cranfield_dev_v3`, `af_tep_v3_board`; 38 runs).
+- **Prompts:** the echo replay's 450 request prompts (`reports/data/echo_requests.json`), the exact prompts sent at
+  those ticks.
+
+## Measures
+- **(a) Calls and the saving.**
+  - Every diagnostician call = a distinct (side, evidence tick) answer that the merge records show fresh (not reused).
+  - **Check by a second route:** the count must equal each run's own `diag_calls`. Runs that differ are listed.
+  - Each call's regime = the one the merge rule recorded at its evidence tick.
+  - **Saving share** = calls made on clear ticks / all calls: the calls the gate would remove.
+- **(b) The code trick,** on the echo requests whose tick is scored and unsure.
+  - The trick's answer = the first case line of that tick's own prompt whose case is not flat. "Flat" uses
+    `merge_rules.flat_case_ids` on the plant's case library; if every line is flat, the code-only answer.
+  - Compared with the published answer at the same tick: group top-1, trick − published, 95% interval from 2,000 episode
+    resamples (seed 20261111).
+- **(c) The gate's accuracy, estimated.** On every scored tick: the published answer on unsure ticks, the code-only
+  answer (`multi.deterministic.rank1`) on clear ticks. Reported: gate − always (published everywhere), group top-1, the
+  same interval.
+  - **An estimate:** in a real gated run, clear ticks would also lose the nudges carried from earlier clear-tick calls.
+    Stage 1 measures that.
+  - Its interval width is reported, to show whether a ±0.02 equivalence bar is reachable with these episodes.
+- **(d) Energy.** Saved J = skipped calls × J per call; also per tick (saved J / all ticks of these runs).
+  - **J per call:** the mean gross J per call of M9-S34's two pinned default-thread arms (N4_a, N4_b; Llama 3.2 3B Q4_0,
+    NPU, agent prompts) once that run ends tonight.
+  - Until then, provisionally, the 14 Nov SM8650 ranking-call reading R4 (0.208 J, NHVX=2, `fe-baseline` 71293e3).
+  - **Label:** fuel-gauge reading as read (failed validity probe; TA's method, human decision 15 Nov). It follows call
+    time.
+
+## Readings (fixed now)
+**(b) The code trick:**
+
+| reading | rule |
+|---|---|
+| **matches the agent** | trick − published ≥ −0.02 and the interval's lower end ≥ −0.05 |
+| **the agent (with the LLM) beats the trick** | ≤ −0.05 with the interval below 0 |
+| **undetermined** | anything else |
+
+**Decision for stage 1:**
+- **Build stage 1 (the board test)** if the saving share is ≥ 0.20 **or** the trick matches the agent.
+- **Otherwise stop** and write up stage 0.
+- The 0.20 is a DESIGN choice (range 0.10–0.30): below a fifth of the calls, the gate's saving is too small to be a
+  contribution.
+
+## Tool
+`bench/gate_step0b.py` (tests `tests/test_gate_step0b.py`: 6 pass; mutations caught 9 of 9: reused answers counted as
+calls, flat cases not skipped, the gate skipping everything, the gate equal to always, the saving bar, energy over all
+calls, the trick-loses reading).
+
+## Seen before
+Stage 0's result and its post hoc rows; that only 191 of the 450 prompts have belief's top case on line 1; the counts of
+clear / tie / weak ticks. **Not seen:** the call counts by regime, the trick's answers, any energy figure for these
+calls.
+
+## Expected (a guess)
+- Saving share 0.2–0.4. Many clear-tick calls may already be avoided by the on-change cache.
+- The trick close to the agent on tie ticks, since the echo replay found the model copies line 1. Low confidence.
