@@ -24,12 +24,20 @@ arm() {   # arm plant episode
   local a=$1 p=$2 ep=$3 extra=()
   [ $(date +%s) -lt $DEADLINE ] || { say "deadline: $a $p $ep not run"; return 1; }
   local rule=hybrid; [[ $a == D ]] && rule=first_shown
+  local c=$(temp) t0=$(date +%s)                 # amendment 3: safety guard only above 90 C
+  if [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c > 90.0)}"; then
+    while true; do c=$(temp); [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c <= 70.0)}" && break
+      [ $(( $(date +%s) - t0 )) -ge 900 ] && break; sleep 20; done
+    say "guard: waited $(( $(date +%s) - t0 )) s, chip now $c C"
+  fi
   say "start $a $p $ep, chip $(temp) C"        # amendment 2: no extra cooling (as the saved dev runs)
   "${PY[@]}" bench/benchmark.py gate1b_${a}_$p $ep --plain --overlay ${OV[$p]} --merge-rule $rule --bev no_llm=on >> $LOG 2>&1 < /dev/null
   say "$a $p $ep rc=$?"
 }
 for p in boiler cf tep; do
   case $p in boiler) eps=($BOILER);; cf) eps=($CF);; tep) eps=($TEP);; esac
-  for ep in $eps; do arm B $p $ep || break 2; arm D $p $ep || break 2; done
+  i=0; for ep in $eps; do i=$((i+1))           # amendment 3: order alternates per episode
+    if (( i % 2 )); then arm B $p $ep || break 2; arm D $p $ep || break 2
+    else arm D $p $ep || break 2; arm B $p $ep || break 2; fi; done
 done
 say "gate stage 1b (B, D) driver done"

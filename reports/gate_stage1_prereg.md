@@ -121,3 +121,16 @@ episodes, seed 20261111.
   TEP, then A2; then B and D.
 - **Rules, measures and readings unchanged.** The drivers had started no episode (both were still waiting for the
   energy queue).
+
+## Amendment 3 (2026-11-15 ~21:00, before any board run; from Shubham's question about heat)
+- **Order alternates per episode:** odd episodes A then C (B then D), even episodes C then A (D then B), counted within
+  each plant's list.
+  - **Why:** without cooling, the second arm of a pair always starts on a hotter chip. Alternating gives heat to both
+    arms equally.
+  - The same applies to A2's pairs: there are none, A2 runs alone.
+- **Safety guard only:** if the chip reads above 90 °C before an episode, wait until it is at or below 70 °C (at most
+  15 min) and log the wait.
+  - **Why:** the saved dev runs went without cooling for about 5 h, and the October soak peaked near 97 °C without a
+    fault, but no run here had its own guard.
+  - The guard does not trigger at normal running temperatures.
+- **Rules, measures and readings unchanged.** No episode had started.
