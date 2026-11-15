@@ -61,3 +61,28 @@ calls.
 ## Expected (a guess)
 - Saving share 0.2–0.4. Many clear-tick calls may already be avoided by the on-change cache.
 - The trick close to the agent on tie ticks, since the echo replay found the model copies line 1. Low confidence.
+
+## Result (computed 2026-11-15 ~18:35 by the rules above; nothing re-run or re-thresholded)
+`results/gate/step0b_provisional_R4.json`.
+
+| measure | result |
+|---|---|
+| (a) calls | **6,077** diagnostician calls over 38 runs (9,142 ticks): tie 3,250, weak 792, **clear 2,035** |
+| (a) check | the count equals each run's own `diag_calls` in **38 of 38** runs (a second, independent route) |
+| (a) **saving share** | **0.335**: the gate would remove a third of the calls |
+| (b) code trick − published, 223 unsure echo ticks, 32 episodes | −0.031 [−0.078, +0.009] → **undetermined** (trick 0.413, published 0.444) |
+| (c) gate − always, group top-1, 3,902 scored ticks | **−0.0054 [−0.0126, −0.0010]**: gate 0.538, always 0.543 |
+| (d) energy, provisional (R4 0.208 J per call) | **423 J** saved over these runs; 0.046 J per tick |
+
+**Decision: build stage 1** (saving 0.335 ≥ 0.20).
+
+**What it means:**
+- **The gate would remove a third of the LLM calls** and, by this estimate, cost about half a point of group top-1. The
+  whole interval is under 1.3 points.
+- **A ±0.02 bar is reachable:** the interval is about 0.012 wide.
+- **The code trick does not clearly match the LLM.** It is 3 points worse on unsure ticks, inside a wide interval. The
+  LLM's gain there is therefore not simply "copy line 1", but that is not shown either way.
+- **The energy figure is provisional.** It is replaced by M9-S34's N4 reading tonight, as registered.
+
+**Flat cases used for (b):** boiler RCA-09, RCA-10, RCA-15; Cranfield none; TEP PF-03, PF-09, PF-10, PF-15 (read from
+each library by `flat_case_ids`).
