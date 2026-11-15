@@ -47,3 +47,33 @@ move attention to the CPU (see limits), so it should change little.
 - One prompt set (median about 750 tokens; the paper's about 1,281).
 - One model and one quantization.
 - Default HVX threads on the NPU, as in the paper.
+
+## Result (SM8650 `ab8f6592`, 2026-11-15 07:40–09:49 laptop time; scored by `bench.nd_speed analyse`)
+640 of 640 calls answered (20 prompts × 2 reps × 2 passes × 4 settings × 2 lanes). Every NPU arm's lane log shows
+29/29 layers offloaded and an HTP0 model buffer of 1,911.90 MiB; every CPU arm 0/29. Cooling ≤ 35.1 °C before each arm;
+the temperature logged right after each lane start was 38.7–43.0 °C.
+
+| setting | NPU median tok/s | CPU median tok/s | NPU / CPU |
+|---|---|---|---|
+| D (our default) | 935.4 | 103.2 | **9.06** |
+| B (`-b 128 -ub 128`) | 739.7 | 102.5 | 7.22 |
+| F (`-fa off`) | 323.7 | 92.5 | 3.50 |
+| BF (the paper's) | 314.0 | 95.6 | **3.29** |
+
+**Reading: "setup explains part of it"** (rule 2: BF 3.29 ≤ half of D, 4.53; rule 1 not met because BF > 1.0). Under
+the paper's two settings the NPU's lead shrinks from 9.1× to 3.3×, but the NPU still reads faster. The CPU never reads
+faster than the NPU here, so the paper's 1.27–1.62× CPU lead is **not reproduced** and the rest of the gap stays
+unexplained (the untested llama.cpp version b7588 and their CPU-attention fallback are the known untested
+differences, see Limits; neither is shown to be the cause).
+
+**The guess was wrong about which setting matters.** It said `-fa off` "should change little". Instead `-fa off`
+alone carries most of the change (NPU 935 → 324 tok/s, ratio 9.06 → 3.50); batch 128 alone moves it less
+(9.06 → 7.22); together 3.29. The CPU slows a little with `-fa off` too (103 → 92).
+
+**Checks.**
+- A second route: the pooled rate (all tokens / all reading time per lane and setting, not the median of per-call
+  rates) gives ratios D 8.85, B 7.01, F 3.45, BF 3.20, within 3% of the medians. The same reading.
+- The two passes of each arm agree within 1.5% (for example NPU D 930.5 / 943.0, CPU BF 95.6 / 95.6).
+
+**Limits** as stated above: one prompt set (median about 750 tokens), one model, one quantization; no energy.
+Data: `results/nd/speed_sm8650/` (rows, lane logs, start records, `summary.json`, `run.log`).
