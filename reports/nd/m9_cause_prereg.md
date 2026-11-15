@@ -1499,3 +1499,29 @@ rate near 0.2%.
   any call. M9-39 is unchanged. **M9-S38** now starts from `fe-baseline`'s `results/gate/run_after_tep_sm8650.sh` (gate
   stage 1 amendment 5): after the gate's A/C arms, before A2 and B/D. Its design and cutoff (2026-11-17 12:00) are
   unchanged.
+
+## Amendment M9-S38b: the prompt-length sweep on the SM8750, at 5 HVX threads (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, run on Gagan's board in its idle time after M9-37 (Shubham ~03:45: "yes do it"; the SM8650 is booked
+with the gate until about 18:00).
+- **Why the SM8750:** #3 part 2 saw the length trend there (τ(length, share) +0.36 / +0.45, 75–215 tokens, 5 threads);
+  this tests it over 50–2,500 tokens on the same chip and setting, beside M9-S38 on the SM8650.
+- **Why 5 threads:** on v79 the share is partial only at 5 threads (M9-8: 57–67%; M9-36 N5: 0.917); 1–4 threads are
+  repeatable and 6 threads gives "@" garbage on long prompts (M9-25). #3 part 2 ran at 5 threads with 0 failed calls.
+- **Seen before:** #3 part 2's per-length shares (75–215 tokens, SM8750, 5 threads); M9-8, M9-25, M9-36. **No call at
+  50 or above 215 tokens at this setting.** M9-S38 has not run.
+
+**Design: M9-S38's, unchanged, except:**
+- **Board:** SM8750 `1d9c8f40`, pinned 99b95488c, Llama 3.2 3B Q4_0, NPU lane at `GGML_HEXAGON_NHVX=5`. Validity: the
+  lane log reads `hwinfo: threads 5`.
+- **Cooling:** ≤ 36.0 °C and ≥ 10 min before each pass (the SM8750 rule).
+- **Order:** after M9-37, then M9-39 (chain `results/nd/run_s_chain_sm8750.sh`). No pass starts after 2026-11-17 12:00.
+- **Driver:** `results/nd/run_length_sm8750.sh` (M9-S38's driver with the board, thread count, cooling and output
+  folder changed). Same sources, lengths, pass orders, calls, measure and reading table as M9-S38.
+
+**Reading:** M9-S38's table (τ ≥ +0.40 in both passes: longer prompts more repeatable; ≤ −0.40: less; |τ| < 0.20 in
+both: no trend; else undetermined), per board. **Both boards reported side by side; no pooled reading.**
+
+**Expected (a guess):** "longer prompts are more repeatable" or "undetermined". Low confidence.
+
+**Limits:** as M9-S38; one thread count per chip, and the two chips at different thread counts, so a difference
+between the chips is not attributed to the chip.
