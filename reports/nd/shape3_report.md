@@ -99,3 +99,44 @@ None (new work).
 - **Fused attention's own copy,** which is not modelled.
 - **The Qwen3 Q4_0 file itself.** Its shapes were read from the Q8_0 twin (same architecture) and its types from the
   lane log.
+
+## Part 2 result: the prospective test (scored 2026-11-15 ~21:45 by `reports/nd/shape3_prereg.md`; nothing re-run)
+Run by G on the SM8750 (`1d9c8f40`), 20:36–21:04, with S's driver unchanged (`0d9b186`).
+- **Validity:** every lane log reads `hwinfo: threads 5` with 29/29 layers offloaded. `prepare`'s token counts equal the
+  chat endpoint's (722, 733, 726, 737). 280 + 280 calls, 0 failed.
+
+| pass | lengths below 0.99 bit-identical | **tau-b (predicted lead, share)** | tau-b (length, share) |
+|---|---|---|---|
+| SA | 6 of 14 | **+0.150** | +0.357 |
+| SB | 10 of 14 | **+0.012** | +0.451 |
+
+**Reading: "undetermined".**
+- Informative: at least 3 lengths below 0.99 in each pass.
+- Not "supported": +0.40 was needed in both passes.
+- Not "contradicted": tau is not ≤ 0.
+
+**As registered, said plainly:** prompt length tracks the bit-identical share more strongly than the predicted lead
+does, in both passes (longer prompts in 75–215 tokens were more often identical).
+
+**What it means:**
+- **The shape predictor does not predict which prompt lengths vary.** Its lead barely correlates with the outcome
+  (+0.15, +0.01).
+- **The copy geometry alone is not the mechanism's controlling variable.** This agrees with part 1 (rough at best on
+  the SM8750, inconsistent on the SM8650).
+- **Per-length shares are noisy.** The two passes disagree at several lengths (85 tokens: 1.0 in SA, 0.0 in SB;
+  196: 1.0 and 0.75), with 4 sources × 5 reps per length. A weak effect could hide under that noise. The test is not
+  powered to see one.
+
+**Independent re-derivation:** the per-length share recomputed from the raw rows by a separate walk (not
+`bench.nd_probs`), at lengths 135 / 196 / 85:
+- SA 0.0 / 1.0 / 1.0;
+- SB 0.0 / 0.75 / 0.0.
+
+Equal to the analyser's, relative difference 0.
+
+## Status of #3
+**DONE: the parameter-free shape model is not supported.**
+- Part 1 (after the fact): rough on the SM8750, inconsistent on the SM8650.
+- Part 2 (prospective): undetermined, with the predictor's correlation near zero.
+- The safe thread count is better found by measuring it, as G's load-time tuner (M9-35) does, than by predicting it
+  from shapes.
