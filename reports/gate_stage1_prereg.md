@@ -107,3 +107,17 @@ episodes, seed 20261111.
   A / C / A2 driver.
 - The deadline for any stage 1 episode start moves to **2026-11-16 23:00**.
 - **Rules, measures and readings unchanged.**
+
+## Amendment 2 (2026-11-15 ~20:45, before any board run; Shubham chose option 1)
+- **No extra cooling between board episodes.** The drivers' wait for ≤ 35.1 °C (up to 15 min per episode) is removed.
+  The runner's own rule applies (`--cool-margin 5` against the reading at the start of each one-episode batch), as in
+  the saved dev runs (`cool_wait_s` 0).
+- **Why:**
+  - The waits could add more than 10 h.
+  - Heat is not the race's cause (FINDINGS_MAP C3).
+  - A and C alternate per episode, so both see the same heat.
+- The chip temperature at each episode start is logged. The runner also logs it before and after.
+- **Order unchanged:** boiler and Cranfield first (their paired results are reported per plant as they finish), then
+  TEP, then A2; then B and D.
+- **Rules, measures and readings unchanged.** The drivers had started no episode (both were still waiting for the
+  energy queue).

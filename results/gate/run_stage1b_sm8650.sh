@@ -24,7 +24,7 @@ arm() {   # arm plant episode
   local a=$1 p=$2 ep=$3 extra=()
   [ $(date +%s) -lt $DEADLINE ] || { say "deadline: $a $p $ep not run"; return 1; }
   local rule=hybrid; [[ $a == D ]] && rule=first_shown
-  cool
+  say "start $a $p $ep, chip $(temp) C"        # amendment 2: no extra cooling (as the saved dev runs)
   "${PY[@]}" bench/benchmark.py gate1b_${a}_$p $ep --plain --overlay ${OV[$p]} --merge-rule $rule --bev no_llm=on >> $LOG 2>&1 < /dev/null
   say "$a $p $ep rc=$?"
 }
