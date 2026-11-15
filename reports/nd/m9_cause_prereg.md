@@ -1170,8 +1170,8 @@ failed calls, is reported as failed, not read.
 
 **Expected (a guess):** both "no effect" or "partial". Low confidence; this is a search, not a prediction.
 
-## Amendment M9-32: can the v73 phone's battery counter measure power? A validity probe (fixed 2026-11-15 about 11:05, BEFORE any run)
-Human (about 10:55): "yea sure" (try the energy method on the phone; it may run unplugged for a few hours).
+## Amendment M9-32: can the v73 phone's battery counter measure power? A validity probe (fixed 2026-11-15 about 10:55, BEFORE any run)
+Human (about 10:50): "yea sure" (try the energy method on the phone; it may run unplugged for a few hours).
 - **Device:** vivo/iQOO I2405, SM8735 (v73), Android 16, not rooted, serial `10BF5N0RZK000ZA`.
 - **Seen before:** no power-telemetry zones (`/sys/class/powercap` empty), no PowerStats HAL, battery sysfs blocked.
   `cmd battery get counter` (µAh) and `cmd battery get current_now` are readable. A 6 s all-core load while charging over
