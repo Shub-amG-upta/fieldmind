@@ -843,3 +843,24 @@ Score `results/echo/scores/race_12_npu8650.json`.
 - **Meaning:** with A9's grammar, the NPU race does not change the 4-bit effect on the one-word check (the expected
   reading). The race moves answers on under 1% of calls, while 4-bit moves them on about 10%. The two effects are
   independent.
+
+**Result A9c (scored 2026-11-15 ~06:00 by the A9c rule; nothing rerun, dropped or re-thresholded).** SM8650 CPU lane,
+first 150 TEP requests, 549 calls per arm, 0 failed. Share of "Yes" answers over every case line, paired over the same
+requests:
+
+| comparison | shares | difference [95%] | reading |
+|---|---|---|---|
+| **4-bit, NPU − CPU (primary)** | 0.102 vs 0.122 | **−0.020 [−0.041, +0.000]** | **undetermined** (the CPU says "Yes" slightly *more*) |
+| 4-bit, Mac − CPU (reported) | 0.058 vs 0.122 | −0.064 [−0.099, −0.033] | – |
+| 4-bit, NPU − Mac (reported, all 400 requests) | 0.107 vs 0.057 | +0.050 [+0.038, +0.064] | – |
+| 8-bit, NPU − CPU (reported) | 0.004 vs 0.004 | +0.000 | same on both |
+
+- **The expected reading ("the NPU path adds the shift") did not hold.** The SM8650's CPU shows the larger 4-bit shift
+  too, slightly more than its NPU.
+- **What differs is the Mac (Metal) against the board (both its CPU and its NPU):** the same 4-bit file says "Yes" about
+  twice as often on the board.
+- **Not explained.** Candidates, all untested: different arithmetic or kernels on the board's ARM path against the
+  Mac's Metal path.
+- **On CPU-only H5:** 4-bit − 8-bit "yes" on wrong cases is +0.091 [+0.047, +0.146] (0.095 vs 0.005), as on the board's
+  NPU.
+- Scores `results/echo/scores/a9c_*.json`.
