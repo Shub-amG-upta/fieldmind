@@ -1,6 +1,6 @@
 # Energy: the next measurements (for Gagan's next energy run; Shubham's side does the SM8650 twins)
 
-*Written 2026-11-15, about 17:40, on Shubham's request.*
+*Written 2026-11-15, 17:33, on Shubham's request.*
 
 **Human decision (15 Nov, Shubham relaying the TA):** energy is reported from the fuel-gauge readings **as read**
 (`current_now × voltage_now`, TA's method), without re-arguing them. Use total energy per call; ratios are the same
