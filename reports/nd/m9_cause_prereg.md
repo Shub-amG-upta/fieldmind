@@ -1142,8 +1142,8 @@ MUL_MAT here would not contradict M9-20 on the SM8750.
 **Time (estimate, not measured):** at most 16 group runs × 45 min plus cooling, so under 14 h; likely much less (the
 M9-S6c groups crashed within minutes, and the perf list adds 218 MUL_MAT cases on the Mac).
 
-## Amendment M9-31: do op fusion or op batching carry the variation? (fixed 2026-11-15 about 11:20, BEFORE any run)
-Human (about 11:10): keep finding the cause. Under the standing OK; the SM8750 is free after M9-30.
+## Amendment M9-31: do op fusion or op batching carry the variation? (fixed 2026-11-15 about 10:44, BEFORE any run)
+Human (about 10:40): keep finding the cause. Under the standing OK; the SM8750 is free after M9-30.
 - **Seen before:** M9-26 and M9-30 so far (3 of 4 arms): no single operation varies in 10 runs, including the
   model-sized Q4_0 multiply at 6 threads, while every model call at 6 threads varies. M9-27: Q and the poll "no effect".
 - **Code reading (pinned `ggml-hexagon.cpp`):** inside the model, operations are **fused** before they run
