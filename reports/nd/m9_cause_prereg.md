@@ -1057,3 +1057,24 @@ session.
   - A 60-token cap without grammar.
   - A new process per call.
   - One chip.
+
+## Amendment M9-30: operation-level map on the SM8750 with the fixed #6a harness, perf (model-sized) cases included (fixed 2026-11-15 about 07:55, BEFORE any run)
+(M9-28 and M9-29 are taken by the withdrawn block above.) Under task-board rule 8; the SM8750 is idle.
+- **Seen before:** M9-26 (eval cases only, 4,814 per arm, 0 nondeterministic in any arm; every group crashed with rc 139).
+  Shubham's #6c note (TASKS 06:46). G's laptop debug (07:40): `eval_repeat` built the graph in a local variable, but some
+  tests' `build_graph()` (e.g. `test_moe_reduce`, at the end of the eval list) build into the member `gf`, which was
+  null. **No perf case had ever run.**
+- **Fix** (63ec5dac9, on top of 55dac3750): create the member `gf` before `build_graph()`, as upstream's `eval_support`
+  and `eval_perf` do, and use it. **Checked on the Mac CPU backend:** MUL_MAT runs 1,907 cases (1,689 eval + 218 perf),
+  rc 0, summary printed; before the fix, 1,689 then rc 139. The perf list holds Q4_0 `m=4096 n=512 k=14336` (a
+  prefill-sized shape that uses the pipelined HMX loop).
+
+**Design:** M9-26's, unchanged, with the package built from 63ec5dac9 (same image digest and preset; pushed with sha256
+checked). Arms D_a, T1_a, T1_b, D_b; groups MUL_MAT; FLASH_ATTN_EXT; MUL_MAT_ID; the element-wise group; `-r 10`; each group
+capped at 30 min; cooling 36.0 °C and ≥ 10 min between arms. No arm starts after 2026-11-15 16:00.
+
+**Measures and reading:** M9-S6c's, **unchanged and in its exact words**, parser `bench/nd_opaudit.py`. Also reported
+apart: the same reading on the perf cases only (the cases M9-26 lacked).
+
+**Expected (a guess):** MUL_MAT's prefill-sized Q4_0 case varies at D and not at T1 (reading 1 then 2). Low confidence:
+the test's random inputs are not model activations.
