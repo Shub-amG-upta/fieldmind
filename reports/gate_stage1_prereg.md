@@ -89,3 +89,21 @@ episodes, seed 20261111.
 - **C:** somewhat less.
 - **A2:** about 0.7 h.
 - **Total:** about 11 h, starting after the SM8650 energy queue (about 00:45), so finishing about 12:00 on 16 Nov.
+
+## Amendment 1 (2026-11-15 ~20:05, before any board run and before any B or D accuracy was read)
+**What happened:**
+- The laptop B and D runs (`results/benchmarks_mock/gate1_{B,D}_*`, 38 episodes each) made 0 diagnostician calls but
+  **did** call the verifier: B 49 / 13 / 226 calls (boiler / Cranfield / TEP), D 85 / 22 / 200.
+- On the mock backend those verifier answers are not a model's. **By the validity rule above these runs are invalid and
+  are not read.** Their files stay on disk, unused.
+- The first D attempt also refused `first_shown`: `run_demo.py` had its own rule list. That was fixed in `d647210`
+  (plumbing only; no episode had run).
+
+**Change:**
+- B and D run **on the SM8650 board** after A, C and A2, with the same lanes as A and C. The verifier is then the real
+  Gemma CPU lane in all four arms.
+- Validity for B and D becomes `diag_calls` = 0 only. Their verifier calls are real, as in A and C.
+- **Order:** per episode B then D, plant by plant. Driver `results/gate/run_stage1b_sm8650.sh`, which waits for the
+  A / C / A2 driver.
+- The deadline for any stage 1 episode start moves to **2026-11-16 23:00**.
+- **Rules, measures and readings unchanged.**
