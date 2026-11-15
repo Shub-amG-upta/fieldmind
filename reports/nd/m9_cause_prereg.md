@@ -1105,3 +1105,39 @@ threads or at 1 thread. Covered:
   "the model's variation needs the whole graph": the decisive shapes were not run.
 - **Next:** after G fixes the repeat mode for perf cases (or adds a per-shape filter), rerun only the model-sized
   MUL_MAT and FLASH_ATTN_EXT cases on both chips.
+
+## Amendment M9-S6c2: the SM8650 map rerun with the fixed #6a harness, perf (model-sized) cases included, task #6c (fixed 2026-11-15 about 10:15 by commit, BEFORE any run)
+Shubham's side; the SM8650 is idle (task-board rule 8). The SM8650 twin of G's M9-30, so the two chips can be compared.
+- **Seen before:** the M9-S6c result above (4,814 eval cases × 10 runs × 4 arms, 0 nondeterministic; every group run
+  ended with rc 139 at the first perf case, so no perf case ran). G's fix and its Mac check, as written in M9-30. Nothing
+  from M9-30's board run.
+- **Package:** G's `pin-6afix-63ec5dac9-pkg.tar.gz` (63ec5dac9 on 55dac3750, on 99b95488c), sha256
+  `95ee5545c197aa88a5c0a4535d8aa39d48eabba4dacce60daf845daff4436153`, 48,847,007 bytes (TASKS 08:05). Before any push,
+  every file is checked against `results/nd/m9_opaudit2/6afix_package_files.sha256`; after the push, board against laptop.
+  Board folder `/data/local/tmp/llm/nd_m3/pin-6afix` (new; nothing on the board is deleted or overwritten).
+
+**Design:** M9-S6c's, unchanged except for the package:
+- arms D_a, T1_a, T1_b, D_b;
+- groups `MUL_MAT`; `FLASH_ATTN_EXT`; `MUL_MAT_ID`; the element-wise group;
+- `-r 10`; each group capped at 45 min;
+- cooling ≤ 35.1 °C and ≥ 10 min.
+
+Driver `results/nd/run_6c2_sm8650.sh` (a copy of `run_6c_sm8650.sh` with the new package, board folder and output folder
+`results/nd/m9_opaudit2_sm8650/`).
+
+**Measures and reading:** M9-S6c's, **unchanged and in its exact words**, parser `bench/nd_opaudit.py`, on every case
+present in all four arms.
+
+**Also reported apart, by the same reading:** the **new cases only**, defined as the (operation, variables) pairs present
+in all four arms here and in **no** M9-S6c arm (`results/nd/m9_opaudit_sm8650/`). These are the perf cases that never
+ran before, plus any eval case that crashed before. Defined by that set difference, not by reading the case names.
+
+**Expected (a guess, the same as M9-30's):** MUL_MAT's prefill-sized Q4_0 case varies at D and not at T1 (reading 1,
+then 2). Low confidence: the test's random inputs are not model activations, and the M9-S6c eval cases were all
+identical.
+
+**Limits:** M9-S6c's. One more: on v75 most of the model-level variation came from fused attention (m9), so a clean
+MUL_MAT here would not contradict M9-20 on the SM8750.
+
+**Time (estimate, not measured):** at most 16 group runs × 45 min plus cooling, so under 14 h; likely much less (the
+M9-S6c groups crashed within minutes, and the perf list adds 218 MUL_MAT cases on the Mac).

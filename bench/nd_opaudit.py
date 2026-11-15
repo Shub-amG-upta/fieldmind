@@ -71,13 +71,28 @@ def summarise(arms: dict[str, list[dict]]) -> dict:
             "cases_run": {a: sum(v["cases_run"] for v in m.values()) for a, m in maps.items()}}
 
 
+def restrict(arms: dict[str, list[dict]], exclude: set | frozenset = frozenset()) -> dict[str, list[dict]]:
+    """Keep only the cases (operation, variables) present in every arm (the M9-S6c rule), minus those in `exclude`
+    (M9-S6c2: the new cases are the ones absent from every M9-S6c arm)."""
+    key = lambda r: (r["op"], r["vars"])                                                  # noqa: E731
+    common = set.intersection(*[{key(r) for r in rows} for rows in arms.values()]) if arms else set()
+    keep = common - set(exclude)
+    return {a: [r for r in rows if key(r) in keep] for a, rows in arms.items()}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
     s = sub.add_parser("summarise")
     s.add_argument("files", nargs="+")
+    s.add_argument("--common", action="store_true", help="only the cases present in every arm")
+    s.add_argument("--exclude-cases-in", nargs="+", default=None, metavar="OLD",
+                   help="also drop every case seen in these earlier arm files (implies --common)")
     a = ap.parse_args(argv)
     arms = {os.path.splitext(os.path.basename(f))[0]: parse(open(f, errors="replace").read()) for f in a.files}
+    if a.common or a.exclude_cases_in:
+        old = {(r["op"], r["vars"]) for f in (a.exclude_cases_in or []) for r in parse(open(f, errors="replace").read())}
+        arms = restrict(arms, old)
     print(json.dumps(summarise(arms), indent=1))
     return 0
 

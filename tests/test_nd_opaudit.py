@@ -39,3 +39,25 @@ def test_summary_separates_the_thread_settings_and_needs_every_arm_of_a_setting(
     s2 = A.summarise({"D_a": A.parse(OUT_D), "D_b": A.parse(OUT_T1)})
     assert s2["nondeterministic_in_every_arm"]["D"] == [] and s2["nondeterministic_in_any_arm"]["D"] == ["MUL_MAT"]
     assert s["cases_run"]["D_a"] == 3
+
+
+def test_restrict_keeps_cases_in_every_arm_and_drops_the_earlier_ones(tmp_path):
+    extra = "REPEAT MUL_MAT type_a=q4_0,type_b=f32,m=4096,n=512,k=14336,bs=[1,1],nr=[1,1] runs=10 differing_runs=2 first_diff_run=5 max_bytes_differing=64 of 8388608 : NONDETERMINISTIC\n"
+    arms = {"D_a": A.parse(OUT_D + extra), "D_b": A.parse(OUT_D + extra), "T1_a": A.parse(OUT_T1 + extra), "T1_b": A.parse(OUT_T1)}
+    common = A.restrict(arms)
+    assert all(len(rows) == 5 for rows in common.values())                       # the k=14336 case is not in T1_b
+    old = {(r["op"], r["vars"]) for r in A.parse(OUT_D)}
+    arms4 = {a: A.parse((OUT_D if a[0] == "D" else OUT_T1) + extra) for a in ("D_a", "D_b", "T1_a", "T1_b")}
+    new = A.restrict(arms4, old)
+    assert [r["vars"] for r in new["D_a"]] == [A.parse(extra)[0]["vars"]]
+    s = A.summarise(new)
+    assert s["nondeterministic_in_every_arm"]["D"] == ["MUL_MAT"] and s["cases_run"]["D_a"] == 1
+    # the CLI path: the old file's cases are dropped, the new one kept
+    for a in arms4:
+        (tmp_path / f"{a}.txt").write_text((OUT_D if a[0] == "D" else OUT_T1) + extra)
+    (tmp_path / "old").mkdir(); (tmp_path / "old" / "D_a.txt").write_text(OUT_D)
+    import contextlib, io, json
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        A.main(["summarise", *[str(tmp_path / f"{a}.txt") for a in arms4], "--exclude-cases-in", str(tmp_path / "old" / "D_a.txt")])
+    assert json.loads(buf.getvalue())["cases_run"] == {"D_a": 1, "D_b": 1, "T1_a": 1, "T1_b": 1}
