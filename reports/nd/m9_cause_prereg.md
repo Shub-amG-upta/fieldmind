@@ -1494,3 +1494,8 @@ validation, i.e. calls whose full token record differs from the most common reco
 
 **Limits:** one session per model per board; arm order fixed (no counterbalancing); 300 calls still cannot rule out a
 rate near 0.2%.
+- **Addition, 2026-11-16 ~03:05, before any M9-S39 or M9-39 call:** Shubham chose to run the 300-call tuner **on the
+  SM8750 only** (M9-39, Gagan's board). **M9-S39 (SM8650) is withdrawn**; its driver was stopped while waiting, before
+  any call. M9-39 is unchanged. **M9-S38** now starts from `fe-baseline`'s `results/gate/run_after_tep_sm8650.sh` (gate
+  stage 1 amendment 5): after the gate's A/C arms, before A2 and B/D. Its design and cutoff (2026-11-17 12:00) are
+  unchanged.
