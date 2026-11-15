@@ -1106,7 +1106,7 @@ threads or at 1 thread. Covered:
 - **Next:** after G fixes the repeat mode for perf cases (or adds a per-shape filter), rerun only the model-sized
   MUL_MAT and FLASH_ATTN_EXT cases on both chips.
 
-## Amendment M9-S6c2: the SM8650 map rerun with the fixed #6a harness, perf (model-sized) cases included, task #6c (fixed 2026-11-15 about 10:15 by commit, BEFORE any run)
+## Amendment M9-S6c2: the SM8650 map rerun with the fixed #6a harness, perf (model-sized) cases included, task #6c (fixed 2026-11-15 09:54 by commit 9675a47, BEFORE any run)
 Shubham's side; the SM8650 is idle (task-board rule 8). The SM8650 twin of G's M9-30, so the two chips can be compared.
 - **Seen before:** the M9-S6c result above (4,814 eval cases × 10 runs × 4 arms, 0 nondeterministic; every group run
   ended with rc 139 at the first perf case, so no perf case ran). G's fix and its Mac check, as written in M9-30. Nothing
