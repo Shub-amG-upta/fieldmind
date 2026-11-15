@@ -1141,3 +1141,31 @@ MUL_MAT here would not contradict M9-20 on the SM8750.
 
 **Time (estimate, not measured):** at most 16 group runs × 45 min plus cooling, so under 14 h; likely much less (the
 M9-S6c groups crashed within minutes, and the perf list adds 218 MUL_MAT cases on the Mac).
+
+## Amendment M9-31: do op fusion or op batching carry the variation? (fixed 2026-11-15 about 11:20, BEFORE any run)
+Human (about 11:10): keep finding the cause. Under the standing OK; the SM8750 is free after M9-30.
+- **Seen before:** M9-26 and M9-30 so far (3 of 4 arms): no single operation varies in 10 runs, including the
+  model-sized Q4_0 multiply at 6 threads, while every model call at 6 threads varies. M9-27: Q and the poll "no effect".
+- **Code reading (pinned `ggml-hexagon.cpp`):** inside the model, operations are **fused** before they run
+  (`GGML_HEXAGON_OPFUSION`, default 1 = all: multiply+add, multi-weight multiply, RMS norm+multiply, …) and sent to the
+  NPU in **batches** of up to 1,280 operations (`GGML_HEXAGON_OPBATCH`). The single-operation test runs neither a fused
+  kernel nor two operations back to back. Neither switch has been used in any report.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **FU0_a** (`GGML_HEXAGON_OPFUSION=0`), **OB1_a** (`GGML_HEXAGON_OPBATCH=1`), **B0_a**, **B0_b**, **OB1_b**,
+**FU0_b**. No arm starts after 2026-11-15 20:00.
+
+**Validity:** OB1 counts only if the lane log prints `n-ops 1`. FU0 has no log line for the setting; the arm's
+`start.txt` records the environment, and the report says so. An arm whose server does not start, or with more than 20
+failed calls, is reported as failed, not read.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: failed calls; median call.
+
+**Reading, for each switch separately:**
+1. **"It fixes it":** both of its arms ≥ 0.99 and both B0 < 0.95.
+2. **"No effect":** both of its arms < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes the run uninformative.
+
+**If a switch reads 1,** the follow-up (which fusion kind; which batch size) is a new amendment.
+
+**Expected (a guess):** both "no effect" or "partial". Low confidence; this is a search, not a prediction.
