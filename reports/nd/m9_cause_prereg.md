@@ -1169,3 +1169,17 @@ failed calls, is reported as failed, not read.
 **If a switch reads 1,** the follow-up (which fusion kind; which batch size) is a new amendment.
 
 **Expected (a guess):** both "no effect" or "partial". Low confidence; this is a search, not a prediction.
+
+## Amendment M9-32: can the v73 phone's battery counter measure power? A validity probe (fixed 2026-11-15 about 11:05, BEFORE any run)
+Human (about 10:55): "yea sure" (try the energy method on the phone; it may run unplugged for a few hours).
+- **Device:** vivo/iQOO I2405, SM8735 (v73), Android 16, not rooted, serial `10BF5N0RZK000ZA`.
+- **Seen before:** no power-telemetry zones (`/sys/class/powercap` empty), no PowerStats HAL, battery sysfs blocked.
+  `cmd battery get counter` (µAh) and `cmd battery get current_now` are readable. A 6 s all-core load while charging over
+  USB did not move `current_now` (690 throughout): not a valid test (charging; value looks cached).
+- **Probe** (`/data/local/tmp/nd_a4/power_probe.sh`, started over USB, runs by itself): wait for the USB cable to be
+  pulled; 60 s settle; **idle 300 s; 8 busy loops 300 s; idle 300 s**; screen kept on (its timeout is set to 30 min and
+  restored at the end); one row every 10 s (charge counter, `current_now`, voltage, temperature).
+- **Power per window** = (charge counter at the window's start − at its end) × mean voltage ÷ 300 s.
+- **PASS** (Shubham's rule, `bench/power_probe.py`): load − mean(idle) ≥ 0.5 W **and** ≥ 5 × |idle1 − idle2|. Also
+  reported: the counter's step size, and whether `current_now` follows the load.
+- **If it fails,** no energy number is taken from this phone. If it passes, the energy runs are a new amendment.
