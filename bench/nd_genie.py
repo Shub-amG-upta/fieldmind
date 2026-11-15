@@ -25,7 +25,7 @@ import tempfile
 import time
 
 BUNDLE = "/data/local/tmp/genie_bundle"
-CONFIG = "genie_config_fieldmind.json"          # top-k 1 (greedy); its sha256 is recorded in every row
+CONFIG = "genie_config_nd_cap60.json"           # the bundle's genie_config_fieldmind.json (top-k 1, greedy) plus dialog max-num-tokens 60; sha256 recorded per row
 PROMPT_FILE = "_nd_genie_prompt.txt"
 PROFILE_FILE = "_nd_genie_profile_{tag}.json"   # one file per call: genie-t2t-run will not overwrite one
 TIMEOUT_S = 180.0                              # DESIGN (range 60-300): one call, model load included
@@ -112,7 +112,11 @@ def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
                 if not board.push_prompt(prompt_text(req)):
                     row |= {"status": "error", "error": "prompt push: sha256 mismatch", "reply": None}
                 else:
+<<<<<<< ours
                     tag = f"{session}_{rep}_{req['id']}"
+=======
+                    tag = f"{session}_{rep}_{req['id']}_{time.time_ns()}"   # unique across reruns too
+>>>>>>> theirs
                     t0 = time.perf_counter()
                     rc, out, err = board.generate(tag)
                     reply = parse_reply(out)

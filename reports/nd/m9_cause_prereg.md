@@ -800,6 +800,20 @@ the M9-13 resume. Driver: `results/nd/run_m9_s8.sh`.
 **Runner fix before any counted call (2026-11-15 00:20):** the pilot's second call failed because `genie-t2t-run` will
 not overwrite its `--profile` output file. The runner now writes one profile file per call (`_nd_genie_profile_<session>_<rep>_<id>.json`); a test fails if a name is reused. The pilot is rerun; its first rows are kept as `pilot_try1_profilebug.jsonl`. No G1/G2 call had been made. Nothing else changed.
 
+<<<<<<< ours
+=======
+**Second fix before any counted call (2026-11-15 06:05):**
+- **The problem:** the rerun pilot's second call failed ("Failed to query" after 57 s). With no length cap, the reply ran
+  past Genie's 2,048-token context.
+- **The cap:** the runner now uses `genie_config_nd_cap60.json` (sha256 `351760d6…`), which is the bundle's
+  `genie_config_fieldmind.json` plus `dialog.max-num-tokens: 60`. That is the requests' own `max_tokens` (60), the cap
+  every llama.cpp arm used.
+- **Profile file names** now also carry a timestamp, so no name repeats across reruns.
+- **The pilot was rerun** outside the driver, with the same code: 2 of 2 ok (4.2 s and 4.7 s; 698 / 709 prompt tokens,
+  60 generated). Earlier pilot rows are kept as `pilot_try2_nocap.jsonl` and `pilot_try3_profilename.jsonl`.
+- **No G1/G2 call had been made. Nothing else changed.**
+
+>>>>>>> theirs
 ## Amendment M9-S6c: operation-level determinism map on the SM8650 (v75), task #6c, Shubham's side (fixed 2026-11-14 about 20:45, BEFORE any run)
 **Why:** M9-17 and M9-20 located the SM8750's variation in the matrix multiply's output copy. On v75 most of it came from
 fused attention (m9). An operation map from G's #6a harness shows which NPU operations vary, op by op, without the model
