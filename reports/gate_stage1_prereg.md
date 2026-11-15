@@ -1,0 +1,91 @@
+# Gate stage 1: the gate measured on the board. Pre-registration
+
+**Fixed by commit BEFORE any stage 1 run.** Shubham ("yeas go ahead", 2026-11-15 ~20:00). Plan:
+`reports/gate_plan.md`; stage 0 and step 0b results in `reports/gate_stage0_prereg.md` and
+`reports/gate_step0b_prereg.md`. Code: `91df5eb` (switches `multi.bev.unsure_only`, `multi.bev.no_llm`, merge rule
+`first_shown`; all off by default). Dev episodes only; synthetic plants.
+
+## Changed from the plan, before any run
+**The LLM runs in the deployed setting (pinned build, default threads), not the repeatable wait build.**
+- **Why:** this branch's board runner cannot start a lane from another package. A 1-thread run would double NPU time
+  (more than 20 h of board).
+- **The race's own effect is small:** A10 measured it flipping 0.27–0.75% of answers, against the 2-point bar.
+- **The noise is measured instead:** arm A is run twice on the boiler and Cranfield episodes (A2).
+
+## Arms
+Same code, same episodes, `--arch multi --mode lockstep`, merge rule `hybrid` unless stated.
+
+| arm | switches | where | model calls |
+|---|---|---|---|
+| **A** always | none (the deployed agent) | SM8650 board | yes |
+| **C** gate | `--bev unsure_only=on` | SM8650 board | only while belief is weak or tied |
+| **B** never | `--bev no_llm=on` | laptop, `--backend mock` | **none** |
+| **D** code trick | `--bev no_llm=on --merge-rule first_shown` | laptop, `--backend mock` | **none** |
+| **A2** noise control | as A | SM8650 board, boiler + Cranfield only | yes |
+
+- **B and D make no model call,** so the mock backend never answers and their output is the agent's own.
+  - **Validity:** every B and D run must have `diag_calls` = 0 and `ver_calls` = 0. A run that does not is reported as
+    invalid, not read.
+- **Board:** SM8650 `ab8f6592`, pinned 99b95488c.
+  - Llama 3.2 3B Q4_0 on the NPU lane, Gemma 3 1B on the CPU lane, as the saved dev runs.
+  - The runner restarts both lanes before every episode and confirms NPU placement from the startup log.
+  - Cooling: `--cool-margin 5 --cool-max 900`.
+
+## Episodes
+Stage 0's 38 episodes:
+- **boiler:** 10 dev episodes, `configs/v3.yaml`;
+- **Cranfield:** 6 dev episodes, `configs/v3.yaml,configs/cranfield.yaml`;
+- **TEP:** the 22 board-subset dev episodes, `configs/v3.yaml,configs/tep.yaml`.
+
+**Order on the board:**
+- per episode A then C, plant by plant (boiler, Cranfield, TEP), so a stop leaves complete pairs;
+- then A2 on boiler and Cranfield.
+- **No episode starts after 2026-11-16 18:00.** Pairs with a missing arm are reported, not used.
+
+## Measures (per arm, from the runs, scored by `bench.evaluator`)
+- **Accuracy:** group top-1 over scored ticks (fault onset onward); also exact top-1, action precision / recall,
+  false alarms per hour on the normal episodes.
+- **Cost:**
+  - diagnostician calls (`diag_calls`), verifier calls;
+  - NPU server CPU seconds and wall seconds (the runner's resources file);
+  - wall seconds per tick.
+- **Energy:** (calls of A − calls of C) × J per call, where J per call = the mean gross J per call of M9-S34's pinned
+  default-thread arms (N4_a, N4_b), the same model and lane.
+  - **Label:** fuel-gauge reading as read (failed validity probe; TA's method, human decision 15 Nov); it follows call
+    time.
+
+## Rule (primary): does the gate keep accuracy?
+**C − A, group top-1,** mean over the scored ticks of the paired episodes. 95% interval from 2,000 resamples of
+episodes, seed 20261111.
+
+| reading | rule |
+|---|---|
+| **the gate keeps accuracy** | the interval's lower end ≥ −0.02 |
+| **the gate costs accuracy** | the interval's upper end < −0.02 |
+| **undetermined** | anything else |
+
+**Reported beside it:** the share of calls the gate removed, 1 − calls(C) / calls(A), and the time and energy saved.
+
+## Secondary (reported with their own rules; not part of the primary)
+- **D against C,** group top-1, on unsure ticks and on all scored ticks, with step 0b's trick rule:
+  - **matches:** ≥ −0.02 with the lower end ≥ −0.05;
+  - **LLM beats the trick:** ≤ −0.05 with the upper end < 0;
+  - **undetermined:** anything else.
+- **B against A:** what the LLM adds overall in the current code.
+- **A2 against A** (boiler + Cranfield): run-to-run noise. If |A2 − A| > 0.02 in group top-1, the board comparisons are
+  flagged as noisy in the report.
+
+## Seen before
+- Stage 0 and step 0b (saved runs from older code).
+- That the new switches skip and log as intended on two boiler dev episodes on the mock backend (the switch tests).
+- **Not seen:** any board run of the current code, any C, B or D run's accuracy.
+
+## Expected (a guess)
+- "The gate keeps accuracy", removing about a third of the calls (step 0b: −0.5 points, 33.5% of calls).
+- D below C on unsure ticks (step 0b: −3.1 points, undetermined).
+
+## Board time (estimate, from the saved runs' wall times)
+- **A:** about 5.7 h (TEP alone about 5 h).
+- **C:** somewhat less.
+- **A2:** about 0.7 h.
+- **Total:** about 11 h, starting after the SM8650 energy queue (about 00:45), so finishing about 12:00 on 16 Nov.

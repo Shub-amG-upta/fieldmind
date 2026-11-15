@@ -1031,7 +1031,8 @@ def parser() -> argparse.ArgumentParser:
                     help="lockstep (default): ticks back to back, each waits for its model "
                          "answers; realtime: a tick every --tick-s seconds, never waits")
     ap.add_argument("--tick-s", type=float, default=30.0, help="realtime: seconds per tick")
-    ap.add_argument("--merge-rule", choices=["model", "belief_only", "tiebreak", "nudge", "hybrid"],
+    from fieldmind.multi.merge_rules import RULES        # the agent's own list (gate stage 1 adds first_shown)
+    ap.add_argument("--merge-rule", choices=list(RULES),
                     default=None, help="multi: overrides multi.merge_rule")
     ap.add_argument("--placement", default=None,
                     choices=["fixed", "earliest_finish", "tick_alternation", "priority_reserved",
