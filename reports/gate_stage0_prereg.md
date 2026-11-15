@@ -72,3 +72,39 @@ here (10 of the 450 echo requests).
   of earlier calls. Stage 1 (re-running with calls skipped) measures the real effect.
 - **One board model** (Llama 3.2 3B Q4_0) and one agent configuration per plant.
 - **Group top-1 only.** Exact top-1 is not the headline for held-out cases.
+
+## Result (scored 2026-11-15 ~18:25 by the rule above; nothing re-run or re-thresholded)
+`results/gate/stage0.json`. Data: 38 saved run files; 34 fault episodes with scored ticks; 3,902 scored ticks
+(tie 2,199, weak 80, clear 1,623; every scored tick had a rule record).
+
+| ticks | agent (published) | code (tie-fair) | agent − code [95% CI] |
+|---|---|---|---|
+| **unsure** (tie or weak), 2,279 | 0.499 | 0.308 | **+0.191 [+0.021, +0.349]** |
+| **clear**, 1,623 | 0.605 | 0.592 | +0.013 [+0.002, +0.032] |
+
+Per plant, agent − code: boiler unsure +0.217 / clear +0.029; Cranfield +0.114 / +0.008; TEP +0.198 / +0.006.
+
+**Reading: "undetermined".**
+- The unsure condition holds (+0.191, interval above 0).
+- Clear's interval reaches +0.032, above the +0.02 bound for "nothing", so the rule cannot call skipping the clear-tick
+  calls free.
+- In plain words: where the code is unsure, the deployed agent's published answer is right about 19 points more often
+  than the code alone, in all three plants. On clear ticks the difference is small (+1.3 points) but not shown to be
+  nothing.
+
+**Post hoc, not in the rule (comparisons chosen after the result):**
+
+| code-only baseline on unsure ticks | agent − code |
+|---|---|
+| plain insertion-order tie-break (`belief_ranking[0]`) | +0.200 [+0.033, +0.373] |
+| the agent's own code-only answer (`multi.deterministic.rank1`) | +0.197 [+0.029, +0.368] |
+| ticks where the model actually led (2,171 of 2,279) | +0.206 [+0.031, +0.385] |
+
+So the unsure-tick gain is not an artefact of the tie-fair credit.
+
+**Open, not tested:** the echo replay found the model mostly picks the first listed case. If the gain on tie ticks comes
+from that, a code-only rule ("on a tie, publish the first non-flat shown case") might match it with no model call.
+Stage 1 should include that arm.
+
+**Limit (stated before):** clear-tick published accuracy includes nudges carried from earlier calls. Stage 1 measures
+skipping directly.
