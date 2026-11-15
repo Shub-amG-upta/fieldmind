@@ -80,9 +80,49 @@ def restrict(arms: dict[str, list[dict]], exclude: set | frozenset = frozenset()
     return {a: [r for r in rows if key(r) in keep] for a, rows in arms.items()}
 
 
+def odd_runs(row: dict) -> int:
+    """M9-S6c3: runs that differ from the majority. The harness counts runs that differ from run 1, so if run 1 itself
+    is the odd one every other run is counted; min(k, runs - k) is right in both cases (two output states)."""
+    k = row["differing_runs"]
+    return min(k, row["runs"] - k)
+
+
+def case_rates(arms: dict[str, list[dict]], prefix_d: str = "D", prefix_t: str = "T1") -> dict:
+    """Per case (op and variables): odd runs and runs at default threads (arms D_*) and at 1 thread (arms T1_*), the
+    one-sided Fisher exact p for "more odd runs at D", and the M9-S6c3 reading."""
+    from math import comb
+    acc = collections.defaultdict(lambda: {"D": [0, 0], "T1": [0, 0]})
+    for arm, rows in arms.items():
+        side = "D" if arm.split("_")[0] == prefix_d else "T1" if arm.split("_")[0] == prefix_t else None
+        if side is None:
+            continue
+        for r in rows:
+            if r["status"] in ("identical", "nondeterministic"):
+                a = acc[f"{r['op']} {r['vars']}"][side]
+                a[0] += odd_runs(r)
+                a[1] += r["runs"]
+    out = {}
+    for case, v in sorted(acc.items()):
+        (d, nd), (t, nt) = v["D"], v["T1"]
+        n, k = nd + nt, d + t
+        p = (sum(comb(nd, i) * comb(nt, k - i) for i in range(d, min(nd, k) + 1)) / comb(n, k)) if n and k else 1.0
+        if t >= 3:
+            reading = "varies at 1 thread too"
+        elif t == 0 and p < 0.01:                 # at 500 runs a side: 7 or more odd runs at D
+            reading = "reproducible at default threads"
+        elif d <= 2:
+            reading = "very rare"
+        else:
+            reading = "undetermined"
+        out[case] = {"odd_D": d, "runs_D": nd, "odd_T1": t, "runs_T1": nt, "p_one_sided": round(p, 6), "reading": reading}
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
+    s2 = sub.add_parser("rates", help="M9-S6c3: odd runs per case at default threads against 1 thread")
+    s2.add_argument("files", nargs="+")
     s = sub.add_parser("summarise")
     s.add_argument("files", nargs="+")
     s.add_argument("--common", action="store_true", help="only the cases present in every arm")
@@ -90,6 +130,9 @@ def main(argv=None) -> int:
                    help="also drop every case seen in these earlier arm files (implies --common)")
     a = ap.parse_args(argv)
     arms = {os.path.splitext(os.path.basename(f))[0]: parse(open(f, errors="replace").read()) for f in a.files}
+    if a.what == "rates":
+        print(json.dumps(case_rates(arms), indent=1))
+        return 0
     if a.common or a.exclude_cases_in:
         old = {(r["op"], r["vars"]) for f in (a.exclude_cases_in or []) for r in parse(open(f, errors="replace").read())}
         arms = restrict(arms, old)

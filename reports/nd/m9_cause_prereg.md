@@ -1357,3 +1357,49 @@ in this order: **UB4_a** (`-ub 4`), **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**. N
   session (UB1_b, from call 82; as M9-22's Wf_a). The registered reading is unchanged. **Also reported for every M9-37
   arm, as a secondary measure fixed now:** the per-call listing of differences and the share over passes 1–4 alone, so a
   late shift is shown apart from per-call variation.
+
+## Amendment M9-S6c3: do the SM8650's single-multiply differences repeat? 500 runs per case (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side, after M9-S6c2 (`reports/nd/m9_opaudit2_sm8650.md`).
+- **Seen before:** M9-S6c2's three nondeterministic cases, each 1 of 10 runs in one D arm only:
+  - q4_K and q5_K, n = 8, in D_a;
+  - q2_K, n = 5, in D_b.
+
+  Every other case at these shapes was identical in all four arms, Q4_0 included.
+
+**Cases:** MUL_MAT, m = 4096, k = 14336, the 8 cases {Q4_0, q2_K, q4_K, q5_K} × {n = 5, n = 8}. They are the three that
+varied, plus the format our models use (Q4_0) and the remaining grid at the same shapes.
+- **Selected with `-p 'type_a=(q4_0|q2_K|q4_K|q5_K),type_b=f32,m=4096,n=(5|8),k=14336,'`.**
+- **Validity probe before the arms:** one `-r 2` call at default threads. It must return exactly these 8 REPEAT lines.
+  Otherwise the run stops and nothing is read (a new amendment would be needed).
+
+**Arms:** D_a, T1_a, T1_b, D_b (D = default 4 HVX threads, T1 = `GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat
+-b HTP0 -r 250` each, so 500 runs per case per thread setting.
+- Package `/data/local/tmp/llm/nd_m3/pin-6afix`, checked by sha256 (binary and `libggml-htp-v75.so`) against the laptop
+  copy.
+- Cooling ≤ 35.1 °C and ≥ 10 min between arms.
+- Runs after the gate stage 1 drivers (`results/nd/run_6c3_sm8650.sh`). No arm starts after 2026-11-17 12:00.
+
+**Measure, per case:**
+- **odd runs** = min(k, runs − k), where k is the harness's `differing_runs`. The harness counts runs differing from run
+  1, so if run 1 is the odd one every other run is counted.
+- Summed over the two D arms and over the two T1 arms.
+- One-sided Fisher exact p for "more odd runs at D than at T1".
+
+**Reading, per case (`bench.nd_opaudit rates`; tests 7 pass; mutations caught 4 of 4):**
+
+| reading | rule |
+|---|---|
+| **varies at 1 thread too** | T1 odd runs ≥ 3 |
+| **reproducible at default threads** | T1 odd runs = 0 and p < 0.01 (at 500 runs a side, 7 or more odd runs at D) |
+| **very rare** | D odd runs ≤ 2 |
+| **undetermined** | anything else |
+
+**Primary:** whether any case reads "reproducible at default threads". If one does, it is a single-operation test of the
+race that others can run.
+
+**Expected (a guess):** the three K-quant cases near 1 in 20 at D (about 25 of 500, "reproducible"); Q4_0 "very rare".
+Low confidence.
+
+**Limits:**
+- The harness pauses between runs. A fault that needs back-to-back work may show less here.
+- K-quants are not what our models use; Q4_0 is the control.

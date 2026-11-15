@@ -61,3 +61,38 @@ def test_restrict_keeps_cases_in_every_arm_and_drops_the_earlier_ones(tmp_path):
     with contextlib.redirect_stdout(buf):
         A.main(["summarise", *[str(tmp_path / f"{a}.txt") for a in arms4], "--exclude-cases-in", str(tmp_path / "old" / "D_a.txt")])
     assert json.loads(buf.getvalue())["cases_run"] == {"D_a": 1, "D_b": 1, "T1_a": 1, "T1_b": 1}
+
+
+def _row(vars_, runs, k):
+    status = "nondeterministic" if k else "identical"
+    return {"op": "MUL_MAT", "vars": vars_, "runs": runs, "differing_runs": k, "status": status}
+
+
+def test_odd_runs_counts_the_minority_even_when_run_one_is_the_odd_one():
+    assert A.odd_runs(_row("x", 10, 1)) == 1 and A.odd_runs(_row("x", 10, 9)) == 1 and A.odd_runs(_row("x", 250, 0)) == 0
+    assert A.odd_runs(_row("x", 250, 3)) == 3
+
+
+def test_case_rates_pool_the_arms_and_read_each_case():
+    arms = {"D_a": [_row("rep", 250, 3), _row("rare", 250, 1), _row("both", 250, 2), _row("mid", 250, 2), _row("first", 250, 249)],
+            "D_b": [_row("rep", 250, 4), _row("rare", 250, 0), _row("both", 250, 2), _row("mid", 250, 2), _row("first", 250, 0)],
+            "T1_a": [_row("rep", 250, 0), _row("rare", 250, 0), _row("both", 250, 2), _row("mid", 250, 0), _row("first", 250, 0)],
+            "T1_b": [_row("rep", 250, 0), _row("rare", 250, 0), _row("both", 250, 1), _row("mid", 250, 0), _row("first", 250, 0)]}
+    r = A.case_rates(arms)
+    assert r["MUL_MAT rep"]["odd_D"] == 7 and r["MUL_MAT rep"]["runs_D"] == 500 and r["MUL_MAT rep"]["odd_T1"] == 0
+    assert r["MUL_MAT rep"]["reading"] == "reproducible at default threads" and r["MUL_MAT rep"]["p_one_sided"] < 0.01
+    assert r["MUL_MAT rare"]["reading"] == "very rare"
+    assert r["MUL_MAT both"]["reading"] == "varies at 1 thread too"
+    assert r["MUL_MAT mid"]["reading"] == "undetermined"                         # 4 at D, 0 at 1 thread
+    assert r["MUL_MAT first"]["odd_D"] == 1 and r["MUL_MAT first"]["reading"] == "very rare"   # run 1 was the odd one
+    # Fisher by hand for 'rep': P(X >= 7) with 7 odd among 1000 runs, 500 at D: C(500,7) C(500,0) / C(1000,7)
+    from math import comb
+    assert abs(r["MUL_MAT rep"]["p_one_sided"] - round(comb(500, 7) / comb(1000, 7), 6)) < 1e-9
+
+
+def test_reproducible_needs_one_sided_p_below_0_01_which_at_500_runs_a_side_is_7_odd_runs():
+    def arms(d):
+        return {"D_a": [_row("c", 250, d // 2)], "D_b": [_row("c", 250, d - d // 2)],
+                "T1_a": [_row("c", 250, 0)], "T1_b": [_row("c", 250, 0)]}
+    assert A.case_rates(arms(6))["MUL_MAT c"]["reading"] == "undetermined"          # p about 0.016
+    assert A.case_rates(arms(7))["MUL_MAT c"]["reading"] == "reproducible at default threads"   # p about 0.008
