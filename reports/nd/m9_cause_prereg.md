@@ -1332,3 +1332,24 @@ Llama 3.2 3B Q4_0, pinned. Arms, one pass, in this order: **N3, N1, N4, C** (the
 100 / 100, 85.8 / 83.8, 45.7 / 32.9, 0 / 0%), and each Nk/N4 and Nk/C. No pass/fail reading.
 
 **Time (estimate):** 11 arms × (start, 2 warm-up calls, 60 calls of 3–6 s, 1 min idle) + cooling ≈ **3–3.5 h**.
+
+## Amendment M9-37: is it the HMX switch? Micro-batch 4 against 5 (fixed 2026-11-15 about 18:59, BEFORE any run)
+Under the standing OK. Queued after tonight's chain (`results/nd/run_chain_1115.sh`).
+- **Seen before:** M9-33 UB1_a 100% (0 of 20 prompts varying) and UB8_a 0.0% with 16 "@" failed calls; the rest of
+  M9-33 is running. **Code reading (pinned `ggml-hexagon.cpp`):** a multiply goes to HMX only when it has more than
+  `HTP_MM_HMX_MIN_NROWS` = 4 rows; at 4 rows or fewer it runs on HVX alone. So UB1 never used HMX.
+- **Question:** with nothing else changed, does the variation appear exactly where HMX switches on?
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **UB4_a** (`-ub 4`), **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**. No arm starts after 2026-11-16 12:00.
+
+**Validity:** the lane log's `n_ubatch` equals the setting.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside); failed ("@") calls; median call.
+
+**Reading:**
+1. **"The HMX switch":** both UB4 ≥ 0.99 and both UB5 < 0.95.
+2. **"Not the switch":** both UB4 < 0.95, or both UB5 ≥ 0.99.
+3. **"Partial":** anything else.
+
+**Expected (a guess):** 1.
