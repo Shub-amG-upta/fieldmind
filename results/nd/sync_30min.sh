@@ -4,7 +4,7 @@
 # running drivers' files are never touched), commit "unscored, in progress" if anything changed, push. Never deletes.
 B=/Users/shubhamgupta/Desktop/field-mind/.worktrees/board; N=/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper
 LOG=$N/results/nd/sync_30min.log
-DIRS=(length_sm8650_t2 m9_modelsweep_sm8650 m9_hmxswitch_sm8650)
+DIRS=(length_sm8650_t2 m9_modelsweep_sm8650 m9_hmxswitch_sm8650 m9_chain_sm8650)
 say() { echo "$(date '+%F %T') $*" >> $LOG; }
 while true; do
   cd $B
