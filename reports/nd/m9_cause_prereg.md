@@ -2165,7 +2165,7 @@ Q4_0, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 35.1 °C 
 2. **P4_a**: `pin-probe`, 4 threads, 20 × 5.
 3. **P1**: `pin-probe`, `GGML_HEXAGON_NHVX=1`, 20 × 5 (negative control; the SM8650's safe count).
 4. **P4_b**: `pin-probe`, 4 threads, 20 × 5.
-- Driver `results/nd/run_m9_s47.sh`, last on the SM8650. If the two packages are not on S's laptop within 2 h of the
+- Driver `results/nd/run_probe_m9_s47.sh` (named so that the other drivers' wait patterns `run_m9_s4[4-9]` do not match it; renamed before any run), last on the SM8650. If the two packages are not on S's laptop within 2 h of the
   driver's turn, it stops without any call ("not run: packages missing"). It deletes only the two folders it pushed, after
   the last arm. No arm starts after 2026-11-20 12:00.
 - **Validity, measures and readings: M9-43's, unchanged** (CTL must count every checked chunk or no P arm is read;

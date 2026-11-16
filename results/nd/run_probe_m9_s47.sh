@@ -2,7 +2,7 @@
 # Amendment M9-S47 (#22): twin of M9-43 on the SM8650 (CTL, P4_a, P1, P4_b). Runs last on the SM8650.
 # Pushes pin-probe and pin-probectl from S's laptop (sha256 + --version checked); deletes only those two folders at the end.
 # If the packages are not on the laptop within 2 h of its turn, it stops without any call.
-#   nohup caffeinate -dimsu zsh results/nd/run_m9_s47.sh > results/nd/m9_s47.out 2>&1 < /dev/null &
+#   nohup caffeinate -dimsu zsh results/nd/run_probe_m9_s47.sh > results/nd/m9_s47.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=ab8f6592 COOL_C=35.1 ALLOW_ERRORS=1
