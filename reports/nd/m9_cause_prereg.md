@@ -1526,7 +1526,7 @@ both: no trend; else undetermined), per board. **Both boards reported side by si
 **Limits:** as M9-S38; one thread count per chip, and the two chips at different thread counts, so a difference
 between the chips is not attributed to the chip.
 
-## Amendment M9-40: one multiply alone, either side of the HMX switch, 500 runs per case on the SM8750 (fixed 2026-11-16 about 10:05, BEFORE any run)
+## Amendment M9-40: one multiply alone, either side of the HMX switch, 500 runs per case on the SM8750 (fixed 2026-11-16 about 09:54, BEFORE any run)
 Under the standing OK; Gagan 2026-11-16 ~09:55: "do both" (this and M9-41).
 - **Seen before:** M9-37 (model level, 6 threads: `-ub 4` 1.000 / 1.000, `-ub 5` 0.004 / 0.000); M9-30 (single ops on
   this chip, 10 runs per case: 0 nondeterministic of 5,250, the perf MUL_MAT cases included); M9-S6c3 (SM8650: no case
@@ -1561,7 +1561,7 @@ default threads" (T1 = 0 and p < 0.01), "very rare" (D ≤ 2), "undetermined".
 
 **Limits:** a perf shape (4096 × 14336), not a Llama 3B shape; the harness pauses between runs.
 
-## Amendment M9-41: GSM8K with the fix (3 HVX threads) against the default, on the SM8750 (fixed 2026-11-16 about 10:05, BEFORE any run)
+## Amendment M9-41: GSM8K with the fix (3 HVX threads) against the default, on the SM8750 (fixed 2026-11-16 about 09:54, BEFORE any run)
 - **Seen before:** M8b (SM8650, default 4 threads, 2026-11-10/11): 533 / 4,500 text-differing pairs on the NPU, 9
   questions whose final number changes, accuracy per pass 0.69–0.73. M9-35 / M9-39 / M9-36: 3 threads bit-identical
   on agent prompts on the SM8750 (500 / 500 calls, both models). **No GSM8K call on the SM8750.**
