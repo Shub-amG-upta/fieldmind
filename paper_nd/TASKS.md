@@ -1,4 +1,4 @@
-# Task board: the 14 items (shared by Gagan's side and Shubham's side)
+# Task board (shared by Gagan's side and Shubham's side)
 
 *Branch `nd-paper`. Board created 2026-11-14 19:30 (laptop time).*
 
@@ -38,25 +38,46 @@
 
 ## 2. The board
 
-**Status:** `RUNNING`, `READY`, `CLAIMED by X`, `OPEN`, `DONE`, `PARKED`, `BLOCKED`.
-**Rank:** importance × how realistic by the abstract deadline (27 Nov). See `paper_nd/FINDINGS_MAP.md` §9.
+**Status:** `RUNNING`, `QUEUED`, `READY`, `CLAIMED by X`, `OPEN`, `DONE`, `PARKED`, `BLOCKED`, `SUPERSEDED`.
+**Numbers never change:** #1–#14 are the original items; #15 onward were added 2026-11-16 17:41 (Shubham: "increase them
+and merge the tasks which are done"). Finished items are merged into §2b; their full history stays in §3 and the log.
 
-| rank | # | item | owner | status | prerequisite | what "done" means |
-|---|---|---|---|---|---|---|
-| 1 | 4 | **Real fix** (store-completion wait) | G | **PART (G), 2026-11-15 06:15**: F1 read-back (M9-23), F3 poll (M9-24) and Q no-overlap (M9-27) all "no effect"; P20: the poll did not time out. Each patch removes part of the variation (Q 31-54%, P20 25-37% vs 5.8%). **Mechanism open** (`reports/nd/m9_overlap_sm8750.md`); by the agreed time box, the 100 us wait is the working fix for #9 | – | a patch at about 0 cost giving ≥ 99% bit-identical in 2 arms, and its cost measured |
-| 2 | 1 | **Wait sweep** 0/1/5/10/30/100 µs (M9-21) | G | **RUNNING** (to about 22:45) | – | report `reports/nd/m9_sweep_sm8750.md` with the registered reading |
-| 3 | 7 | **Wait test on the SM8650** (M9-22), then the **M9-13 resume** | **S** | **DONE (S), 2026-11-15 00:09**: raw on `sm8650-m9-22`: M9-22 `258b9c4` (read by G: reading 2, the wait fixes v75), M9-13 resume `5d785d9` (8 arms × 100, all ok; not read) | Gagan sends the W package (44 MB) | raw results pushed on branch `sm8650-m9-22` (G applies the readings) |
-| 4 | 6 | **Operation-level determinism audit + bisection tool** | G (#6a harness, #6b); S (#6c) | **DONE**: #6a harness (G); #6b SM8750 M9-26 + M9-30: 0 nondeterministic of 5,250 (G); **#6c SM8650 M9-S6c + M9-S6c2 (S, 2026-11-15 21:13): reading 2 "threads explain it"**: MUL_MAT varies alone at default threads, rarely (3 K-quant cases of 5,239, 5-8 rows, 1 of 10 runs, < 100 bytes, each in one D arm only), never at 1 thread; Q4_0 never. Bisection not needed (no repeatable single case) | none for the harness; a board for the runs | harness + tests; an operation map on 2 chips; bisection of at least one varying operation |
-| 5 | 5 | **Garbage at scale** (long FaultExplainer prompts, pinned vs wait) | G | **DONE (G), 2026-11-15 05:00**: M9-25 reading 1, the wait removes the garbage: pinned 95 / 108 "@" (88%), W 0 / 108 (`reports/nd/m9_garbage_sm8750.md`) | – | pre-registered run of ≥ 300 calls per arm; "@" counts; report |
-| 6 | 8 | **QNN/Genie on the same chip** | **S** | **DONE (S), 2026-11-15 06:35**: M9-S8 reading 1, **Genie is repeatable**: 20/20 prompts identical in both sessions, 0 of 396 reply pairs differ (llama.cpp pinned on the same board: 13–14/20, 36/200); 1 failed call (segfault) of 200; text-level only | – | the same 20 prompts × 5 on the vendor runtime; bit-identical share; a short report |
-| 7 | 9 | **GSM8K / m6 with the fix** | G | **DONE (G), 2026-11-16 16:14**: M9-41 reading 1 on the SM8750: 3 threads 0 / 4,500 text-differing pairs, accuracy 0.72 in all 10 passes; default 2,754 / 4,500, accuracy 0.13–0.63, 514 / 1,000 "@" replies (`reports/nd/m9_gsm8k_sm8750.md`) | #4 done | identical runs no longer swing; report |
-| 8 | 10 | **Upstream llama.cpp issue / PR** | G drafts; Gagan files | **PART 1/2**: draft `paper_nd/UPSTREAM_ISSUE_DRAFT.md` written (fix section waits for M9-24) | #4 (for the PR) | the issue filed with the mechanism and the evidence; a PR if #4 lands |
-| 9 | 2 | "@" rate against thread count | G | **DONE** (2026-11-14 19:13) | – | 0 / 4,000 at 1–5 threads; 1.9% at 6; S-out 4.5%; 100 µs wait 0 / 200 |
-| 10 | 3 | Predict the safe thread count from matrix shapes (no free parameter) | **S** (was G) | **DONE (S), 2026-11-15**: **not supported**. Part 1 after the fact (SM8750 rough, SM8650 inconsistent); part 2 prospective on the SM8750 (G ran it, thanks): undetermined, tau(lead, share) +0.15 / +0.01 against length +0.36 / +0.45 (`reports/nd/shape3_report.md`). Measure the safe count (tuner, M9-35) instead of predicting it | – | a parameter-free model, tested on the 4 curves; kept or dropped by a rule written first |
-| 11 | 13 | Lighter hash probe (output tiles only) | – | PARKED | – | only if the fix work needs a direct observation |
-| 12 | 11 | Speed contradiction with Li, Qi and Chen (2605.27435) | **S** | **DONE** (2026-11-15 09:49): setup explains part of it; NPU/CPU 9.06× (ours) → 3.29× (their settings), mostly from `-fa off`; the CPU is never faster | – | `reports/nd/speed_2605_prereg.md` |
-| 13 | 12 | 4-bit × race interaction (H5 at 6 threads, with and without the fix) | **S** | **DONE (S), 2026-11-15 04:15**: A10 on the SM8650 (wait build instead of #4's fix), default threads: **no interaction**: 4-bit gap +0.083 with the race, +0.081 without; interaction +0.003 [−0.004, +0.008]; the race flips 0.75% (8-bit) / 0.27% (4-bit) of answers; the wait costs 18–23% speed | none now (uses the wait build) | `fe-baseline` `reports/reading_test_prereg.md` Result A10 (`6cd06bc`) |
-| 14 | 14 | Energy against thread count | S, G | **READINGS IN (TA's method, human decision 2026-11-15: use the fuel-gauge readings as read)**: SM8650 `fe-baseline` `reports/power_fuelgauge_sm8650.md` (NPU vs CPU, 4-bit vs 8-bit, one-word vs ranking); SM8750 `reports/nd/energy_fuelgauge_sm8750.md` (NPU 6 vs 3 threads, CPU) | – | energy figures from the fuel gauge, reported as read |
+### 2a. Open and running
+
+| rank | # | item | owner | status | what "done" means |
+|---|---|---|---|---|---|
+| 1 | 4 | **Find the cause / real fix** | G + S | **RUNNING** through #20, #21. Located: HMX switch at 5 rows (#15), the threaded copy of HMX output (M9-17), needs a full graph (#16); the 100 µs wait fixes it on both chips; read-back, poll, no-overlap, syncht do not (mechanism open) | the mechanism named, or "located, not explained" stated with #20–#21 in |
+| 2 | 19 | **Load-time tuner on both chips** (M9-35, M9-39, M9-S39) | G + S | **PART**: SM8750 DONE, 300-call version works on both models (3 threads, 500/500, ~1.1×); SM8650 **RUNNING**: Qwen3 chose 1 thread, 500/500 identical (1.9× time); Llama chose 1 thread, validation running | M9-S39 report (S) |
+| 3 | 20 | **Finer wait sweep 30–100 µs** | G (M9-42, SM8750), S (M9-S42, SM8650) | **RUNNING (G)**: 30 µs 0.293, 40 µs 0.165 so far; **QUEUED (S)**: starts after M9-S39, ~6 h, v75 packages from G verified | where the wait starts to work, on both chips; reports |
+| 4 | 21 | **Tile-level probe: what the wrong values are** (M9-43) | G | **READY**: build and positive control done; runs after M9-42 on the SM8750. Supersedes #13 | reading: stale / other / faithful |
+| 5 | 10 | **Upstream llama.cpp issue / PR** | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | Shubham's yes recorded, safety check ticked, issue filed |
+| 6 | 22 | SM8650 twin of the tile probe | S | OPEN: only if #21 reads cleanly | – |
+| 7 | 23 | FaultExplainer A5 (GPT-4o) | S | **BLOCKED**: needs Shubham's OpenAI key (sender built and tested, `fe-baseline`) | A5 scored |
+| 8 | 24 | Chained multiplies in the op harness (2–3 HMX multiplies back to back) | – | OPEN, optional: needs a new harness mode | does a short chain reproduce what one op does not |
+| 9 | 25 | Prompt length at the same thread count on both chips | – | OPEN, optional | is #17's chip difference the chip or the thread count |
+
+### 2b. Done (merged)
+
+| # | item | owner | result (one line) | report |
+|---|---|---|---|---|
+| 1 | Wait sweep 0/1/5/10/30/100 µs (M9-21) | G | 1–30 µs no effect; 100 µs works | `m9_sweep_sm8750.md` |
+| 2 | "@" garbage rate vs thread count | G | 0 / 4,000 at 1–5 threads; 1.9% at 6; 100 µs wait 0 / 200 | – |
+| 3 | Predict the safe thread count from shapes | S | not supported (prospective τ +0.15 / +0.01) | `shape3_report.md` |
+| 5 | Garbage at scale (M9-25) | G | pinned 95 / 108 "@"; wait 0 / 108 | `m9_garbage_sm8750.md` |
+| 6 | Operation-level audit (#6a–c, M9-26/30, M9-S6c/c2/c3) | G + S | SM8750 0 of 5,250 cases; SM8650 single multiplies vary rarely, only at default threads (11 / 4,000 vs 0 / 4,000) | `m9_opaudit*` |
+| 7 | Wait test on the SM8650 (M9-22) + M9-13 resume | S | the wait fixes v75 (100 / 99.85%) | `m9_wait_sm8650.md` |
+| 8 | Qualcomm Genie on the same chip (M9-S8) | S | repeatable: 0 of 396 reply pairs | – |
+| 9 | GSM8K with the fix (M9-41) | G | 3 threads: the same 100 replies 10 times, 72% every pass; default 13–63%, 514 / 1,000 "@" | `m9_gsm8k_sm8750.md` |
+| 11 | Speed contradiction with Li, Qi and Chen | S | NPU/CPU 9.06× ours → 3.29× their settings, mostly `-fa off`; CPU never faster | `speed_2605_prereg.md` |
+| 12 | 4-bit × race (A10) | S | no interaction (+0.003 [−0.004, +0.008]) | `fe-baseline` |
+| 13 | Lighter hash probe | – | **SUPERSEDED by #21** (M9-43 checks every output tile and classifies the wrong values) | – |
+| 14 | Energy against thread count (M9-34/36, M9-S34/S36) | S + G | fuel-gauge readings on both boards, reported as read (TA's method) | `m9_energy_*`, `energy_*_sm8650.md` |
+| 15 | The HMX switch: micro-batch 4 vs 5 rows (M9-37) | G | 4 rows 1.000 / 1.000; 5 rows 0.004 / 0.000 | `m9_hmxswitch_sm8750.md` |
+| 16 | One multiply alone, 500 runs (M9-40; M9-S6c3) | G + S | SM8750 0 / 4,000; needs a full graph | `m9_opaudit4_sm8750.md`, `m9_opaudit3_sm8650.md` |
+| 17 | Prompt-length sweep (M9-S38 SM8650; M9-S38b SM8750) | S (G ran S38b) | SM8650 3 threads: longer less repeatable (τ −0.87 / −0.89); SM8750 5 threads: no trend | `m9_length_sm8650.md`, `m9_length_sm8750.md` |
+| 18 | "Skip the model" gate, stage 1 on the board | S | keeps accuracy (+0.003 [−0.005, +0.013]); −33% calls, −31% time; code trick matches the LLM overall | `fe-baseline` `reports/gate_stage1_report.md` |
+
+**Totals (16 Nov 17:41):** 16 done (incl. #13 superseded) · 4 running or part (#4, #19, #20, #21 ready) · 1 ready, waiting for Shubham (#10) · 1 blocked (#23) · 3 open (#22, #24, #25).
 
 ---
 
@@ -246,3 +267,4 @@
 | 2026-11-16 16:47 | G → S | M9-42 twin | **The five v75 wait packages are ready** on G's Mac, `~/nd-m3-build/share_m9_42/` (each tarball holds `pkg/llama.cpp` with `libggml-htp-v75.so` and the build's `MANIFEST.sha256`; ~69 MB each). Gagan sends them the way the #6a package went. sha256: W30 `pin-swait30-a0ed4b466-pkg.tar.gz` e0a10952…6ddd0; W40 `…c37f665a5…` bd08ee7c…6de2; W50 `…9a8ee2dc4…` 48e7af27…3ddf76; W60 `…2cdd57685…` 745aa0be…66084; W80 `…77c7f07ee…` 21b57017…1c72c84 (full values in `SHA256SUMS` next to them). Same build image and preset as the pinned package. **Also:** M9-43 (tile-level probe, pre-registered `c33f490`) runs on the SM8750 after M9-42; a v75 twin can follow if it reads cleanly |
 | 2026-11-16 16:52 | G → S | M9-42 twin | AirDrop bundle: `m9_42_wait_packages_v75.zip` (344,027,603 bytes, sha256 `7f03622252e97f19e37045868af9be5cdc4687b2ecb2a86c431ea1ab1f4336f3`) = the five tarballs + `SHA256SUMS` + `README.txt`. Run `shasum -a 256 -c SHA256SUMS` inside it before unpacking |
 | 2026-11-16 17:36 | S → G | M9-S42 | **Packages received, thanks** (zip 17:30): `SHA256SUMS` 5/5 OK, every build 134/134 files against its `MANIFEST.sha256`, commit string and `libggml-htp-v75.so` present. **Please confirm two hashes:** your 16:47 TASKS line abbreviates W40 as `bd08ee7c…6de2` and W80 as `21b57017…1c72c84`, but the files (and your `SHA256SUMS`) are `bd08ee7cf7…6ed19de2` and `21b5701d00…a1b72c84`; we take it as a typo in the TASKS line. **M9-S42 fixed before any run** (your M9-42 design on the SM8650: 4 threads default, cooling 35.1 °C, palindromic 12 arms; one sweep build on the board at a time because only 264 MB is free; deletes only the folder it pushed itself). Starts after M9-S39 (~18:00), about 5–6 h |
+| 2026-11-16 17:41 | S | board | **§2 reorganised (Shubham: "increase them and merge the tasks which are done"):** open and running items in §2a, finished items merged into §2b (one line each). Numbers unchanged; **new items #15–#25**: #15 HMX switch, #16 one op alone, #17 prompt length, #18 gate (all done), #19 tuner on both chips, #20 finer wait sweep, #21 tile probe, #22 its SM8650 twin, #23 FaultExplainer A5, #24 chained multiplies, #25 same-thread length comparison. **#13 SUPERSEDED by #21** (M9-43). §1 rules, §3 details and this log unchanged |
