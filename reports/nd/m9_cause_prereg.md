@@ -1829,7 +1829,7 @@ Shubham's side, queue plan §2c ("#28 4 vs 5 rows" on the SM8650); chained after
   switch"** both UB4 < 0.95, or both UB5 ≥ 0.99; **3 "partial"** anything else. Both chips reported side by side.
 - **Expected (a guess):** 1, as on the SM8750. Low-to-medium confidence (M9-S44's U4 arm is already 1.000 here).
 
-## Amendment M9-44: how often the 100 µs wait still varies on the SM8750 (fixed 2026-11-17 about 01:15, BEFORE any run)
+## Amendment M9-44: how often the 100 µs wait still varies on the SM8750 (fixed 2026-11-17 about 01:04, committed in 28b3b33, BEFORE any run)
 G's side (TASKS #35), started without a question under Gagan's standing rule (2026-11-16 22:40, "keep running
 something … don't keep the board idle"); the SM8750 has no other registered item after M9-S46.
 - **Seen before:** on v79 the 100 µs wait (`pin-swait`, `f7a381369`) gave 1 prompt varying in M9-21 W100 B, 0 / 3 in
