@@ -1600,7 +1600,7 @@ different final number; questions both right and wrong; accuracy per pass (10 pa
   start was stopped before any call). **Human decision recorded:** the 300-call tuner is the design the paper presents;
   M9-35 (100 calls) is reported as the reason.
 
-## Amendment M9-42: the wait sweep between 30 and 100 µs on the SM8750 (written 2026-11-16 about 14:05, committed about 16:15, BEFORE any run)
+## Amendment M9-42: the wait sweep between 30 and 100 µs on the SM8750 (written 2026-11-16 about 14:05, committed 16:12, BEFORE any run)
 Gagan 2026-11-16 ~14:00: "yes" (queue the 30–100 µs sweep after GSM8K); ~16:12 "yes start running" (driver as proposed, deleting only our own sweep folders).
 - **Seen before:** M9-21 (SM8750, same prompts): pinned 7.3 / 10.5%; 1 µs 5.2 / 0.35%; 5 µs 5.5 / 6.2%; 10 µs 0.55 /
   0.50%; **30 µs 15.4 / 12.4%** (17 / 18 prompts varying); **100 µs 100 / 93.5%** (0 / 1 prompts varying; the one was a
@@ -1640,7 +1640,7 @@ keeps changing (between the last non-repeatable and the first repeatable wait). 
 **Limits:** one chip, one model, 20 prompts per arm; the busy-wait also delays every copy, so the timing shifts the
 whole graph, not only the copy.
 
-## Amendment M9-43: what the wrong values are, a tile-level probe on the SM8750 (fixed 2026-11-16 about 16:45, BEFORE any run)
+## Amendment M9-43: what the wrong values are, a tile-level probe on the SM8750 (fixed 2026-11-16 about 16:20, BEFORE any run)
 Gagan 2026-11-16 ~16:00: "can we find the mechanism as well?", then "yes start running … make full use of all the devices".
 - **Seen before:** the variation needs HMX (M9-37: 4 rows 1.000, 5 rows ≈ 0), more than a few HVX threads (M9-8,
   M9-36), and a full graph (M9-40: one multiply alone 0 of 4,000). A 100 µs wait before the threaded copy of HMX
