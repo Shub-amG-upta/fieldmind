@@ -138,3 +138,29 @@ def test_waitlong_cli_groups_arm_files_by_setting(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert [a["varying"] for a in out["arms"]["D"]] == [30, 30]
     assert out["readings"] == {"W100": "the wait holds on long prompts", "W80": "partial"}
+
+
+# M9-S53 (#36): the safe thread count on long prompts, per model.
+def test_fix_long_reading_outcomes_and_edges():
+    R = L.fix_long_reading
+    assert R([0, 0], [0, 0]) == "the safe thread count holds on long prompts"
+    assert R([1, 0], [0, 0]) == "partial"                   # one short cell varying is not "holds"
+    assert R([9, 7], [5, 6]) == "the safe thread count does not hold on long prompts"
+    assert R([9, 7], [4, 6]) == "partial"
+    assert R([0], [0]) == "incomplete"
+
+
+def test_fixlong_cli_reads_model_names_and_counts_all_and_long_cells(tmp_path, capsys):
+    allv = {(T, s) for T in L.LENGTHS for s in range(6)}
+    files = {"LA_Qwen3-0.6B": set(), "LB_Qwen3-0.6B": set(),
+             "LA_gemma-2-2b-it": allv, "LB_gemma-2-2b-it": {(50, 0)}}
+    for name, vary in files.items():
+        with open(tmp_path / f"{name}.jsonl", "w") as f:
+            for r in cells_rows(name.split("_")[0], vary):
+                f.write(json.dumps({k: v for k, v in r.items() if k != "_order"}) + "\n")
+    L.main(["fixlong", *[str(tmp_path / f"{n}.jsonl") for n in files]])
+    out = json.loads(capsys.readouterr().out)
+    g = out["models"]["gemma-2-2b-it"]
+    assert [p["varying"] for p in g] == [72, 1] and [p["long_varying"] for p in g] == [30, 0]
+    assert out["readings"] == {"Qwen3-0.6B": "the safe thread count holds on long prompts", "gemma-2-2b-it": "partial"}
+    assert out["holds"] == 1

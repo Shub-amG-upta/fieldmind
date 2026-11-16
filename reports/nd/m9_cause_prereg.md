@@ -2049,3 +2049,70 @@ difference below the text cannot be seen; Genie reloads the model on every call 
 - **Order changed 2026-11-17 ~03:45, before any M9-S50, M9-S51 or M9-S52 call (Shubham: "yeah do it", to get the Genie
   result sooner):** on the SM8650 the order is now M9-S49 → **M9-S52** → M9-S50 → M9-S51 (was M9-S49 → S50 → S51 →
   S52). Designs, measures and readings unchanged; only the drivers' wait lists changed.
+
+## Amendment M9-S54 (#37): how rare are odd calls with the 3-thread fix? A 2,000-call session, SM8750 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, for G's board (Shubham 2026-11-17: "add things in gagan's queue why is it empty after 7-8").
+- **Seen before:** 3 threads on the SM8750: 0 odd calls in M9-39's 500-call validation (both models), 0 prompts varying in
+  every M9-S46 T arm (6 models × 100), 0 of 4,500 GSM8K pairs (M9-41). M9-44's first 100 µs arm: 30 odd calls of 298,
+  all after call 125 (a late start, not explained). **No 3-thread session longer than 500 calls.**
+- **Question:** the paper's fix for this chip is 3 threads. Over a long session, does it stay at zero odd calls, and how
+  small a rate can we state?
+
+**Design:** SM8750 `1d9c8f40`, Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane, `GGML_HEXAGON_NHVX=3`,
+`reports/data/nd_m9_first20.json` × 100 = **2,000 calls in one session** (`bench.nd_probs run`, `bench/nd_queue.sh`, a
+fresh server, cooling ≤ 36.0 °C and ≥ 10 min before). Validity: lane log `hwinfo: threads 3` and all layers offloaded.
+Driver `results/nd/run_m9_s54.sh` (G runs), after M9-S49 on the SM8750. No start after 2026-11-20 12:00.
+
+**Primary measure:** odd calls (`bench.nd_tune odd_calls`, first 2 calls set aside: calls whose full token record differs
+from the most common record of the same prompt).
+
+**Reading:**
+1. **"No odd call in 1,998"**: 0 odd calls (rate below 0.15 %, 95 %, rule of three).
+2. **"Rare"**: 1–5 odd calls.
+3. **"Not clean at this depth"**: more than 5.
+
+**Also reported:** prompts varying; odd calls in the first and second 1,000 calls (descriptive, after M9-44's late start);
+failed calls; "@" replies; median call; chip °C before and after.
+
+**Expected (a guess):** 1. Medium confidence.
+
+**Limits:** one model, the 20 agent prompts repeated 100 times (calls of a prompt are not independent), one session.
+
+## Amendment M9-S53 (#36): does the 3-thread fix hold on long prompts for the six sweep models? SM8750 (fixed 2026-11-17 by commit, BEFORE any run)
+Same request as M9-S54.
+- **Seen before:** M9-S46 (SM8750): all six models repeatable at 3 threads on the ~700-token agent prompts, 5 of 6 vary
+  at the default. M9-S45a: Llama 3.2 3B at 3 threads identical at every length up to 2,500 tokens. **No sweep model on
+  prompts longer than ~700 tokens.** M9-S46's report lists this as not verified.
+- **Question:** does the fix that works for every model on agent prompts also hold on long prompts for those models?
+
+**Design: M9-S45a's (M9-S38's length sweep) per model**, at `GGML_HEXAGON_NHVX=3`, on the SM8750: the six M9-S46 models
+(Qwen3-0.6B, Llama-3.2-1B-Instruct, Qwen2.5-1.5B-Instruct, SmolLM2-1.7B-Instruct, gemma-2-2b-it, Qwen2.5-3B-Instruct;
+the same files, sha256 checked against `results/nd/m9_sweep_models/<name>.json`). Per model: push the file, `prepare`
+the 6 sources with that model's server (its own template and tokenizer; a model whose sources are shorter than 2,500
+tokens is reported as not run), passes **LA** (order A) and **LB** (order B), a fresh server each, 360 calls per pass;
+then delete only the file this driver pushed. Cooling ≤ 36.0 °C and ≥ 10 min before each pass.
+- **Validity:** each lane log `hwinfo: threads 3` and all layers offloaded.
+- **Same-prompt property (recorded):** as in M9-S38, the 6 sources share their first ~2,200 tokens, so up to 1,900
+  tokens each length is one prompt per model; only the 2,500-token cells are 6 different prompts.
+- **Board space:** each model needs its size + 300 MB free; the driver stops if not (G frees `nd_m3/pin-s24chain`, G's
+  push, after M9-S49).
+- Driver `results/nd/run_m9_s53.sh` (G runs), after M9-S54. No pass starts after 2026-11-20 12:00.
+
+**Measure (`bench.nd_length_sweep fixlong`):** per pass, varying cells over all 72 (12 lengths × 6 sources) and over the
+30 long cells (≥ 700 tokens), first 2 calls of a pass set aside, a cell varying when its calls have more than one full
+token record.
+
+**Reading per model (`fix_long_reading`; tests `tests/test_nd_length_sweep.py`, 12 pass, the 2 new ones caught 4 of 4
+mutations; on M9-S45a's data it reads "holds", on M9-S45b's "does not hold" with 28 / 26 long cells):**
+
+| reading | rule |
+|---|---|
+| **"the safe thread count holds on long prompts"** | 0 varying cells (all 72) in both passes |
+| **"the safe thread count does not hold on long prompts"** | ≥ 5 varying long cells in both passes |
+| **"partial"** | anything else |
+
+**Overall:** the number of models (of 6) that read "holds", reported with each model's reading. No pooled rule.
+
+**Expected (a guess):** "holds" for all 6. Medium confidence (M9-S45a holds for Llama 3B at 3 threads).
+
+**Limits:** one prompt family (11 distinct prompts per model up to 1,900 tokens); 16 answer tokens; one chip.

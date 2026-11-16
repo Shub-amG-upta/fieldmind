@@ -124,6 +124,18 @@ def wait_long_reading(d_varying: list[int], w_varying: list[int]) -> str:
     return "partial"
 
 
+def fix_long_reading(all_varying: list[int], long_varying: list[int]) -> str:
+    """M9-S53 reading for one model at the safe thread count, from its two passes: varying cells over all 72 cells and
+    over the 30 long cells (>= 700 tokens) of each pass."""
+    if len(all_varying) < 2 or len(long_varying) < 2:
+        return "incomplete"
+    if all(v == 0 for v in all_varying):
+        return "the safe thread count holds on long prompts"
+    if all(v >= MIN_VARY for v in long_varying):
+        return "the safe thread count does not hold on long prompts"
+    return "partial"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -142,6 +154,8 @@ def main(argv=None) -> int:
     r.add_argument("--build", default="99b95488c")
     a_ = sub.add_parser("analyse")
     a_.add_argument("rows", nargs="+")
+    f_ = sub.add_parser("fixlong", help="M9-S53: per model (one file per pass), varying cells and the reading")
+    f_.add_argument("rows", nargs="+", help="pass files named <pass>_<model>.jsonl, e.g. LA_Qwen3-0.6B.jsonl")
     w_ = sub.add_parser("waitlong", help="M9-S50: varying long cells per arm and the reading per wait setting")
     w_.add_argument("rows", nargs="+", help="arm files named <setting>_<pass>.jsonl, setting D, W80 or W100")
     a = ap.parse_args(argv)
@@ -151,6 +165,20 @@ def main(argv=None) -> int:
         print({s["source"]: s["n_tokens"] for s in prep["sources"]})
     elif a.what == "run":
         print(run(json.load(open(a.prepared)), a.url, a.session, a.order, a.reps, a.out, a.model, a.build))
+    elif a.what == "fixlong":
+        per = {}
+        for path in a.rows:
+            rows = [json.loads(ln) | {"_order": i} for i, ln in enumerate(open(path)) if ln.strip()]
+            model = os.path.basename(path)[:-len(".jsonl")].split("_", 1)[1]
+            for sess, v in varying_cells(rows, min_len=0).items():
+                lv = varying_cells(rows)[sess]
+                per.setdefault(model, []).append({"session": sess, "cells": v["cells"], "varying": v["varying"],
+                                                  "long_cells": lv["cells"], "long_varying": lv["varying"],
+                                                  "failed_calls": v["failed_calls"]})
+        res = {"models": per, "readings": {m: fix_long_reading([p["varying"] for p in v], [p["long_varying"] for p in v])
+                                           for m, v in per.items()}}
+        res["holds"] = sum(r == "the safe thread count holds on long prompts" for r in res["readings"].values())
+        print(json.dumps(res, indent=1))
     elif a.what == "waitlong":
         per = {}
         for path in a.rows:
