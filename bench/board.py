@@ -146,6 +146,8 @@ CANDIDATES = {
         "a07eb227eeb2e20c0096a759be6934db05776bb77f080962d532d3436b3b1150",
     "gemma-2-2b-it-Q4_0-pure-embq8.gguf":
         "d8ac329d3e5bbbb5f9d226800ad61b7c01a8d56724584f0c5909d168ccff598c",
+    "Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf":
+        "85ba08bd4424db8968ef9b17de8409c72f9da16f3adcac58cc84077a26cb9038",
 }
 
 
