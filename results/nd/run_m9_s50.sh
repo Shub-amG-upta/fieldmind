@@ -1,11 +1,11 @@
 #!/bin/zsh
 # Amendment M9-S50 (#32): M9-S38's length sweep on the SM8650 at the default 4 threads with D (pinned 99b95488c), W80
 # (77c7f07ee) and W100 (f7a381369): passes D_LA W80_LA W100_LA W100_LB W80_LB D_LB, a fresh server each.
-# Pushes W80 to nd_m3/pin-swait80 (sha256 + --version checked) and deletes only that folder at the end. Waits for M9-S49.
+# Pushes W80 to nd_m3/pin-swait80 (sha256 + --version checked) and deletes only that folder at the end. Waits for M9-S49 and M9-S52 (order changed before any run).
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s50.sh > results/nd/m9_s50.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh"
+export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s52.sh"
 OUT=results/nd/m9_waitlong_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python); REQ=reports/data/nd_length_sources.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 URL=http://127.0.0.1:8080; B=/data/local/tmp/llm/nd_m3

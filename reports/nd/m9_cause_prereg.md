@@ -2046,3 +2046,6 @@ with llama.cpp's cells at the same lengths on this chip (M9-S38, S45b, and M9-S5
 
 **Limits:** one chip, one bundle, 11 distinct prompts from one prompt family; reply text only (60 tokens), so a
 difference below the text cannot be seen; Genie reloads the model on every call (llama.cpp's server does not).
+- **Order changed 2026-11-17 ~03:45, before any M9-S50, M9-S51 or M9-S52 call (Shubham: "yeah do it", to get the Genie
+  result sooner):** on the SM8650 the order is now M9-S49 → **M9-S52** → M9-S50 → M9-S51 (was M9-S49 → S50 → S51 →
+  S52). Designs, measures and readings unchanged; only the drivers' wait lists changed.
