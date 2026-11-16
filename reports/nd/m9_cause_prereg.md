@@ -1657,7 +1657,7 @@ geometry, through the same kernel), **other** (a shadow exists and it is not equ
 the HVX thread whose slice held it (mask). Counters per op go back in the op's profile slots; the host logs
 `nd-probe` lines (ops with differences) and a cumulative `nd-probe-total` line per batch. The probe adds work after each
 copy (single-threaded re-conversion and a copy of the chunk), so it changes the timing.
-**Positive control build `pin-probectl` (`9a7afe556`, on `5b0004f4b`):** the same, plus one flipped low bit in each chunk's first
+**Positive control build `pin-probectl` (`797fa6e27`, on `5b0004f4b`; `9a7afe556` was mistakenly made on the uncompilable `1a5096602` and failed to build, before any run):** the same, plus one flipped low bit in each chunk's first
 copied element; the probe must count every chunk.
 
 **Arms** (Llama 3.2 3B Q4_0, NPU lane, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 36.0 °C and

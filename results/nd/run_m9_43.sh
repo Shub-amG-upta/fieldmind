@@ -9,7 +9,7 @@ OUT=results/nd/m9_probe_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 B=/data/local/tmp/llm/nd_m3
-typeset -A C=(pin-probe 5b0004f4b pin-probectl 9a7afe556)
+typeset -A C=(pin-probe 5b0004f4b pin-probectl 797fa6e27)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-17 12:00:00' +%s)
 say "M9-43 driver start; waiting for M9-42"
 grep -q '^## Amendment M9-43' reports/nd/m9_cause_prereg.md || { say "M9-43 not in the pre-registration; stop"; exit 1; }
