@@ -1639,3 +1639,54 @@ keeps changing (between the last non-repeatable and the first repeatable wait). 
 
 **Limits:** one chip, one model, 20 prompts per arm; the busy-wait also delays every copy, so the timing shifts the
 whole graph, not only the copy.
+
+## Amendment M9-43: what the wrong values are, a tile-level probe on the SM8750 (fixed 2026-11-16 about 16:45, BEFORE any run)
+Gagan 2026-11-16 ~16:00: "can we find the mechanism as well?", then "yes start running … make full use of all the devices".
+- **Seen before:** the variation needs HMX (M9-37: 4 rows 1.000, 5 rows ≈ 0), more than a few HVX threads (M9-8,
+  M9-36), and a full graph (M9-40: one multiply alone 0 of 4,000). A 100 µs wait before the threaded copy of HMX
+  output removes it (M9-21/22/25); read-back (M9-23), polling (M9-24) and no overlap (M9-27) each remove only part.
+  **No test has looked at the wrong values themselves.**
+- **Question:** when the output varies, does the threaded HVX copy write values that differ from what VTCM holds once it
+  has returned, and if so, are they the buffer's old contents ("stale") or something else?
+
+**Build `pin-probe` (`1a5096602`, on 99b95488c, no wait):** `transfer_output_chunk_threaded` runs the unchanged copy,
+then, on the calling thread, converts the same VTCM chunk again with the same kernel
+(`transfer_output_chunk_fp16_to_fp32`, one thread) and compares it bit for bit with what the copy wrote. Each
+differing element is classed **stale** (equal to what the same VTCM buffer gave at the end of its previous copy, same
+geometry, through the same kernel), **other** (a shadow exists and it is not equal), or **no shadow**. Also recorded:
+the HVX thread whose slice held it (mask). Counters per op go back in the op's profile slots; the host logs
+`nd-probe` lines (ops with differences) and a cumulative `nd-probe-total` line per batch. The probe adds work after each
+copy (single-threaded re-conversion and a copy of the chunk), so it changes the timing.
+**Positive control build `pin-probectl` (`6656a11c6`):** the same, plus one flipped low bit in each chunk's first
+copied element; the probe must count every chunk.
+
+**Arms** (Llama 3.2 3B Q4_0, NPU lane, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 36.0 °C and
+≥ 10 min, pushed by sha256 and `--version`, no board deletions), in this order:
+1. **CTL**: `pin-probectl`, 6 threads, 20 prompts × 1.
+2. **P6_a**: `pin-probe`, 6 threads (default), 20 × 5.
+3. **P3**: `pin-probe`, `GGML_HEXAGON_NHVX=3`, 20 × 5 (negative control).
+4. **P6_b**: `pin-probe`, 6 threads, 20 × 5.
+Driver `results/nd/run_m9_43.sh`, after M9-42. No arm starts after 2026-11-17 12:00.
+
+**Validity:** each arm's lane log has an `nd-probe-total` line with checked > 0, and `hwinfo` shows the arm's thread
+count. **CTL passes** if its differing chunks equal its checked chunks. If CTL fails, the probe is broken and no P arm is
+read.
+
+**Measures:** per arm, from the last `nd-probe-total`: chunks checked, chunks differing, elements differing, stale /
+other / no shadow, thread mask; and the bit-identical share (M9-17 primary, first 2 calls set aside), prompts varying,
+failed ("@") calls, median call.
+
+**Reading (P6_a and P6_b; "classified" = stale + other):**
+1. **"The copy reads stale data":** elements differ in both arms, and stale ≥ 80% of classified in both.
+2. **"Something else is written":** elements differ in both arms, and other ≥ 80% of classified in both.
+3. **"The copy is faithful":** 0 differing elements in both arms while the share is < 0.95 in both: the variation is
+   already in VTCM when it is copied (HMX's inputs or HMX itself), not made by the copy.
+4. **"The probe hides it":** share ≥ 0.99 in both arms (the probe's own timing removes the variation; undetermined).
+5. **"Mixed":** anything else.
+P3 is expected to show 0 differing elements and share ≥ 0.99; if it does not, that is reported first.
+
+**Expected (a guess):** 1 or 4. Low confidence.
+
+**Limits:** one chip, one model; the probe compares against VTCM **after** the copy has returned, so a value that is
+still changing later is not seen; "stale" needs the same buffer and geometry on its previous use; only this one copy
+function is probed (not the scattered or other output paths).
