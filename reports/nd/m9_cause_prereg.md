@@ -1828,3 +1828,28 @@ Shubham's side, queue plan §2c ("#28 4 vs 5 rows" on the SM8650); chained after
   and passes 1–4 share as secondaries): **1 "the HMX switch"** both UB4 ≥ 0.99 and both UB5 < 0.95; **2 "not the
   switch"** both UB4 < 0.95, or both UB5 ≥ 0.99; **3 "partial"** anything else. Both chips reported side by side.
 - **Expected (a guess):** 1, as on the SM8750. Low-to-medium confidence (M9-S44's U4 arm is already 1.000 here).
+
+## Amendment M9-44: how often the 100 µs wait still varies on the SM8750 (fixed 2026-11-17 about 01:15, BEFORE any run)
+G's side (TASKS #35), started without a question under Gagan's standing rule (2026-11-16 22:40, "keep running
+something … don't keep the board idle"); the SM8750 has no other registered item after M9-S46.
+- **Seen before:** on v79 the 100 µs wait (`pin-swait`, `f7a381369`) gave 1 prompt varying in M9-21 W100 B, 0 / 3 in
+  M9-42 (A / B, 3 odd calls of 98 in B_W100), 0 "@" of 108 long prompts in M9-25. 3 threads: 0 differences in 800+ calls
+  per model (M9-39, M9-41). **The rate at 100 µs is not known**; M9-42's report leaves the paper wording ("lowers the
+  rate, not removes it") open for G + S. This run measures the rate on more calls; it does not change any setting.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, 20 prompts × **15** = 300
+  calls per arm, cooling ≤ 36.0 °C and ≥ 10 min, no pushes, no board deletions), in this order:
+  1. **W100_a**: `pin-swait` (`f7a381369`, already on the board), 6 threads.
+  2. **T3**: pinned 99b95488c, `GGML_HEXAGON_NHVX=3` (control, expected 0 odd calls).
+  3. **W100_b**: as W100_a.
+  Driver `results/nd/run_m9_44.sh`, after M9-S46 on the SM8750. No arm starts after 2026-11-18 12:00.
+- **Validity:** each lane log shows `hwinfo` with the arm's thread count (6, 3, 6) and W arms the commit `f7a381369`.
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 calls set aside) per arm, pooled over W100_a and
+  W100_b (596 calls). Also: prompts varying, bit-identical share (M9-17), failed and "@" calls, median call, chip °C.
+- **Reading (pooled W100 odd calls):**
+  1. **"Repeatable at this depth":** 0 in both W arms (rate < 0.5 %, 95 %, rule of three on 596 calls).
+  2. **"Low but nonzero rate":** 1–30 pooled (up to about 5 %).
+  3. **"Not a fix on this chip":** more than 30 pooled.
+  If T3 has any odd call, that is reported first and the reading is given with that caveat.
+- **Expected (a guess):** 2. Low-to-medium confidence (M9-42 B_W100 3 / 98).
+- **Limits:** one chip, one model, the 20 agent prompts (~700 tokens); 15 repeats of the same 20 prompts, so calls of a
+  prompt are not independent; one session per arm.
