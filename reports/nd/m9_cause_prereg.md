@@ -1525,3 +1525,70 @@ both: no trend; else undetermined), per board. **Both boards reported side by si
 
 **Limits:** as M9-S38; one thread count per chip, and the two chips at different thread counts, so a difference
 between the chips is not attributed to the chip.
+
+## Amendment M9-40: one multiply alone, either side of the HMX switch, 500 runs per case on the SM8750 (fixed 2026-11-16 about 10:05, BEFORE any run)
+Under the standing OK; Gagan 2026-11-16 ~09:55: "do both" (this and M9-41).
+- **Seen before:** M9-37 (model level, 6 threads: `-ub 4` 1.000 / 1.000, `-ub 5` 0.004 / 0.000); M9-30 (single ops on
+  this chip, 10 runs per case: 0 nondeterministic of 5,250, the perf MUL_MAT cases included); M9-S6c3 (SM8650: no case
+  reproducible at 500 runs; pooled 11 / 4,000 at default against 0 / 4,000 at 1 thread). **No 500-run test on the SM8750.**
+- **Question:** does a single Q4_0 multiply vary when it is large enough to use HMX (more than 4 rows) and not when it
+  is not, with nothing else running?
+
+**Cases:** `test-backend-ops` perf MUL_MAT, type_a Q4_0, type_b f32, m = 4096, k = 14336, **n = 3, 4, 5, 8** (n = rows;
+HMX is used for n > 4, `HTP_MM_HMX_MIN_NROWS`). Selected with
+`-p 'type_a=q4_0,type_b=f32,m=4096,n=(3|4|5|8),k=14336,'`.
+- **Validity probe before the arms:** one `-r 2` call at default threads; it must return exactly 4 `REPEAT MUL_MAT`
+  lines. Otherwise the run stops and nothing is read.
+
+**Arms:** D_a, T1_a, T1_b, D_b (D = default 6 HVX threads, T1 = `GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat
+-b HTP0 -r 250` each, so 500 runs per case per setting.
+- Package `/data/local/tmp/llm/nd_m3/pin-6afix` (the fixed #6a harness, `63ec5dac9`, pushed in M9-30), checked by
+  sha256 (`bin/test-backend-ops`, `lib/libggml-htp-v79.so`, `lib/libggml-hexagon.so`) against
+  `~/nd-m3-build/pin-repeatfix/pkg/llama.cpp` before the first arm.
+- Cooling ≤ 36.0 °C and ≥ 10 min between arms. Driver `results/nd/run_m9_40.sh`. No arm starts after 2026-11-17 12:00.
+
+**Measure and per-case reading:** M9-S6c3's, unchanged (`bench.nd_opaudit rates`): odd runs = min(k, runs − k), summed
+over the two D and the two T1 arms; one-sided Fisher p; readings "varies at 1 thread too" (T1 ≥ 3), "reproducible at
+default threads" (T1 = 0 and p < 0.01), "very rare" (D ≤ 2), "undetermined".
+
+**Primary reading:**
+1. **"The switch, in one op":** both n = 5 and n = 8 read "reproducible at default threads", and both n = 3 and n = 4
+   read "very rare".
+2. **"Not in one op":** all four cases read "very rare".
+3. **"Other":** anything else (described, not interpreted further).
+
+**Expected (a guess):** 2 (single ops have not varied on this chip at 10 runs). Low confidence.
+
+**Limits:** a perf shape (4096 × 14336), not a Llama 3B shape; the harness pauses between runs.
+
+## Amendment M9-41: GSM8K with the fix (3 HVX threads) against the default, on the SM8750 (fixed 2026-11-16 about 10:05, BEFORE any run)
+- **Seen before:** M8b (SM8650, default 4 threads, 2026-11-10/11): 533 / 4,500 text-differing pairs on the NPU, 9
+  questions whose final number changes, accuracy per pass 0.69–0.73. M9-35 / M9-39 / M9-36: 3 threads bit-identical
+  on agent prompts on the SM8750 (500 / 500 calls, both models). **No GSM8K call on the SM8750.**
+- **Question:** does the fix remove the run-to-run variation on long free-form maths replies, and with it the accuracy
+  spread?
+
+**Design:** M8b's, on the SM8750. Llama 3.2 3B Q4_0 (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`), pinned 99b95488c,
+NPU lane, `reports/data/nd_gsm8k100_requests.json` (the same 100 questions, zero-shot, `#### <number>`, no grammar,
+temperature 0, seed 0, no prompt cache, cap 256 tokens), `bench.nd_repeat run`, 5 passes per session.
+- **Sessions, in this order:** **D_s1** (default 6 threads), **F_s1** (`GGML_HEXAGON_NHVX=3`), **F_s2**, **D_s2**. A
+  fresh server per session (`bench/nd_queue.sh`, cooling ≤ 36.0 °C and ≥ 10 min).
+- **Validity:** each lane log's `hwinfo: threads` equals 6 (D) or 3 (F).
+- Driver `results/nd/run_m9_41.sh`; runs after M9-40. No session starts after 2026-11-17 12:00.
+
+**Measures (M8b's scorer, `bench.nd_gsm8k score`, run separately on the two D files and the two F files):** pairs with
+different text (within s1, within s2, all 45 pairs per question); questions with more than one reply; pairs with a
+different final number; questions both right and wrong; accuracy per pass (10 passes per setting).
+
+**Primary reading (within-session text-differing pairs):**
+1. **"The fix makes GSM8K repeatable":** F has 0 within-session text-differing pairs in both sessions, and D has more
+   than 0 in at least one session.
+2. **"The fix is not enough":** F has more than 0 within-session text-differing pairs in both sessions.
+3. **"Partial":** anything else (including D with 0 in both sessions: nothing to remove).
+
+**Also reported (not gating):** cross-session F pairs (s1 against s2; a fresh server each); the accuracy range over the
+10 passes per setting; replies cut at the cap; "@" garbage; failed calls; median call per setting.
+
+**Expected (a guess):** 1, with F accuracy one value over all 10 passes.
+
+**Limits:** one chip, one model, 100 questions; arm order D, F, F, D (counterbalanced once).
