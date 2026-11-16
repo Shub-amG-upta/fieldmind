@@ -32,11 +32,11 @@ BOOT, SEED = 2000, 20261111
 J_PER_CALL = 0.1755          # registered (gate_step0b_prereg.md): mean gross J per call of M9-S34 N4_a, N4_b
 
 
-def load_arm(runs: Path, arm: str) -> dict:
+def load_arm(runs: Path, arm: str, prefix: str = "gate1") -> dict:
     """episode -> {plant, recs, diag, ver, wall, npu_cpu}"""
     out = {}
     for p in PLANTS:
-        for f in sorted((runs / f"gate1_{arm}_{p}").glob("*_multi.run.json.gz")):
+        for f in sorted((runs / f"{prefix}_{arm}_{p}").glob("*_multi.run.json.gz")):
             r = json.load(gzip.open(f))
             res = f.with_name(f.name.replace(".run.json.gz", ".resources.json"))
             npu = None
@@ -108,13 +108,78 @@ def score(a: dict, c: dict) -> dict:
     return out
 
 
+# Secondary (prereg "Secondary"): D against C with step 0b's trick rule, on unsure ticks and on all scored ticks.
+# Unsure ticks = ticks whose regime, as recorded by arm C's own merge rule, is tie or weak (gate amendment 6, fixed
+# before any B or D accuracy was read): the ticks where the gate asks the model.
+TRICK_MATCH, TRICK_MATCH_LO, TRICK_BEATS = -0.02, -0.05, -0.05     # DESIGN, gate_step0b_prereg.md (b)
+UNSURE = ("tie", "weak")
+
+
+def paired_ticks(x: dict, y: dict, ref: dict, eps: list[str], unsure_only: bool) -> dict:
+    """episode -> [(x_agent, y_agent)] over ticks scored in both x and y; with unsure_only, only ticks whose regime
+    in `ref` (arm C) is tie or weak."""
+    out = {}
+    for e in eps:
+        xa = {r["tick"]: r["agent"] for r in x[e]["recs"]}
+        ya = {r["tick"]: r["agent"] for r in y[e]["recs"]}
+        reg = {r["tick"]: r["regime"] for r in ref[e]["recs"]}
+        out[e] = [(xa[t], ya[t]) for t in sorted(xa) if t in ya and (not unsure_only or reg.get(t) in UNSURE)]
+    return out
+
+
+def pair_ci(pairs: dict, boot: int = BOOT, seed: int = SEED) -> dict:
+    """mean of (y - x) over pooled ticks; 95% interval from resampling episodes."""
+    eps = [e for e in sorted(pairs) if pairs[e]]
+    if not eps:
+        return {"episodes": 0, "ticks": 0, "x": None, "y": None, "diff": None, "ci95": None}
+
+    def stat(s):
+        ps = [p for e in s for p in pairs[e]]
+        return sum(b - a for a, b in ps) / len(ps)
+    rng = random.Random(seed)
+    xs = sorted(stat([eps[rng.randrange(len(eps))] for _ in eps]) for _ in range(boot))
+    ps = [p for e in eps for p in pairs[e]]
+    return {"episodes": len(eps), "ticks": len(ps), "x": round(sum(a for a, _ in ps) / len(ps), 4),
+            "y": round(sum(b for _, b in ps) / len(ps), 4), "diff": round(stat(eps), 4),
+            "ci95": [round(xs[int(0.025 * (boot - 1))], 4), round(xs[int(0.975 * (boot - 1))], 4)]}
+
+
+def trick_reading(d: dict) -> str:
+    """D - C with step 0b's rule."""
+    if d["ci95"] is None:
+        return "incomplete"
+    if d["diff"] >= TRICK_MATCH and d["ci95"][0] >= TRICK_MATCH_LO:
+        return "the code trick matches the LLM"
+    if d["diff"] <= TRICK_BEATS and d["ci95"][1] < 0:
+        return "the LLM beats the code trick"
+    return "undetermined"
+
+
+def secondary(a: dict, b: dict, c: dict, d: dict) -> dict:
+    eps = sorted(set(a) & set(b) & set(c) & set(d))
+    invalid = {"B": sorted(e for e in b if b[e]["diag"]), "D": sorted(e for e in d if d[e]["diag"])}
+    eps = [e for e in eps if e not in invalid["B"] and e not in invalid["D"]]
+    d_unsure = pair_ci(paired_ticks(c, d, c, eps, True))      # x = C, y = D
+    d_all = pair_ci(paired_ticks(c, d, c, eps, False))
+    b_all = pair_ci(paired_ticks(a, b, c, eps, False))        # x = A, y = B
+    return {"episodes": len(eps), "invalid_runs": invalid,
+            "D_vs_C_unsure": d_unsure | {"reading": trick_reading(d_unsure)},
+            "D_vs_C_all": d_all | {"reading": trick_reading(d_all)},
+            "B_vs_A_all": b_all}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", default="results/benchmarks")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--secondary", action="store_true", help="D vs C (trick rule) and B vs A; needs gate1b_{B,D}_*")
     a = ap.parse_args(argv)
     runs = Path(a.runs)
-    out = score(load_arm(runs, "A"), load_arm(runs, "C"))
+    if a.secondary:
+        out = secondary(load_arm(runs, "A"), load_arm(runs, "B", "gate1b"), load_arm(runs, "C"),
+                        load_arm(runs, "D", "gate1b"))
+    else:
+        out = score(load_arm(runs, "A"), load_arm(runs, "C"))
     s = json.dumps(out, indent=1)
     if a.out:
         Path(a.out).write_text(s)

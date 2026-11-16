@@ -152,3 +152,11 @@ skip count was read.
   4. **B and D** (`run_stage1b_sm8650.sh`).
 - **Cutoffs:** A/C rest, A2 and B/D: no arm starts after **2026-11-17 12:00** (were 2026-11-16 18:00 and 23:00).
 - **Nothing else changes:** arms, episodes, rule, measures, readings and the scoring script are as registered.
+
+## Amendment 6 (2026-11-16 ~13:25, before any B or D accuracy was read): which ticks are "unsure" in D against C
+The secondary rule compares D with C "on unsure ticks" without saying whose regime defines them. **Fixed now:** a tick
+is unsure when **arm C's own merge rule recorded tie or weak** at that tick (the ticks where the gate asks the model).
+Ticks are paired by episode and tick; only ticks scored in both arms count. B and D runs with `diag_calls` > 0 are
+invalid (amendment 1) and their episodes are left out of the secondary readings. Scorer: `bench/gate_stage1.py
+--secondary` (tests: 10 pass; 8 / 8 mutations caught, rerun with the bytecode cache off). Seen before: B and D's
+`diag_calls` (all 0 in the 32 boiler and Cranfield runs) and their verifier call counts; no B or D accuracy.

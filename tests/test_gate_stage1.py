@@ -64,3 +64,35 @@ def test_bootstrap_is_fixed_by_the_seed():
     r1 = G.score(arm({e: 0.6 for e in EPS}), arm(c))
     r2 = G.score(arm({e: 0.6 for e in EPS}), arm(c))
     assert r1["primary"]["ci95"] == r2["primary"]["ci95"]
+
+
+def sarm(by_ep: dict, diag=0):
+    """by_ep: episode -> list of (agent, regime) per tick."""
+    return {e: {"plant": "boiler", "diag": diag, "ver": 0, "wall": 1.0, "npu_cpu": 1.0,
+                "recs": [{"tick": t, "agent": ag, "regime": rg} for t, (ag, rg) in enumerate(ticks)]}
+            for e, ticks in by_ep.items()}
+
+
+def test_secondary_unsure_ticks_follow_arm_C_regime():
+    # C right on its unsure ticks, D wrong there; both right on clear ticks
+    c = sarm({e: [(1.0, "tie")] * 5 + [(1.0, "clear")] * 15 for e in EPS}, diag=3)
+    d = sarm({e: [(0.0, "clear")] * 5 + [(1.0, "clear")] * 15 for e in EPS})
+    r = G.secondary(c, d, c, d)
+    assert r["D_vs_C_unsure"]["ticks"] == 50 and r["D_vs_C_unsure"]["diff"] == -1.0
+    assert r["D_vs_C_unsure"]["reading"] == "the LLM beats the code trick"
+    assert r["D_vs_C_all"]["diff"] == -0.25
+
+
+def test_secondary_trick_matches_when_equal():
+    c = sarm({e: [(1.0, "weak")] * 10 for e in EPS}, diag=3)
+    b = sarm({e: [(1.0, "weak")] * 10 for e in EPS})
+    r = G.secondary(c, b, c, sarm({e: [(1.0, "clear")] * 10 for e in EPS}))
+    assert r["D_vs_C_unsure"]["diff"] == 0.0 and r["D_vs_C_unsure"]["reading"] == "the code trick matches the LLM"
+
+
+def test_secondary_drops_invalid_B_or_D_runs():
+    c = sarm({e: [(1.0, "tie")] * 4 for e in EPS}, diag=3)
+    d = sarm({e: [(1.0, "tie")] * 4 for e in EPS}) | sarm({"e0": [(0.0, "tie")] * 4}, diag=2)   # e0's D asked the model
+    b = sarm({e: [(1.0, "tie")] * 4 for e in EPS})
+    r = G.secondary(c, b, c, d)
+    assert r["invalid_runs"]["D"] == ["e0"] and r["episodes"] == 9 and r["D_vs_C_unsure"]["diff"] == 0.0
