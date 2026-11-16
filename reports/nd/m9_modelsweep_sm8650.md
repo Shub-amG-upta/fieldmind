@@ -58,8 +58,9 @@ Six models built by `bench/build_sweep_models.sh` (S's builds; G's rebuilds byte
 ## Post hoc, labelled (not in the rule)
 - **The reply text itself changes at D** for gemma-2-2b (1 prompt) and Qwen2.5-3B (7 prompts) on the SM8650; at T, for
   no model on either chip.
-- **Model size and variation (descriptive):** on the SM8650 the order of the six by prompts varying at D is the order by
-  file size except SmolLM2 (1.0 GB, 2 varying) above Qwen2.5-1.5B (1.0 GB, 0); not tested.
+- **Model size and variation (descriptive):** on the SM8650, prompts varying at D rise with file size with no exception
+  (0.58, 0.83, 0.99 GB: 0, 0, 0; 1.02 GB: 2; 1.77 GB: 12; 1.90 GB: 20). On the SM8750 the order is not monotone
+  (Qwen3-0.6B 0, Llama-3.2-1B 6, Qwen2.5-1.5B 12, SmolLM2 20, gemma-2-2b 18, Qwen2.5-3B 19). Six models; not tested.
 - **The SM8650's default is cleaner than the SM8750's** for 4 of the 6 models; the two chips run different default thread
   counts (4 against 6), so this is not attributed to the chip.
 
