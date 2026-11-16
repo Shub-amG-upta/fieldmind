@@ -10,4 +10,5 @@ sleep 2; nohup caffeinate -dimsu zsh results/nd/run_m9_s44.sh sm8650 >> results/
 sleep 2; nohup caffeinate -dimsu zsh results/nd/run_m9_s45.sh sm8650 2 >> results/nd/m9_s45_sm8650.out 2>&1 < /dev/null &
 grep -q "sweep build finished" results/nd/sweep_build.out || { nohup caffeinate -ims zsh bench/build_sweep_models.sh >> results/nd/sweep_build.out 2>&1 < /dev/null & echo "#27 build resumed"; }
 sleep 3; pgrep -fl "run_m9_s4[245]|build_sweep_models" | grep -v caffeinate
-echo "M9-S46 (#27 sweep) is queued separately once the six models are in bench.board.CANDIDATES."
+sleep 2; nohup caffeinate -dimsu zsh results/nd/run_m9_s46.sh sm8650 >> results/nd/m9_s46_sm8650.out 2>&1 < /dev/null &
+echo "M9-S46 (#27 sweep) queued after M9-S45b; models without a build record yet (Qwen2.5-3B) are skipped and run in a second pass"

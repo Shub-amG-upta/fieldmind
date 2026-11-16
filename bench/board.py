@@ -134,6 +134,18 @@ CANDIDATES = {
     # the 16-bit conversion at the pinned commit); identical sha256 on Gagan's and Shubham's Macs (echo-test M2)
     "Llama-3.2-3B-Instruct-Q8_0-pure.gguf":
         "d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2",
+    # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
+    # sha256 from results/nd/m9_sweep_models/<name>.json (re-checked by bench/fix_sweep_records.py)
+    "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf":
+        "e98128a58563d115801200e1a4d2099fb72beb5c7151357d4b9b96cddb92bbe5",
+    "Qwen2.5-1.5B-Instruct-Q4_0-pure-embq8.gguf":
+        "db159d3980c65f0dd31f489158d059fd2c5efd1dc5520ceb48d52209840e5ebd",
+    "Qwen3-0.6B-Q4_0-pure-embq8.gguf":
+        "77da93aa8cadd37adcb93d8b4bcf215138cb8993bc6a53015b3d16e93ee49fcd",
+    "SmolLM2-1.7B-Instruct-Q4_0-pure-embq8.gguf":
+        "a07eb227eeb2e20c0096a759be6934db05776bb77f080962d532d3436b3b1150",
+    "gemma-2-2b-it-Q4_0-pure-embq8.gguf":
+        "d8ac329d3e5bbbb5f9d226800ad61b7c01a8d56724584f0c5909d168ccff598c",
 }
 
 
