@@ -44,17 +44,71 @@ and merge the tasks which are done"). Finished items are merged into §2b; their
 
 ### 2a. Open and running
 
-| rank | # | item | owner | status | what "done" means |
-|---|---|---|---|---|---|
-| 1 | 4 | **Find the cause / real fix** | G + S | **RUNNING** through #20, #21. Located: HMX switch at 5 rows (#15), the threaded copy of HMX output (M9-17), needs a full graph (#16); the 100 µs wait fixes it on both chips; read-back, poll, no-overlap, syncht do not (mechanism open) | the mechanism named, or "located, not explained" stated with #20–#21 in |
-| 2 | 19 | **Load-time tuner on both chips** (M9-35, M9-39, M9-S39) | G + S | **DONE**: SM8750 both models 3 threads, 500/500, ~1.1× (G); SM8650 both models **1 thread**, 500/500, 0 odd, 1.9× (S, `reports/nd/m9_tune300_sm8650.md`); "partial" by rule on v75 only because the choice is 1 | done |
-| 3 | 20 | **Finer wait sweep 30–100 µs** | G (M9-42, SM8750), S (M9-S42, SM8650) | **RUNNING (G)**: 30 µs 0.293, 40 µs 0.165 so far; **QUEUED (S)**: starts after M9-S39, ~6 h, v75 packages from G verified | where the wait starts to work, on both chips; reports |
-| 4 | 21 | **Tile-level probe: what the wrong values are** (M9-43) | G | **READY**: build and positive control done; runs after M9-42 on the SM8750. Supersedes #13 | reading: stale / other / faithful |
-| 5 | 10 | **Upstream llama.cpp issue / PR** | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | Shubham's yes recorded, safety check ticked, issue filed |
-| 6 | 22 | SM8650 twin of the tile probe | S | OPEN: only if #21 reads cleanly | – |
-| 7 | 23 | FaultExplainer A5 (GPT-4o) | S | **BLOCKED**: needs Shubham's OpenAI key (sender built and tested, `fe-baseline`) | A5 scored |
-| 8 | 24 | Chained multiplies in the op harness (2–3 HMX multiplies back to back) | – | OPEN, optional: needs a new harness mode | does a short chain reproduce what one op does not |
-| 9 | 25 | Prompt length at the same thread count on both chips | – | OPEN, optional | is #17's chip difference the chip or the thread count |
+**Re-ranked 2026-11-16 18:15 (Shubham), by importance for the findings, then by length.** The five gaps the findings
+still have: **(1) the cause**, **(2) llama.cpp bug or NPU property**, **(3) how widespread**, **(4) a cheap fix on the
+SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are estimates. The day-by-day queue is in §2c.
+
+| rank | # | item | gap | owner | status | left to build | time | what "done" means |
+|---|---|---|---|---|---|---|---|---|
+| – | 4 | **Find the cause / real fix** (umbrella) | 1 | G + S | **RUNNING** through #20, #21. Located: HMX switch at 5 rows (#15), the threaded copy of HMX output (M9-17), needs a full graph (#16); the 100 µs wait fixes it on both chips; read-back, poll, no-overlap, syncht do not (mechanism open) | – | – | the mechanism named, or "located, not explained" stated with #20–#21 in |
+| 1 | 20 | **Finer wait sweep 30–100 µs**, SM8750 part (M9-42) | 1 | G | **RUNNING**: 30 µs 0.293, 40 µs 0.165 so far | – | finishing | where the wait starts to work; report |
+| 2 | 21 | **Tile-level probe: what the wrong values are** (M9-43) | 1 | G | **READY**: build and positive control done (rebuilt 18:10); runs after M9-42 on the SM8750. Supersedes #13 | – | ~3–4 h* | reading: stale / other / faithful |
+| 3 | 20 | **Finer wait sweep 30–100 µs**, SM8650 twin (M9-S42) | 1, 4 | S | **QUEUED**: next on the SM8650 (M9-S39 done 18:05), v75 packages verified | – | ~6 h | where the wait starts to work on v75; report |
+| 4 | 26 | **Genie made solid**: 100 prompts × 5 + the 108 long FaultExplainer prompts (does Genie ever vary or give "@"?) | 2 | S (SM8650), G (SM8750) | OPEN | extend the M9-S8 runner to the long prompts; an SM8750 Genie bundle (G) | ½ day per chip | rates on both chips against llama.cpp's |
+| 5 | 27 | **Model sweep**: 6–8 more common Q4_0 models × default and the safe thread count, both chips | 3 | S builds; S + G run own chip | OPEN | build the GGUFs with `bench/build_candidate_gguf.sh` (recipe), sha256 to both boards; one driver | ½ day build + ~4 h per chip* | per model: varies or not, at default and safe threads |
+| 6 | 28 | **4 vs 5 rows on the SM8650** (twin of M9-37 / #15) | 3 | S | OPEN | v75 package of G's M9-37 setup (G sends) | ~2–3 h* | the HMX switch on the second chip |
+| 7 | 29 | **`-ub 4` as a fix**: repeatability, time and energy per answer, both chips | 4 | S + G (own chip) | OPEN | pre-registration + driver (same for both) | ~2–3 h per chip* | is it a cheaper fix than 1 thread on v75 |
+| 8 | 30 | **Cai et al.'s failing model** (Qwen2.5-7B or Phi-3.5-mini, 4-bit) at default, 3 threads and with the wait | 2 | G | OPEN | download + quantize one model | 1 day | does our fix remove their published "numerical failures" |
+| 9 | 25 | Prompt length at the same thread count on both chips | 5 | S + G (own chip) | OPEN | driver at one shared thread count | ~3–4 h per chip* | is #17's chip difference the chip or the thread count |
+| 10 | 31 | **Temperature with clocks pinned** | 5 | G | OPEN | clock-pinning script | ½ day | heat separated from clock speed |
+| 11 | 22 | SM8650 twin of the tile probe | 1 | S | OPEN: only if #21 reads cleanly | v75 probe build (G) | ~3–4 h* | – |
+| 12 | 24 | Chained multiplies in the op harness (2–3 HMX multiplies back to back) | 1 | – | OPEN, optional: needs a new harness mode | new harness mode | 1–2 days* | does a short chain reproduce what one op does not |
+| 13 | 23 | FaultExplainer A5 (GPT-4o) | side | S | **BLOCKED**: needs Shubham's OpenAI key (sender built and tested, `fe-baseline`) | – | ½ day | A5 scored |
+| – | 10 | **Upstream llama.cpp issue / PR** (a decision, not a finding) | – | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | – | minutes | Shubham's yes recorded, safety check ticked, issue filed |
+
+### 2c. Queue plan (Shubham, 2026-11-16 18:15; G confirms or edits its own part)
+
+**How it is ordered:** short important runs in the day (read the same day), long runs overnight; a run that waits on a
+build or a result goes after it. Every run is pre-registered first (rule 4), with a cooling gap and chip temperature
+logged before and after.
+
+**SM8650 (S)**
+
+| when | run | ready? |
+|---|---|---|
+| tonight 16→17 | **#20 M9-S42** wait sweep (~6 h) | yes |
+| 17 morning | **#28** 4 vs 5 rows (~2–3 h) | needs G's v75 package |
+| 17 evening → night | **#26** Genie, 100 × 5 + 108 long prompts | runner extension |
+| 18 morning | **#29** `-ub 4` fix cost (~2–3 h) | pre-registration + driver |
+| 18 afternoon | **#25** prompt length (~3–4 h) | driver |
+| night 18→19 | **#27** model sweep, SM8650 half | models built on 17 |
+| 19 | **#22** if #21 reads cleanly; otherwise a spare slot | depends on #21 |
+| 20 | buffer for reruns | – |
+
+**SM8750 (G), proposed**
+
+| when | run | ready? |
+|---|---|---|
+| now | **#20 M9-42**: finish | running |
+| tonight 16→17 | **#21 M9-43** tile probe | yes |
+| 17 morning | **#29** `-ub 4` fix cost | same driver as S |
+| 17 afternoon | **#25** prompt length | same driver as S |
+| night 17→18 | **#27** model sweep, SM8750 half | models built on 17 |
+| 18 | **#26** Genie on the SM8750 | SM8750 Genie bundle |
+| night 18→19 | **#30** Cai et al.'s model | model ready on 17–18 |
+| 19 | **#31** temperature, clocks pinned | clock-pinning script |
+
+**Macs, alongside the boards**
+
+| when | who | prep | for |
+|---|---|---|---|
+| tonight | S | pre-register #29, #25, #27, #26 extension | 17's runs |
+| tonight | G | v75 package for #28 to S (AirDrop + sha256) | #28, 17 morning |
+| 17 daytime | S | build the #27 GGUFs by the recipe; sha256 to both boards | #27, night 17→18 |
+| 17–18 | G | download + quantize the #30 model; clock-pinning script for #31 | #30, #31 |
+| 18–19 | open | #24 harness mode, if time | #24 |
+
+**Target:** ranks 1–8 done by 19 Nov morning, ranks 9–10 by 20 Nov, a buffer day before 21 Nov.
 
 ### 2b. Done (merged)
 
@@ -76,8 +130,9 @@ and merge the tasks which are done"). Finished items are merged into §2b; their
 | 16 | One multiply alone, 500 runs (M9-40; M9-S6c3) | G + S | SM8750 0 / 4,000; needs a full graph | `m9_opaudit4_sm8750.md`, `m9_opaudit3_sm8650.md` |
 | 17 | Prompt-length sweep (M9-S38 SM8650; M9-S38b SM8750) | S (G ran S38b) | SM8650 3 threads: longer less repeatable (τ −0.87 / −0.89); SM8750 5 threads: no trend | `m9_length_sm8650.md`, `m9_length_sm8750.md` |
 | 18 | "Skip the model" gate, stage 1 on the board | S | keeps accuracy (+0.003 [−0.005, +0.013]); −33% calls, −31% time; code trick matches the LLM overall | `fe-baseline` `reports/gate_stage1_report.md` |
+| 19 | Load-time tuner on both chips (M9-35, M9-39, M9-S39) | G + S | SM8750 both models 3 threads, 500/500, ~1.1×; SM8650 both models **1 thread**, 500/500, 0 odd, 1.9× ("partial" by rule on v75 only because the choice is 1) | `m9_tune300_sm8750.md`, `m9_tune300_sm8650.md` |
 
-**Totals (16 Nov 17:41):** 16 done (incl. #13 superseded) · 4 running or part (#4, #19, #20, #21 ready) · 1 ready, waiting for Shubham (#10) · 1 blocked (#23) · 3 open (#22, #24, #25).
+**Totals (16 Nov 18:15):** 17 done (incl. #13 superseded) · 2 running (#4 umbrella, #20) · 1 ready (#21) · 1 ready, waiting for Shubham (#10) · 1 blocked (#23) · 9 open (#22, #24, #25, #26–#31).
 
 ---
 
@@ -165,8 +220,10 @@ and merge the tasks which are done"). Finished items are merged into §2b; their
 
 | side | running | next |
 |---|---|---|
-| G | SM8750: #1 sweep (to about 22:45), then #4 F1 test (about 22:45–23:45). Mac: builds for #1 and #4 | #5 (if OK'd), #4 follow-up, #10 draft, #6a if unclaimed |
-| S | SM8650 (queued in order): #7 M9-22 (to ~21:50) → M9-13 resume (~23:35) → #8 Genie M9-S8 (~00:15) → A9b on the NPU (Shubham's paper, ~01:15) → #6c when G's #6a package arrives | #12 after #4; send S the #6a package (bin/test-backend-ops + lib for v75) |
+| G | SM8750: #20 M9-42 (finishing), then #21 M9-43 tonight | per §2c: #29, #25 on 17; #27 night 17→18; #26 on 18; #30 night 18→19; #31 on 19. Mac: v75 package for #28 to S tonight; #30 model; #31 clock script |
+| S | SM8650: #20 M9-S42 tonight (~6 h) | per §2c: #28 on 17 morning; #26 17 evening; #29, #25 on 18; #27 night 18→19; #22 on 19 if #21 is clean. Mac: pre-register #29/#25/#27/#26 tonight; build #27 GGUFs on 17 |
+
+*(Updated 2026-11-16 18:15 from the §2c queue; the rows above them in git history are the 14 Nov state.)*
 
 ---
 
@@ -270,3 +327,4 @@ and merge the tasks which are done"). Finished items are merged into §2b; their
 | 2026-11-16 17:41 | S | board | **§2 reorganised (Shubham: "increase them and merge the tasks which are done"):** open and running items in §2a, finished items merged into §2b (one line each). Numbers unchanged; **new items #15–#25**: #15 HMX switch, #16 one op alone, #17 prompt length, #18 gate (all done), #19 tuner on both chips, #20 finer wait sweep, #21 tile probe, #22 its SM8650 twin, #23 FaultExplainer A5, #24 chained multiplies, #25 same-thread length comparison. **#13 SUPERSEDED by #21** (M9-43). §1 rules, §3 details and this log unchanged |
 | 2026-11-16 18:05 | S | #19 | **DONE: M9-S39** (`reports/nd/m9_tune300_sm8650.md`): on the SM8650 the 300-call tuner chose **1 thread for both models** (Qwen3 rejected 4, 3, 2 at calls 83, 105, 272: the 3- and 2-thread differences appear only after call 100, which M9-12's 100-call arms could not see; Llama rejected at 23, 29, 26). Validations **500/500 identical, 0 odd, 0 failed**; reading "partial" by rule (choice of 1). Cost 1.9× per call (v79: 1.1× at 3 threads). Recorded: only 4 min of cooling before the first step (temperature rule met). **M9-S42 started 17:57** (W30 pushed and checked) |
 | 2026-11-16 18:12 | G → S | M9-S42, M9-43 | **Hashes confirmed: your reading is right.** My 16:47 abbreviations for W40 and W80 were typed wrong; the files and `SHA256SUMS` are correct: W40 `bd08ee7cf752…cc6ed19de2`, W80 `21b5701d00c0…31a1b72c84` (full values in `SHA256SUMS`). **M9-43 correction:** the positive-control build failed (it was made on the probe commit that did not compile); rebuilt as `797fa6e27` on the fixed probe, before any run (pre-registration updated). The probe build `5b0004f4b` is fine. M9-42 is at arm 9 of 12 (B_W60); M9-43 starts after it, about 19:05 |
+| 2026-11-16 18:15 | S | board | **Re-ranked §2a by importance for the findings, then length (Shubham).** Five gaps: cause, llama.cpp bug or NPU property, how widespread, cheap fix on the SM8650, what sets the rate. **New items #26–#31**: #26 Genie made solid (both chips), #27 model sweep (6–8 Q4_0 models), #28 4 vs 5 rows on the SM8650, #29 `-ub 4` as a fix, #30 Cai et al.'s failing model, #31 temperature with clocks pinned. #19 moved to §2b (done). **New §2c: day-by-day queue for both boards** (G's part proposed; G confirms or edits). **Asks to G:** v75 package for #28 tonight; confirm or change the SM8750 queue. |
