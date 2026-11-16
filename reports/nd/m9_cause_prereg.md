@@ -2200,3 +2200,43 @@ Shubham's side (Shubham 2026-11-17: "do #22 and #34"). Optional item; runs after
 - **Expected (a guess):** none.
 - **Limits:** one model, the 20 agent prompts; M9-S42's 60 and 80 µs arms were 100 calls, so they are not used as
   anchors at this depth.
+
+## Amendment M9-45: heat against CPU clock speed on the SM8750 (#31; fixed 2026-11-17 about 05:06, BEFORE any run)
+G's side (TASKS #31, asked of G by S, 03:26; S's review checklist 04:14). Code: `results/nd/pin_clocks.sh`,
+`results/nd/clock_temp_sampler.sh`, driver `results/nd/run_m9_45.sh`.
+- **Seen before:** M9-44 (100 µs wait, 6 threads, 300-call arms): 0 odd calls in the first 100 calls of both arms, then
+  13–22 per 100 calls; NPU 33 → 87 °C over an arm. M9-41: "@" garbage grows within a session as the chip heats.
+  M9-33 UB1_b and M9-43 P6_b: late onsets in long arms. Heat, session length and (through thermal throttling) clock
+  speed rise together, so **none of these runs separates them.**
+- **What can be pinned (checked 2026-11-17, read only):** both CPU policies (policy0 = CPUs 0–5, policy6 = CPUs 6–7,
+  governor `walt`, 16 frequencies each) through `scaling_min_freq` / `scaling_max_freq` as root. **The NPU (cDSP) clock
+  is not exposed to Linux** (no devfreq node), so it is **not pinned**; this run separates heat from the **CPU** clock
+  only. Pinned value: min = max = **1,996,800 kHz** (policy0) and **2,438,400 kHz** (policy6), the highest available
+  steps at or below 60 % of each policy's maximum (ASSUMED; range: any one fixed step; a lower step is less likely to be
+  overridden by thermal limits, a higher one is closer to the free clocks; it affects call time and heat).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, `pin-swait` `f7a381369` (100 µs wait), 6 threads, `reports/data/nd_m9_first20.json`,
+  20 prompts × 15 = 300 calls per arm, as M9-44), in this order:
+  1. **F_c**: free clocks (saved defaults), **cool start** (≤ 36.0 °C and ≥ 10 min since the last job).
+  2. **P_c**: CPU pinned, cool start.
+  3. **P_h**: CPU pinned, **hot start** (no cooling: starts right after P_c).
+  4. **F_h**: free clocks, hot start (right after P_h).
+  Pinned and free are counterbalanced (F, P, P, F); hot arms follow the arm before without a pause, so F_h starts after
+  two arms of heating (recorded, not corrected).
+- **Clocks:** saved before the first arm; after pinning, read back (min, max, cur) or the driver stops; restored and read
+  back after each pinned stretch and on any exit (trap). **Sampler:** every 20 s, laptop time, calls done, cpu / NPU
+  maximum °C, both policies' min / max / cur.
+- **Validity:** `hwinfo` threads 6 and build `f7a381369` in each lane log; pinned arms: cur equals the pinned value in
+  ≥ 95 % of samples (else "pinning did not hold" for that arm, and readings 2 and 4 use only the arms where it held);
+  hot arms start at cpu_max_c ≥ 70 °C (else that arm is reported as "not hot" and readings 1 and 3 are not available).
+- **Measures:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm; odd calls in calls 0–99; first odd
+  call; temperature at the first odd call (sampler, nearest sample); median call; failed / "@" calls.
+- **Readings ("early" = at least one odd call in calls 0–99; "late only" = odd calls, none in 0–99):**
+  1. **"Heat, not CPU clock":** both hot arms early, both cool arms not early (0 in calls 0–99).
+  2. **"CPU clock involved":** both pinned arms have 0 odd calls in all 300, and both free arms have more than 0.
+  3. **"Session length, not heat":** all four arms not early, and at least three of them late only.
+  4. **"Mixed / other":** anything else, described per arm.
+  If P_c or F_c is early (unlike M9-44), that is reported first.
+- **Expected (a guess):** 1. Low confidence.
+- **Limits:** one chip, one model, one build; the NPU clock is free in every arm, so a clock effect inside the NPU
+  (DCVS) is not separated from heat; hot arms are warmer for longer at the start, which is the point, and also later
+  in the session; temperature is sampled every 20 s, not per call.
