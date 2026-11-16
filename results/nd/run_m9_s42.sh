@@ -12,7 +12,7 @@ OUT=results/nd/m9_sweep2_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 B=/data/local/tmp/llm/nd_m3
-PKGS=/Users/shubhamgupta/Desktop/field-mind/device/nd_pkgs/m9_42   # Gagan's v75 packages, verified 17:40
+PKGS=/Users/shubhamgupta/Desktop/field-mind/device/nd_pkgs/m9_42   # Gagan's v75 packages, verified 17:34
 typeset -A C=(30 a0ed4b466 40 c37f665a5 50 9a8ee2dc4 60 2cdd57685 80 77c7f07ee 100 f7a381369)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-17 12:00:00' +%s)
 say "M9-S42 driver start; waiting for M9-S39"
