@@ -1,4 +1,21 @@
-<!-- DRAFT for a llama.cpp GitHub issue (task #10). Not posted. Gagan decides when and whether to file it.
+<!-- ⛔ DO NOT FILE WITHOUT ASKING SHUBHAM FIRST (TASKS rule 9, 2026-11-16). This applies to every person and every
+     Claude session: no issue, pull request or comment on llama.cpp (or anywhere outside this repo) until Shubham has
+     said yes to this specific post, recorded as a line in paper_nd/TASKS.md.
+
+     PRE-FILING SAFETY CHECK (all boxes, after Shubham's yes, before posting):
+     [ ] Shubham said yes to this post (TASKS line, date and time) — and Gagan agrees
+     [ ] it is the right place: issue vs PR, the right repo (ggml-org/llama.cpp), not a duplicate (search open and closed)
+     [ ] no private data: no names or emails beyond the poster's own account, no laptop paths, no keys or tokens,
+         no board serials, no plant or agent data, no unpublished paper text beyond what is below
+     [ ] every number traces to a report in reports/nd/ and was re-read against it that day
+     [ ] nothing in it is marked unverified, guessed or "post hoc" without saying so in the text
+     [ ] links checked: #26759, #27042, #29977, #30067 open and say what the draft says they say
+     [ ] this comment block, and every other HTML comment, is removed from the text that gets posted
+     [ ] for a PR only: the patch builds at the stated commit, the change is the one tested, and the repo's
+         CONTRIBUTING.md / AGENTS.md (AI-use disclosure) are followed
+-->
+
+<!-- DRAFT for a llama.cpp GitHub issue (task #10). Not posted. Gagan files it, and only after Shubham's yes (rule 9).
      Updated 2026-11-16 (S): M9-23/24/27/31 (fix attempts, no effect), M9-25 (garbage), M9-37 (HMX switch), M9-40 /
      M9-S6c3 (single op), the tuner (M9-35/39), and the related-work facts checked on GitHub the same day.
      Keep every number traceable to reports/nd/. -->
