@@ -2148,3 +2148,55 @@ If T1 has any odd call, that is reported first and the reading is given with tha
 **Limits:** as M9-44 (one model, the 20 agent prompts × 15, one session per arm).
 - **Order on the SM8650 (2026-11-17, before any M9-S50, S51, S52 or S55 call):** M9-S49 → **M9-S55** → M9-S52 → M9-S50 →
   M9-S51 (Shubham's "yes" to running M9-S55 before Genie). Only the drivers' wait lists changed.
+
+## Amendment M9-S47 (#22): what the wrong values are on the SM8650, twin of M9-43 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "start #22"). Runs last on the SM8650.
+- **Seen before:** M9-43 (SM8750): reading 5 "mixed": the probe control passed (158,762 / 158,762 chunks), 0 wrong copies
+  of 793,810 checked chunks in P6_a and P6_b, P6_a share 1.000, P6_b 0.011, the probe slows calls about 4×. **No probe
+  call on v75.** M9-43's builds already hold `libggml-htp-v75.so` (its report), so no new build is needed.
+- **Question:** on v75, does the threaded HVX copy of HMX output write values different from what VTCM holds, or is the
+  variation already in VTCM?
+
+**Design: M9-43's, unchanged except the board and the thread counts:** builds `pin-probe` (`5b0004f4b`) and positive
+control `pin-probectl` (`797fa6e27`), G's packages copied to S's laptop (`~/nd-m3-build/pin-probe`, `pin-probectl`, each
+with `MANIFEST.sha256` and `lib/libggml-htp-v75.so`), pushed by sha256 and `--version`; SM8650 `ab8f6592`, Llama 3.2 3B
+Q4_0, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 35.1 °C and ≥ 10 min. Arms in this order:
+1. **CTL**: `pin-probectl`, default 4 threads, 20 × 1.
+2. **P4_a**: `pin-probe`, 4 threads, 20 × 5.
+3. **P1**: `pin-probe`, `GGML_HEXAGON_NHVX=1`, 20 × 5 (negative control; the SM8650's safe count).
+4. **P4_b**: `pin-probe`, 4 threads, 20 × 5.
+- Driver `results/nd/run_m9_s47.sh`, last on the SM8650. If the two packages are not on S's laptop within 2 h of the
+  driver's turn, it stops without any call ("not run: packages missing"). It deletes only the two folders it pushed, after
+  the last arm. No arm starts after 2026-11-20 12:00.
+- **Validity, measures and readings: M9-43's, unchanged** (CTL must count every checked chunk or no P arm is read;
+  readings 1 "stale", 2 "something else", 3 "faithful", 4 "the probe hides it", 5 "mixed", on P4_a and P4_b; P1 expected 0
+  differing elements and share ≥ 0.99, reported first if not).
+- **Expected (a guess):** 5 "mixed", as on the SM8750. Low confidence.
+
+## Amendment M9-S56 (#34): the wait between 60 and 80 µs on the SM8650, 65 / 70 / 75 µs, long arms (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "do #22 and #34"). Optional item; runs after M9-S47.
+- **Seen before:** M9-S42 (SM8650, 100-call arms): every wait below 80 µs not repeatable, 80 and 100 µs repeatable ("sharp
+  at 80 µs"; 60 µs not repeatable). M9-44 (SM8750): 100 µs fails after call 100. M9-S55 tests 100 µs over 300-call arms on
+  this chip. **No wait between 60 and 80 µs has been built or run.**
+- **Condition (fixed now):** **M9-S56 runs only if M9-S55 reads 1** ("repeatable at this depth": 0 pooled odd calls in its
+  two W100 arms). Otherwise the wait is not this chip's fix over a long session and narrowing its window is moot; the
+  driver checks this from M9-S55's rows and stops without any call ("not run: M9-S55 did not read 1").
+- **Builds:** M9-42's patch (one busy-wait before the threaded HVX copy of HMX output, `matmul-ops.c`, on 99b95488c), only
+  the wait changed to 65, 70 and 75 µs; built by G with `bench/nd_build_m3.sh` (same image, preset and flags); commits
+  recorded by G in `results/nd/m9_s56_builds.txt` (lines `65 <commit>` etc.) before any run; packages with
+  `MANIFEST.sha256` and `lib/libggml-htp-v75.so` copied to S's laptop (`~/nd-m3-build/pin-swait65`, `pin-swait70`,
+  `pin-swait75`); each push checked by sha256 and `--version` against the recorded commit; at most one on the board at a
+  time; the driver deletes only the folder it pushed.
+- **Arms:** SM8650, Llama 3.2 3B Q4_0, default 4 threads, `reports/data/nd_m9_first20.json` × 15 = **300 calls per arm**
+  (M9-S55's depth, not M9-S42's 100), palindromic: **W65_a, W70_a, W75_a, W75_b, W70_b, W65_b**. Cooling ≤ 35.1 °C and
+  ≥ 10 min. Validity: `hwinfo: threads 4` and the build's commit in each lane log. Driver `results/nd/run_m9_s56.sh`.
+  No arm starts after 2026-11-20 12:00.
+- **Measure per wait:** pooled odd calls over its two arms (596 calls; `bench.nd_tune.odd_calls`, first 2 set aside);
+  also prompts varying, share, odd calls in calls 1–100 against 101–300, failed calls, median call.
+- **Reading:** a wait is **"repeatable at this depth"** with 0 pooled odd calls, otherwise **"not repeatable"**. Report
+  **w\*** = the smallest of 65, 70, 75 and 100 µs (M9-S55) that is repeatable while every larger tested wait is too; if
+  the order is not monotone (a smaller wait repeatable and a larger one not), the reading is **"not monotone"**,
+  described only.
+- **Expected (a guess):** none.
+- **Limits:** one model, the 20 agent prompts; M9-S42's 60 and 80 µs arms were 100 calls, so they are not used as
+  anchors at this depth.
