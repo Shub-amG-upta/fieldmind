@@ -1,0 +1,167 @@
+From 55dac3750e89497d9f7faafd11219a5e60db4109 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <pranav.gangwal@gmail.com>
+Date: Sat, 14 Nov 2026 19:56:40 +0530
+Subject: [PATCH 1/2] nd #6a: test-backend-ops 'repeat' mode (-r N): one
+ backend, inputs restored before each run, output compared bitwise; eval +
+ perf cases; on top of 99b95488c
+
+---
+ tests/test-backend-ops.cpp | 107 +++++++++++++++++++++++++++++++++++++
+ 1 file changed, 107 insertions(+)
+
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 98ce061c5..60269a00f 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -502,6 +502,7 @@ enum test_mode {
+     MODE_PERF,
+     MODE_GRAD,
+     MODE_SUPPORT,
++    MODE_REPEAT,   // nd #6a: same backend, N runs, bitwise comparison
+ };
+ 
+ // Output format support similar to llama-bench
+@@ -1569,6 +1570,88 @@ struct test_case {
+         return test_passed ? test_status_t::OK : test_status_t::FAIL;
+     }
+ 
++    // nd #6a determinism audit: build the graph once, fill its inputs once, then run it n_rep times on ONE backend,
++    // restoring every input (leaf) tensor before each run, and compare the output bit for bit with run 0.
++    bool eval_repeat(ggml_backend_t backend, const char * op_names_filter, int n_rep) {
++        mode = MODE_TEST;
++        static const size_t graph_nodes = 8192;
++        ggml_init_params params = {
++            /* .mem_size = */ ggml_tensor_overhead()*128 + ggml_graph_overhead_custom(graph_nodes, false),
++            /* .mem_base = */ NULL,
++            /* .no_alloc = */ true,
++        };
++        const bool use_weights = use_weight_context();
++        ggml_context_ptr ctx(ggml_init(params));
++        GGML_ASSERT(ctx);
++        ggml_context_ptr ctx_weights(use_weights ? ggml_init(params) : nullptr);
++        ggml_tensor * out = build_graph(ctx.get(), ctx_weights.get());
++        current_op_name = op_desc(out);
++        if (!matches_filter(out, op_names_filter)) {
++            return true;
++        }
++        for (ggml_tensor * t = ggml_get_first_tensor(ctx.get()); t != NULL; t = ggml_get_next_tensor(ctx.get(), t)) {
++            if (!ggml_backend_supports_op(backend, t)) {
++                printf("REPEAT %s %s : not supported\n", current_op_name.c_str(), vars().c_str());
++                return true;
++            }
++        }
++        ggml_backend_buffer_ptr buf_weights(nullptr);
++        if (ctx_weights) {
++            buf_weights.reset(ggml_backend_alloc_ctx_tensors(ctx_weights.get(), backend));
++            if (buf_weights == NULL) { printf("REPEAT %s %s : alloc weights failed\n", current_op_name.c_str(), vars().c_str()); return false; }
++            ggml_backend_buffer_set_usage(buf_weights.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++        }
++        ggml_backend_buffer_ptr buf(ggml_backend_alloc_ctx_tensors(ctx.get(), backend));
++        if (buf == NULL) { printf("REPEAT %s %s : alloc failed\n", current_op_name.c_str(), vars().c_str()); return false; }
++        initialize_tensors(ctx.get());
++        if (ctx_weights) {
++            initialize_tensors(ctx_weights.get());
++        }
++        ggml_cgraph * gf = ggml_new_graph_custom(ctx.get(), graph_nodes, false);
++        ggml_build_forward_expand(gf, out);
++        std::vector<std::pair<ggml_tensor *, std::vector<uint8_t>>> snap;
++        auto take = [&](ggml_context * c) {
++            for (ggml_tensor * t = ggml_get_first_tensor(c); t != NULL; t = ggml_get_next_tensor(c, t)) {
++                if (t->op == GGML_OP_NONE && t->buffer && t->view_src == NULL && ggml_nbytes(t) > 0) {
++                    std::vector<uint8_t> b(ggml_nbytes(t));
++                    ggml_backend_tensor_get(t, b.data(), 0, b.size());
++                    snap.emplace_back(t, std::move(b));
++                }
++            }
++        };
++        take(ctx.get());
++        if (ctx_weights) {
++            take(ctx_weights.get());
++        }
++        std::vector<uint8_t> first, cur;
++        int    n_diff = 0, first_diff = -1;
++        size_t max_bytes = 0;
++        for (int r = 0; r < n_rep; r++) {
++            for (auto & sn : snap) {
++                ggml_backend_tensor_set(sn.first, sn.second.data(), 0, sn.second.size());
++            }
++            if (ggml_backend_graph_compute(backend, gf) != GGML_STATUS_SUCCESS) {
++                printf("REPEAT %s %s : compute failed at run %d\n", current_op_name.c_str(), vars().c_str(), r);
++                return false;
++            }
++            cur.resize(ggml_nbytes(out));
++            ggml_backend_tensor_get(out, cur.data(), 0, cur.size());
++            if (r == 0) { first = cur; continue; }
++            if (memcmp(first.data(), cur.data(), cur.size()) != 0) {
++                n_diff++;
++                if (first_diff < 0) first_diff = r;
++                size_t nb = 0;
++                for (size_t i = 0; i < cur.size(); i++) nb += first[i] != cur[i];
++                max_bytes = std::max(max_bytes, nb);
++            }
++        }
++        printf("REPEAT %s %s runs=%d differing_runs=%d first_diff_run=%d max_bytes_differing=%zu of %zu : %s\n",
++               current_op_name.c_str(), vars().c_str(), n_rep, n_diff, first_diff, max_bytes, first.size(),
++               n_diff ? "NONDETERMINISTIC" : "identical");
++        fflush(stdout);
++        return true;
++    }
++
+     bool eval_perf(ggml_backend_t backend, const char * op_names_filter, printer * output_printer) {
+         mode = MODE_PERF;
+ 
+@@ -12073,6 +12156,8 @@ static bool run_fa_vec_slice(ggml_backend_t backend, ggml_backend_t backend_cpu,
+     return n_fail == 0;
+ }
+ 
++static int nd_n_rep = 10;   // nd #6a: runs per case in repeat mode (-r N)
++
+ static bool test_backend(ggml_backend_t backend, ggml_backend_dev_t dev, test_mode mode, const char * op_names_filter, const char * params_filter,
+                          printer * output_printer, const char * test_file_path, int parallel_workers) {
+     auto filter_test_cases = [](std::vector<std::unique_ptr<test_case>> & test_cases, const char * params_filter) {
+@@ -12104,6 +12189,12 @@ static bool test_backend(ggml_backend_t backend, ggml_backend_dev_t dev, test_mo
+         case MODE_PERF:
+             test_cases = make_test_cases_perf();
+             break;
++        case MODE_REPEAT: {   // nd #6a: the eval cases plus the larger perf (model-sized) cases
++            test_cases = make_test_cases_eval();
++            auto perf = make_test_cases_perf();
++            for (auto & t : perf) test_cases.push_back(std::move(t));
++            break;
++        }
+         }
+     } else {
+         test_cases = make_test_cases_from_file(test_file_path);
+@@ -12241,6 +12332,13 @@ static bool test_backend(ggml_backend_t backend, ggml_backend_dev_t dev, test_mo
+         return true;
+     }
+ 
++    if (mode == MODE_REPEAT) {
++        for (auto & test : test_cases) {
++            test->eval_repeat(backend, op_names_filter, nd_n_rep);
++        }
++        return true;
++    }
++
+     if (mode == MODE_SUPPORT) {
+         // Filter out fusion cases
+         test_cases.erase(
+@@ -12402,6 +12500,15 @@ int main(int argc, char ** argv) {
+             mode = MODE_GRAD;
+         } else if (strcmp(argv[i], "support") == 0) {
+             mode = MODE_SUPPORT;
++        } else if (strcmp(argv[i], "repeat") == 0) {
++            mode = MODE_REPEAT;
++        } else if (strcmp(argv[i], "-r") == 0) {
++            if (i + 1 < argc) {
++                nd_n_rep = atoi(argv[++i]);
++            } else {
++                usage(argv);
++                return 1;
++            }
+         } else if (strcmp(argv[i], "-o") == 0) {
+             if (i + 1 < argc) {
+                 op_names_filter = argv[++i];
+-- 
+2.54.0 (Apple Git-157)
+
