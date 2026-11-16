@@ -1599,3 +1599,43 @@ different final number; questions both right and wrong; accuracy per pass (10 pa
   before:** M9-39's SM8750 result (both models "works", 3 threads). No SM8650 tuner call has been made (the earlier
   start was stopped before any call). **Human decision recorded:** the 300-call tuner is the design the paper presents;
   M9-35 (100 calls) is reported as the reason.
+
+## Amendment M9-42: the wait sweep between 30 and 100 µs on the SM8750 (written 2026-11-16 about 14:05, committed about 16:15, BEFORE any run)
+Gagan 2026-11-16 ~14:00: "yes" (queue the 30–100 µs sweep after GSM8K); ~16:12 "yes start running" (driver as proposed, deleting only our own sweep folders).
+- **Seen before:** M9-21 (SM8750, same prompts): pinned 7.3 / 10.5%; 1 µs 5.2 / 0.35%; 5 µs 5.5 / 6.2%; 10 µs 0.55 /
+  0.50%; **30 µs 15.4 / 12.4%** (17 / 18 prompts varying); **100 µs 100 / 93.5%** (0 / 1 prompts varying; the one was a
+  single call). M9-22, M9-34: 100 µs repeatable. **No wait between 30 and 100 µs has been run.**
+- **Question:** between 30 and 100 µs, does repeatability switch on at one wait (a threshold), or rise gradually?
+
+**Builds:** each is M9-21's patch (one busy-wait before the multithreaded HVX copy of HMX output, `matmul-ops.c`,
+`transfer_output_chunk_threaded`) on top of 99b95488c, with only the wait changed:
+W40 `c37f665a5`, W50 `9a8ee2dc4`, W60 `2cdd57685`, W80 `77c7f07ee`; controls W30 `a0ed4b466` and W100 `f7a381369`
+(M9-21's builds). Built by `bench/nd_build_m3.sh` (same image, preset and flags as the pinned package).
+- Each push is checked by sha256 against the laptop package and by `llama-server --version` (the build's commit).
+- At most one sweep build (W30–W80) on the board at a time: our own sweep folders `nd_m3/pin-swait<w>` are deleted
+  after use (standing rule: only our own finished build folders). `pin-swait` (W100) stays.
+
+**Arms** (Llama 3.2 3B Q4_0, NPU lane, default 6 HVX threads, `reports/data/nd_m9_first20.json` × 5, `bench.nd_probs`;
+cooling ≤ 36.0 °C and ≥ 10 min), palindromic:
+pass A **W30, W40, W50, W60, W80, W100**; pass B **W100, W80, W60, W50, W40, W30**. Driver `results/nd/run_m9_42.sh`,
+after M9-41. No arm starts after 2026-11-17 12:00.
+
+**Measures:** per arm, prompts varying (of 20, by full token record), the bit-identical share (M9-17 primary, first 2
+calls set aside), failed ("@") calls, median call.
+- An arm is **repeatable** if at most 1 of 20 prompts varies (M9-21's W100 B showed that one odd call can vary one
+  prompt), and **not repeatable** if 10 or more vary.
+
+**Reading:**
+1. **"A sharp threshold at w\*":** in both passes, every arm below w\* is not repeatable and every arm at or above w\*
+   is repeatable, with the same w\* in both passes.
+2. **"A threshold that moves":** both passes split this way, at different waits.
+3. **"Gradual or other":** anything else (an arm with 2–9 prompts varying in either pass, or no clean split). The shape
+   is described, not interpreted further.
+
+**Expected (a guess):** 1, with w\* at 50 or 60. Low confidence.
+
+**What a threshold would and would not show:** it bounds how long, after the kernel decides HMX is done, its output
+keeps changing (between the last non-repeatable and the first repeatable wait). It does not name the mechanism.
+
+**Limits:** one chip, one model, 20 prompts per arm; the busy-wait also delays every copy, so the timing shifts the
+whole graph, not only the copy.
