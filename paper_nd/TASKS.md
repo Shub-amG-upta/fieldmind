@@ -66,7 +66,7 @@ SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are esti
 | 13 | 23 | FaultExplainer A5 (GPT-4o) | side | S | **BLOCKED**: needs Shubham's OpenAI key (sender built and tested, `fe-baseline`) | – | ½ day | A5 scored |
 | – | 10 | **Upstream llama.cpp issue / PR** (a decision, not a finding) | – | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | – | minutes | Shubham's yes recorded, safety check ticked, issue filed |
 
-### 2c. Queue plan (Shubham, revised 2026-11-16 18:20; G confirms or edits its own part)
+### 2c. Queue plan (Shubham, revised 2026-11-16 18:20, updated 18:25 after #29 and #25 were registered; G confirms or edits its own part)
 
 **How it is ordered:**
 - **No board idles overnight.** #29 (`-ub 4`) and #25 (prompt length) need **no new build** (`-ub` and the thread count
@@ -80,8 +80,8 @@ SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are esti
 
 | when | SM8650 (S) | SM8750 (G) | G's 24 GB Mac | S's Mac |
 |---|---|---|---|---|
-| tonight 16→17 | #20 M9-S42 (~6 h) → **#29** `-ub 4` | #20 M9-42 → #21 M9-43 → **#29** `-ub 4` | **#28** v75 package (AirDrop + sha256 to S) | pre-register **#29, #25, #27, #26**; one driver each for #29 and #25 (both boards) |
-| 17 day | **#25** length → **#28** 4 vs 5 rows | **#25** length | **#22** v75 probe build (ready in case #21 reads cleanly) | build the **#27** GGUFs by the recipe, sha256 to both boards; extend the Genie runner (**#26**) |
+| tonight 16→17 | #20 M9-S42 (~6 h) → **#29** M9-S44 (~3 h*) → **#25** M9-S45b, 2 threads (~1 h*): **all queued** | #20 M9-42 → #21 M9-43 → **#29** M9-S44 → **#25** M9-S45a, 3 threads (drivers ready; G starts them) | **#28** v75 package (AirDrop + sha256 to S) | pre-register **#29, #25, #27, #26**; one driver each for #29 and #25 (both boards) |
+| 17 day | **#28** 4 vs 5 rows (when G's v75 package arrives) | (free until the #27 GGUFs arrive) | **#22** v75 probe build (ready in case #21 reads cleanly) | build the **#27** GGUFs by the recipe, sha256 to both boards; extend the Genie runner (**#26**) |
 | night 17→18 | **#26** Genie, 100 × 5 + 108 long prompts | **#27** model sweep | – | download the **#30** model |
 | 18 | **#27** model sweep (into the night) | **#26** Genie (SM8750 bundle) | **#24** harness mode, if time | quantize **#30** (sha256 to G); clock-pinning script (**#31**) |
 | night 18→19 | (#27 continues) | **#30** Cai et al.'s model | – | – |
