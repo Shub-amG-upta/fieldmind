@@ -1778,3 +1778,39 @@ M9-S38b (SM8750, 5 threads: "no length trend", τ −0.18 / 0.00), which differ 
   effect follows the **thread count**, not the chip; if S45a reads "no trend" like M9-S38b, it follows the **chip**. S45b
   shows whether the SM8650's effect holds at 2 threads. Anything else is described, not interpreted.
 - **Expected (a guess):** none. **Order:** SM8650 after M9-S44; SM8750 when G chooses. No pass after 2026-11-18 12:00.
+
+## Amendment M9-S46 (#27): the model sweep, how widespread is it? Six more models, default vs safe threads, both chips (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham 2026-11-16 ~18:25: "yes do it and all the scripts or anything needed to build take it and start building".
+- **Seen before:** m1b (SM8650: Qwen3 varies, Gemma 3 1B and Qwen2.5 0.5B 0 pairs), M9-7 (SM8750: Gemma varies at 6
+  threads, Qwen2.5 0.5B does not), the thread curves and tuners for Llama 3B and Qwen3 (M9-8/11/12/15, M9-39, M9-S39).
+  **No call with any of the six models below.**
+- **Models (common, open on Hugging Face, ≤ 3B so they fit the boards; revision pinned):** Qwen3-0.6B (`c1899de289a0`),
+  Llama-3.2-1B-Instruct (unsloth mirror, `5a8abab4a5d6`), Qwen2.5-1.5B-Instruct (`989aa7980e4c`), SmolLM2-1.7B-Instruct
+  (`31b70e2e869a`), gemma-2-2b-it (unsloth mirror, `457f2e15bf55`), Qwen2.5-3B-Instruct (`aa8e72537993`). Built by
+  `bench/build_sweep_models.sh` with the Phase 0b recipe (every matrix Q4_0, token embedding and output Q8_0, from the
+  16-bit weights, host llama.cpp 99b95488c); each file's size, sha256 and type counts in
+  `results/nd/m9_sweep_models/<name>.json`. A model whose build fails, or which does not load fully on the NPU, is
+  reported as such and not replaced.
+- **Arms per model and board:** **D** (default threads: 4 on the SM8650, 6 on the SM8750) and **T** (the tuner's safe count:
+  1 on the SM8650, 3 on the SM8750), pinned 99b95488c, NPU lane, `reports/data/nd_m9_first20.json` × 5 = 100 calls, the
+  server's own chat template. Order D, T for models 1, 3, 5 and T, D for 2, 4, 6. Cooling as M9-S44.
+- **Validity:** each lane log shows the arm's thread count and all layers offloaded; the board file's sha256 equals the
+  build's. The six names are added to `bench.board.CANDIDATES` with the builds' sha256 (mechanical; no other change).
+- **Board space:** one sweep model on a board at a time; the driver deletes only the model file it pushed itself after its
+  two arms. **The SM8650 has 0.26 GB free and the largest model is about 1.9 GB: its part waits for Shubham's OK on what
+  may be removed from the board** (rule 5). The SM8750 part runs when G has space.
+
+**Measures per arm:** prompts varying (of 20, by full token record), bit-identical share (M9-17 primary, first 2 calls set
+aside), failed ("@") calls, median call. Classes (M9-42's): **repeatable** ≤ 1 prompt varying; **not repeatable** ≥ 10;
+**partial** 2–9.
+
+**Readings, per board:**
+- **A, how widespread:** k = number of the six models that are not repeatable or partial at **D**. "Widespread" if k ≥ 3;
+  "limited" if k is 1 or 2; "none" if k = 0.
+- **B, does the safe setting generalise:** "the safe thread count fixes every model" if all six are repeatable at **T**;
+  "fixes most" if 4–5; "does not generalise" if ≤ 3.
+Both boards reported side by side; no pooled reading.
+
+**Expected (a guess):** A "widespread" on both chips; B "fixes every model". Low confidence.
+**Order and cutoff:** SM8650 after M9-S45 and after space is freed; SM8750 when G chooses. No arm after 2026-11-19 12:00.
+**Limits:** one prompt set, 100 calls per arm, models ≤ 3B, Q4_0 only.
