@@ -1718,3 +1718,63 @@ pooled reading.** The two chips run at their own default thread counts (4 and 6)
 to the chip alone.
 
 **Expected (a guess):** W100 repeatable (as M9-22). Where the threshold falls on v75: no guess.
+
+## Amendment M9-S44 (#29): `-ub 4` as a fix, repeatability, time and energy per answer, both chips (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham 2026-11-16 ~18:15 (queue plan §2c: "#29 chained tonight after M9-S42 and M9-43"), ~18:20 "check with his plan
+and do accordingly". Driver `results/nd/run_m9_s44.sh BOARD` (S runs the SM8650 part, G the SM8750 part).
+- **Seen before:** M9-37 (SM8750, 6 threads): `-ub 4` 1.000 / 1.000 with 16.8 s per call, `-ub 5` 0.004 / 0.000 with
+  10.8 s; M9-36 (SM8750 thread curve, 60-call arms, fuel gauge): default 2.19 s, 3 threads 1.10×; M9-S39 (SM8650):
+  1 thread 1.9×; M9-22 / M9-S34 (SM8650): the 100 µs wait +14–18%. **No `-ub 4` call on the SM8650.**
+- **Question:** is a micro-batch of 4 rows (HMX never used in prompt processing) a cheaper repeatable setting than the
+  thread fix or the wait, per answer, in time and in fuel-gauge energy?
+
+**Arms (per board; Llama 3.2 3B Q4_0, pinned 99b95488c except W):**
+| arm | setting | SM8650 | SM8750 |
+|---|---|---|---|
+| D | default | 4 threads | 6 threads |
+| U4 | `-ub 4`, default threads | `ND_LANE_ARGS="-ub 4"` | same |
+| T | the tuner's safe thread count (M9-S39 / M9-39) | `GGML_HEXAGON_NHVX=1` | `GGML_HEXAGON_NHVX=3` |
+| W | the 100 µs wait build `pin-swait` (f7a381369), default threads | yes | yes |
+Order, palindromic: **D, U4, T, W, W, T, U4, D** (suffix _a / _b).
+
+**Calls and energy: M9-S34 / M9-36's method, unchanged** (`reports/nd/energy_fuelgauge_prereg.md`): 2 warm-up calls kept
+apart, 30 s idle, `reports/data/nd_m9_first20.json` × 3 = 60 calls, 30 s idle; fuel-gauge logger through `su 0`; clock
+sync at both ends; analysis `results/nd/energy_fuelgauge_sm8750/analysis.py --arms`. Cooling: SM8650 ≤ 35.1 °C, SM8750
+≤ 36.0 °C, ≥ 10 min before each arm. **Energy figures are fuel-gauge readings, reported as read** (TA's method).
+**Validity:** each lane log shows the arm's thread count; U4's shows `n_ubatch = 4`; W's server prints commit f7a381369.
+
+**Measures per arm:** bit-identical share (M9-17 primary, first 2 calls set aside), prompts varying (of 20, by full token
+record), failed ("@") calls, median call, gross J per call (as read).
+
+**Reading, per board (U4 against T and W, both passes):**
+1. **"`-ub 4` is a cheaper fix":** U4 share ≥ 0.99 with 0 failed calls in both passes, and U4's median call is below
+   both T's and W's in both passes.
+2. **"`-ub 4` fixes it, at a higher cost":** U4 share ≥ 0.99 with 0 failed in both passes, not reading 1.
+3. **"`-ub 4` does not fix it":** U4 share < 0.95 in both passes.
+4. **"Partial":** anything else.
+Energy is reported beside the reading, as read; it does not decide it.
+
+**Expected (a guess):** reading 2 on both chips (M9-37's 16.8 s per call at `-ub 4` on the SM8750). Low confidence on
+the SM8650.
+
+**Order and cutoff:** SM8650 after M9-S42; SM8750 after M9-43. No arm starts after 2026-11-18 12:00.
+**Limits:** one model, 60 calls per arm, one pass pair; energy below the gauge's resolution in earlier arms (as read).
+
+## Amendment M9-S45 (#25): is the length effect the chip or the thread count? (fixed 2026-11-16 by commit, BEFORE any run)
+Same request as M9-S44. Follows M9-S38 (SM8650, 3 threads: "longer prompts are less repeatable", τ −0.87 / −0.89) and
+M9-S38b (SM8750, 5 threads: "no length trend", τ −0.18 / 0.00), which differ in chip **and** thread count.
+- **Design decision (recorded):** no single thread count is partly repeatable on both chips (SM8650 has at most 4
+  threads; the SM8750 is repeatable at 1–3 threads on agent prompts), so "one shared thread count" alone cannot separate
+  the two. Two runs instead, each changing one thing:
+  - **M9-S45a, chip at equal threads:** the SM8750 at **3 threads**, the count of M9-S38 (G runs; long prompts may vary
+    there even though agent prompts do not).
+  - **M9-S45b, thread count on the same chip:** the SM8650 at **2 threads** (S runs).
+- **Seen before:** M9-S38, M9-S38b, the thread curves (M9-8, M9-11). **No length-sweep call at these settings.**
+- **Design: M9-S38's, unchanged** (12 lengths 50–2,500 tokens, 6 FaultExplainer sources, 5 reps, passes LA and LB in
+  reversed order, first 2 calls of a session set aside), except the board and thread count. Validity: the lane log reads
+  `hwinfo: threads 3` (S45a) or `threads 2` (S45b). Cooling as M9-S44. Driver `results/nd/run_m9_s45.sh BOARD NHVX`.
+- **Reading, per run: M9-S38's table** (τ ≥ +0.40 both passes: more repeatable; ≤ −0.40: less; |τ| < 0.20: no trend;
+  else undetermined). **Comparison (descriptive, fixed now):** if S45a reads "less repeatable" like M9-S38, the length
+  effect follows the **thread count**, not the chip; if S45a reads "no trend" like M9-S38b, it follows the **chip**. S45b
+  shows whether the SM8650's effect holds at 2 threads. Anything else is described, not interpreted.
+- **Expected (a guess):** none. **Order:** SM8650 after M9-S44; SM8750 when G chooses. No pass after 2026-11-18 12:00.
