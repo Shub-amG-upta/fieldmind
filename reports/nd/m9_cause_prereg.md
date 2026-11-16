@@ -1916,3 +1916,82 @@ a chain is still far smaller than the 28-layer graph that varies.
   run loop), so runs are not back-to-back graph calls as in the model; a fault that needs back-to-back token steps, the
   KV cache or attention would not show here. Reading 2 says only that these chains do not reproduce it.
 - Q4_0 only, one weight layout; random inputs, not model activations.
+
+## Amendment M9-S50 (#32): does the wait hold on long prompts on v75? 80 and 100 µs, prompts up to 2,500 tokens, SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #32; Shubham 2026-11-17 ~03:30: "ok start writing the code").
+- **Seen before:** M9-S42 (SM8650, ~700-token agent prompts): 80 and 100 µs repeatable in both passes, every wait below
+  80 µs not ("a sharp threshold at 80 µs"); M9-22 (100 µs fixes v75 on agent prompts). M9-S38 / M9-S45b (SM8650, pinned,
+  3 and 2 threads): prompts of 700 tokens or more vary in almost every source (28 / 26 of 30 long cells at 2 threads).
+  **No call with a wait build on a prompt longer than ~700 tokens on this chip.**
+- **Question:** the wait is v75's cheapest fix, but it was tested only on ~700-token prompts, and long prompts are where
+  this chip varies most. Does it still give identical answers on prompts up to 2,500 tokens?
+- **Design decision (recorded):** TASKS #32 named M9-25's design (FaultExplainer replies, "@" garbage). The question is
+  repeatability, and M9-S38's length sweep is the test where v75's long-prompt variation was measured, so its design is
+  used instead, unchanged except the build. Garbage is not measured (16-token answers).
+
+**Design: M9-S38's** (`bench/nd_length_sweep.py`; the same 6 FaultExplainer TEP sources cut to the 12 lengths 50–2,500
+tokens, 5 reps, 16 answer tokens, temperature 0, no prompt cache; first 2 calls of a session set aside), on the SM8650
+`ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, **default 4 HVX threads in every arm**. One pass = 360 calls, a fresh server.
+- **Settings:** **D** pinned 99b95488c; **W80** `77c7f07ee` (`pin-swait80`, Gagan's v75 build from M9-S42, unpacked from
+  the zip and checked against its manifest, pushed by the driver, sha256 and `--version` checked); **W100** `f7a381369`
+  (`pin-swait`, on the board, `--version` checked).
+- **Passes, in this order:** D_LA, W80_LA, W100_LA (length order A), then W100_LB, W80_LB, D_LB (order B, reversed).
+  Cooling ≤ 35.1 °C and ≥ 10 min before each.
+- **Validity:** each lane log `hwinfo: threads 4` and 29/29 layers offloaded; each build's `--version` commit as above.
+- Driver `results/nd/run_m9_s50.sh`, after M9-S49 on the SM8650. The driver deletes only the W80 folder it pushed. No pass
+  starts after 2026-11-20 12:00.
+
+**Primary measure:** varying long cells per pass: cells (length ≥ 700 tokens, source), 5 lengths × 6 sources = 30 per
+pass, whose kept calls have more than one full token record (`bench.nd_length_sweep waitlong`, function `varying_cells`).
+
+**Reading, per wait setting (W80 and W100 separately; `wait_long_reading`):**
+
+| reading | rule |
+|---|---|
+| **"the wait holds on long prompts"** | 0 varying long cells in both of its passes |
+| **"the wait does not hold on long prompts"** | ≥ 5 varying long cells (one sixth) in both of its passes |
+| **"partial"** | anything else |
+| **"uninformative"** | D has fewer than 5 varying long cells in both passes (nothing to fix); reported first |
+
+Tests `tests/test_nd_length_sweep.py` (10 pass; the 4 new ones caught 6 of 6 mutations); on M9-S45b's data the
+function gives 28 / 26, equal to that report's independent recount.
+
+**Also reported (not gating):** share by length per pass (`analyse`); varying cells below 700 tokens; failed calls;
+median call per setting; chip °C.
+
+**Expected (a guess):** W100 and W80 "hold on long prompts". Low-to-medium confidence (the wait was tested only on
+~700-token prompts; M9-S42's threshold was sharp).
+
+**Limits:** one model, one prompt family (6 sources), 16 answer tokens; one session per pass.
+
+## Amendment M9-S51 (#33): GSM8K with the wait on v75, twin of M9-41 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #33; same request as M9-S50).
+- **Seen before:** M8b (SM8650, pinned, default 4 threads, 10–11 Nov): within-session pairs with different text 125 and
+  120 / 1,000, accuracy 0.69–0.73 per pass. M9-41 (SM8750): 3 threads 0 / 4,500 pairs differ, 72% on every pass; the
+  default 13–63%. M9-22, M9-S42: 100 µs repeatable on v75 agent prompts. **No GSM8K call with a wait build.**
+- **Question:** on v75, does the wait (the chip's cheapest fix) remove the run-to-run variation on long free-form maths
+  replies, and the accuracy spread with it?
+- **Design decision (recorded):** the fix arm uses **100 µs** (`f7a381369`), the setting with the most evidence on v75
+  (M9-22 and M9-S42), not the threshold value 80 µs.
+
+**Design: M9-41's, unchanged except the board and the fix:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, default 4 HVX
+threads in every session, `reports/data/nd_gsm8k100_requests.json` (the same 100 questions, zero-shot, `#### <number>`,
+no grammar, temperature 0, seed 0, no prompt cache, cap 256 tokens), `bench.nd_repeat run`, 5 passes per session.
+- **Sessions, in this order:** **D_s1** (pinned 99b95488c), **W_s1** (`pin-swait`, `f7a381369`), **W_s2**, **D_s2**. A fresh
+  server per session (`bench/nd_queue.sh`, cooling ≤ 35.1 °C and ≥ 10 min).
+- **Validity:** each lane log `hwinfo: threads 4`; W sessions' build `f7a381369` (`--version` checked before D_s1).
+- Driver `results/nd/run_m9_s51.sh`, after M9-S50 on the SM8650. No session starts after 2026-11-20 12:00.
+
+**Measures (M8b's scorer `bench.nd_gsm8k score`, run separately on the two D files and the two W files), primary reading
+M9-41's with F replaced by W:**
+1. **"The wait makes GSM8K repeatable":** W has 0 within-session text-differing pairs in both sessions, and D has more
+   than 0 in at least one session.
+2. **"The wait is not enough":** W has more than 0 within-session text-differing pairs in both sessions.
+3. **"Partial":** anything else (including D with 0 in both sessions: nothing to remove).
+
+**Also reported (not gating):** cross-session W pairs; accuracy range over the 10 passes per setting; replies cut at the
+cap; "@" garbage; failed calls; median call per setting (the wait's time cost on long replies).
+
+**Expected (a guess):** 1, with W accuracy one value over all 10 passes.
+
+**Limits:** one chip, one model, 100 questions; session order D, W, W, D (counterbalanced once).

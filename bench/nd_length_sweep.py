@@ -89,6 +89,41 @@ def analyse(rows: list[dict]) -> dict:
     return out
 
 
+# M9-S50 (#32): does the wait hold on long prompts on v75? Long = the lengths of 700 tokens or more (700, 1000, 1400,
+# 1900, 2500: 5 lengths x 6 sources = 30 cells per pass). A cell varies when its kept calls (the session's first 2 set
+# aside, as in analyse) have more than one full token record. MIN_VARY = 5 cells, one sixth of a pass.
+LONG = 700
+MIN_VARY = 5
+
+
+def varying_cells(rows: list[dict], min_len: int = LONG) -> dict:
+    """Per session: cells (length >= min_len, source) whose kept ok calls have more than one token record."""
+    from bench.nd_tune import record_hash
+    out = {}
+    for sess in sorted({r["session"] for r in rows}):
+        mine = sorted([r for r in rows if r["session"] == sess], key=lambda r: r.get("_order", 0))[2:]
+        by = collections.defaultdict(set)
+        for r in mine:
+            if r["length"] >= min_len and r["status"] == "ok" and r.get("tokens"):
+                by[r["id"]].add(record_hash(r["tokens"]))
+        out[sess] = {"cells": len(by), "varying": sum(len(v) > 1 for v in by.values()),
+                     "failed_calls": sum(r["status"] != "ok" for r in mine)}
+    return out
+
+
+def wait_long_reading(d_varying: list[int], w_varying: list[int]) -> str:
+    """M9-S50 reading for one wait setting, from the varying long cells of each pass (D: the default arm)."""
+    if len(d_varying) < 2 or len(w_varying) < 2:
+        return "incomplete"
+    if max(d_varying) < MIN_VARY:
+        return "uninformative (the default does not vary on long prompts)"
+    if all(v == 0 for v in w_varying):
+        return "the wait holds on long prompts"
+    if all(v >= MIN_VARY for v in w_varying):
+        return "the wait does not hold on long prompts"
+    return "partial"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -107,6 +142,8 @@ def main(argv=None) -> int:
     r.add_argument("--build", default="99b95488c")
     a_ = sub.add_parser("analyse")
     a_.add_argument("rows", nargs="+")
+    w_ = sub.add_parser("waitlong", help="M9-S50: varying long cells per arm and the reading per wait setting")
+    w_.add_argument("rows", nargs="+", help="arm files named <setting>_<pass>.jsonl, setting D, W80 or W100")
     a = ap.parse_args(argv)
     if a.what == "prepare":
         prep = prepare(json.load(open(a.requests)), a.url)
@@ -114,6 +151,17 @@ def main(argv=None) -> int:
         print({s["source"]: s["n_tokens"] for s in prep["sources"]})
     elif a.what == "run":
         print(run(json.load(open(a.prepared)), a.url, a.session, a.order, a.reps, a.out, a.model, a.build))
+    elif a.what == "waitlong":
+        per = {}
+        for path in a.rows:
+            rows = [json.loads(ln) | {"_order": i} for i, ln in enumerate(open(path)) if ln.strip()]
+            setting = os.path.basename(path).split("_")[0]
+            for sess, v in varying_cells(rows).items():
+                per.setdefault(setting, []).append(v | {"session": sess})
+        d = [v["varying"] for v in per.get("D", [])]
+        res = {"arms": per, "readings": {w: wait_long_reading(d, [v["varying"] for v in per[w]])
+                                         for w in sorted(per) if w != "D"}}
+        print(json.dumps(res, indent=1))
     else:
         rows = []
         for path in a.rows:

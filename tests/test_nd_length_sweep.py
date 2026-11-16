@@ -81,3 +81,60 @@ def test_the_first_two_calls_of_a_session_are_set_aside():
         if r["session"] == "LA" and r["_order"] < 2:
             r["tokens"] = [t | {"logprob": -5.0} for t in r["tokens"]]
     assert L.analyse(rows)["passes"]["LA"]["share_by_length"][str(first)] == 1.0
+
+
+# M9-S50 (#32): varying long cells and the wait reading.
+def cells_rows(session, vary, reps=3, first_odd=None, failed=()):
+    """One row per (rep, length, source 0-5). `vary`: set of (T, s) whose rep-2 call differs. `first_odd`: a (T, s)
+    whose very first call of the session differs (it must be set aside). `failed`: (T, s) whose rep-1 call failed."""
+    rows, k = [], 0
+    for rep in range(reps):
+        for T in L.LENGTHS:
+            for s in range(6):
+                lp = -1.0
+                if rep == 2 and (T, s) in vary:
+                    lp = -1.5
+                if k < 2 and first_odd == (T, s):
+                    lp = -2.0
+                st = "error" if (rep == 1 and (T, s) in failed) else "ok"
+                rows.append({"id": f"T{T}_s{s}", "length": T, "session": session, "status": st, "_order": k,
+                             "tokens": [{"id": 7, "logprob": lp, "top": {}}] if st == "ok" else None})
+                k += 1
+    return rows
+
+
+def test_varying_cells_counts_only_long_cells():
+    v = L.varying_cells(cells_rows("P", {(700, 0), (2500, 5), (480, 1), (50, 2)}))["P"]
+    assert v["cells"] == 30 and v["varying"] == 2           # 480 and 50 are below 700: not counted
+
+
+def test_varying_cells_sets_the_first_two_calls_aside_and_skips_failed_calls():
+    first = (L.LENGTHS[0], 0)                                # 700, source 0: the session's first call
+    assert first[0] >= L.LONG
+    assert L.varying_cells(cells_rows("P", set(), first_odd=first))["P"]["varying"] == 0
+    v = L.varying_cells(cells_rows("P", {(1000, 3)}, failed={(1000, 3)}))["P"]
+    assert v["varying"] == 1 and v["failed_calls"] == 1
+
+
+def test_wait_long_reading_outcomes_and_edges():
+    R = L.wait_long_reading
+    assert R([30, 28], [0, 0]) == "the wait holds on long prompts"
+    assert R([30, 28], [5, 9]) == "the wait does not hold on long prompts"
+    assert R([30, 28], [4, 9]) == "partial"                 # 4 is below MIN_VARY in one pass
+    assert R([30, 28], [0, 1]) == "partial"
+    assert R([4, 3], [0, 0]).startswith("uninformative")    # the default must vary in at least one pass
+    assert R([5, 0], [0, 0]) == "the wait holds on long prompts"
+    assert R([30], [0, 0]) == "incomplete"
+
+
+def test_waitlong_cli_groups_arm_files_by_setting(tmp_path, capsys):
+    allv = {(T, s) for T in L.LENGTHS if T >= L.LONG for s in range(6)}
+    for name, vary in {"D_LA": allv, "D_LB": allv, "W100_LA": set(), "W100_LB": set(),
+                       "W80_LA": {(700, 0)}, "W80_LB": set()}.items():
+        with open(tmp_path / f"{name}.jsonl", "w") as f:
+            for r in cells_rows(name, vary):
+                f.write(json.dumps({k: v for k, v in r.items() if k != "_order"}) + "\n")
+    L.main(["waitlong", *[str(p) for p in sorted(tmp_path.glob("*.jsonl"))]])
+    out = json.loads(capsys.readouterr().out)
+    assert [a["varying"] for a in out["arms"]["D"]] == [30, 30]
+    assert out["readings"] == {"W100": "the wait holds on long prompts", "W80": "partial"}
