@@ -49,10 +49,10 @@ snapshot_download('$repo', revision='$sha', local_dir='$src',
     > logs/quantize_$name.log 2>&1 || { say "$name: quantize failed (logs/quantize_$name.log); skipped"; continue; }
   "${PYR[@]}" -m bench.gguf_types $out > logs/gguf_types_$name.log 2>&1
   if ! grep -q '"verdict": "OK' logs/gguf_types_$name.log; then say "$name: STOP rule: a matrix outside Q4_0/Q8_0 (logs/gguf_types_$name.log); 16-bit kept"; continue; fi
-  types=$(grep -o '"type_counts": {[^}]*}' logs/gguf_types_$name.log | head -1)
+  types=$(tr -d '\n ' < logs/gguf_types_$name.log | grep -o '"type_counts":{[^}]*}' | head -1)
   osz=$(stat -f %z $out); osha=$(shasum -a 256 $out | cut -d' ' -f1)
   rm $mid
-  print "{\"name\":\"$name\",\"repo\":\"$repo\",\"revision\":\"$sha\",\"file\":\"${out:t}\",\"bytes\":$osz,\"sha256\":\"$osha\",\"llama_cpp\":\"99b95488c\",\"recipe\":\"--pure --token-embedding-type q8_0 --output-tensor-type q8_0 Q4_0\",$types}" > $OUTJ/$name.json
+  print "{\"name\":\"$name\",\"repo\":\"$repo\",\"revision\":\"$sha\",\"file\":\"${out:t}\",\"bytes\":$osz,\"sha256\":\"$osha\",\"llama_cpp\":\"99b95488c\",\"recipe\":\"--pure --token-embedding-type q8_0 --output-tensor-type q8_0 Q4_0\",${types:-\"type_counts\":null}}" > $OUTJ/$name.json
   say "$name: DONE ${out:t} $osz B sha256 $osha; $types; 16-bit deleted, free $(freeg) GiB"
 done
 say "sweep build finished"
