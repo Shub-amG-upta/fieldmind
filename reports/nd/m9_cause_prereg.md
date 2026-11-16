@@ -1963,6 +1963,11 @@ median call per setting; chip °C.
 ~700-token prompts; M9-S42's threshold was sharp).
 
 **Limits:** one model, one prompt family (6 sources), 16 answer tokens; one session per pass.
+- **Added 2026-11-17 before any M9-S50 call (found while preparing M9-S52):** the 6 sources share their first 2,196
+  tokens (the TEP process description; they differ only in the fault data at the end). So every cell at 50–1,900 tokens
+  is **one prompt per length** asked in 6 interleaved groups of 5; only the 2,500-token cells are 6 different prompts.
+  The long cells are therefore 4 prompts × 6 groups + 6 prompts. Design and reading unchanged (they stay comparable with
+  M9-S38 / S45b, which have the same property); the report states it.
 
 ## Amendment M9-S51 (#33): GSM8K with the wait on v75, twin of M9-41 (fixed 2026-11-17 by commit, BEFORE any run)
 Shubham's side (TASKS #33; same request as M9-S50).
@@ -1995,3 +2000,49 @@ cap; "@" garbage; failed calls; median call per setting (the wait's time cost on
 **Expected (a guess):** 1, with W accuracy one value over all 10 passes.
 
 **Limits:** one chip, one model, 100 questions; session order D, W, W, D (counterbalanced once).
+
+## Amendment M9-S52 (#26, length part): does Qualcomm's Genie vary on long prompts? Prompts up to 1,900 tokens, SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #26; Shubham 2026-11-17: "Up to ~1,900 tokens" for the Genie length test).
+- **Seen before:** M9-S8 (SM8650, the same Genie bundle, the 20 agent prompts of ~700 tokens): 0 of 396 reply pairs
+  differ. M9-S38 / M9-S45b (llama.cpp on this chip, pinned, 3 and 2 threads): prompts of 700 tokens or more vary.
+  **No Genie call on a prompt longer than ~700 tokens.**
+- **Question:** is Qualcomm's own runtime repeatable on the long prompts where llama.cpp's NPU backend varies most? If
+  yes, the variation is specific to llama.cpp's backend, not a property of the NPU.
+- **Why not 2,500 tokens:** the bundle's context is 2,048 tokens (`genie_config_nd_cap60.json`, `context.size`), and
+  answers are capped at 60 tokens, so 1,900 is the longest M9-S38 length that fits.
+
+**Design:**
+- **Runtime:** the M9-S8 bundle (`/data/local/tmp/genie_bundle`, Llama 3.2 3B Instruct, AI Hub v75 export), config
+  `genie_config_nd_cap60.json` (greedy, top-k 1, 60-token cap; sha256 `351760d6…`, recorded per row and checked by the
+  driver), one `genie-t2t-run` process per call, prompt pushed as a file and checked by sha256 (`bench/nd_genie.py`).
+- **Prompts:** M9-S38's token ids (the S45b `ids.json`: the 6 FaultExplainer TEP sources wrapped by the server's chat
+  template, tokenized by the pinned build) cut to **11 lengths: 50, 75, 110, 160, 230, 330, 480, 700, 1000, 1400, 1900**
+  and turned back into text by the pinned build's own server on the laptop (same model file); every cut is refused unless
+  tokenizing the text gives back exactly the same ids (66 / 66 exact; `reports/data/nd_genie_length_requests.json`,
+  sha256 `99b3e144…`). Each text is sent unchanged (no second template).
+- **Same-prompt property (recorded):** the 6 sources share their first 2,196 tokens, so at every length here the 6 sources
+  are **the same prompt**: 11 distinct prompts, each asked 30 times per pass in 6 interleaved groups of 5.
+- **Passes:** **GA** (length order 700, 50, 1400, 160, 330, 75, 1000, 230, 1900, 110, 480) and **GB** (reversed), each 11 ×
+  6 × 5 = 330 calls (rep-major). Cooling ≤ 35.1 °C and ≥ 10 min before each. No llama-server or test-backend-ops runs
+  meanwhile (the driver waits).
+- Driver `results/nd/run_m9_s52.sh`, after M9-S51 on the SM8650. No pass starts after 2026-11-20 12:00.
+
+**Measure (`bench.nd_genie analyse-lengths`):** a cell (length, source) varies when its ok calls in a pass return more
+than one reply text (Genie gives no log-probabilities). Per pass: varying cells over all 66 and over the 24 long cells
+(≥ 700 tokens); failed calls; the largest gap between Genie's own prompt-token count and the cell's length.
+
+**Reading (`genie_long_reading`; tests `tests/test_nd_genie.py`, 9 pass, the 5 new ones caught 7 of 7 mutations):**
+
+| reading | rule |
+|---|---|
+| **"Genie is repeatable up to 1,900 tokens"** | 0 varying cells (all lengths) in both passes |
+| **"Genie varies on long prompts"** | ≥ 4 varying long cells (one sixth of 24) in both passes |
+| **"partial"** | anything else |
+
+**Also reported:** failed calls, median call per length, the prompt-token gap (expected 0), chip °C. Compared descriptively
+with llama.cpp's cells at the same lengths on this chip (M9-S38, S45b, and M9-S50's default arm).
+
+**Expected (a guess):** "Genie is repeatable up to 1,900 tokens". Medium confidence (M9-S8: 0 / 396 at ~700 tokens).
+
+**Limits:** one chip, one bundle, 11 distinct prompts from one prompt family; reply text only (60 tokens), so a
+difference below the text cannot be seen; Genie reloads the model on every call (llama.cpp's server does not).

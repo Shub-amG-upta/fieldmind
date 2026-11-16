@@ -32,7 +32,10 @@ TIMEOUT_S = 180.0                              # DESIGN (range 60-300): one call
 
 
 def prompt_text(req: dict) -> str:
-    """The Llama 3 chat template for one user turn (the bundle's earlier FieldMind prompt files use the same form)."""
+    """The Llama 3 chat template for one user turn (the bundle's earlier FieldMind prompt files use the same form).
+    A "raw" request (M9-S52 length sweep) already holds the exact text and is sent unchanged."""
+    if req.get("raw"):
+        return req["prompt"]
     return ("<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\n" + req["prompt"]
             + "<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n")
 
@@ -109,6 +112,8 @@ def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
                 if (rep, req["id"]) in done:
                     continue
                 row = {"id": req["id"], "session": session, "rep": rep, "runtime": "genie", "config_sha256": cfg_sha}
+                if "length" in req:
+                    row["length"] = req["length"]
                 if not board.push_prompt(prompt_text(req)):
                     row |= {"status": "error", "error": "prompt push: sha256 mismatch", "reply": None}
                 else:
@@ -145,6 +150,70 @@ def analyse(rows: list[dict]) -> dict:
     return out
 
 
+# M9-S52 (#26, length part): M9-S38's lengths that fit the bundle's 2,048-token context with the 60-token answer cap
+# (2,500 is left out). Pass A order is M9-S38's without 2,500; pass B reverses it.
+GENIE_LENGTHS = [700, 50, 1400, 160, 330, 75, 1000, 230, 1900, 110, 480]
+GENIE_CONTEXT = 2048
+ANSWER_CAP = 60
+LONG = 700
+MIN_VARY = 4                                     # one sixth of the 24 long cells (4 lengths x 6 sources) in a pass
+
+
+def prepare_lengths(ids_doc: dict, post) -> dict:
+    """Text for each (length, source): the token ids M9-S38's `prepare` made (chat template included), cut to T and
+    detokenized by the pinned build's server; refused unless tokenizing the text gives back exactly the same ids."""
+    reqs = []
+    for s in ids_doc["sources"]:
+        for T in sorted(GENIE_LENGTHS):
+            if T + ANSWER_CAP > GENIE_CONTEXT:
+                raise ValueError(f"length {T} does not fit the context")
+            ids = s["ids"][:T]
+            if len(ids) < T:
+                raise ValueError(f"source {s['source']} is shorter than {T} tokens")
+            text = post("/detokenize", {"tokens": ids})["content"]
+            back = post("/tokenize", {"content": text, "add_special": False, "parse_special": True})["tokens"]
+            if back != ids:
+                raise ValueError(f"round trip differs: source {s['source']}, length {T}")
+            reqs.append({"id": f"T{T}_s{s['source']}", "length": T, "source": s["source"], "raw": True, "prompt": text})
+    return {"requests": reqs}
+
+
+def order_lengths(doc: dict, name: str) -> dict:
+    order = GENIE_LENGTHS if name == "A" else GENIE_LENGTHS[::-1]
+    rank = {T: i for i, T in enumerate(order)}
+    return {**doc, "requests": sorted(doc["requests"], key=lambda r: (rank[r["length"]], r["source"]))}
+
+
+def analyse_lengths(rows: list[dict], min_len: int = LONG) -> dict:
+    """Per session: (length, source) cells whose ok calls returned more than one reply text, at all lengths and at
+    >= min_len; failed calls; the largest gap between Genie's own prompt-token count and the cell's length."""
+    out = {}
+    for sess in sorted({r["session"] for r in rows}):
+        mine = [r for r in rows if r["session"] == sess]
+        by = collections.defaultdict(set)
+        for r in mine:
+            if r.get("status") == "ok":
+                by[(r["length"], r["id"])].add(r["reply"])
+        gaps = [abs(r["prompt_tokens"] - r["length"]) for r in mine if r.get("prompt_tokens") is not None]
+        out[sess] = {"cells": len(by), "varying": sum(len(v) > 1 for v in by.values()),
+                     "long_cells": sum(1 for k in by if k[0] >= min_len),
+                     "long_varying": sum(len(v) > 1 for k, v in by.items() if k[0] >= min_len),
+                     "failed_calls": sum(r.get("status") != "ok" for r in mine),
+                     "max_prompt_token_gap": max(gaps) if gaps else None}
+    return out
+
+
+def genie_long_reading(passes: list[dict]) -> str:
+    """M9-S52 reading over the two passes' analyse_lengths entries."""
+    if len(passes) < 2:
+        return "incomplete"
+    if all(p["varying"] == 0 for p in passes):
+        return "Genie is repeatable up to 1,900 tokens"
+    if all(p["long_varying"] >= MIN_VARY for p in passes):
+        return "Genie varies on long prompts"
+    return "partial"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -155,16 +224,35 @@ def main(argv=None) -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL", "ab8f6592"))
     r.add_argument("--limit", type=int, default=None)
+    r.add_argument("--order", choices=["A", "B"], default=None, help="M9-S52: run a length-request file in pass order")
+    pl = sub.add_parser("prepare-lengths", help="M9-S52: text for each (length, source) from M9-S38's ids")
+    pl.add_argument("ids")
+    pl.add_argument("--url", required=True, help="a pinned-build llama-server with the same model (host is fine)")
+    pl.add_argument("--out", required=True)
+    al = sub.add_parser("analyse-lengths")
+    al.add_argument("rows", nargs="+")
     a_ = sub.add_parser("analyse")
     a_.add_argument("rows", nargs="+")
     a = ap.parse_args(argv)
     if a.what == "run":
         doc = json.load(open(a.requests))
+        if a.order:
+            doc = order_lengths(doc, a.order)
         if a.limit:
             doc = {**doc, "requests": doc["requests"][:a.limit]}
         print(run(doc, Board(a.serial), a.session, a.reps, a.out))
         return 0
+    if a.what == "prepare-lengths":
+        from bench import nd_shape_run as R
+        doc = prepare_lengths(json.load(open(a.ids)), lambda path, body: R._post(a.url, path, body))
+        json.dump(doc, open(a.out, "w"), indent=0)
+        print(len(doc["requests"]), "requests; every round trip exact")
+        return 0
     rows = [json.loads(ln) for p in a.rows for ln in open(p) if ln.strip()]
+    if a.what == "analyse-lengths":
+        per = analyse_lengths(rows)
+        print(json.dumps({"passes": per, "reading": genie_long_reading(list(per.values()))}, indent=1))
+        return 0
     print(json.dumps(analyse(rows), indent=1))
     return 0
 

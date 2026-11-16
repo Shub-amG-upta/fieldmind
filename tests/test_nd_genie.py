@@ -76,3 +76,84 @@ def test_a_failed_push_is_an_error_row_not_an_answer_and_a_rerun_resumes(tmp_pat
     G.run(DOC, FakeBoard(), "S1", 2, str(out2))
     b = FakeBoard()
     assert G.run(DOC, b, "S1", 3, str(out2)) == {"ok": 4} and sum(b.calls.values()) == 4   # only rep 2 is new
+
+
+# M9-S52 (#26, length part): prompts cut to lengths up to 1,900 tokens, sent raw; cells varying by reply text.
+import pytest  # noqa: E402
+
+
+def fake_post(break_at=None):
+    """detokenize: ids -> 'a.b.c'; tokenize: the inverse; break_at=(T) returns one wrong id for that length."""
+    def post(path, body):
+        if path == "/detokenize":
+            return {"content": ".".join(map(str, body["tokens"]))}
+        ids = [int(x) for x in body["content"].split(".")]
+        if break_at is not None and len(ids) == break_at:
+            ids[-1] += 1
+        return {"tokens": ids}
+    return post
+
+
+IDS = {"sources": [{"source": k, "ids": list(range(k * 10_000, k * 10_000 + 2100))} for k in range(2)]}
+
+
+def test_prepare_lengths_round_trips_every_cell_and_refuses_otherwise():
+    doc = G.prepare_lengths(IDS, fake_post())
+    assert len(doc["requests"]) == 2 * len(G.GENIE_LENGTHS) and max(r["length"] for r in doc["requests"]) == 1900
+    r = next(x for x in doc["requests"] if x["id"] == "T75_s1")
+    assert r["raw"] and r["prompt"].split(".") == [str(i) for i in range(10_000, 10_075)]
+    with pytest.raises(ValueError):
+        G.prepare_lengths(IDS, fake_post(break_at=330))
+    with pytest.raises(ValueError):
+        G.prepare_lengths({"sources": [{"source": 0, "ids": list(range(1500))}]}, fake_post())
+
+
+def test_order_lengths_follows_the_pass_order():
+    doc = G.prepare_lengths(IDS, fake_post())
+    a = [r["length"] for r in G.order_lengths(doc, "A")["requests"]][::2]
+    b = [r["length"] for r in G.order_lengths(doc, "B")["requests"]][::2]
+    assert a == G.GENIE_LENGTHS and b == G.GENIE_LENGTHS[::-1]
+
+
+class RawBoard(FakeBoard):
+    def push_prompt(self, text):
+        assert not text.startswith("<|begin_of_text|><|start_header_id|>user"), "raw text must not be wrapped again"
+        self.current = text
+        return True
+
+    def generate(self, tag):
+        n = self.calls.get(self.current, 0)
+        self.calls[self.current] = n + 1
+        return 0, f"[BEGIN]: reply to {len(self.current)}[END]", ""
+
+
+def test_raw_requests_are_sent_unchanged_and_rows_carry_the_length(tmp_path):
+    doc = G.order_lengths(G.prepare_lengths(IDS, fake_post()), "A")
+    out = tmp_path / "g.jsonl"
+    G.run({"requests": doc["requests"][:3]}, RawBoard(), "GA", 2, str(out))
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    assert len(rows) == 6 and rows[0]["length"] == 700 and all(r["status"] == "ok" for r in rows)
+
+
+def lrow(sess, T, s, reply, status="ok", pt=None):
+    return {"session": sess, "id": f"T{T}_s{s}", "length": T, "reply": reply, "status": status,
+            "prompt_tokens": T if pt is None else pt}
+
+
+def test_analyse_lengths_counts_cells_long_cells_failures_and_token_gap():
+    rows = [lrow("P", 50, 0, "x"), lrow("P", 50, 0, "y"),          # short cell varies
+            lrow("P", 700, 0, "x"), lrow("P", 700, 0, "z"),        # long cell varies
+            lrow("P", 1900, 1, "x"), lrow("P", 1900, 1, "x", pt=1903),
+            lrow("P", 1000, 1, None, status="error")]
+    v = G.analyse_lengths(rows)["P"]
+    assert (v["cells"], v["varying"], v["long_cells"], v["long_varying"]) == (3, 2, 2, 1)
+    assert v["failed_calls"] == 1 and v["max_prompt_token_gap"] == 3
+
+
+def test_genie_long_reading_outcomes_and_edges():
+    p = lambda var, lv: {"varying": var, "long_varying": lv}            # noqa: E731
+    assert G.genie_long_reading([p(0, 0), p(0, 0)]) == "Genie is repeatable up to 1,900 tokens"
+    assert G.genie_long_reading([p(1, 0), p(0, 0)]) == "partial"          # a short cell varies once
+    assert G.genie_long_reading([p(9, 4), p(5, 5)]) == "Genie varies on long prompts"
+    assert G.genie_long_reading([p(9, 3), p(5, 5)]) == "partial"          # 3 is below MIN_VARY
+    assert G.genie_long_reading([p(0, 0)]) == "incomplete"

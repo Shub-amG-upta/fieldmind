@@ -79,6 +79,7 @@ The two runs differ in chip **and** thread count, so the difference is not attri
 | the registered guess | more repeatable or undetermined | less repeatable | recorded, not met |
 
 ## Disagreements recorded, not resolved
+- **Correction recorded 2026-11-17 (after the run; found while preparing M9-S52):** the 6 FaultExplainer TEP sources share their first 2,196 tokens (the process description; they differ only in the fault data at the end). So at every length from 50 to 1,900 tokens the 6 "sources" are **one prompt**, asked in 6 interleaved groups of 5 calls; only the 2,500-token cells are 6 different prompts. The measurements stand (each cell is still 5 repeated calls of a prompt), but "sources varying (of 6)" at ≤ 1,900 tokens counts groups of the same prompt, not different prompts, and the length result rests on one prompt per length from one prompt family. Not re-scored; the registration is unchanged. Checked by comparing the token ids of the 6 sources (first difference at index 2,197 for every pair with source 0) and by the source file (8,844 shared leading characters of ~10,330).
 - **The registered guess was the opposite direction.** Recorded; the reading stands as measured.
 - **M9-11 (SM8650, 3 threads, 20 agent prompts of about 700–740 tokens) read 45.7% / 32.9% bit-identical with 13–14 of
   20 prompts varying; here 700 tokens reads 0.0% with 6 of 6 sources varying.** Different prompt texts (agent requests
@@ -91,6 +92,7 @@ The two runs differ in chip **and** thread count, so the difference is not attri
 - None from this run.
 
 ## What I could not verify
+- Whether the length effect holds on prompts that differ from their first token (one prompt family here).
 - **Why length matters on this chip and setting.** Longer prompts mean more prefill work through the HMX path (M9-37:
   the variation needs HMX), but no test here separates "more HMX multiplies" from other effects of length.
 - **Whether the chip or the thread count makes the SM8650 and SM8750 differ.** A same-thread-count comparison would be

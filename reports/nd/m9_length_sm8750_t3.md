@@ -50,10 +50,11 @@ At the same thread count, the SM8650 varies on long prompts and the SM8750 does 
 | mutation check | not applicable (no new code) |
 
 ## Disagreements recorded, not resolved
-- None with the registration; the outcome (no variation at all) was not anticipated by the comparison's two cases.
+- **Correction recorded 2026-11-17 (after the run; found while preparing M9-S52):** the 6 FaultExplainer TEP sources share their first 2,196 tokens (the process description; they differ only in the fault data at the end). So at every length from 50 to 1,900 tokens the 6 "sources" are **one prompt**, asked in 6 interleaved groups of 5 calls; only the 2,500-token cells are 6 different prompts. The measurements stand (each cell is still 5 repeated calls of a prompt), but "sources varying (of 6)" at ≤ 1,900 tokens counts groups of the same prompt, not different prompts, and the length result rests on one prompt per length from one prompt family. Not re-scored; the registration is unchanged. Checked by comparing the token ids of the 6 sources (first difference at index 2,197 for every pair with source 0) and by the source file (8,844 shared leading characters of ~10,330).
 
 ## Blocked / needs a decision
 - None.
 
 ## What I could not verify
+- Whether the length effect holds on prompts that differ from their first token (one prompt family here).
 - Whether a longer session, or 4 threads, would show a length effect on the SM8750 (not registered).
