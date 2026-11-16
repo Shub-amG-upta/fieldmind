@@ -2116,3 +2116,35 @@ mutations; on M9-S45a's data it reads "holds", on M9-S45b's "does not hold" with
 **Expected (a guess):** "holds" for all 6. Medium confidence (M9-S45a holds for Llama 3B at 3 threads).
 
 **Limits:** one prompt family (11 distinct prompts per model up to 1,900 tokens); 16 answer tokens; one chip.
+
+## Amendment M9-S55 (#38): how often the 100 µs wait still varies on the SM8650, twin of M9-44 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes", after M9-44's reading 3 on the SM8750).
+- **Seen before:** M9-44 (SM8750): the 100 µs wait 71 / 596 odd calls (reading 3, "not a fix on this chip"), every odd
+  call after call 100 of the session (post hoc); 3 threads 0 / 298. On the SM8650 the wait was tested only in sessions of
+  at most 100 calls: M9-22 (20 × 5 per arm), M9-S42 (100 per arm: 80 and 100 µs repeatable in both passes), M9-S44 (60 per
+  arm: 0 prompts varying). 1 thread: 0 odd in M9-S39's 500-call validation. **No wait session longer than 100 calls on v75.**
+- **Question:** is the wait v75's fix over a long session, or does it fail late as on v79?
+
+**Design: M9-44's, unchanged except the board and the control:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane,
+`reports/data/nd_m9_first20.json` × 15 = 300 calls per arm, first 2 calls set aside, arms in this order:
+1. **W100_a**: `pin-swait` (`f7a381369`, on the board, `--version` checked), default **4** threads.
+2. **T1**: pinned 99b95488c, `GGML_HEXAGON_NHVX=1` (the SM8650's safe count; control, expected 0 odd calls).
+3. **W100_b**: as W100_a.
+Cooling ≤ 35.1 °C and ≥ 10 min; a fresh server per arm. Validity: each lane log's `hwinfo` threads (4, 1, 4) and build
+(`f7a381369`, `99b95488c`, `f7a381369`). Driver `results/nd/run_m9_s55.sh`, right after M9-S49 on the SM8650 (before
+M9-S52). No arm starts after 2026-11-20 12:00.
+
+**Primary measure and reading: M9-44's, unchanged** (pooled W100 odd calls over 596, `bench.nd_tune.odd_calls`):
+1. **"Repeatable at this depth"**: 0 in both W arms (rate < 0.5 %, 95 %, rule of three).
+2. **"Low but nonzero rate"**: 1–30 pooled.
+3. **"Not a fix on this chip"**: more than 30 pooled.
+If T1 has any odd call, that is reported first and the reading is given with that caveat.
+
+**Also reported:** prompts varying; bit-identical share; **odd calls in calls 1–100 against 101–300 per W arm**
+(registered here as a secondary, after M9-44's post-hoc finding); failed and "@" calls; median call; chip °C.
+
+**Expected (a guess):** none; M9-S42's sharp 80 µs threshold points to 1, M9-44 points to 3.
+
+**Limits:** as M9-44 (one model, the 20 agent prompts × 15, one session per arm).
+- **Order on the SM8650 (2026-11-17, before any M9-S50, S51, S52 or S55 call):** M9-S49 → **M9-S55** → M9-S52 → M9-S50 →
+  M9-S51 (Shubham's "yes" to running M9-S55 before Genie). Only the drivers' wait lists changed.

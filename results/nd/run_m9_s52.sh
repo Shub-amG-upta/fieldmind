@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Amendment M9-S52 (#26, length part): Qualcomm Genie (the M9-S8 bundle) on M9-S38's prompts cut to 50-1,900 tokens,
-# passes GA (order A) and GB (reversed), 330 calls each, SM8650. Waits for M9-S49 (order changed before any run) and any board process. Never deletes.
+# passes GA (order A) and GB (reversed), 330 calls each, SM8650. Waits for M9-S49 and M9-S55 (order changed before any run) and any board process. Never deletes.
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s52.sh > results/nd/m9_s52.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
@@ -16,7 +16,7 @@ cool() { local c; while true; do c=$(temp); now=$(date +%s); [[ -n $c && $c != N
 say "M9-S52 driver start; waiting for the earlier SM8650 drivers and any board process"
 grep -q '^## Amendment M9-S52' reports/nd/m9_cause_prereg.md || { say "M9-S52 not in the pre-registration; stop"; exit 1; }
 [[ $(shasum -a 256 $REQ | cut -d' ' -f1) == $REQ_SHA ]] || { say "request file sha256 differs; stop"; exit 1; }
-while pgrep -f "run_m9_s4[4-9].sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s4[4-9].sh|run_m9_s55.sh" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server test-backend-ops genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a board process is running; waiting"; sleep 60; done
