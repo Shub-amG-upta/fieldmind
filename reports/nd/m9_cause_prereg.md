@@ -1592,3 +1592,10 @@ different final number; questions both right and wrong; accuracy per pass (10 pa
 **Expected (a guess):** 1, with F accuracy one value over all 10 passes.
 
 **Limits:** one chip, one model, 100 questions; arm order D, F, F, D (counterbalanced once).
+- **Addition, 2026-11-16 ~14:00: M9-S39 reinstated on the SM8650, design unchanged** (Shubham: "we choose 300 calls and
+  add it in the 8650 queue"). Same tuner (`--need 300`), candidates 4, 3, 2, 1, Qwen3 then Llama, validation 500,
+  reference 100, cooling ≤ 35.1 °C, reading rule and expectations as registered above; no step starts after
+  2026-11-17 12:00. Starts after the gate's B/D (driver `results/nd/run_tune300.sh sm8650`, unchanged). **Seen
+  before:** M9-39's SM8750 result (both models "works", 3 threads). No SM8650 tuner call has been made (the earlier
+  start was stopped before any call). **Human decision recorded:** the 300-call tuner is the design the paper presents;
+  M9-35 (100 calls) is reported as the reason.
