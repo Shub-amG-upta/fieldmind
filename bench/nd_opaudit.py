@@ -118,11 +118,42 @@ def case_rates(arms: dict[str, list[dict]], prefix_d: str = "D", prefix_t: str =
     return out
 
 
+def chain_reading(rates: dict, complete: bool = True) -> dict:
+    """M9-S49 (#24), per board, from case_rates over the MUL_MAT_CHAIN cases. Flags first (any case "varies at 1 thread
+    too"; any odd run in an n = 4 case, the HVX-only control), then the reading: 1 "a short chain reproduces it" (a case
+    with n >= 5 reads "reproducible at default threads"), 2 "not in a short chain" (0 odd runs at D over every case),
+    3 "rare in a short chain" otherwise; "incomplete" if an arm did not finish."""
+    from math import comb
+    def rows_n(case):
+        m = re.search(r"(?:^|[ ,])n=(\d+)(?:,|$)", case)
+        return int(m.group(1)) if m else None
+    flags = [f"varies at 1 thread too: {c}" for c, v in rates.items() if v["reading"] == "varies at 1 thread too"]
+    flags += [f"odd run in the n = 4 control: {c} (D {v['odd_D']}, T1 {v['odd_T1']})"
+              for c, v in rates.items() if rows_n(c) == 4 and v["odd_D"] + v["odd_T1"] > 0]
+    hmx = {c: v for c, v in rates.items() if (rows_n(c) or 0) >= 5}
+    d, nd = sum(v["odd_D"] for v in hmx.values()), sum(v["runs_D"] for v in hmx.values())
+    t, nt = sum(v["odd_T1"] for v in hmx.values()), sum(v["runs_T1"] for v in hmx.values())
+    n, k = nd + nt, d + t
+    p = (sum(comb(nd, i) * comb(nt, k - i) for i in range(d, min(nd, k) + 1)) / comb(n, k)) if n and k else 1.0
+    if not complete:
+        reading = "incomplete"
+    elif any(v["reading"] == "reproducible at default threads" for v in hmx.values()):
+        reading = "1 a short chain reproduces it"
+    elif sum(v["odd_D"] for v in rates.values()) == 0:
+        reading = "2 not in a short chain"
+    else:
+        reading = "3 rare in a short chain"
+    return {"flags": flags, "reading": reading, "cases": len(rates), "hmx_cases": len(hmx),
+            "hmx_pooled": {"odd_D": d, "runs_D": nd, "odd_T1": t, "runs_T1": nt, "p_one_sided": round(p, 6)}}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
     s2 = sub.add_parser("rates", help="M9-S6c3: odd runs per case at default threads against 1 thread")
     s2.add_argument("files", nargs="+")
+    s3 = sub.add_parser("chain", help="M9-S49: the per-board MUL_MAT_CHAIN reading over arms D_a T1_a T1_b D_b")
+    s3.add_argument("files", nargs="+")
     s = sub.add_parser("summarise")
     s.add_argument("files", nargs="+")
     s.add_argument("--common", action="store_true", help="only the cases present in every arm")
@@ -130,6 +161,11 @@ def main(argv=None) -> int:
                    help="also drop every case seen in these earlier arm files (implies --common)")
     a = ap.parse_args(argv)
     arms = {os.path.splitext(os.path.basename(f))[0]: parse(open(f, errors="replace").read()) for f in a.files}
+    if a.what == "chain":
+        texts = [open(f, errors="replace").read() for f in a.files]
+        complete = all(re.search(r"^GROUP_END rc=0\s*$", t, re.M) for t in texts)
+        print(json.dumps(chain_reading(case_rates(arms), complete), indent=1))
+        return 0
     if a.what == "rates":
         print(json.dumps(case_rates(arms), indent=1))
         return 0

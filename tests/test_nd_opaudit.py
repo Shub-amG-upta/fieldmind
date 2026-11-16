@@ -96,3 +96,63 @@ def test_reproducible_needs_one_sided_p_below_0_01_which_at_500_runs_a_side_is_7
                 "T1_a": [_row("c", 250, 0)], "T1_b": [_row("c", 250, 0)]}
     assert A.case_rates(arms(6))["MUL_MAT c"]["reading"] == "undetermined"          # p about 0.016
     assert A.case_rates(arms(7))["MUL_MAT c"]["reading"] == "reproducible at default threads"   # p about 0.008
+
+
+# M9-S49 (#24): the per-board reading over the MUL_MAT_CHAIN cases.
+def _chain(n, dep=1, depth=2):
+    return f"type_w=q4_0,n={n},k0=3072,m1=8192,m2=3072,depth={depth},dep={dep}"
+
+
+def _crow(n, k, runs=250):
+    return {"op": "MUL_MAT_CHAIN", "vars": _chain(n), "runs": runs, "differing_runs": k,
+            "status": "nondeterministic" if k else "identical"}
+
+
+def _chain_arms(d_a, d_b, t_a=None, t_b=None):
+    """d_a etc. map n -> differing runs in that arm (missing n: 0)."""
+    ns = (4, 5, 8, 64, 512)
+    mk = lambda m: [_crow(n, (m or {}).get(n, 0)) for n in ns]
+    return {"D_a": mk(d_a), "T1_a": mk(t_a), "T1_b": mk(t_b), "D_b": mk(d_b)}
+
+
+def test_chain_reading_one_when_an_hmx_case_is_reproducible():
+    r = A.chain_reading(A.case_rates(_chain_arms({64: 4}, {64: 3})))
+    assert r["reading"] == "1 a short chain reproduces it" and r["flags"] == []
+    assert r["hmx_cases"] == 4 and r["hmx_pooled"]["odd_D"] == 7 and r["hmx_pooled"]["runs_D"] == 2000
+
+
+def test_chain_reading_two_only_with_zero_odd_runs_at_default():
+    assert A.chain_reading(A.case_rates(_chain_arms({}, {})))["reading"] == "2 not in a short chain"
+    assert A.chain_reading(A.case_rates(_chain_arms({512: 1}, {})))["reading"] == "3 rare in a short chain"
+
+
+def test_chain_reading_n4_is_the_control_not_a_reproduction_and_is_flagged():
+    r = A.chain_reading(A.case_rates(_chain_arms({4: 4}, {4: 4})))
+    assert r["reading"] == "3 rare in a short chain"          # 8 odd at n = 4 alone never gives reading 1
+    assert len(r["flags"]) == 1 and "n = 4 control" in r["flags"][0]
+    assert r["hmx_pooled"]["odd_D"] == 0                       # the control is kept out of the HMX pool
+
+
+def test_chain_reading_flags_one_thread_variation_and_reports_incomplete():
+    r = A.chain_reading(A.case_rates(_chain_arms({8: 2}, {8: 2}, {8: 2}, {8: 1})))
+    assert any("varies at 1 thread too" in f for f in r["flags"])
+    assert A.chain_reading(A.case_rates(_chain_arms({}, {})), complete=False)["reading"] == "incomplete"
+
+
+def test_chain_cli_reads_group_end(tmp_path):
+    import io, contextlib, json
+    line = "REPEAT MUL_MAT_CHAIN {v} runs=250 differing_runs={k} first_diff_run=-1 max_bytes_differing=0 of 98304 : {s}\n"
+    for arm in ("D_a", "T1_a", "T1_b", "D_b"):
+        body = "".join(line.format(v=_chain(n), k=0, s="identical") for n in (4, 5, 8, 64, 512))
+        rc = "1" if arm == "D_b" else "0"
+        (tmp_path / f"{arm}.txt").write_text(body + f"GROUP_END rc={rc}\n")
+    files = [str(tmp_path / f"{a}.txt") for a in ("D_a", "T1_a", "T1_b", "D_b")]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        A.main(["chain", *files])
+    assert json.loads(buf.getvalue())["reading"] == "incomplete"
+    (tmp_path / "D_b.txt").write_text((tmp_path / "D_b.txt").read_text().replace("rc=1", "rc=0"))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        A.main(["chain", *files])
+    assert json.loads(buf.getvalue())["reading"] == "2 not in a short chain"

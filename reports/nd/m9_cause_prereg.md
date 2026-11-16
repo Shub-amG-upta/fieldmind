@@ -1853,3 +1853,66 @@ something … don't keep the board idle"); the SM8750 has no other registered it
 - **Expected (a guess):** 2. Low-to-medium confidence (M9-42 B_W100 3 / 98).
 - **Limits:** one chip, one model, the 20 agent prompts (~700 tokens); 15 repeats of the same 20 prompts, so calls of a
   prompt are not independent; one session per arm.
+
+## Amendment M9-S49 (#24): does a short chain of multiplies reproduce it? MUL_MAT_CHAIN, 500 runs per case, both chips (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, idea and code (TASKS #24; Shubham: "claim it as our idea and code"); G supplies only the repeat-mode
+patch (`paper_nd/patches/6a_repeat/`) and the board build `pin-s24chain` (our patch applied as `e5b5ecbc0`).
+- **Seen before:**
+  - one multiply alone does not reproduce it: M9-S6c3 (SM8650, 4096 × 14336, 500 runs per case: no case reproducible;
+    pooled 11 / 4,000 odd runs at default against 0 / 4,000 at 1 thread) and M9-40 (SM8750, n = 3, 4, 5, 8: 0 odd runs of
+    4,000, "not in one op");
+  - the whole model does (M9-17 onward), and only above 4 rows (M9-37, M9-S48 pending on the SM8650);
+  - the patch's Metal check on S's Mac (20 / 20 pass against CPU; repeat mode 20 / 20 identical at `-r 3`). **No chain
+    case has run on either board.**
+- **Question:** is the smallest graph that varies bigger than one multiply but much smaller than the model? Two or three
+  Q4_0 multiplies back to back at Llama 3.2 3B layer sizes is the next step up.
+
+**Cases:** the patch's 20 eval cases, op `MUL_MAT_CHAIN` (selected with `-o MUL_MAT_CHAIN`, no `-p` filter): Q4_0,
+k0 = 3072, m1 = 8192, m2 = 3072; dep ∈ {1 (each output feeds the next, like ffn_up → ffn_down), 0 (multiplies share the
+input, outputs added)} × depth ∈ {2, 3} × n ∈ {4, 5, 8, 64, 512}. n = 4 is the HVX-only control (below the HMX switch).
+- **Validity probe before the arms:** one `-r 2` call at default threads. It must return exactly 20 `REPEAT
+  MUL_MAT_CHAIN` lines, none "not supported" or failed, and `GROUP_END rc=0`. Otherwise the run stops and nothing is
+  read (a new amendment would be needed).
+
+**Arms, per board:** D_a, T1_a, T1_b, D_b (D = default threads: 4 on the SM8650, 6 on the SM8750; T1 =
+`GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat -b HTP0 -r 250 -o MUL_MAT_CHAIN` each, so 500 runs per case per thread
+setting per board.
+- Package `/data/local/tmp/llm/nd_m3/pin-s24chain` (G's build of `e5b5ecbc0`), checked by sha256 before any arm
+  (`bin/test-backend-ops`, `lib/libggml-hexagon.so` and the board's `libggml-htp-v75.so` / `-v79.so`) against
+  `results/nd/pin-s24chain.sha256`, which G commits with the build.
+- Cooling between arms: ≤ 35.1 °C (SM8650) / ≤ 36.0 °C (SM8750) and ≥ 10 min.
+- Each arm has a 5,400 s time limit. An arm that does not end with `GROUP_END rc=0` is incomplete; that board's reading is
+  then "incomplete" and the completed cases are described only.
+- Order: SM8650 after M9-S48; SM8750 after M9-44. Driver `results/nd/run_m9_s49.sh sm8650|sm8750`. No arm starts after
+  2026-11-20 12:00.
+
+**Measure and per-case reading:** M9-S6c3's, unchanged (`bench.nd_opaudit rates`): odd runs = min(k, runs − k), summed
+over the two D arms and over the two T1 arms; one-sided Fisher exact p for "more odd runs at D"; per case "varies at
+1 thread too" (T1 ≥ 3), "reproducible at default threads" (T1 = 0 and p < 0.01, i.e. 7 or more odd runs at D),
+"very rare" (D ≤ 2), "undetermined" otherwise.
+
+**Reading, per board (primary):**
+
+| reading | rule |
+|---|---|
+| **1 "a short chain reproduces it"** | at least one case with n ≥ 5 reads "reproducible at default threads" |
+| **2 "not in a short chain"** | 0 odd runs at default over all 20 cases (both D arms) |
+| **3 "rare in a short chain"** | anything else |
+
+Computed by `bench.nd_opaudit chain` (`chain_reading`; tests `tests/test_nd_opaudit.py`, 12 pass, the 5 new ones caught 5 of 5
+mutations). Checked on a Metal dry run of the same 20 cases (`-r 3`): 20 cases, 16 HMX, reading 2.
+
+- Reported first, before the reading, if they occur: any case "varies at 1 thread too"; any odd run in an n = 4 case
+  (the HVX-only control, expected 0).
+- Secondary: pooled odd runs D vs T1 over the 16 HMX cases with the one-sided Fisher p; dep = 1 against dep = 0 and
+  depth 2 against 3, described only.
+- The two chips are reported side by side; no reading is drawn from a difference between them (different thread counts).
+
+**Expected (a guess):** 2 on the SM8750 (M9-40's 0 / 4,000), 3 on the SM8650 (M9-S6c3's 11 / 4,000). Low confidence:
+a chain is still far smaller than the 28-layer graph that varies.
+
+**Limits:**
+- The repeat mode re-writes every input and weight tensor before each run (patch 0001, `ggml_backend_tensor_set` in the
+  run loop), so runs are not back-to-back graph calls as in the model; a fault that needs back-to-back token steps, the
+  KV cache or attention would not show here. Reading 2 says only that these chains do not reproduce it.
+- Q4_0 only, one weight layout; random inputs, not model activations.
