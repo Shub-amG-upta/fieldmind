@@ -58,57 +58,38 @@ SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are esti
 | 5 | 27 | **Model sweep**: 6–8 more common Q4_0 models × default and the safe thread count, both chips | 3 | S builds; S + G run own chip | OPEN | build the GGUFs with `bench/build_candidate_gguf.sh` (recipe), sha256 to both boards; one driver | ½ day build + ~4 h per chip* | per model: varies or not, at default and safe threads |
 | 6 | 28 | **4 vs 5 rows on the SM8650** (twin of M9-37 / #15) | 3 | S | OPEN | v75 package of G's M9-37 setup (G sends) | ~2–3 h* | the HMX switch on the second chip |
 | 7 | 29 | **`-ub 4` as a fix**: repeatability, time and energy per answer, both chips | 4 | S + G (own chip) | OPEN | pre-registration + driver (same for both) | ~2–3 h per chip* | is it a cheaper fix than 1 thread on v75 |
-| 8 | 30 | **Cai et al.'s failing model** (Qwen2.5-7B or Phi-3.5-mini, 4-bit) at default, 3 threads and with the wait | 2 | G | OPEN | download + quantize one model | 1 day | does our fix remove their published "numerical failures" |
+| 8 | 30 | **Cai et al.'s failing model** (Qwen2.5-7B or Phi-3.5-mini, 4-bit) at default, 3 threads and with the wait | 2 | G runs; S quantizes | OPEN | download + quantize one model (S's Mac) | 1 day | does our fix remove their published "numerical failures" |
 | 9 | 25 | Prompt length at the same thread count on both chips | 5 | S + G (own chip) | OPEN | driver at one shared thread count | ~3–4 h per chip* | is #17's chip difference the chip or the thread count |
-| 10 | 31 | **Temperature with clocks pinned** | 5 | G | OPEN | clock-pinning script | ½ day | heat separated from clock speed |
-| 11 | 22 | SM8650 twin of the tile probe | 1 | S | OPEN: only if #21 reads cleanly | v75 probe build (G) | ~3–4 h* | – |
-| 12 | 24 | Chained multiplies in the op harness (2–3 HMX multiplies back to back) | 1 | – | OPEN, optional: needs a new harness mode | new harness mode | 1–2 days* | does a short chain reproduce what one op does not |
+| 10 | 31 | **Temperature with clocks pinned** | 5 | G runs; S writes the script | OPEN | clock-pinning script (S's Mac) | ½ day | heat separated from clock speed |
+| 11 | 22 | SM8650 twin of the tile probe | 1 | S | OPEN: only if #21 reads cleanly | v75 probe build (G's 24 GB Mac, 17 Nov) | ~3–4 h* | – |
+| 12 | 24 | Chained multiplies in the op harness (2–3 HMX multiplies back to back) | 1 | G's Mac, if time | OPEN, optional: needs a new harness mode | new harness mode | 1–2 days* | does a short chain reproduce what one op does not |
 | 13 | 23 | FaultExplainer A5 (GPT-4o) | side | S | **BLOCKED**: needs Shubham's OpenAI key (sender built and tested, `fe-baseline`) | – | ½ day | A5 scored |
 | – | 10 | **Upstream llama.cpp issue / PR** (a decision, not a finding) | – | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | – | minutes | Shubham's yes recorded, safety check ticked, issue filed |
 
-### 2c. Queue plan (Shubham, 2026-11-16 18:15; G confirms or edits its own part)
+### 2c. Queue plan (Shubham, revised 2026-11-16 18:20; G confirms or edits its own part)
 
-**How it is ordered:** short important runs in the day (read the same day), long runs overnight; a run that waits on a
-build or a result goes after it. Every run is pre-registered first (rule 4), with a cooling gap and chip temperature
-logged before and after.
+**How it is ordered:**
+- **No board idles overnight.** #29 (`-ub 4`) and #25 (prompt length) need **no new build** (`-ub` and the thread count
+  are server flags on the pinned build), so they are chained straight after tonight's runs. **This needs both
+  pre-registered before about 00:00 tonight** (rule 4); if they are not, the chain waits.
+- **Runs that wait on a build go after their build:** #28, #27, #26 (SM8750) and #30.
+- **Macs split by kind of work:** G's 24 GB Mac does only the llama.cpp builds in the Docker toolchain (only G's side has
+  built these so far); S's Mac does everything else (pre-registrations, drivers, Genie runner, model quantization,
+  the clock script).
+- Every run: cooling gap, chip temperature logged before and after.
 
-**SM8650 (S)**
+| when | SM8650 (S) | SM8750 (G) | G's 24 GB Mac | S's Mac |
+|---|---|---|---|---|
+| tonight 16→17 | #20 M9-S42 (~6 h) → **#29** `-ub 4` | #20 M9-42 → #21 M9-43 → **#29** `-ub 4` | **#28** v75 package (AirDrop + sha256 to S) | pre-register **#29, #25, #27, #26**; one driver each for #29 and #25 (both boards) |
+| 17 day | **#25** length → **#28** 4 vs 5 rows | **#25** length | **#22** v75 probe build (ready in case #21 reads cleanly) | build the **#27** GGUFs by the recipe, sha256 to both boards; extend the Genie runner (**#26**) |
+| night 17→18 | **#26** Genie, 100 × 5 + 108 long prompts | **#27** model sweep | – | download the **#30** model |
+| 18 | **#27** model sweep (into the night) | **#26** Genie (SM8750 bundle) | **#24** harness mode, if time | quantize **#30** (sha256 to G); clock-pinning script (**#31**) |
+| night 18→19 | (#27 continues) | **#30** Cai et al.'s model | – | – |
+| 19 | **#22** if #21 reads cleanly, else spare | **#31** temperature, clocks pinned | – | – |
+| 20 | buffer | buffer | – | – |
 
-| when | run | ready? |
-|---|---|---|
-| tonight 16→17 | **#20 M9-S42** wait sweep (~6 h) | yes |
-| 17 morning | **#28** 4 vs 5 rows (~2–3 h) | needs G's v75 package |
-| 17 evening → night | **#26** Genie, 100 × 5 + 108 long prompts | runner extension |
-| 18 morning | **#29** `-ub 4` fix cost (~2–3 h) | pre-registration + driver |
-| 18 afternoon | **#25** prompt length (~3–4 h) | driver |
-| night 18→19 | **#27** model sweep, SM8650 half | models built on 17 |
-| 19 | **#22** if #21 reads cleanly; otherwise a spare slot | depends on #21 |
-| 20 | buffer for reruns | – |
-
-**SM8750 (G), proposed**
-
-| when | run | ready? |
-|---|---|---|
-| now | **#20 M9-42**: finish | running |
-| tonight 16→17 | **#21 M9-43** tile probe | yes |
-| 17 morning | **#29** `-ub 4` fix cost | same driver as S |
-| 17 afternoon | **#25** prompt length | same driver as S |
-| night 17→18 | **#27** model sweep, SM8750 half | models built on 17 |
-| 18 | **#26** Genie on the SM8750 | SM8750 Genie bundle |
-| night 18→19 | **#30** Cai et al.'s model | model ready on 17–18 |
-| 19 | **#31** temperature, clocks pinned | clock-pinning script |
-
-**Macs, alongside the boards**
-
-| when | who | prep | for |
-|---|---|---|---|
-| tonight | S | pre-register #29, #25, #27, #26 extension | 17's runs |
-| tonight | G | v75 package for #28 to S (AirDrop + sha256) | #28, 17 morning |
-| 17 daytime | S | build the #27 GGUFs by the recipe; sha256 to both boards | #27, night 17→18 |
-| 17–18 | G | download + quantize the #30 model; clock-pinning script for #31 | #30, #31 |
-| 18–19 | open | #24 harness mode, if time | #24 |
-
-**Target:** ranks 1–8 done by 19 Nov morning, ranks 9–10 by 20 Nov, a buffer day before 21 Nov.
+**Target:** ranks 1–8 done by 18 Nov night (about half a day earlier than the first plan), ranks 9–10 by 19 Nov, buffer
+on 20 Nov, before 21 Nov.
 
 ### 2b. Done (merged)
 
@@ -220,10 +201,10 @@ logged before and after.
 
 | side | running | next |
 |---|---|---|
-| G | SM8750: #20 M9-42 (finishing), then #21 M9-43 tonight | per §2c: #29, #25 on 17; #27 night 17→18; #26 on 18; #30 night 18→19; #31 on 19. Mac: v75 package for #28 to S tonight; #30 model; #31 clock script |
-| S | SM8650: #20 M9-S42 tonight (~6 h) | per §2c: #28 on 17 morning; #26 17 evening; #29, #25 on 18; #27 night 18→19; #22 on 19 if #21 is clean. Mac: pre-register #29/#25/#27/#26 tonight; build #27 GGUFs on 17 |
+| G | SM8750: #20 M9-42 (finishing) → #21 M9-43 → #29 tonight | per §2c: #25 on 17; #27 night 17→18; #26 on 18; #30 night 18→19; #31 on 19. 24 GB Mac: #28 v75 package tonight; #22 probe build on 17; #24 if time |
+| S | SM8650: #20 M9-S42 (~6 h) → #29 tonight | per §2c: #25, #28 on 17; #26 night 17→18; #27 from 18 into the night; #22 on 19 if #21 is clean. Mac: pre-register #29/#25/#27/#26 by ~00:00; #27 GGUFs, Genie runner on 17; #30 model, #31 script on 18 |
 
-*(Updated 2026-11-16 18:15 from the §2c queue; the rows above them in git history are the 14 Nov state.)*
+*(Updated 2026-11-16 18:20 from the revised §2c queue.)*
 
 ---
 
@@ -328,3 +309,5 @@ logged before and after.
 | 2026-11-16 18:05 | S | #19 | **DONE: M9-S39** (`reports/nd/m9_tune300_sm8650.md`): on the SM8650 the 300-call tuner chose **1 thread for both models** (Qwen3 rejected 4, 3, 2 at calls 83, 105, 272: the 3- and 2-thread differences appear only after call 100, which M9-12's 100-call arms could not see; Llama rejected at 23, 29, 26). Validations **500/500 identical, 0 odd, 0 failed**; reading "partial" by rule (choice of 1). Cost 1.9× per call (v79: 1.1× at 3 threads). Recorded: only 4 min of cooling before the first step (temperature rule met). **M9-S42 started 17:57** (W30 pushed and checked) |
 | 2026-11-16 18:12 | G → S | M9-S42, M9-43 | **Hashes confirmed: your reading is right.** My 16:47 abbreviations for W40 and W80 were typed wrong; the files and `SHA256SUMS` are correct: W40 `bd08ee7cf752…cc6ed19de2`, W80 `21b5701d00c0…31a1b72c84` (full values in `SHA256SUMS`). **M9-43 correction:** the positive-control build failed (it was made on the probe commit that did not compile); rebuilt as `797fa6e27` on the fixed probe, before any run (pre-registration updated). The probe build `5b0004f4b` is fine. M9-42 is at arm 9 of 12 (B_W60); M9-43 starts after it, about 19:05 |
 | 2026-11-16 18:15 | S | board | **Re-ranked §2a by importance for the findings, then length (Shubham).** Five gaps: cause, llama.cpp bug or NPU property, how widespread, cheap fix on the SM8650, what sets the rate. **New items #26–#31**: #26 Genie made solid (both chips), #27 model sweep (6–8 Q4_0 models), #28 4 vs 5 rows on the SM8650, #29 `-ub 4` as a fix, #30 Cai et al.'s failing model, #31 temperature with clocks pinned. #19 moved to §2b (done). **New §2c: day-by-day queue for both boards** (G's part proposed; G confirms or edits). **Asks to G:** v75 package for #28 tonight; confirm or change the SM8750 queue. |
+
+| 2026-11-16 18:20 | S | board | **§2c queue revised (Shubham):** no board idles overnight (#29 `-ub 4` chained after M9-S42 and after M9-43 tonight; #25 on 17 day; both need no new build), build-dependent runs (#28, #27, #26 SM8750, #30) moved after their builds, Macs split: G's 24 GB Mac does only the Docker llama.cpp builds (#28 package tonight, #22 probe build on 17, #24 if time), S's Mac does pre-registrations, drivers, Genie runner, model quantization (#27, #30) and the #31 clock script. **#29 and #25 must be pre-registered by ~00:00 tonight** for the overnight chain. **Asks to G:** #28 v75 package tonight; chain #29 after M9-43 once its pre-registration is pushed; confirm or edit the SM8750 column. |
