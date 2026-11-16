@@ -1690,3 +1690,31 @@ P3 is expected to show 0 differing elements and share ≥ 0.99; if it does not, 
 **Limits:** one chip, one model; the probe compares against VTCM **after** the copy has returned, so a value that is
 still changing later is not seen; "stale" needs the same buffer and geometry on its previous use; only this one copy
 function is probed (not the scattered or other output paths).
+
+## Amendment M9-S42: the 30–100 µs wait sweep on the SM8650 (v75), the twin of M9-42 (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, at Gagan's request (TASKS 16:14, "if you have a gap on the SM8650, the 30–100 µs sweep on v75 would be
+the twin"); Shubham 2026-11-16 ~17:30: "move them in project folder and start working".
+- **Seen before:** M9-42's design and its first two SM8750 arms, raw (A_W30 share 0.293 on 58 calls, 14 / 20 prompts
+  varying; A_W40 0.165, 17 / 20); M9-22 on this board (W100: 100% / 99.85%, pinned 0.0–0.18%); M9-21 (SM8750, 1–30 µs
+  no effect). **No wait between 30 and 100 µs has been run on the SM8650.**
+- **Builds:** Gagan's five v75 packages (`share_m9_42`, received 17:30): W30 `a0ed4b466`, W40 `c37f665a5`, W50
+  `9a8ee2dc4`, W60 `2cdd57685`, W80 `77c7f07ee`; W100 = `pin-swait` (`f7a381369`), already on the board. Checked on the
+  laptop before any push: every tarball against the zip's `SHA256SUMS` (5 / 5 OK); every unpacked file against the
+  build's `MANIFEST.sha256` (134 / 134 per build); the commit string inside each build; `libggml-htp-v75.so` present.
+  (The abbreviated W40 and W80 hashes in Gagan's 16:47 TASKS line differ from the files by a character or two; the full
+  `SHA256SUMS` matches. Recorded for Gagan to confirm.) Local copies: `device/nd_pkgs/m9_42/` (not committed).
+- **Design: M9-42's, unchanged, except:** SM8650 `ab8f6592`; default **4** HVX threads; cooling ≤ **35.1 °C** and
+  ≥ 10 min; arms palindromic A: W30 W40 W50 W60 W80 W100, B: W100 W80 W60 W50 W40 W30; Llama 3.2 3B Q4_0, 20 prompts
+  × 5 (`reports/data/nd_m9_first20.json`); each push checked by sha256 against the laptop package and by `--version`.
+- **Board space:** 264 MB free, each build ~180 MB. One sweep build on the board at a time; before the next push the
+  driver deletes **only the sweep folder it pushed itself** (`nd_m3/pin-swait<w>`, a verified copy stays on the
+  laptop). Nothing that was on the board before this run is touched; `pin-swait` (W100) stays. Push only if ≥ 230 MB free.
+- **Order:** after M9-S39 (driver `results/nd/run_m9_s42.sh`, waits for `run_tune300.sh`). No arm starts after
+  2026-11-17 12:00.
+
+**Measures and reading: M9-42's, unchanged** (repeatable: ≤ 1 of 20 prompts varying; not repeatable: ≥ 10; readings
+"a sharp threshold at w\*" / "a threshold that moves" / "gradual or other"). **Both boards are reported side by side; no
+pooled reading.** The two chips run at their own default thread counts (4 and 6), so a different w\* is not attributed
+to the chip alone.
+
+**Expected (a guess):** W100 repeatable (as M9-22). Where the threshold falls on v75: no guess.
