@@ -1,10 +1,13 @@
 # Gate stage 1 / the gate measured on the board — report
 
 ## Status
-PARTIAL. **Primary scored: "the gate keeps accuracy"** (C − A group top-1 +0.003, 95% interval −0.005 to +0.013, 34
-scored episodes) while removing **33% of the model calls** and **31% of the wall time**. A2 noise control done (not noisy, |A2 − A| = 0.004);
-B/D (queued) still to come. Pre-registration `reports/gate_stage1_prereg.md` (amendments 1–5, all before the
-results they could affect); scorer `bench/gate_stage1.py`, committed `5cee4ea` **before it was run on the TEP arms**.
+DONE. **Primary: "the gate keeps accuracy"** (C − A group top-1 +0.003, 95% interval −0.005 to +0.013, 34 scored
+episodes) while removing **33% of the model calls** and **31% of the wall time**. A2 noise control: not noisy
+(|A2 − A| = 0.004). Secondary: the code trick D against the LLM (C) on unsure ticks **"undetermined"** (−0.022), on all
+scored ticks **"the code trick matches the LLM"** (−0.016); B (never ask) against A: −0.126. Pre-registration
+`reports/gate_stage1_prereg.md` (amendments 1–6, all before the results they could affect); scorer
+`bench/gate_stage1.py`, primary committed `5cee4ea` before it was run on the TEP arms, secondary `40e94f7` before any
+B or D accuracy was read.
 
 Board: SM8650 `ab8f6592`, pinned 99b95488c (default threads), Llama 3.2 3B Q4_0 (NPU lane) and Gemma 3 1B (CPU lane);
 agent code on the laptop, so tick times are laptop times. Runs 2026-11-16 00:52–11:05. Dev episodes only; synthetic
@@ -47,6 +50,25 @@ Post hoc: the gate's boiler gain (+0.006) equals the A-to-A2 difference on boile
 noise; the primary reading does not rest on it. Data: `results/gate/stage1_A2_noise.json` (scored with
 `bench/gate_stage1.py`'s functions, A2 in place of C).
 
+## Secondary: B (never ask) and D (code trick), finished 14:03
+B and D ran on the SM8650 with the same lanes (amendment 1). **Validity:** 76 / 76 runs `rc=0`; `diag_calls` = 0 in
+every B and D run (0 invalid). Unsure ticks = arm C's recorded tie or weak (amendment 6). Data:
+`results/benchmarks/gate1b_{B,D}_*/`, `results/gate/stage1_secondary.json`.
+
+| comparison | ticks | first arm | second arm | difference | 95% interval | reading (registered) |
+|---|---|---|---|---|---|---|
+| **D − C, unsure ticks** | 2,279 | C 0.511 | D 0.490 | **−0.022** | [−0.065, +0.015] | **undetermined** |
+| **D − C, all scored ticks** | 3,902 | C 0.548 | D 0.532 | **−0.016** | [−0.044, +0.007] | **the code trick matches the LLM** |
+| **B − A, all scored ticks** | 3,902 | A 0.546 | B 0.420 | **−0.126** | [−0.244, −0.026] | reported (no rule) |
+
+- **D − C, unsure ticks:** not "matches" (−0.022 is below −0.02, and the lower end −0.065 is below −0.05); not "LLM beats
+  the trick" (needs ≤ −0.05 with the upper end < 0). Step 0b read the same ("undetermined", −0.031).
+- **B − A:** without the model and without the trick, the agent loses 12.6 points. D gets most of that back without any
+  model (0.532 against B's 0.420).
+- **Post hoc, by plant (not in the rule):** D − C on unsure ticks: boiler −0.155 (317 ticks), Cranfield −0.034 (262),
+  TEP +0.005 (1,700). The LLM's edge over the trick sits on boiler; on TEP, where most unsure ticks are, the trick does as
+  well. B − A: boiler −0.074, Cranfield −0.116, TEP −0.144.
+
 ## What it means, in plain words
 1. **Asking the model only when the code is unsure gives the same accuracy as asking it every tick.** The difference is
    0.3 points, and the 95% interval stays within one point either way.
@@ -60,9 +82,10 @@ noise; the primary reading does not rest on it. Data: `results/gate/stage1_A2_no
 | step | result |
 |---|---|
 | ran the module | `bench/gate_stage1.py` on the 6 arm folders: 38 paired episodes, 0 unpaired, reading as above |
-| self-tests | `tests/test_gate_stage1.py`: 7 passed |
+| self-tests | `tests/test_gate_stage1.py`: 10 passed (7 primary, 3 secondary), run with the bytecode cache off |
 | independent re-derivation | per-episode group top-1 from the scorer's tick walk against the evaluator's `RESULTS.md` column (a separate code path), 68 episode-arms: all agree to the table's 2 decimals (5 differ only in rounding a trailing 5, e.g. 0.855 → 0.85 vs 0.86) |
-| mutation check | 5 / 5 caught: bar −0.02 → −0.05; "keeps" condition loosened; unpaired episodes let in; episode means instead of pooled ticks; bootstrap shifted by +0.03 |
+| independent re-derivation (secondary) | D and B all-tick group top-1 from the evaluator's `RESULTS.md` tables, weighted by scored ticks: D 0.5318 against the scorer's 0.5323, B 0.4196 against 0.4203 (differences from the tables' 2-decimal rounding) |
+| mutation check | primary 5 / 5 caught (bar −0.02 → −0.05; "keeps" loosened; unpaired let in; episode means for pooled ticks; bootstrap +0.03). Secondary 6 / 6 caught (clear counted as unsure; D's regime in place of C's; trick bar −0.05 → −2.0; invalid runs let in; sign of D − C flipped; "matches" loosened). All rerun with the bytecode cache off, after a stale `.pyc` once gave a false failure |
 
 ## Direction checks
 | claim | expected | measured | |
@@ -79,7 +102,7 @@ noise; the primary reading does not rest on it. Data: `results/gate/stage1_A2_no
 - None with the expectation.
 
 ## Blocked / needs a decision
-- None. Secondary readings (A2 noise control; B never and D code trick) are reported when their runs finish.
+- None.
 
 ## What I could not verify
 - **Run-to-run noise on TEP:** A2 covers boiler and Cranfield only, as registered.
