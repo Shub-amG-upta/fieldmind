@@ -1814,3 +1814,17 @@ Both boards reported side by side; no pooled reading.
 **Expected (a guess):** A "widespread" on both chips; B "fixes every model". Low confidence.
 **Order and cutoff:** SM8650 after M9-S45 and after space is freed; SM8750 when G chooses. No arm after 2026-11-19 12:00.
 **Limits:** one prompt set, 100 calls per arm, models ≤ 3B, Q4_0 only.
+
+## Amendment M9-S48 (#28): is it the HMX switch on the SM8650 too? Micro-batch 4 against 5, twin of M9-37 (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, queue plan §2c ("#28 4 vs 5 rows" on the SM8650); chained after M9-S46 so the board does not idle.
+- **Seen before:** M9-37 (SM8750, 6 threads): `-ub 4` 1.000 / 1.000, `-ub 5` 0.004 / 0.000. M9-S44 on this board, arm
+  U4_a (60 calls): `-ub 4` 1.000, 0 of 20 prompts varying, 23.3 s per call. **No `-ub 5` call on the SM8650.**
+- **Design: M9-37's, unchanged, except the board:** SM8650 `ab8f6592`, pinned 99b95488c, default **4** HVX threads,
+  Llama 3.2 3B Q4_0, `reports/data/nd_m9_first20.json` × 5 = 100 calls per arm, arms in this order **UB4_a** (`-ub 4`),
+  **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**; cooling ≤ 35.1 °C and ≥ 10 min. Validity: each lane log's `n_ubatch` equals
+  the arm's setting and `hwinfo` shows 4 threads. Driver `results/nd/run_m9_s48.sh` (Gagan's `run_m9_37.sh` with the
+  SM8650's serial, cooling and wait list). No arm starts after 2026-11-18 12:00.
+- **Measures and reading: M9-37's, unchanged** (primary bit-identical share, first 2 calls set aside; per-call listing
+  and passes 1–4 share as secondaries): **1 "the HMX switch"** both UB4 ≥ 0.99 and both UB5 < 0.95; **2 "not the
+  switch"** both UB4 < 0.95, or both UB5 ≥ 0.99; **3 "partial"** anything else. Both chips reported side by side.
+- **Expected (a guess):** 1, as on the SM8750. Low-to-medium confidence (M9-S44's U4 arm is already 1.000 here).
