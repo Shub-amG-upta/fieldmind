@@ -2,8 +2,8 @@
 
 ## Status
 PARTIAL. **Primary scored: "the gate keeps accuracy"** (C − A group top-1 +0.003, 95% interval −0.005 to +0.013, 34
-scored episodes) while removing **33% of the model calls** and **31% of the wall time**. The secondary readings wait
-for A2 (running) and B/D (queued). Pre-registration `reports/gate_stage1_prereg.md` (amendments 1–5, all before the
+scored episodes) while removing **33% of the model calls** and **31% of the wall time**. A2 noise control done (not noisy, |A2 − A| = 0.004);
+B/D (queued) still to come. Pre-registration `reports/gate_stage1_prereg.md` (amendments 1–5, all before the
 results they could affect); scorer `bench/gate_stage1.py`, committed `5cee4ea` **before it was run on the TEP arms**.
 
 Board: SM8650 `ab8f6592`, pinned 99b95488c (default threads), Llama 3.2 3B Q4_0 (NPU lane) and Gemma 3 1B (CPU lane);
@@ -34,6 +34,18 @@ not read (the rule is on all plants).
 | energy saved, (A − C) NPU calls × 0.1755 J | | | **355 J** (fuel-gauge reading as read) |
 
 By plant: boiler −56% calls / −53% time; Cranfield −58% / −56%; TEP −30% / −28%.
+
+## Secondary: A2, the noise control (A run again, boiler + Cranfield; finished 12:00)
+| | episodes scored | A | A2 | A2 − A | 95% interval | ticks differing right/wrong |
+|---|---|---|---|---|---|---|
+| boiler + Cranfield | 14 | 0.598 | 0.602 | **+0.004** | [0.000, +0.012] | 5 of 1,309 |
+| boiler | 8 | 0.776 | 0.782 | +0.006 | | |
+| Cranfield | 6 | 0.310 | 0.310 | 0.000 | | |
+
+**Registered check:** |A2 − A| = 0.004 ≤ 0.02, so **the board comparisons are not flagged as noisy.**
+Post hoc: the gate's boiler gain (+0.006) equals the A-to-A2 difference on boiler (+0.006), so it is within run-to-run
+noise; the primary reading does not rest on it. Data: `results/gate/stage1_A2_noise.json` (scored with
+`bench/gate_stage1.py`'s functions, A2 in place of C).
 
 ## What it means, in plain words
 1. **Asking the model only when the code is unsure gives the same accuracy as asking it every tick.** The difference is
@@ -70,7 +82,6 @@ By plant: boiler −56% calls / −53% time; Cranfield −58% / −56%; TEP −3
 - None. Secondary readings (A2 noise control; B never and D code trick) are reported when their runs finish.
 
 ## What I could not verify
-- **Run-to-run noise on the board:** A2 (A again, boiler and Cranfield) is running now. If |A2 − A| > 0.02, the board
-  comparisons are flagged as noisy, as registered.
+- **Run-to-run noise on TEP:** A2 covers boiler and Cranfield only, as registered.
 - **Tick times are laptop times**; only the model calls ran on the board.
 - **Energy** is the fuel-gauge reading as read, at the registered J per call; it follows call time.
