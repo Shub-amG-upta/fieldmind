@@ -2785,3 +2785,26 @@ G registers it (Shubham 18 Nov 01:29: "build #57 FIRST … you register it; S sc
   confidence.
 - **Limits:** one model, 200 prompts × 3; replayed policies assume the re-asked K call would match a live re-ask (same
   server setting, same prompt); the dry run of the scorer on S's early #54 rows was only a code check and is not a result.
+
+## Amendment M9-S69: per-layer sync plus a host copy of each layer output, inside llama-server (#57 lead; fixed 2026-11-18 about 04:03, BEFORE any run)
+G's proposal (TASKS, 18 Nov early morning), Shubham's yes (03:36: "D / LC / LC / D, 20 × 5, default threads … run on the SM8750 next").
+Shubham's framing note (03:40): the last cause-hunting run.
+- **Seen before:** M9-S61 (#49): `llama-eval-callback` with a callback on `l_out-*` only makes the prompt pass repeatable
+  on v79 (0 / 10 prompts varying, both passes). M9-S67: `llama-server` with the same per-layer **sync** does **not** (LS
+  share 0.006 / 0.115, 20 / 18 prompts varying). The difference: the tool also **copies each layer output to the host**
+  (`ggml_backend_tensor_get` in `common_debug_cb_eval`) and hashes it.
+- **Build `pin-layercopy`** (`9bdb81d3c`, on `d0fc478e0` = pin-layersync, on 99b95488c; `bench/nd_build_m3.sh`, pinned
+  image): the server callback asks for every `l_out-*` tensor (sync after each layer, as M9-S67) **and** copies it in full
+  to a host buffer (`ggml_backend_tensor_get`), no hashing, no per-tensor logging; the lane log prints "nd layercopy".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads**, the 20 agent prompts × 5 = 100 calls each, first 2 set
+  aside, fresh server each, cooling as usual), palindromic: **D_a** (pinned), **LC_a**, **LC_b**, **D_b**. Driver
+  `results/nd/run_m9_s69.sh sm8650|sm8750` (M9-S67's driver with the build swapped; waits for the build if needed).
+  SM8750: after M9-S64; SM8650: after M9-S67. Pushed by sha256 and `--version`, deletes nothing.
+- **Validity:** `hwinfo` default threads; LC lane logs contain "nd layercopy"; D must vary (share < 0.95 in both).
+- **Measures:** as M9-S67 (share, prompts varying, odd calls, failed / "@", median call).
+- **Reading:** 1 **"the copy-out removes it"**: LC share ≥ 0.99 and ≤ 1 prompt varying in both passes; 2 **"does not"**:
+  LC share < 0.95 in both; 3 **"partly"**: otherwise. Reported beside it: median call LC / D.
+- **What each reading would mean (stated now):** 1 → a full read of each layer's output buffer (or the time it adds)
+  removes the race the sync alone does not: a strong pointer to the mechanism and a candidate fix; 2 → M9-S61's result
+  came from something else in the tool (e.g. its extra work per layer); 3 → described.
+- **Expected (a guess):** 1 or 3. Low confidence.
