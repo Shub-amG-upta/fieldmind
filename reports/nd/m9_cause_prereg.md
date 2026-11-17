@@ -2336,6 +2336,7 @@ G's side, S's spec (TASKS 12:51, "please pre-register and run it after M9-47"; S
   llama.cpp Q4_0 file (a difference between runtimes, not a controlled swap); one process per call (Genie) against one
   server per pass (llama.cpp); reply text only for Genie (no log-probabilities).
 
+<<<<<<< Updated upstream
 ## Amendment M9-S57 (#39): 1 thread on long prompts on the SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
 Shubham's side (Shubham 2026-11-17: "yes" to the 1-thread long-prompt run).
 - **Seen before:** 1 thread is the SM8650's safe count on ~700-token agent prompts (M9-S39: 500 / 500; M9-S46: 6 of 6
@@ -2372,3 +2373,47 @@ deterministic effect, not run-to-run variation; the registered reading is still 
 **Limits:** one model, one prompt family (one prompt per length up to 1,900 tokens), 16 answer tokens.
 - **SM8650 order (2026-11-17, before any M9-S57, S51, S47 or S56 call):** M9-S50 → **M9-S57** → M9-S51 → M9-S47 → M9-S56.
   Only the drivers' wait lists changed.
+=======
+## Amendment M9-49: does the 3-thread fix hold under background CPU and memory load (E12; fixed 2026-11-17 about 13:39, BEFORE any run)
+G's side; Gagan 2026-11-17 ("yea sure" to G's proposal from an external experiment plan, item E12).
+- **Seen before:** 3 threads on the SM8750: 0 odd calls in 800+ per model (M9-39, M9-41), 0 / 1,998 in one session
+  (M9-S54), 0 / 598 (M9-47 T3). **Every one of these ran with nothing else on the board.** A phone runs other work.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `GGML_HEXAGON_NHVX=3`, `reports/data/nd_m9_first20.json`
+  × 15 = 300 calls per arm, cooling ≤ 36.0 °C and ≥ 10 min), in this order: **Q_a** quiet; **L_a** load; **L_b** load;
+  **Q_b** quiet. **Load:** a second `llama-server` on the CPU lane (port 8081, same model file, pinned package,
+  `--device none -ngl 0`), started before the arm and fed a continuous request loop from the laptop (`bench.nd_probs
+  run` on the same prompts) for the whole arm: CPU cores, DDR bandwidth and a second 2 GB model in memory.
+- **Validity:** NPU lane log `hwinfo` threads 3; load arms: the CPU lane healthy and the load client alive before the
+  arm starts (else the driver stops), and at least 10 load calls completed during the arm (else that arm is reported as
+  "load not confirmed").
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over L_a and L_b (596 calls).
+  Also: median NPU call quiet vs load (the slowdown the load causes), load calls completed, failed calls, chip °C.
+- **Reading:** 1 **"the fix holds under load"**: 0 pooled (rate < 0.5 %); 2 **"low rate under load"**: 1–30;
+  3 **"not a fix under load"**: more than 30. Any odd call in Q_a or Q_b is reported first.
+- **Expected (a guess):** 1. Medium confidence.
+- **Limits:** one kind of load (a CPU inference server); no GPU load; no memory pressure beyond a second model; one chip.
+  Driver `results/nd/run_m9_49.sh`, after M9-48. No arm starts after 2026-11-19 18:00.
+
+## Amendment M9-50: are the differences wrong? Drift against the gap between two backends (E2; fixed 2026-11-17 about 13:39, BEFORE any run)
+G's side; same approval as M9-49 (item E2).
+- **Seen before:** GSM8K (M9-41): default accuracy 0.13–0.63 against 0.72 for the fix, mostly from "@" garbage (NaN).
+  **Not measured:** how big the default's numeric drift is on ordinary (non-garbage) output, against a natural scale.
+- **Scale:** the gap between two correct, repeatable backends: the NPU at 3 threads and the CPU lane (different kernels
+  for the same quantized model).
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, cooling as
+  usual): **C** CPU lane; **N3** NPU `GGML_HEXAGON_NHVX=3`; **N6** NPU default 6 threads. Driver `results/nd/run_m9_50.sh`,
+  after M9-49.
+- **Analysis** `bench/nd_reference.py` (new; 3 tests, mutation checked; dry-run on earlier files only to check that it
+  runs, not read): per prompt, an arm's reference is its most common full token record (first 2 calls set aside).
+  Compared position by position while token ids agree: |logprob difference| of the chosen token; first differing token;
+  null logprobs skipped and counted.
+- **Measures:** N6 calls against the N3 reference (drift); the N3 reference against the C reference (backend gap); C and
+  N3 against their own references (expected 0). Each: median and p90 |delta|, calls (prompts) whose record differs,
+  whose reply text differs, median first differing token.
+- **Reading:** 1 **"the drift is within the backend gap"**: median |N6 − N3 ref| ≤ median |N3 ref − C ref|;
+  2 **"the drift is larger than the backend gap"**: otherwise. Reply-level counts reported next to it. If C or N3 is
+  not repeatable (any differing record), that is reported first.
+- **Expected (a guess):** 1 on ordinary positions (small spreads, M9-17: median 0.010 nats), with the damage coming from
+  where replies split and from "@" garbage rather than from drift size. Low confidence.
+- **Limits:** the CPU lane is not ground truth, only a second correct backend; 20 prompts; reply text is not graded.
+>>>>>>> Stashed changes
