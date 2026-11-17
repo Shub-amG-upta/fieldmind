@@ -37,6 +37,40 @@ spread over the whole reply, not bunched at the start.
 Across 2,328 calls at settings that vary (wait builds at 6 threads, 4 threads): **293 odd calls** (probabilities differ
 from the prompt's usual record), of which **22 (7.5 %) change the reply text** and **0** contain "@".
 
+## 3. SM8650 (#44 on #33's data, added 2026-11-17 20:04): each default reply against the repeatable wait-build reply
+Data: M9-S51 (Shubham's run, scored by him; SM8650, Llama 3.2 3B Q4_0, GSM8K 100 questions): default sessions D_s1 + D_s2
+(1,000 calls, 0 failed) against the 100 µs wait sessions W_s1 + W_s2, which gave exactly one reply per question across
+all 1,000 calls (checked). The wait changes timing, not arithmetic, so the W reply is the default's repeatable answer.
+
+| | calls | share |
+|---|---|---|
+| default replies identical to the wait reply | **946 / 1,000** | 0.95 |
+| differing, with "@" garbage | **0** | |
+| differing, without "@" | 54 | |
+
+| differing replies (all without "@") | final answer changed | right → wrong | wrong → right |
+|---|---|---|---|
+| 54 | **20 (37 %)** | 5 | 2 |
+
+First departure from the wait reply: median 35 % into the reply (quartiles 19 %–59 %), median 153 characters; spread
+over the reply (by tenths: 8, 6, 10, 10, 4, 3, 1, 9, 2, 1).
+
+**The two chips side by side (post hoc):**
+
+| | SM8750 (default 6 threads) | SM8650 (default 4 threads) |
+|---|---|---|
+| default replies identical to the repeatable reply | 32 % | **95 %** |
+| "@" garbage replies | 514 / 1,000 | **0** |
+| differing replies (no "@") that change the final answer | 33 / 163 (20 %) | 20 / 54 (37 %) |
+| right → wrong / wrong → right among those | 15 / 8 | 5 / 2 |
+
+So the SM8650's default varies much less often and never degenerates, but when a reply does differ it changes the answer
+at least as often as on the SM8750. The direction is mixed on both chips (more right → wrong than wrong → right, on
+small counts: 23 events and 7 events).
+
+Verification (SM8650 part): recounted with my own `####` regex (not `final_number`): identical 946, answer changed 20
+among the 54, the same as above (difference 0).
+
 ## What it means, in plain words
 1. **Most of the damage on long answers is the "@" garbage, not small numeric drift.** On GSM8K at the default, half the
    replies degenerate into "@", and 361 of those turn a right answer wrong.
