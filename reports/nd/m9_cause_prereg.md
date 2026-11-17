@@ -2777,6 +2777,10 @@ G registers it (Shubham 18 Nov 01:29: "build #57 FIRST … you register it; S sc
 - **Reading (per pass; both passes reported):** 1 **"all-in beats each part at less time than always-safe"**: A has 0
   changed, 0 failed, accuracy within 0.01 of the best of O / K / L / X, and median time below S1's; 2 **"the kernel fix
   alone is enough"**: K has 0 changed, 0 failed, accuracy within 0.01 of A's and median time ≤ A's; 3 **"other"**.
+- **Amendment before any SM8650 call (2026-11-18 02:02, S's flag of 01:39):** on the SM8650 the safe thread count is 1,
+  so K and S1 would be the same setting. **K on the SM8650 is the 100 µs wait build** (\`pin-swait\`, \`f7a381369\`, default
+  threads), the setting that holds there (#38: 0 / 596; #33: GSM8K repeatable). The SM8750 is unchanged (K = 3 threads).
+  The replayed X / CF / A re-ask on that chip's K. Readings unchanged.
 - **Expected (a guess):** 2 on the SM8750 (3 threads costs little there), 1 on the SM8650 (1 thread is slow). Low
   confidence.
 - **Limits:** one model, 200 prompts × 3; replayed policies assume the re-asked K call would match a live re-ask (same

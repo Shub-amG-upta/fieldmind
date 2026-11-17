@@ -3,12 +3,13 @@
 # each, palindromic: O_a K_a L_a S1_a | S1_b L_b K_b O_b. O original (default threads), K safe threads, L the per-layer-
 # sync build (pin-layersync, d0fc478e0, default threads), S1 one HVX thread. X / CF / A are replayed by bench.nd_safeguard.
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s68.sh sm8650|sm8750 > results/nd/m9_s68_<chip>.out 2>&1 < /dev/null &
+# On the SM8650 K is the 100 us wait build (pin-swait, f7a381369), since its safe thread count (1) equals S1.
 # Waits by exact driver names. Pushes pin-layersync if absent (sha256 + --version); deletes nothing.
 set -u
 cd "${0:A:h}/../.."
 CHIP=${1:?usage: run_m9_53.sh sm8650|sm8750}
 case $CHIP in
-  sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1; SAFE=1
+  sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1; SAFE=W   # K = the 100 us wait build on v75 (amendment, 18 Nov 02:02)
           WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh" ;;   # not s56: #34 waits for this one
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0; SAFE=3
           WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh" ;;
@@ -46,7 +47,7 @@ for spec in "O_a -" "K_a $SAFE" "L_a L" "S1_a 1" "S1_b 1" "L_b L" "K_b $SAFE" "O
   [ -s $OUT/$arm.jsonl ] && [ $(wc -l < $OUT/$arm.jsonl) -ge 600 ] && { say "arm $arm: done before, skipped"; continue; }
   [ $(date +%s) -ge $DEADLINE ] && { say "deadline reached: $arm not run"; break; }
   envs=""; build=99b95488c; pkg=""
-  if [[ $set_ == L ]]; then build=$LS; pkg=$P; elif [[ $set_ != - ]]; then envs="GGML_HEXAGON_NHVX=$set_"; fi
+  if [[ $set_ == L ]]; then build=$LS; pkg=$P; elif [[ $set_ == W ]]; then build=f7a381369; pkg=$B/pin-swait; elif [[ $set_ != - ]]; then envs="GGML_HEXAGON_NHVX=$set_"; fi
   print "probs $REQ $MODEL npu $arm $OUT/$arm.jsonl $build $pkg" > $OUT/$arm.jobs
   say "arm $arm set '$set_' env '$envs' build $build"
   ND_LANE_ENV="$envs" REPS=3 DEADLINE=$DEADLINE LAST_END=$last zsh bench/nd_queue.sh $OUT/$arm.jobs $LOG; rc=$?; last=$(date +%s)
