@@ -2570,6 +2570,7 @@ Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S run
   M9-S56 also waits for `run_m9_s61.sh` and `run_m9_s63.sh`. A driver not yet started cannot hold the queue, so if #49's
   or #54's driver is not running when its turn comes, the next one goes first. No design, measure or reading changes.
 
+<<<<<<< Updated upstream
 ## Amendment M9-S61 (#49): where do two runs first split? Layer outputs with a sync only between layers (fixed 2026-11-17 by commit, BEFORE any run)
 Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 ("find the first
 layer where executions diverge"). Shubham 2026-11-17: yes to #49.
@@ -2611,3 +2612,33 @@ layer where executions diverge"). Shubham 2026-11-17: yes to #49.
 - **Drivers:** `results/nd/run_m9_s61.sh sm8650|sm8750`. SM8650: after M9-S47 (order note 18:20). If the patched package
   is not on the laptop when its turn comes, it stops without any call ("not run: package missing") and the queue moves
   on. No run starts after 2026-11-20 12:00.
+=======
+## Amendment M9-52: is Apple's Neural Engine bit-for-bit repeatable on LLM-shaped work? (#51; fixed 2026-11-17 about 18:43, BEFORE any counted run)
+G's side (Shubham 17 Nov 18:21: #51 to G's Claude, "write and run on your Mac"; Gagan 18:4x: "if the mac is free, you can
+start it now"). The one cross-vendor check we can reach; synthetic weights and inputs, not an LLM.
+- **Seen before:** none on Apple hardware. Qualcomm (llama.cpp Hexagon) varies at the default thread count; a single
+  Hexagon multiply alone never varied (M9-40), a short chain rarely (M9-S49), a full model nearly always.
+- **Setup:** Apple **M5**, macOS 27.2, 24 GB; Core ML through `coremltools` 9.0 (Python 3.13, own venv
+  `~/fieldmind-build/venv-coreml313`), ML program, fp16, `compute_units = CPU_AND_NE`, deployment target macOS 15.
+  Tool `bench/nd_ane.py` (3 tests on the reading, mutation checked). A dry run (3 runs, 2 fresh loads, outputs in
+  the scratchpad, not counted) checked that all 11 cases build and that their compute plans place every matmul /
+  attention op on the Neural Engine.
+- **Cases** (Llama 3.2 3B sizes, random weights and inputs from fixed seeds): single matmul 3072 → 8192 at n = 1, 4, 5,
+  8, 64, 512 rows; feed-forward chain (gate / up 3072 → 8192, SiLU, multiply, down 8192 → 3072) at n = 5, 64, 512; one
+  decoder layer (RMSNorm from primitives, grouped-query attention 24 / 8 heads × 128, causal mask, feed-forward,
+  residuals) at n = 64, 512.
+- **Runs per case:** 500 predictions in one process (warm), 20 predictions each after a fresh model load, one CPU_ONLY
+  prediction (the backend gap, reported only). Output hashed bit for bit (SHA-256 of the fp16 bytes).
+- **Validity:** a case counts only if its compute plan prefers the Neural Engine for every matmul / attention op;
+  others are reported as "not on the ANE".
+- **Measures:** distinct outputs and odd runs (against the most common output) warm and fresh; whether the fresh-load
+  output equals the warm one; max |NE − CPU|; time per run.
+- **Readings (over the cases on the Neural Engine):** 1 **"ANE repeatable at this depth"**: 0 odd runs in every case
+  (11 × 520 runs); 2 **"ANE varies"**: any case with ≥ 2 odd runs, or ≥ 2 cases with 1; 3 **"other"**.
+- **Expected (a guess):** 1. Medium confidence.
+- **Limits:** one Mac, synthetic weights (not a converted LLM), Core ML's own compiler and placement; the compute plan
+  states the preferred device, not a hardware trace; no load, heat or long-session conditions. A result here is about
+  Apple's stack on these ops, not a bit-for-bit comparison with Qualcomm.
+- **Observed in the dry run, recorded before the counted run:** the decoder-layer cases differ from CPU_ONLY by up to
+  ~7 (max abs), far more than the other cases (0.007–0.13). Not explained; reported, not part of the reading.
+>>>>>>> Stashed changes
