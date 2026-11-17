@@ -2750,3 +2750,34 @@ Shubham 2026-11-18 ("ok do it"): a short test of #49's lead before #57 relies on
 - Wait patterns: M9-S67 waits for M9-S63 (and on the SM8650 everything before it); M9-S64 also waits for M9-S67; M9-S56
   also waits for M9-S67 and M9-S68. A driver not running when its turn comes cannot hold the queue. No design, measure or
   reading changes in any registered run.
+
+## Amendment M9-53: the combined safeguard on the agent's held-out diagnoses (#57, TA E8; fixed 2026-11-18 about 01:35, BEFORE any run)
+G registers it (Shubham 18 Nov 01:29: "build #57 FIRST … you register it; S scores"); design as agreed with the TA (E8,
+17 Nov). One driver for both chips (S runs the SM8650 after #34).
+- **Seen before:** #54 / M9-S63 (S's run; early rows only): at the default, decisions did not change across repeats, but
+  40 of 600 calls failed ("@" garbage); 3 threads 0 failed. #49 / M9-S61: a sync between layers removes the variation on
+  v79. M9-50: drift within the backend gap. **No test of the fixes together on the agent's own task.**
+- **Requests:** `reports/data/nd_diag_requests.json` (200 held-out boiler diagnostician prompts, the agent's grammar and
+  60-token cap; S's #54 file), 3 calls each per arm.
+- **Physical arms** (Llama 3.2 3B Q4_0, NPU lane, fresh server each, cooling as usual), palindromic:
+  **O_a K_a L_a S1_a | S1_b L_b K_b O_b**. **O** original (default threads, pinned 99b95488c); **K** kernel fix only
+  (`GGML_HEXAGON_NHVX` = 3 on the SM8750, 1 on the SM8650); **L** the per-layer-sync build `pin-layersync` (`d0fc478e0` on
+  99b95488c: the server's eval callback asks for every `l_out-*` tensor, so the scheduler synchronizes after each layer;
+  this also splits the graph at layer boundaries, so L measures "sync + split", not sync alone); **S1** always one HVX
+  thread. Driver `results/nd/run_m9_53.sh sm8650|sm8750` (waits by exact names; SM8750 after #62).
+- **Replayed policies** (`bench/nd_safeguard.py`, 4 tests, mutation checked; from the recorded calls, paired by prompt and
+  repeat within a pass): **X** = O, a call whose output check fires (c1 failed / "@", c2 unparsable) is re-asked once on K;
+  **CF** = O, re-asked on K when any check fires (c1, c2, c3 cites a case or fact line not shown); **A** = L, re-asked on K
+  when any check fires, abstains if the re-asked call also fails a check. A re-ask adds its K call's time. Replay is
+  stated as such in the report.
+- **Validity:** lane logs show the arm's thread count; L arms show "nd layersync" at start; the build commit per arm.
+- **Measures per policy and pass:** accuracy over answered calls (group, `bench.case_groups`), changed decisions across
+  repeats (failed calls excluded), failed calls, abstentions, silent wrong answers (wrong and passing every check;
+  reported, not used in the reading: dominated by the model's ordinary errors), median and p95 time per answer.
+- **Reading (per pass; both passes reported):** 1 **"all-in beats each part at less time than always-safe"**: A has 0
+  changed, 0 failed, accuracy within 0.01 of the best of O / K / L / X, and median time below S1's; 2 **"the kernel fix
+  alone is enough"**: K has 0 changed, 0 failed, accuracy within 0.01 of A's and median time ≤ A's; 3 **"other"**.
+- **Expected (a guess):** 2 on the SM8750 (3 threads costs little there), 1 on the SM8650 (1 thread is slow). Low
+  confidence.
+- **Limits:** one model, 200 prompts × 3; replayed policies assume the re-asked K call would match a live re-ask (same
+  server setting, same prompt); the dry run of the scorer on S's early #54 rows was only a code check and is not a result.
