@@ -2415,3 +2415,36 @@ G's side; same approval as M9-49 (item E2).
 - **Expected (a guess):** 1 on ordinary positions (small spreads, M9-17: median 0.010 nats), with the damage coming from
   where replies split and from "@" garbage rather than from drift size. Low confidence.
 - **Limits:** the CPU lane is not ground truth, only a second correct backend; 20 prompts; reply text is not graded.
+
+## Amendment M9-S58 (#45): the SM8650's long-prompt results with prompts that differ from the start (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes", after the audit `reports/nd/audit_17nov.md`).
+- **Seen before:** on the SM8650, M9-S50 (default 30 / 30 long cells; 100 µs "partial", 4 / 1; 80 µs "does not hold") and
+  M9-S57 (1 thread, pass LA 0 of 72 cells) used the shared-prefix sources, where every length up to 1,900 tokens is one
+  prompt. M9-46 (SM8750, 6 threads) found the same length pattern with distinct-prefix sources. **No distinct-prefix call on
+  the SM8650.**
+- **Question:** do the SM8650's long-prompt readings (the default varies, the 100 µs wait is partial, 1 thread holds or not)
+  hold for prompts that differ from their first tokens?
+
+**Design: M9-S50's length sweep with M9-46's sources:** `reports/data/nd_length_sources_distinct.json`, `prepare
+--distinct-within 60` (every pair of sources must first differ within 60 tokens of the user content; refused otherwise),
+12 lengths 50–2,500 tokens, 5 reps, 16 answer tokens; SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane.
+- **Settings:** **D** pinned 99b95488c, 4 threads; **W100** `pin-swait` `f7a381369`, 4 threads; **T1** pinned,
+  `GGML_HEXAGON_NHVX=1`.
+- **Passes, palindromic:** D_LA, W100_LA, T1_LA (order A), then T1_LB, W100_LB, D_LB (order B); a fresh server each;
+  cooling ≤ 35.1 °C and ≥ 10 min. Validity: lane logs show threads 4 / 4 / 1 and 29/29 layers; builds by `--version`.
+- Driver `results/nd/run_m9_s58.sh`, after M9-S51 (#33) and before M9-S47 / M9-S56. No pass starts after 2026-11-20 12:00.
+
+**Measures and readings: unchanged from M9-S50 and M9-S53** (`bench.nd_length_sweep`, first 2 calls of a pass set aside):
+- **W100** against D (`wait_long_reading`): "holds" (0 long cells in both passes) / "does not hold" (≥ 5 in both) /
+  "partial" / "uninformative" (D < 5 long cells in both passes).
+- **T1** (`fix_long_reading`): "the safe thread count holds on long prompts" (0 of 72 cells in both passes) / "does not
+  hold" (≥ 5 long cells in both) / "partial"; with M9-S57's first-occurrence-only count reported next to it.
+- **Comparison (descriptive, fixed now):** each setting's reading here against its shared-prefix reading (M9-S50 for D and
+  W100, M9-S57 for T1): **"consistent"** if the readings match, otherwise **"differs"**, described per length.
+
+**Expected (a guess):** consistent for all three. Low-to-medium confidence.
+
+**Limits:** one model; the distinct sources still share their process description later in the prompt (as in M9-46).
+- **SM8650 order (2026-11-17, before any M9-S58, S47 or S56 call):** M9-S57 → M9-S51 → **M9-S58** → M9-S47 → M9-S56.
+  Only the drivers' wait lists changed. M9-S58's readings are computed by `results/nd/score_m9_s58.py` (the registered
+  rules from `bench.nd_length_sweep`), checked on M9-S50's rows before any M9-S58 call: it reproduces M9-S50's readings.

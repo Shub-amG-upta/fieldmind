@@ -14,7 +14,7 @@ typeset -A C=(pin-probe 5b0004f4b pin-probectl 797fa6e27)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
 say "M9-S47 driver start; waiting for every earlier SM8650 driver"
 grep -q '^## Amendment M9-S47' reports/nd/m9_cause_prereg.md || { say "M9-S47 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh|run_m9_s58.sh" > /dev/null; do sleep 60; done
 T0=$(date +%s)
 for n in pin-probectl pin-probe; do
   until [ -s ~/nd-m3-build/$n/MANIFEST.sha256 ] && [ -e ~/nd-m3-build/$n/pkg/llama.cpp/lib/libggml-htp-v75.so ]; do
