@@ -5,7 +5,7 @@
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s58.sh > results/nd/m9_s58.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh|run_probe_m9_s47.sh"
+export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh|run_probe_m9_s47.sh|run_m9_s62.sh"
 OUT=results/nd/m9_distinct_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python); REQ=reports/data/nd_length_sources_distinct.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 URL=http://127.0.0.1:8080; B=/data/local/tmp/llm/nd_m3

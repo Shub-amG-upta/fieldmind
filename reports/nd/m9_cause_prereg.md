@@ -2559,3 +2559,7 @@ Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S run
   "differs", described per variant.
 - **Expected (a guess):** none beyond M9-51's (1 or 3). Low confidence.
 - **Limits:** M9-51's; one chip, one model, 20 prompts; forcing one phase to one thread also shifts the others' timing.
+- **SM8650 order changed (2026-11-17 18:13, Shubham "yes"; before any M9-S62, M9-S58 or M9-S56 call):** M9-S51 → M9-S47 →
+  **M9-S62** → M9-S58 → M9-S56. Reason: #48 is the TA's top experiment and its packages are on the laptop; M9-S56 (#34)
+  is optional. Wait patterns: M9-S62 waits for S44–S55, S57 and the probe; M9-S58 and M9-S56 also wait for M9-S62.
+  No design, measure or reading changes.
