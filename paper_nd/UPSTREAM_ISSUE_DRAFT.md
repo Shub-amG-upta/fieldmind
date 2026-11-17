@@ -22,8 +22,8 @@
      prompts on v75 (M9-S50, M9-S55); the thread-count workaround's depth (M9-S54, M9-S53, M9-47, M9-49, M9-S57); the
      HMX switch on v75 (M9-S48); the copy writes what VTCM holds (M9-43); chained multiplies (M9-S49); the model sweep
      (M9-S46); GSM8K (M9-41); Genie on v79 (M9-48). Every new number re-read against its INDEX line that day.
-     STILL PENDING before filing: [#46] newest master a49db739f (M9-S59), [#48] phase isolation (M9-51 / M9-S62),
-     [#33] GSM8K with the wait on v75 (M9-S51). Fill the [PENDING] marks, then Shubham's yes + the safety check above.
+     Filled 17 Nov evening: #46 (M9-S59 gating arms) and #33 (M9-S51). STILL PENDING: [#48] phase isolation (M9-51 / M9-S62).
+     Shubham 17 Nov: most probably NOT filing (TASKS #10); kept current for a later decision. Fill the [PENDING] marks, then Shubham's yes + the safety check above.
      Keep every number traceable to reports/nd/. -->
 
 # Hexagon backend: run-to-run nondeterministic output at temperature 0 when HMX matrix-multiply output is copied out by more than one HVX thread
@@ -34,7 +34,9 @@
   positions are bit-identical across 5 repeat calls (Llama 3.2 3B Q4_0, 20 prompts). On v79 long prompts at the default
   thread count also give "@" (token 31) garbage replies. It is not one model: of six more common Q4_0 models, 3 vary at
   the default on v75 and 5 on v79. On GSM8K (100 questions, 10 passes, v79) the default's accuracy ranged 0.13–0.63
-  between passes with 514 of 1,000 "@" replies; at 3 HVX threads every pass gave the same 100 replies (0.72).
+  between passes with 514 of 1,000 "@" replies; at 3 HVX threads every pass gave the same 100 replies (0.72). On v75 the
+  default changed reply text on 15–20 of 100 questions between passes (accuracy 0.64–0.67); with the 100 µs wait every pass
+  gave the same 100 replies (0.66).
 - **Where it is:** it needs the HMX matrix-multiply path **and** more than one HVX thread **and** a full model graph:
   - one HVX thread, or matrix multiply off HMX, makes calls bit-identical;
   - with everything else fixed, a micro-batch of 4 rows (HVX only) is bit-identical and 5 rows (HMX) is not, on both
@@ -51,7 +53,8 @@
   2,500-token prompts; 1 odd call in 4,086 across our recent v79 runs, reply text unchanged), 1 on v75 (0 of 144 long-
   prompt cells), at +2–15% (v79) and 1.6–2.1× (v75) time.
 - **Where reproduced:** SM8750 (v79) and SM8650 (v75), at 99b95488c (which includes #27042) and on master adde94c11
-  (11 Nov). [PENDING #46: master a49db739f (17 Nov), default and 3 threads, two passes.]
+  (11 Nov), and on master a49db739f (17 Nov): at the default 6 HVX threads 11.6% and 5.7% of positions bit-identical in two
+  passes (18 and 19 of 20 prompts vary), at 3 threads 100% and 100%.
 
 ## Environment
 | | |
