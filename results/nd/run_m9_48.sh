@@ -41,7 +41,8 @@ genie_pass() {   # session file order
   [ $(date +%s) -lt $DEADLINE ] || { say "deadline: $s not run"; return 1; }
   cool $last; "${PY[@]}" -m bench.board temp < /dev/null > $OUT/$s.before.json 2>/dev/null
   say "$s start (Genie), temp $(temp)"
-  "${PY[@]}" -m bench.nd_genie run $f ${o:+--order $o} --session $s --reps 5 --out $out $GEN < /dev/null >> $LOG 2>&1
+  local oarg=(); [[ -n $o ]] && oarg=(--order $o)   # an array: zsh passes "${o:+--order $o}" as one word (fixed 14:05, GA/GB had made no call)
+  "${PY[@]}" -m bench.nd_genie run $f $oarg --session $s --reps 5 --out $out $GEN < /dev/null >> $LOG 2>&1
   "${PY[@]}" -m bench.board temp < /dev/null > $OUT/$s.after.json 2>/dev/null
   last=$(date +%s); say "$s end: rows $(wc -l < $out | tr -d ' '), temp $(temp)"
 }
