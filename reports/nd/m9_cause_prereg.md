@@ -2534,3 +2534,28 @@ M9-16, M9-23, M9-24 and M9-27 had already tried on v79 with no effect). SM8650 t
 - **Expected (a guess):** 1 or 3, with OC1 or DQ1 the likelier phase. Low confidence (M9-43 found the copy faithful).
 - **Limits:** one chip, one model, the 20 agent prompts; forcing one phase to one thread also changes the timing of the
   others, so "removes it" shows that phase's threading is sufficient to trigger, not that it is the only bug.
+
+## Amendment M9-S62 (#48): which HMX-matmul phase holds the race on v75? SM8650 twin of M9-51 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S runs the SM8650 twin after #22").
+- **Seen before:** on the SM8650 the variation needs HMX (M9-S48: `-ub 4` 1.000 / 1.000, `-ub 5` 0 / 0) and more than one
+  HVX thread (1 thread repeatable: M9-S57, M9-S55's T1); the 100 µs wait at the entry of the output copy fixes it at this
+  depth (M9-S55, 0 / 596). **No phase has been isolated on v75.** M9-S47 (#22, the v75 tile probe) runs before this.
+- **Builds: G's, unchanged** (M9-51): **DQ1** `0f8ae57e5`, **AC1** `d0c7f9309`, **OC1** `a02c5839c`, each one line in
+  `matmul-ops.c` on 99b95488c, packages received 2026-11-17 (`m9_51_phase_builds_v75.zip`, sha256 `014470eab192…a9aabd6`,
+  each 134 / 134 files against its MANIFEST, `lib/libggml-htp-v75.so` present), in `~/nd-m3-build/pin-dq1|ac1|oc1`.
+  Pushed to `/data/local/tmp/llm/nd_m3/pin-dq1|ac1|oc1`; every file equal by sha256 and `--version` printing the commit,
+  or nothing runs. Deletes nothing (board free 3,341 MB before; the three need about 0.5 GB).
+- **Arms: M9-51's, on this board:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, **default 4 HVX threads**,
+  `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside, cooling ≤ 35.1 °C and ≥ 10 min, palindromic
+  **D_a** (pinned), **DQ1_a**, **AC1_a**, **OC1_a**, **OC1_b**, **AC1_b**, **DQ1_b**, **D_b**. Driver
+  `results/nd/run_m9_s62.sh`. **Queue position (fixed now, may be moved earlier by an order note before its first call):**
+  after M9-S56 (#34), i.e. after every SM8650 driver registered so far. No arm starts after 2026-11-20 12:00.
+- **Validity, measures, per-variant rule and readings: M9-51's, unchanged:** lane log `hwinfo` threads 4 and the arm's
+  build commit; D_a and D_b must vary (share < 0.95 in both) or the run is "uninformative" and not read; per variant
+  "removes it" (share ≥ 0.99 and ≤ 1 prompt varying in both passes) / "does not" (share < 0.95 in both) / "partly";
+  readings 1 "the race is in one phase" (named) / 2 "more than one phase is enough" / 3 "no single phase alone" / 4 "other".
+  Measures: share (M9-17 primary), prompts varying, odd calls, failed / "@" calls, median call.
+- **Comparison with M9-51 (descriptive, fixed now):** "same phase" if both chips read 1 with the same phase, otherwise
+  "differs", described per variant.
+- **Expected (a guess):** none beyond M9-51's (1 or 3). Low confidence.
+- **Limits:** M9-51's; one chip, one model, 20 prompts; forcing one phase to one thread also shifts the others' timing.
