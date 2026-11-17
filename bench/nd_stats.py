@@ -103,6 +103,39 @@ def scan(root: str) -> list[dict]:
     return out
 
 
+def wider(row: dict) -> tuple[float, float]:
+    """The interval to quote (#53): the wider of Wilson and the prompt-clustered bootstrap, which can be too narrow
+    with ~20 prompts."""
+    lo = min(float(row["wilson_lo"]), float(row["cluster_lo"]))
+    hi = max(float(row["wilson_hi"]), float(row["cluster_hi"]))
+    return lo, hi
+
+
+def appendix(csv_path: str, index_path: str) -> str:
+    """One markdown table per registered run whose results folder carries a report of the same name in INDEX.md."""
+    rows = list(csv.DictReader(open(csv_path)))
+    index = {ln.split("|")[1].strip(): ln.split("|")[2].strip() for ln in open(index_path)
+             if ln.startswith("| ") and ln.count("|") >= 4}
+    by = collections.defaultdict(list)
+    for r in rows:
+        folder = r["file"].split("/")[0]
+        if folder in index:
+            by[folder].append(r)
+    pct = lambda x: f"{100 * x:.2f} %" if x < 0.1 else f"{100 * x:.1f} %"  # noqa: E731
+    out = []
+    for folder in sorted(by):
+        out.append(f"### {folder}\n\n{index[folder][:220]}\n")
+        out.append("| arm | calls | odd | 95 % interval (wider of Wilson / prompt-clustered) | zero-count upper bound | prompts varying |")
+        out.append("|---|---|---|---|---|---|")
+        for r in sorted(by[folder], key=lambda r: r["file"]):
+            lo, hi = wider(r)
+            zu = pct(float(r["zero_upper95"])) if r["odd"] == "0" else "–"
+            out.append(f"| {r['file'].split('/', 1)[1].removesuffix('.jsonl')} | {r['calls']} | {r['odd']} | "
+                       f"{pct(lo)} – {pct(hi)} | {zu} | {r['prompts_varying']} / {r['prompts']} |")
+        out.append("")
+    return "\n".join(out)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -111,7 +144,13 @@ def main(argv=None) -> int:
     s.add_argument("--out", required=True)
     o = sub.add_parser("one")
     o.add_argument("path")
+    x = sub.add_parser("appendix", help="#53: one table per registered run (folder named like its report in INDEX.md)")
+    x.add_argument("csv")
+    x.add_argument("--index", default="reports/nd/INDEX.md")
     a = ap.parse_args(argv)
+    if a.what == "appendix":
+        print(appendix(a.csv, a.index))
+        return 0
     if a.what == "one":
         print(json.dumps(summarise([json.loads(ln) for ln in open(a.path) if ln.strip()]), indent=1))
         return 0

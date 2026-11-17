@@ -40,3 +40,8 @@ def test_cluster_interval_is_wider_when_odd_calls_sit_in_one_prompt():
     s_lo, s_hi = S.cluster_boot(spread)
     assert (c_hi - c_lo) > (s_hi - s_lo)
     assert s_lo == s_hi == 0.1                                           # every resample has rate 0.1
+
+
+def test_wider_takes_the_outer_bounds_of_both_intervals():
+    row = {"wilson_lo": "0.07", "wilson_hi": "0.14", "cluster_lo": "0.08", "cluster_hi": "0.15"}
+    assert S.wider(row) == (0.07, 0.15)

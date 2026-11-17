@@ -1,7 +1,7 @@
 # nd / #53 statistics redo: intervals for every per-call run (part 1: odd calls): report
 
 ## Status
-PARTIAL. Part 1 done: one table, `reports/nd/stats_redo.csv`, covering **358 per-call result files** under `results/nd/`
+PARTIAL. Part 1 done: one table, `reports/nd/stats_redo.csv`, covering **358 per-call result files** (369 after the 17 Nov evening rebuild) under `results/nd/`
 (every file whose rows carry token records), with 95 % intervals and zero-count upper bounds. Not yet done: putting these
 intervals into each individual report, intervals for the shares and for the length / Genie / GSM8K measures.
 Shubham's request 17 Nov 18:21 (#53 first in G's laptop list). Post hoc: a re-analysis of finished runs, no new data.
