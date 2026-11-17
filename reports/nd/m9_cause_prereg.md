@@ -2678,3 +2678,22 @@ to be registered by G's Claude (driver names fixed now: `run_m9_s64.sh`, `run_m9
 driver also waits for them. A driver not running when its turn comes cannot hold the queue, so #34 goes first if they are
 not ready. No design, measure or reading changes.
 
+
+## Amendment M9-S64 (#59): llama.cpp on the Adreno GPU and on the CPU, both chips (fixed 2026-11-17 about 23:15, BEFORE any run)
+G wrote it (Shubham's split, 17 Nov 22:28: "#59 gpu lane in `bench/board.py` + M9-S64"); one driver for both boards
+(S runs the SM8650, G the SM8750). TA's advice: "go broad".
+- **Seen before:** llama.cpp's NPU lane varies at the default thread count on both chips; its CPU lane was repeatable in
+  every arm we ran (M9-34/36, M9-50: 0 of 98). **No GPU run exists.**
+- **Lane:** `bench.board` gpu lane (new): the pinned package's OpenCL backend (`libggml-opencl.so`, device
+  `GPUOpenCL`), `--device GPUOpenCL -ngl 99`, port 8083, otherwise the same flags as every lane (`-c 4096 -np 1
+  -fit off --cache-ram 0 -lv 4`). No new build.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set
+  aside, fresh server each, cooling as usual), palindromic: **G_a** (gpu), **C_a** (cpu), **C_b**, **G_b**. A smoke start of
+  the gpu lane first: it must offload every layer and log OpenCL, or the driver stops before any counted call
+  ("gpu lane did not start"). Driver `results/nd/run_m9_s64.sh sm8650|sm8750` (waits by exact driver names).
+- **Per lane (both passes):** **"repeatable"**: share ≥ 0.99 and ≤ 1 prompt varying in both; **"varies"**: share < 0.95 in
+  both; else **"partly"**. Reported per chip; no pooled reading.
+- **Measures:** share (M9-17), prompts varying, odd calls (`bench.nd_stats`), failed / "@" calls, median call (GPU
+  speed against the NPU and CPU lanes from earlier runs, reported only).
+- **Expected (a guess):** CPU repeatable on both chips; GPU repeatable or partly. Low confidence for the GPU.
+- **Limits:** the OpenCL backend may place some ops on the CPU (reported from the lane log, not controlled); one model.
