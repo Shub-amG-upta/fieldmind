@@ -2446,6 +2446,7 @@ Shubham's side (Shubham 2026-11-17: "yes", after the audit `reports/nd/audit_17n
 
 **Limits:** one model; the distinct sources still share their process description later in the prompt (as in M9-46).
 - **SM8650 order (2026-11-17, before any M9-S58, S47 or S56 call):** M9-S57 → M9-S51 → **M9-S58** → M9-S47 → M9-S56.
+- **SM8650 order changed (2026-11-17 ~16:10, Shubham "yes"; still before any M9-S58, S47 or S56 call):** M9-S51 → **M9-S47** → M9-S58 → M9-S56. Reason: #48 (a proper completion fence, G builds) is designed from M9-S47's v75 reading, so it runs first. The check also found a wait-pattern deadlock: M9-S58's pattern `run_m9_s5[0-7].sh` matched M9-S56's waiting driver while M9-S56 waited for M9-S58, so nothing would have started after M9-S51. Fixed by explicit patterns (M9-S58 waits for S44–S55, S57 and the probe driver; M9-S47 no longer waits for M9-S58). No design, measure or reading changes; M9-S47's "runs last" and its 2 h package timer are moot (both packages arrived 15:40, checksums OK).
   Only the drivers' wait lists changed. M9-S58's readings are computed by `results/nd/score_m9_s58.py` (the registered
   rules from `bench.nd_length_sweep`), checked on M9-S50's rows before any M9-S58 call: it reproduces M9-S50's readings.
 
@@ -2476,3 +2477,24 @@ Shubham's side, run on G's board (Shubham 2026-11-17: "queue 1 on it"). Needed b
 **Expected (a guess):** "persists". Medium-to-high confidence (M9-14 and M9-13 on 11 Nov master; no commit since aims at it).
 
 **Limits:** one chip (the SM8650 twin can follow on S's board once its queue allows), one model, the 20 agent prompts.
+
+
+## Amendment M9-S60 (#50): are the SM8650's differences wrong? M9-50's analysis on existing M9-S36 rows (fixed 2026-11-17 by commit, BEFORE computing)
+Shubham's side (Shubham 2026-11-17: "yes do everything you suggested"). **Post hoc on existing data, no board call; the
+rule is fixed here before any comparison is computed.**
+- **Data:** M9-S36's arms on the SM8650 (`results/nd/energy_threads_sm8650/`: **C** CPU lane, **N1**, **N2**, **N3**, **N4**;
+  Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 3 = 60 calls per arm, per-token logprobs, one
+  pass, run 2026-11-15/16 for energy). Their drift has not been computed before (the energy report used M9-S19's shares).
+- **Roles (the SM8650's own fix, as M9-50 used the SM8750's):** reference NPU = **N1** (this chip's safe thread count, in
+  M9-50's "N3" role); default = **N4** (M9-50's "N6" role); **C** as M9-50's C.
+- **Analysis:** `bench/nd_reference.py` unchanged (`analyse C.jsonl N1.jsonl N4.jsonl`; first 2 calls of each arm set
+  aside, per-prompt reference = most common full token record). **Reading: M9-50's**: 1 "the drift is within the backend
+  gap" (median |N4 − N1 ref| ≤ median |N1 ref − C ref|) / 2 "larger than the backend gap"; if C or N1 is not repeatable
+  against its own reference, that is reported first. Also reported (not gating): N2 and N3 against the N1 reference (same
+  function), reply-level counts, null positions.
+- **Limits:** 3 calls per prompt (M9-50 has 5), so a per-prompt reference can rest on 2–3 calls; prompts 0 and 1 have 2
+  calls after the set-aside; the rows were collected for energy (fuel gauge running, separate warm-up files); one pass. The
+  CPU lane is a second correct backend, not ground truth.
+- **Expected (a guess):** 1, as M9-50's guess. Low confidence.
+- **Effect on the queue:** replaces the planned SM8650 run of #50 (~2 h). The SM8750 run (#43, M9-50) stays: its energy
+  rows have 1 call per prompt.
