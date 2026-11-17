@@ -2280,3 +2280,23 @@ G's side, specified by S (TASKS 04:14, "the new length sweep is done by G's Clau
   so shares may be low at every length. Low confidence.
 - **Limits:** one chip, one model; the distinct sources still share their process description later in the prompt;
   the shares at short lengths are on different text in the two sets, so the sets are compared by trend, not cell by cell.
+
+## Amendment M9-47: the odd-call rate at 4 HVX threads on the SM8750 (fixed 2026-11-17 about 11:03, BEFORE any run)
+G's side, started under Gagan's standing rule ("keep running … don't keep the board idle"): nothing else is registered
+for the SM8750 after M9-46, and M9-45 waits for a decision. Driver `results/nd/run_m9_47.sh` (M9-44's, arms changed).
+- **Seen before:** time cost on this chip (M9-36, equal-length arms): 4 threads 1.03×, 3 threads 1.10×. 4 threads: share
+  1.000 on 60 calls (M9-36); the 300-call tuner rejected 4 threads for Llama at calls 43 and 56 (M9-35, M9-39) and for
+  Qwen3 at call 87 (M9-39). 3 threads: 0 odd calls in 800+ per model and 0 / 1,998 in one session (M9-S54). **No
+  long-session rate at 4 threads exists;** it decides whether 4 threads (cheaper) can be offered next to 3.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, 20 prompts
+  × **30** = 600 calls per arm, cooling ≤ 36.0 °C and ≥ 10 min, no pushes, no deletions), in this order:
+  **T4_a** `GGML_HEXAGON_NHVX=4`; **T3** `GGML_HEXAGON_NHVX=3` (control); **T4_b** as T4_a. No arm starts after 2026-11-19 12:00.
+- **Validity:** each lane log shows `hwinfo` threads 4 / 3 / 4.
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over T4_a and T4_b (1,196 calls).
+  Also per arm: odd calls by block of 100 calls, prompts varying, share, failed / "@" calls, median call, chip °C.
+- **Reading (pooled T4 odd calls):** 1 **"repeatable at this depth"**: 0 (rate < 0.25 %, rule of three on 1,196);
+  2 **"low rate"**: 1–60 (up to about 5 %); 3 **"not a fix on this chip"**: more than 60. T3 with any odd call is
+  reported first and the reading carries that caveat.
+- **Expected (a guess):** 2 (the tuner's rejections at calls 43–87). Low-to-medium confidence.
+- **Limits:** one chip, one model, the 20 agent prompts; calls of a prompt are not independent; no safety stop (as every
+  run before M9-45); per-arm temperature only (before / after).
