@@ -2448,3 +2448,31 @@ Shubham's side (Shubham 2026-11-17: "yes", after the audit `reports/nd/audit_17n
 - **SM8650 order (2026-11-17, before any M9-S58, S47 or S56 call):** M9-S57 → M9-S51 → **M9-S58** → M9-S47 → M9-S56.
   Only the drivers' wait lists changed. M9-S58's readings are computed by `results/nd/score_m9_s58.py` (the registered
   rules from `bench.nd_length_sweep`), checked on M9-S50's rows before any M9-S58 call: it reproduces M9-S50's readings.
+
+## Amendment M9-S59 (#46): is the bug still in the newest llama.cpp master? SM8750 (fixed 2026-11-17 by commit, BEFORE any build or run)
+Shubham's side, run on G's board (Shubham 2026-11-17: "queue 1 on it"). Needed before the upstream report (#10).
+- **Seen before:** M9-14 (SM8750, master `adde94c11`, 11 Nov): "persists" (default 5.7 % / 1.7 % bit-identical; 1 and 3
+  threads 100 %). M9-13 (SM8650, same master): persists. Since `adde94c11`, 7 commits touched `ggml/src/ggml-hexagon`
+  (new number formats and ops, buffer mapping); the threaded output copy in `matmul-ops.c` is still there.
+  **No run on a master newer than `adde94c11`.**
+- **Build:** G builds llama.cpp master in the usual Docker image and preset (`bench/nd_build_m3.sh`), from a commit that
+  is `9214bdb55` (master when this was written) **or a descendant of it**, and records the full commit in
+  `results/nd/m9_s59_build.txt` (one line) **before any run**. Pushed to `/data/local/tmp/llm/nd_m3/master-<short>`; every
+  file equal by sha256 and `--version` printing that commit, or nothing runs.
+- **Arms** (Llama 3.2 3B Q4_0, the usual file, NPU lane, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2
+  set aside, a fresh server each, cooling ≤ 36.0 °C and ≥ 10 min): pass A **D_a** (default), **T3_a**
+  (`GGML_HEXAGON_NHVX=3`); pass B **T3_b**, **D_b**; then **UB4** (`-ub 4`) and **UB5** (`-ub 5`), both at the default threads.
+- **Validity:** each lane log's `hwinfo` thread count (default 6, 3) and `n_ubatch` (4, 5) as set; build commit as recorded.
+- Driver `results/nd/run_m9_s59.sh` (G runs), after M9-50 on the SM8750. No arm starts after 2026-11-20 12:00.
+
+**Measure:** bit-identical share (M9-17 primary); prompts varying; failed and "@" calls; median call.
+
+**Reading (M9-14's, unchanged):**
+- **"Persists on the newest master":** D < 0.95 in both passes. **"Fixed at the default":** D ≥ 0.99 in both passes.
+  **"Partly":** anything else.
+- Reported beside it, not part of the reading: T3 (expected 1.000) and the HMX switch (UB4 ≥ 0.99 and UB5 < 0.95 means
+  the switch still behaves as in M9-37 and M9-S48).
+
+**Expected (a guess):** "persists". Medium-to-high confidence (M9-14 and M9-13 on 11 Nov master; no commit since aims at it).
+
+**Limits:** one chip (the SM8650 twin can follow on S's board once its queue allows), one model, the 20 agent prompts.
