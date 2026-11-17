@@ -2507,3 +2507,30 @@ rule is fixed here before any comparison is computed.**
 - **Expected (a guess):** 1, as M9-50's guess. Low confidence.
 - **Effect on the queue:** replaces the planned SM8650 run of #50 (~2 h). The SM8750 run (#43, M9-50) stays: its energy
   rows have 1 call per prompt.
+
+## Amendment M9-51: which phase of the HMX matmul holds the race? (#48; fixed 2026-11-17 about 16:44, BEFORE any run)
+G's side; Shubham 2026-11-17 16:34: "yes to your phase-isolation set" (replacing a "proper completion fence", which
+M9-16, M9-23, M9-24 and M9-27 had already tried on v79 with no effect). SM8650 twin by S after #22.
+- **Seen before:** the variation needs HMX (M9-37) and more than a few HVX threads (M9-36); 3 threads everywhere fixes it
+  (M9-39, M9-S54); a single multiply never varies (M9-40); the threaded output copy writes what VTCM holds when it is
+  checked (M9-43). Within an HMX matmul, three phases run on the HVX worker pool at the session's thread count:
+  **weight dequantization** into VTCM (`dequantize_tiled_weight_chunk_to_fp16_tiles`), **activation transfer** into
+  VTCM (`transfer_activation_chunk_threaded`) and the **output copy** out of VTCM (`transfer_output_chunk_threaded`).
+- **Builds** (each one line in `ggml/src/ggml-hexagon/htp/matmul-ops.c` on 99b95488c, `bench/nd_build_m3.sh`, the
+  pinned image): **DQ1** `0f8ae57e5` (dequantization forced to 1 thread), **AC1** `d0c7f9309` (activation transfer
+  forced to 1 thread), **OC1** `a02c5839c` (output copy forced to 1 thread). Every other phase and op keeps the default
+  6 threads.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, default 6 threads, `reports/data/nd_m9_first20.json` × 5 = 100 calls each,
+  first 2 set aside, cooling ≤ 36.0 °C and ≥ 10 min), palindromic: **D_a** (pinned), **DQ1_a**, **AC1_a**, **OC1_a**,
+  **OC1_b**, **AC1_b**, **DQ1_b**, **D_b**. Driver `results/nd/run_m9_51.sh`, after M9-S59. No arm after 2026-11-20 12:00.
+- **Validity:** lane log `hwinfo` threads 6 and the arm's build commit; D_a and D_b must vary (share < 0.95 in both),
+  otherwise the run is "uninformative" and not read.
+- **Per variant (both passes):** **"removes it"**: share ≥ 0.99 and at most 1 prompt varying in both; **"does not"**:
+  share < 0.95 in both; else **"partly"**.
+- **Readings:** 1 **"the race is in one phase"**: exactly one variant removes it (named: dequantization / activation
+  transfer / output copy); 2 **"more than one phase is enough"**: two or three variants remove it; 3 **"no single phase
+  alone"**: none removes it (the race needs the threads in more than one phase, or sits elsewhere); 4 **"other"**.
+- **Measures:** share (M9-17 primary), prompts varying, odd calls, failed / "@" calls, median call (each variant's cost).
+- **Expected (a guess):** 1 or 3, with OC1 or DQ1 the likelier phase. Low confidence (M9-43 found the copy faithful).
+- **Limits:** one chip, one model, the 20 agent prompts; forcing one phase to one thread also changes the timing of the
+  others, so "removes it" shows that phase's threading is sufficient to trigger, not that it is the only bug.
