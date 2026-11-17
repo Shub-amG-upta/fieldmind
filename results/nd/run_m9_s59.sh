@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Amendment M9-S59 (#46): the newest llama.cpp master on the SM8750 (G runs). Arms D_a T3_a T3_b D_b UB4 UB5, 100 calls
+# Amendment M9-S59 (#46): the newest llama.cpp master on the SM8750 (G runs). Arms D_a T3_a T3_b D_b N6 UB4 UB5, 100 calls
 # each. Needs results/nd/m9_s59_build.txt (one line: the full commit G built) and the package at
 # ~/nd-m3-build/master-<short>/pkg/llama.cpp. Pushes it to nd_m3/master-<short> (sha256 + --version checked); deletes
 # nothing. Waits for M9-48, M9-49 and M9-50.
@@ -32,7 +32,7 @@ ver=$(adb shell "LD_LIBRARY_PATH=$PKG/lib ADSP_LIBRARY_PATH=$PKG/lib $PKG/bin/ll
 [[ $ver == "commit $SHORT"* ]] || { say "version check failed ($ver, recorded $FULL); stop"; exit 1; }
 say "master $FULL pushed: $(echo "$l" | wc -l | tr -d ' ') files equal by sha256; $ver"
 last=$(( $(date +%s) - 600 ))
-for spec in "D_a - -" "T3_a 3 -" "T3_b 3 -" "D_b - -" "UB4 - 4" "UB5 - 5"; do
+for spec in "D_a - -" "T3_a 3 -" "T3_b 3 -" "D_b - -" "N6 6 -" "UB4 - 4" "UB5 - 5"; do   # N6: addendum 17 Nov 16:34
   arm=${spec%% *}; rest=${spec#* }; nt=${rest%% *}; ub=${rest#* }
   [ -s $OUT/$arm.analysis.json ] && { say "arm $arm: done before, skipped"; continue; }
   [ $(date +%s) -ge $DEADLINE ] && { say "deadline reached: $arm not run"; break; }
@@ -53,5 +53,7 @@ for r in rows[2:]:
     if r.get('tokens'): by.setdefault(r['id'],set()).add(record_hash(r['tokens']))
 print(list(analyse(rows[2:]).values())[0]['jitter']['share_bit_identical'], 'varying', sum(len(v)>1 for v in by.values()), 'failed', sum(r['status']!='ok' for r in rows))")
   say "$arm done: $hw; share, prompts varying, failed: $s"
+  if [[ $arm == N6 ]]; then n6=$(grep -oE "hvx [0-9]+" $OUT/N6.lane.log | head -1); [[ -n $n6 ]] || n6=$(grep -oE "hwinfo: threads [0-9]+" $OUT/N6.lane.log | head -1 | grep -oE "[0-9]+$" | sed "s/^/hvx /")
+    [[ $n6 == "hvx 6" ]] && say "N6 valid: 6 HVX threads in the lane log" || say "N6 not valid (env not honoured): lane log shows '$n6'"; fi
 done
 say "M9-S59 done"

@@ -2477,6 +2477,15 @@ Shubham's side, run on G's board (Shubham 2026-11-17: "queue 1 on it"). Needed b
 **Expected (a guess):** "persists". Medium-to-high confidence (M9-14 and M9-13 on 11 Nov master; no commit since aims at it).
 
 **Limits:** one chip (the SM8650 twin can follow on S's board once its queue allows), one model, the 20 agent prompts.
+- **Addendum (2026-11-17 16:34, Shubham "2 b"; before any M9-S59 call; G's build is recorded, `a49db739f`):** G found that
+  master's PR #31857 (merged 7 Nov) sets `n_hvx = min(n_threads − 1, hw_n_hvx)`, so master's own default on the SM8750 is
+  probably **5 HVX threads, not 6**. (1) **"Default" in the reading means master's own default**, whatever its lane log
+  shows (the validity line's "default 6" is replaced by "logged, not set"). (2) **One arm added, N6**: 100 calls with
+  `GGML_HEXAGON_NHVX=6`, run after D_b and before UB4 (order D_a T3_a T3_b D_b **N6** UB4 UB5). Valid only if its lane log
+  shows 6 HVX threads; otherwise reported as "N6 not valid (env not honoured)" and not read. (3) **Reported beside the
+  reading, fixed now:** if the reading is "fixed at the default" or "partly" and N6 < 0.95, the report says **"the race is
+  still in the code at 6 threads; master's new default hides it"**; if N6 ≥ 0.99, **"also repeatable at 6 threads on
+  master"**; otherwise described only. The reading itself (D in both passes) is unchanged. Time: about +30–40 min.
 
 
 ## Amendment M9-S60 (#50): are the SM8650's differences wrong? M9-50's analysis on existing M9-S36 rows (fixed 2026-11-17 by commit, BEFORE computing)
