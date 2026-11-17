@@ -2570,7 +2570,6 @@ Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S run
   M9-S56 also waits for `run_m9_s61.sh` and `run_m9_s63.sh`. A driver not yet started cannot hold the queue, so if #49's
   or #54's driver is not running when its turn comes, the next one goes first. No design, measure or reading changes.
 
-<<<<<<< Updated upstream
 ## Amendment M9-S61 (#49): where do two runs first split? Layer outputs with a sync only between layers (fixed 2026-11-17 by commit, BEFORE any run)
 Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 ("find the first
 layer where executions diverge"). Shubham 2026-11-17: yes to #49.
@@ -2612,9 +2611,9 @@ layer where executions diverge"). Shubham 2026-11-17: yes to #49.
 - **Drivers:** `results/nd/run_m9_s61.sh sm8650|sm8750`. SM8650: after M9-S47 (order note 18:20). If the patched package
   is not on the laptop when its turn comes, it stops without any call ("not run: package missing") and the queue moves
   on. No run starts after 2026-11-20 12:00.
-=======
+
 ## Amendment M9-52: is Apple's Neural Engine bit-for-bit repeatable on LLM-shaped work? (#51; fixed 2026-11-17 about 18:43, BEFORE any counted run)
-G's side (Shubham 17 Nov 18:21: #51 to G's Claude, "write and run on your Mac"; Gagan 18:4x: "if the mac is free, you can
+G's side (Shubham 17 Nov 18:21: #51 to G's Claude, "write and run on your Mac"; Gagan, 17 Nov evening: "if the mac is free, you can
 start it now"). The one cross-vendor check we can reach; synthetic weights and inputs, not an LLM.
 - **Seen before:** none on Apple hardware. Qualcomm (llama.cpp Hexagon) varies at the default thread count; a single
   Hexagon multiply alone never varied (M9-40), a short chain rarely (M9-S49), a full model nearly always.
@@ -2641,4 +2640,3 @@ start it now"). The one cross-vendor check we can reach; synthetic weights and i
   Apple's stack on these ops, not a bit-for-bit comparison with Qualcomm.
 - **Observed in the dry run, recorded before the counted run:** the decoder-layer cases differ from CPU_ONLY by up to
   ~7 (max abs), far more than the other cases (0.007–0.13). Not explained; reported, not part of the reading.
->>>>>>> Stashed changes
