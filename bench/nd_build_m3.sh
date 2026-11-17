@@ -19,9 +19,11 @@ git -C $SRC checkout -q $COMMIT
 [ "$(git -C $SRC rev-parse HEAD)" = "$COMMIT" ] || { echo "checkout is not $COMMIT"; exit 1; }
 # A CMake build folder caches the compiler paths of the image that configured it, so a different image gets its own
 # folder (named by the last 12 characters of its reference). The default image keeps "build-snapdragon".
+# HF_UI_VERSION (optional, passed into the container): the web-UI asset version to download. A commit more than one
+# above a tag can name a build number with no published UI assets (b11373 failed, 18 Nov); b11371 = the pinned UI.
 BDIR=build-snapdragon${ND_IMAGE:+-${ND_IMAGE: -12}}
 echo "$(date '+%F %T') build $LABEL $COMMIT in $BDIR"
-docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR $IMAGE bash -lc '
+docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR ${HF_UI_VERSION:+-e HF_UI_VERSION=$HF_UI_VERSION} $IMAGE bash -lc '
   set -e; cd /workspace
   cp docs/backend/snapdragon/CMakeUserPresets.json .
   cmake --preset arm64-android-snapdragon-release -B $BDIR -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF
