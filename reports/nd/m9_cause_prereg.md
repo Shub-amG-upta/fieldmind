@@ -2670,3 +2670,11 @@ token change the decision) and the safeguard's first question (#57).
   evaluator; the safe setting is slower, so S arms take about twice as long on the SM8650.
 - **Drivers:** `results/nd/run_m9_s63.sh sm8650|sm8750`. SM8650: after M9-S58 (order note 18:20). No arm starts after
   2026-11-20 12:00. Deletes nothing.
+
+## Order note, SM8650 (2026-11-17 22:27, Shubham "ok queue it"; before any M9-S56 call)
+M9-S56 (#34, optional) moves behind the broad side tasks: M9-S47 → M9-S61 → M9-S58 → M9-S63 → **M9-S64 (#59, llama.cpp on
+the Adreno GPU), M9-S65 (#62, MMLU subset), M9-S66 (#60, Google LiteRT-LM, CPU/GPU part)** → M9-S56 → #57. M9-S64–S66 are
+to be registered by G's Claude (driver names fixed now: `run_m9_s64.sh`, `run_m9_s65.sh`, `run_m9_s66.sh`); M9-S56's
+driver also waits for them. A driver not running when its turn comes cannot hold the queue, so #34 goes first if they are
+not ready. No design, measure or reading changes.
+
