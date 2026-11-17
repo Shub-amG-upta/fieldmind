@@ -2808,3 +2808,34 @@ Shubham's framing note (03:40): the last cause-hunting run.
   removes the race the sync alone does not: a strong pointer to the mechanism and a candidate fix; 2 → M9-S61's result
   came from something else in the tool (e.g. its extra work per layer); 3 → described.
 - **Expected (a guess):** 1 or 3. Low confidence.
+
+## Amendment M9-S66 (#60): LiteRT-LM on the CPU and the Adreno GPU, both chips (fixed 2026-11-18 about 05:40, BEFORE any board run)
+G wrote it (Shubham 01:23: "#60 option (b): the LiteRT-LM C-API runner (CPU and GPU backends), register M9-S66 before
+any run, driver `run_m9_s66.sh sm8650|sm8750`"). Breadth: a second vendor-neutral runtime besides llama.cpp and Genie.
+- **Seen before:** llama.cpp's CPU and GPU lanes (M9-S64, raw, scored by S) and Genie (M9-48: 3 and 6 of 71 cells vary).
+  **No LiteRT-LM repeat run exists.** NPU part not reachable: no `libLiteRtDispatch*` for Qualcomm anywhere (00:49 row).
+- **Runtime:** LiteRT-LM C API v0.19.1 (`litert_lm_c_api-1.0.0.zip` from the GitHub release, sha256 1d430d80…;
+  `lib/android_arm64/liblitert-lm.so` sha256 d000b466…), the board's own GPU accelerator libraries in
+  `/data/local/tmp/llm` (as found; versions not controlled). Runner `bench/nd_litert_runner.c`, cross-compiled with
+  NDK r29 (API 31) in the pinned toolchain image: engine created once per arm, **a fresh session per call**, sampler
+  top-p with k = 1 (argmax; the CPU sampler factory implements only top-p), max 60 output tokens, the model's own prompt
+  template, **no grammar** (LiteRT-LM has none, so replies are free text and are not scored for accuracy).
+- **Record per call:** the reply text and a **text score** (a second fresh session reads the same prompt and scores the
+  reply just generated; one float, kept as an exact hex float). The C API gives no per-token log-probabilities, and the
+  generation's own score is 0 in this release. Mac smoke test (not data): the score is bit-stable across repeats and
+  differs between CPU and GPU (-0x1.7611d8p+2 vs -0x1.79390cp+2 for prompt 0), so it can see numeric differences.
+- **Model:** Gemma 3 1B IT q4, `Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm` (sha256 1325ae36…, the file already
+  at `/data/local/tmp/llm/model.litertlm` on the SM8750). Not the llama.cpp model: the comparison is per runtime, not per
+  model, and the report says so.
+- **Arms** (`reports/data/nd_m9_first20.json` prompts × 5 = 100 calls each, rep-major round robin, first 2 set aside,
+  fresh runner process each, cooling as usual), palindromic: **C_a** (cpu), **G_a** (gpu), **G_b**, **C_b**. A smoke call on
+  the gpu backend first; if it fails, the driver stops before any counted call ("gpu backend did not start").
+  Driver `results/nd/run_m9_s66.sh sm8650|sm8750` (waits by exact driver names; checks the sha256 of runner, library and
+  model on the board).
+- **Per backend and chip (both passes):** **"repeatable"**: ≤ 1 prompt varying (text + score record) in both; **"varies"**:
+  ≥ 2 prompts varying in both; else **"partly"**. No pooled reading.
+- **Measures:** odd calls and prompts varying (`bench.nd_stats` on the text + score record, via `bench.nd_litert score`),
+  prompts whose reply text varies, failed calls, calls without a score, median generation time (reported only).
+- **Expected (a guess):** CPU repeatable on both chips; GPU repeatable. Low confidence for the GPU.
+- **Limits:** one model, one release; the score is a single float per call (coarser than llama.cpp's per-token record,
+  finer than the text); the accelerator libraries on the board are whatever was installed on 12 Nov.
