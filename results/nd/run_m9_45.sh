@@ -4,6 +4,8 @@
 # cooling after P_c), F_h (free, hot start: no cooling after P_h). Clocks are read back after pinning and restored on any
 # exit (trap). A sampler logs temperature and clocks every 20 s. Pushes nothing, deletes nothing. Waits for M9-S53/S54.
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_45.sh > results/nd/m9_45.out 2>&1 < /dev/null &
+# If the driver dies without its trap (kill -9, laptop sleep), restore the clocks by hand:
+#   zsh results/nd/pin_clocks.sh restore results/nd/m9_clockheat_sm8750/clocks_saved.txt
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40 ALLOW_ERRORS=1
@@ -33,7 +35,7 @@ for spec in "F_c free cool" "P_c pin cool" "P_h pin hot" "F_h free hot"; do
   else restore; fi
   if [[ $start == hot ]]; then cool_c=200; le=$(( $(date +%s) - 600 )); else cool_c=36.0; le=$last; fi
   print "probs $REQ $MODEL npu $arm $OUT/$arm.jsonl f7a381369 $B/pin-swait" > $OUT/$arm.jobs
-  rm -f $OUT/.stop_sampler; zsh results/nd/clock_temp_sampler.sh $OUT/$arm.samples.tsv $OUT/$arm.jsonl $OUT/.stop_sampler &
+  rm -f $OUT/.stop_sampler $OUT/.stop_sampler.heat; zsh results/nd/clock_temp_sampler.sh $OUT/$arm.samples.tsv $OUT/$arm.jsonl $OUT/.stop_sampler &
   say "arm $arm clocks $clk start $start (COOL_C $cool_c)"
   COOL_C=$cool_c REPS=15 DEADLINE=$DEADLINE LAST_END=$le zsh bench/nd_queue.sh $OUT/$arm.jobs $LOG; rc=$?; last=$(date +%s)
   touch $OUT/.stop_sampler
@@ -47,6 +49,8 @@ rows=[json.loads(l) for l in open('$OUT/$arm.jsonl')]
 o=odd_calls(rows); c=[x['call'] for x in o['odd_calls']]
 print('odd', o['odd'], 'of', o['calls'], 'first100', sum(1 for x in c if x<100), 'first', c[0] if c else None, 'failed', sum(r['status']!='ok' for r in rows))")
   t0=$(env -u PYTHONPATH .venv/bin/python -c "import json; print(json.load(open('$OUT/$arm.before.json'))['cpu_max_c'])")
-  say "$arm done: $hw; $bh; start cpu_max_c $t0; $s"
+  hotnote=""; [[ $start == hot ]] && { awk "BEGIN{exit !($t0 >= 70)}" && hotnote="hot start ok" || hotnote="NOT HOT (start below 70 C)"; }
+  say "$arm done: $hw; $bh; start cpu_max_c $t0 $hotnote; $s"
+  if [ -e $OUT/.stop_sampler.heat ]; then say "arm $arm: HEAT STOP (cpu_max_c above ${HEAT_STOP_C:-98.0} C), rows kept: $(wc -l < $OUT/$arm.jsonl | tr -d ' '); no further arm started"; exit 1; fi
 done
 say "M9-45 done"

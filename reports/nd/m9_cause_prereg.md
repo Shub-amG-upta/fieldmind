@@ -2231,11 +2231,17 @@ G's side (TASKS #31, asked of G by S, 03:26; S's review checklist 04:14). Code: 
 - **Measures:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm; odd calls in calls 0–99; first odd
   call; temperature at the first odd call (sampler, nearest sample); median call; failed / "@" calls.
 - **Readings ("early" = at least one odd call in calls 0–99; "late only" = odd calls, none in 0–99):**
-  1. **"Heat, not CPU clock":** both hot arms early, both cool arms not early (0 in calls 0–99).
+  1. **"Heat, with the CPU clock pinned or free":** both hot arms early, both cool arms not early (0 in calls 0–99).
   2. **"CPU clock involved":** both pinned arms have 0 odd calls in all 300, and both free arms have more than 0.
   3. **"Session length, not heat":** all four arms not early, and at least three of them late only.
   4. **"Mixed / other":** anything else, described per arm.
   If P_c or F_c is early (unlike M9-44), that is reported first.
+- **Changes after S's review (05:16), before any run:** (a) safety stop: if the sampler reads cpu_max_c > **98.0 °C**
+  (ASSUMED; S suggested 95; earlier runs reached 95.7 °C without harm (M9-41 D_s2), so 95 could end the hot arms on
+  routine heat; range 95–100; it affects which arms finish) the arm's client is ended, its rows are kept, the driver
+  stops and restores the clocks; such an arm is reported as "stopped for heat" with its call count. (b) reading 1
+  renamed (wording only). (c) a hot arm that starts below 70 °C is logged as "NOT HOT". (d) the manual restore command
+  is in the driver's header. S's note recorded: 68 of the 81 per-arm outcome patterns fall to reading 4.
 - **Expected (a guess):** 1. Low confidence.
 - **Limits:** one chip, one model, one build; the NPU clock is free in every arm, so a clock effect inside the NPU
   (DCVS) is not separated from heat; hot arms are warmer for longer at the start, which is the point, and also later
