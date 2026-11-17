@@ -1,0 +1,44 @@
+From d0fc478e06415a788dbf7b7c9e3ad86497143797 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Wed, 18 Nov 2026 01:02:41 +0530
+Subject: [PATCH] nd #57 fix arm: llama-server synchronizes the backend after
+ every layer output (eval callback asks for l_out-* only); on 99b95488c
+
+---
+ tools/server/server.cpp | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index ad538a6d6..edca8faea 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -13,6 +13,7 @@
+ #include "log.h"
+ 
+ #include <atomic>
++#include <cstring>
+ #include <clocale>
+ #include <exception>
+ #include <signal.h>
+@@ -110,6 +111,18 @@ int llama_server(int argc, char ** argv) {
+         return 1;
+     }
+ 
++    // nd #57 (fix arm, the M9-S61 lead): synchronize the backend after every layer's output. Asking for the l_out-*
++    // tensors makes the scheduler compute up to each one, call ggml_backend_synchronize, then continue
++    // (ggml-backend.cpp, ggml_backend_sched_compute_splits); no tensor data is copied. Everything else is 99b95488c.
++    params.cb_eval = [](struct ggml_tensor * t, bool ask, void *) -> bool {
++        if (ask) {
++            return strncmp(t->name, "l_out-", 6) == 0;
++        }
++        return true;
++    };
++    params.cb_eval_user_data = nullptr;
++    SRV_INF("%s", "nd layersync: backend synchronize after every l_out-* tensor\n");
++
+     SRV_INF("%s", "initializing ...\n");
+ 
+     llama_backend_init();
+-- 
+2.54.0 (Apple Git-157)
+
