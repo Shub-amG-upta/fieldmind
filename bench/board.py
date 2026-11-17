@@ -106,7 +106,7 @@ DEVICE_LOGS = "/data/local/tmp/llm/logs"
 CTX_SIZE = 4096
 N_PARALLEL = 1
 
-LANE_PORT = {"npu": 8080, "cpu": 8081}
+LANE_PORT = {"npu": 8080, "cpu": 8081, "gpu": 8083}   # gpu: #59 (Adreno via OpenCL, libggml-opencl.so); 8082 is bev
 
 # Log level for timed calls. RULE (human, fixed before the measurement): if
 # -lv 4 lowers prefill or decode tok/s by more than 5% (calls 2-3 of each
@@ -224,6 +224,10 @@ def lane_command(lane: str, model_file: str, threads: int = 6,
         offload = "--device HTP0 -ngl 99"
     elif lane == "cpu":
         offload = f"--device none -ngl 0 -t {threads}"
+    elif lane == "gpu":
+        # #59 (Shubham 17 Nov): the Adreno GPU through the package's OpenCL backend (device name "GPUOpenCL" in
+        # libggml-opencl.so), every layer offloaded; same server, flags and model files as the other lanes
+        offload = "--device GPUOpenCL -ngl 99"
     else:
         raise ValueError(f"unknown lane {lane!r}")
     check_pkg(pkg)

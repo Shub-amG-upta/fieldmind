@@ -110,3 +110,11 @@ def test_every_lane_and_model_has_the_host_prompt_cache_off():
         for model in board.CANDIDATES:
             for lv in (4, None):
                 assert " --cache-ram 0" in board.lane_command(lane, model, log_level=lv)
+
+
+def test_gpu_lane_offloads_to_opencl_on_its_own_port():
+    """#59: the Adreno GPU lane, same flags as the others, OpenCL device, port 8083 (8082 is bev)."""
+    gpu = board.lane_command("gpu", "m.gguf")
+    assert "--device GPUOpenCL -ngl 99" in gpu and "--port 8083" in gpu
+    assert " -c 4096 -np 1 " in gpu and gpu.endswith("-fit off --cache-ram 0 -lv 4")
+    assert "HTP0" not in gpu and board.LANE_PORT["gpu"] not in (board.LANE_PORT["npu"], board.LANE_PORT["cpu"], 8082)
