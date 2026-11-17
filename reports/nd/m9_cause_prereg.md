@@ -2809,7 +2809,7 @@ Shubham's framing note (03:40): the last cause-hunting run.
   came from something else in the tool (e.g. its extra work per layer); 3 → described.
 - **Expected (a guess):** 1 or 3. Low confidence.
 
-## Amendment M9-S66 (#60): LiteRT-LM on the CPU and the Adreno GPU, both chips (fixed 2026-11-18 about 05:40, BEFORE any board run)
+## Amendment M9-S66 (#60): LiteRT-LM on the CPU and the Adreno GPU, both chips (fixed 2026-11-18 05:12 by commit d2b75a76, BEFORE any board run)
 G wrote it (Shubham 01:23: "#60 option (b): the LiteRT-LM C-API runner (CPU and GPU backends), register M9-S66 before
 any run, driver `run_m9_s66.sh sm8650|sm8750`"). Breadth: a second vendor-neutral runtime besides llama.cpp and Genie.
 - **Seen before:** llama.cpp's CPU and GPU lanes (M9-S64, raw, scored by S) and Genie (M9-48: 3 and 6 of 71 cells vary).
