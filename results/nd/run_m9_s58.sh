@@ -1,11 +1,11 @@
 #!/bin/zsh
 # Amendment M9-S58 (#45): M9-S50's length sweep on the SM8650 with M9-46's distinct-prefix sources (prepare
 # --distinct-within 60): D (pinned, 4 threads), W100 (f7a381369, 4 threads), T1 (pinned, 1 thread); passes D_LA W100_LA
-# T1_LA T1_LB W100_LB D_LB, a fresh server each. Pushes nothing, deletes nothing. Waits for every earlier SM8650 driver.
+# T1_LA T1_LB W100_LB D_LB, a fresh server each. Pushes nothing, deletes nothing. Waits for S44-S55, S57 and the probe (order 17 Nov 15:50).
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s58.sh > results/nd/m9_s58.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-7].sh"
+export ANDROID_SERIAL=ab8f6592; COOL=35.1; WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh|run_probe_m9_s47.sh"
 OUT=results/nd/m9_distinct_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python); REQ=reports/data/nd_length_sources_distinct.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 URL=http://127.0.0.1:8080; B=/data/local/tmp/llm/nd_m3
