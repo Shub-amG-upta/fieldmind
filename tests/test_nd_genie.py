@@ -157,3 +157,40 @@ def test_genie_long_reading_outcomes_and_edges():
     assert G.genie_long_reading([p(9, 4), p(5, 5)]) == "Genie varies on long prompts"
     assert G.genie_long_reading([p(9, 3), p(5, 5)]) == "partial"          # 3 is below MIN_VARY
     assert G.genie_long_reading([p(0, 0)]) == "incomplete"
+
+
+# #26 SM8750 part: bundle / config / context options; the defaults must reproduce M9-S52 exactly.
+def test_lengths_follow_the_context_and_the_default_is_m9_s52s():
+    assert G.lengths_for() == G.GENIE_LENGTHS                     # 2,048: M9-S52's 11 lengths, same order
+    l4 = G.lengths_for(4096)
+    assert 2500 in l4 and len(l4) == 12 and l4[:4] == [700, 50, 1400, 160]
+    ids = {"sources": [{"source": 0, "ids": list(range(2600))}]}
+    assert max(r["length"] for r in G.prepare_lengths(ids, fake_post(), 4096)["requests"]) == 2500
+    assert max(r["length"] for r in G.prepare_lengths(ids, fake_post())["requests"]) == 1900
+
+
+def test_order_lengths_handles_a_2500_token_request_file():
+    ids = {"sources": [{"source": k, "ids": list(range(2600))} for k in range(2)]}
+    doc = G.prepare_lengths(ids, fake_post(), 4096)
+    a = [r["length"] for r in G.order_lengths(doc, "A")["requests"]][::2]
+    assert a == G.lengths_for(4096) and [r["length"] for r in G.order_lengths(doc, "B")["requests"]][::2] == a[::-1]
+
+
+def test_the_m9_s52_request_file_orders_exactly_as_before():
+    import json as _j
+    doc = _j.load(open("reports/data/nd_genie_length_requests.json"))
+    got = [r["id"] for r in G.order_lengths(doc, "A")["requests"]]
+    want = [f"T{T}_s{s}" for T in G.GENIE_LENGTHS for s in range(6)]
+    assert got == want
+
+
+def test_board_uses_the_given_bundle_and_config(monkeypatch):
+    seen = []
+    class P:
+        returncode, stdout, stderr = 0, "[BEGIN]: x[END]", ""
+    monkeypatch.setattr(G, "_sh", lambda serial, cmd, timeout=0: (seen.append(cmd), P())[1])
+    b = G.Board("s", "/data/local/tmp/other_bundle", "text-generator-cap60.json")
+    b.generate("t1")
+    assert "cd /data/local/tmp/other_bundle" in seen[0] and "-c text-generator-cap60.json" in seen[0]
+    G.Board("s").generate("t2")
+    assert f"cd {G.BUNDLE}" in seen[1] and f"-c {G.CONFIG}" in seen[1]

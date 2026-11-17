@@ -60,11 +60,11 @@ def _sha_local(path: str) -> str:
 class Board:
     """The few board operations the runner needs (replaced by a fake in the tests)."""
 
-    def __init__(self, serial: str):
-        self.serial = serial
+    def __init__(self, serial: str, bundle: str = BUNDLE, config: str = CONFIG):
+        self.serial, self.bundle, self.config = serial, bundle, config
 
     def sha256(self, name: str) -> str:
-        out = _sh(self.serial, f"sha256sum {BUNDLE}/{name}", 60).stdout.split()
+        out = _sh(self.serial, f"sha256sum {self.bundle}/{name}", 60).stdout.split()
         return out[0] if out else ""
 
     def push_prompt(self, text: str) -> bool:
@@ -72,20 +72,20 @@ class Board:
             f.write(text)
             local = f.name
         try:
-            subprocess.run(["adb", "-s", self.serial, "push", local, f"{BUNDLE}/{PROMPT_FILE}"],
+            subprocess.run(["adb", "-s", self.serial, "push", local, f"{self.bundle}/{PROMPT_FILE}"],
                            capture_output=True, timeout=60, check=True)
             return self.sha256(PROMPT_FILE) == _sha_local(local)     # CLAUDE.md: sha256 after every push
         finally:
             os.unlink(local)
 
     def generate(self, tag: str) -> tuple[int, str, str]:
-        cmd = (f"cd {BUNDLE} && LD_LIBRARY_PATH={BUNDLE} ADSP_LIBRARY_PATH={BUNDLE} ./genie-t2t-run -c {CONFIG} "
+        cmd = (f"cd {self.bundle} && LD_LIBRARY_PATH={self.bundle} ADSP_LIBRARY_PATH={self.bundle} ./genie-t2t-run -c {self.config} "
                f"--prompt_file {PROMPT_FILE} --profile {PROFILE_FILE.format(tag=tag)}")
         p = _sh(self.serial, cmd)
         return p.returncode, p.stdout, p.stderr
 
     def profile(self, tag: str) -> dict:
-        txt = _sh(self.serial, f"cat {BUNDLE}/{PROFILE_FILE.format(tag=tag)}", 30).stdout
+        txt = _sh(self.serial, f"cat {self.bundle}/{PROFILE_FILE.format(tag=tag)}", 30).stdout
         try:
             ev = {e["type"]: e for c in json.loads(txt).get("components", []) for e in c.get("events", [])}
         except (ValueError, AttributeError):
@@ -104,7 +104,7 @@ def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
             r = json.loads(ln)
             done.add((r["rep"], r["id"]))
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    cfg_sha = board.sha256(CONFIG)
+    cfg_sha = board.sha256(getattr(board, "config", CONFIG))
     counts = collections.Counter()
     with open(out_path, "a") as f:
         for rep in range(reps):
@@ -159,13 +159,19 @@ LONG = 700
 MIN_VARY = 4                                     # one sixth of the 24 long cells (4 lengths x 6 sources) in a pass
 
 
-def prepare_lengths(ids_doc: dict, post) -> dict:
+def lengths_for(context: int = GENIE_CONTEXT) -> list[int]:
+    """M9-S38's lengths that fit the context with the answer cap, in pass-A order (2,048 gives M9-S52's 11)."""
+    from bench.nd_length_sweep import LENGTHS
+    return [T for T in LENGTHS if T + ANSWER_CAP <= context]
+
+
+def prepare_lengths(ids_doc: dict, post, context: int = GENIE_CONTEXT) -> dict:
     """Text for each (length, source): the token ids M9-S38's `prepare` made (chat template included), cut to T and
     detokenized by the pinned build's server; refused unless tokenizing the text gives back exactly the same ids."""
     reqs = []
     for s in ids_doc["sources"]:
-        for T in sorted(GENIE_LENGTHS):
-            if T + ANSWER_CAP > GENIE_CONTEXT:
+        for T in sorted(lengths_for(context)):
+            if T + ANSWER_CAP > context:
                 raise ValueError(f"length {T} does not fit the context")
             ids = s["ids"][:T]
             if len(ids) < T:
@@ -179,7 +185,9 @@ def prepare_lengths(ids_doc: dict, post) -> dict:
 
 
 def order_lengths(doc: dict, name: str) -> dict:
-    order = GENIE_LENGTHS if name == "A" else GENIE_LENGTHS[::-1]
+    present = {r["length"] for r in doc["requests"]}
+    base = [T for T in __import__("bench.nd_length_sweep", fromlist=["LENGTHS"]).LENGTHS if T in present]
+    order = base if name == "A" else base[::-1]
     rank = {T: i for i, T in enumerate(order)}
     return {**doc, "requests": sorted(doc["requests"], key=lambda r: (rank[r["length"]], r["source"]))}
 
@@ -225,10 +233,13 @@ def main(argv=None) -> int:
     r.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL", "ab8f6592"))
     r.add_argument("--limit", type=int, default=None)
     r.add_argument("--order", choices=["A", "B"], default=None, help="M9-S52: run a length-request file in pass order")
+    r.add_argument("--bundle", default=BUNDLE, help="Genie bundle folder on the board (default: the SM8650's)")
+    r.add_argument("--config", default=CONFIG, help="Genie config file in the bundle (default: the SM8650's cap-60 config)")
     pl = sub.add_parser("prepare-lengths", help="M9-S52: text for each (length, source) from M9-S38's ids")
     pl.add_argument("ids")
     pl.add_argument("--url", required=True, help="a pinned-build llama-server with the same model (host is fine)")
     pl.add_argument("--out", required=True)
+    pl.add_argument("--context", type=int, default=GENIE_CONTEXT, help="the bundle's context size (SM8750 1B: 4096)")
     al = sub.add_parser("analyse-lengths")
     al.add_argument("rows", nargs="+")
     a_ = sub.add_parser("analyse")
@@ -240,11 +251,11 @@ def main(argv=None) -> int:
             doc = order_lengths(doc, a.order)
         if a.limit:
             doc = {**doc, "requests": doc["requests"][:a.limit]}
-        print(run(doc, Board(a.serial), a.session, a.reps, a.out))
+        print(run(doc, Board(a.serial, a.bundle, a.config), a.session, a.reps, a.out))
         return 0
     if a.what == "prepare-lengths":
         from bench import nd_shape_run as R
-        doc = prepare_lengths(json.load(open(a.ids)), lambda path, body: R._post(a.url, path, body))
+        doc = prepare_lengths(json.load(open(a.ids)), lambda path, body: R._post(a.url, path, body), a.context)
         json.dump(doc, open(a.out, "w"), indent=0)
         print(len(doc["requests"]), "requests; every round trip exact")
         return 0
