@@ -1,17 +1,17 @@
 #!/bin/zsh
-# Amendment M9-53 (#57): the combined safeguard on the agent's held-out boiler diagnoses. Physical arms, 200 prompts x 3
+# Amendment M9-53 (#57; S's order note calls it M9-S68, driver name run_m9_s68.sh): the combined safeguard on the agent's held-out boiler diagnoses. Physical arms, 200 prompts x 3
 # each, palindromic: O_a K_a L_a S1_a | S1_b L_b K_b O_b. O original (default threads), K safe threads, L the per-layer-
 # sync build (pin-layersync, d0fc478e0, default threads), S1 one HVX thread. X / CF / A are replayed by bench.nd_safeguard.
-#   nohup caffeinate -dimsu zsh results/nd/run_m9_53.sh sm8650|sm8750 > results/nd/m9_53_<chip>.out 2>&1 < /dev/null &
+#   nohup caffeinate -dimsu zsh results/nd/run_m9_s68.sh sm8650|sm8750 > results/nd/m9_s68_<chip>.out 2>&1 < /dev/null &
 # Waits by exact driver names. Pushes pin-layersync if absent (sha256 + --version); deletes nothing.
 set -u
 cd "${0:A:h}/../.."
 CHIP=${1:?usage: run_m9_53.sh sm8650|sm8750}
 case $CHIP in
   sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1; SAFE=1
-          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh|run_m9_s56.sh" ;;
+          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh" ;;   # not s56: #34 waits for this one
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0; SAFE=3
-          WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh|run_m9_s64.sh|run_m9_s65.sh" ;;
+          WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh" ;;
   *) echo "usage: run_m9_53.sh sm8650|sm8750"; exit 2 ;;
 esac
 export ALLOW_ERRORS=1

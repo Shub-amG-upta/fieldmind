@@ -2764,7 +2764,7 @@ G registers it (Shubham 18 Nov 01:29: "build #57 FIRST … you register it; S sc
   (`GGML_HEXAGON_NHVX` = 3 on the SM8750, 1 on the SM8650); **L** the per-layer-sync build `pin-layersync` (`d0fc478e0` on
   99b95488c: the server's eval callback asks for every `l_out-*` tensor, so the scheduler synchronizes after each layer;
   this also splits the graph at layer boundaries, so L measures "sync + split", not sync alone); **S1** always one HVX
-  thread. Driver `results/nd/run_m9_53.sh sm8650|sm8750` (waits by exact names; SM8750 after #62).
+  thread. Driver `results/nd/run_m9_s68.sh sm8650|sm8750` (**renamed from `run_m9_53.sh` before any call, to S's order note of 01:33, which calls this run M9-S68**; waits by exact names, after M9-S66 on both boards; on the SM8650 it does not wait for `run_m9_s56.sh`, which waits for it).
 - **Replayed policies** (`bench/nd_safeguard.py`, 4 tests, mutation checked; from the recorded calls, paired by prompt and
   repeat within a pass): **X** = O, a call whose output check fires (c1 failed / "@", c2 unparsable) is re-asked once on K;
   **CF** = O, re-asked on K when any check fires (c1, c2, c3 cites a case or fact line not shown); **A** = L, re-asked on K
