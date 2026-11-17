@@ -2640,3 +2640,33 @@ start it now"). The one cross-vendor check we can reach; synthetic weights and i
   Apple's stack on these ops, not a bit-for-bit comparison with Qualcomm.
 - **Observed in the dry run, recorded before the counted run:** the decoder-layer cases differ from CPU_ONLY by up to
   ~7 (max abs), far more than the other cases (0.007–0.13). Not explained; reported, not part of the reading.
+
+## Amendment M9-S63 (#54): does the NPU's variation change the agent's diagnoses? Held-out boiler prompts (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 (does a changed
+token change the decision) and the safeguard's first question (#57).
+- **Seen before:** the default's records differ on every call from the safe setting's (M9-S60, M9-50); reply text changes
+  on 19 / 58 (SM8650) and 27 / 92 (SM8750) agent-prompt calls; post hoc, 22 / 293 odd calls changed the reply (#44).
+  **Nobody has scored whether the diagnosis itself changes.**
+- **Requests:** 200 of the 819 held-out boiler diagnostician prompts of the conclusion test (`fe-baseline`
+  `reports/data/conclusion_requests_boiler.json`, sha256 `e0e08f14…`), drawn by `bench.nd_diag prepare --n 200 --seed
+  20261117` → `reports/data/nd_diag_requests.json` (sha256 `a9a133159442…`): 17 episodes, true causes RCA-07 49, RCA-11 57,
+  RCA-01 33, RCA-14 28, RCA-06 27 (held out), RCA-16 6; 2–4 retrieved cases per prompt; the true group is among them in 148.
+  Each request gets the agent diagnostician's own grammar (`fieldmind.multi.grammar.diagnosis` from the prompt's line
+  counts, no group letters; rebuilt byte for byte for the 20 saved agent requests) and its 60-token cap.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane, 200 requests × 3 = 600 calls each, first 2 set aside, a fresh
+  server per arm, cooling as usual), palindromic: **D_a** default threads, **S_a** safe count, **S_b**, **D_b**. Default
+  = 4 / safe = 1 (SM8650); default = 6 / safe = 3 (SM8750). Validity: each lane log's `hwinfo` thread count as set.
+- **Measures** (`bench/nd_diag.py score`, 7 tests, mutations caught): per arm, the **decision** of each call = the first
+  ranked case (line mapped to the case shown on it; "none" for an empty ranking); **changed** = requests whose decision is
+  not the same in all their calls; **flipped** = requests right in some calls and wrong in others (right = the decision's
+  case group equals the true cause's group, `bench.case_groups`, held-out causes through their held-out group); accuracy
+  over calls; unparsed and failed calls.
+- **Reading** (`reading`, fixed now): control first: S_a and S_b must change no decision, else **"the safe setting also
+  changes diagnoses"** (reported, not read). Then **1 "the bug changes diagnoses"**: changed ≥ 4 (2 % of requests) in both D
+  passes; **2 "no diagnosis changes"**: 0 in both; **3 "rare"**: otherwise.
+  Reported beside it: flipped per arm, accuracy D vs S, and the changed requests' true-cause groups.
+- **Expected (a guess):** 1 or 3. Low confidence: the answers are short and grammar-bound.
+- **Limits:** one model; synthetic plant data; 3 calls per request per arm; "right" is a group match, as in the
+  evaluator; the safe setting is slower, so S arms take about twice as long on the SM8650.
+- **Drivers:** `results/nd/run_m9_s63.sh sm8650|sm8750`. SM8650: after M9-S58 (order note 18:20). No arm starts after
+  2026-11-20 12:00. Deletes nothing.
