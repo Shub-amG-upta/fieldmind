@@ -2717,3 +2717,36 @@ G wrote it (Shubham's split, 22:28: "#62 MMLU request file + M9-S65"); one drive
   at least one default session; 2 **"no difference at this depth"**: 0 in all four; 3 **"other"**.
 - **Expected (a guess):** 1 on the SM8750; 1 or 2 on the SM8650 (its default varies less). Low confidence.
 - **Limits:** one-token answers see only the prompt-reading pass, where HMX is used; 3 calls per question; one model.
+
+## Amendment M9-S67 (#57 fix arm, quick test): does a synchronize after every layer fix it inside llama-server, and at what cost? Both chips (fixed 2026-11-18 by commit, BEFORE any run)
+Shubham 2026-11-18 ("ok do it"): a short test of #49's lead before #57 relies on it.
+- **Seen before:** M9-S61 (#49): with a sync only between layers the prompt pass is repeatable on v79 (0 / 10 prompts
+  varying in both passes) and nearly on v75 (1 run in 100). **Never measured inside `llama-server` during generation, nor
+  its time cost.**
+- **Build:** G's `pin-layersync`, commit **`d0fc478e0`** on 99b95488c (patch `paper_nd/patches/s57_layersync/`): the
+  server's eval callback asks only for `l_out-*`, so the scheduler synchronizes after every layer and copies no data; the
+  lane log prints "nd layersync" at start. v79 and v75 libraries; pushed to `nd_m3/pin-layersync` by sha256 and
+  `--version` (commit `d0fc478e0`), or nothing runs. Splitting the graph at layer boundaries may also change op fusion
+  there: this arm measures "sync per layer, as built".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads** (6 on the SM8750, 4 on the SM8650), the 20 agent prompts
+  × 5 = 100 calls each, first 2 set aside, a fresh server each, cooling as usual), palindromic: **D_a** (pinned), **LS_a**
+  (`pin-layersync`), **LS_b**, **D_b**. No safe-thread arm: 3 threads (v79) and 1 thread (v75) are repeatable in every
+  earlier run.
+- **Validity:** each lane log's `hwinfo` thread count (default) and build commit; LS arms' lane log contains "nd
+  layersync"; D must vary (share < 0.95 in both passes) or the run is "uninformative".
+- **Measures:** share bit-identical (M9-17 primary), prompts varying, odd calls (`bench.nd_tune.odd_calls`), failed and
+  "@" calls, median call per arm.
+- **Reading:** 1 **"per-layer sync fixes it in the server"**: LS share ≥ 0.99 and ≤ 1 prompt varying in both passes;
+  2 **"does not"**: LS share < 0.95 in both; 3 **"partly"**: otherwise. **Cost (reported beside it):** median call LS / D
+  (pooled), against the 100 µs wait (+14–21 %) and the safe threads (v79 +2–15 %, v75 1.6–2.1×).
+- **Expected (a guess):** 1 on v79, 1 or 3 on v75. Low-to-medium confidence.
+- **Drivers:** `results/nd/run_m9_s67.sh sm8650|sm8750` (stops without a call if `~/nd-m3-build/pin-layersync` with
+  this chip's HTP library is not on the laptop). No arm starts after 2026-11-20 12:00. Deletes nothing.
+
+## Order note, both boards (2026-11-18 01:33, Shubham "ok do it"; before any M9-S67, S64, S65, S66, S68 or S56 call)
+- **#57 is registered as M9-S68** (G writes it; driver name fixed now: `run_m9_s68.sh sm8650|sm8750`).
+- **SM8650:** M9-S58 → M9-S63 → **M9-S67** → M9-S64 → M9-S65 → M9-S66 → **M9-S68 (#57)** → M9-S56 (#34 last).
+- **SM8750:** M9-S63 → **M9-S67** → M9-S64 → M9-S65 → M9-S66 → M9-S68.
+- Wait patterns: M9-S67 waits for M9-S63 (and on the SM8650 everything before it); M9-S64 also waits for M9-S67; M9-S56
+  also waits for M9-S67 and M9-S68. A driver not running when its turn comes cannot hold the queue. No design, measure or
+  reading changes in any registered run.

@@ -9,7 +9,7 @@ cd "${0:A:h}/../.."
 CHIP=${1:?usage: run_m9_s64.sh sm8650|sm8750}
 case $CHIP in
   sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1
-          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh" ;;
+          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh" ;;
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0
           WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh" ;;
   *) echo "usage: run_m9_s64.sh sm8650|sm8750"; exit 2 ;;
