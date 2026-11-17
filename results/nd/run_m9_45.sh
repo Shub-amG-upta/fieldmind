@@ -39,6 +39,10 @@ for spec in "F_c free cool" "P_c pin cool" "P_h pin hot" "F_h free hot"; do
   say "arm $arm clocks $clk start $start (COOL_C $cool_c)"
   COOL_C=$cool_c REPS=15 DEADLINE=$DEADLINE LAST_END=$le zsh bench/nd_queue.sh $OUT/$arm.jobs $LOG; rc=$?; last=$(date +%s)
   touch $OUT/.stop_sampler
+  if [ -e $OUT/.stop_sampler.heat ]; then
+    env -u PYTHONPATH .venv/bin/python -m bench.nd_probs analyse $OUT/$arm.jsonl > $OUT/$arm.heatstop.analysis.json 2>&1
+    say "arm $arm: HEAT STOP (cpu_max_c above ${HEAT_STOP_C:-98.0} C; queue rc=$rc), rows kept: $(wc -l < $OUT/$arm.jsonl | tr -d ' '); no further arm started"; exit 1
+  fi
   [ $rc -eq 0 ] || { say "arm $arm: queue rc=$rc; stop"; exit 1; }
   env -u PYTHONPATH .venv/bin/python -m bench.nd_probs analyse $OUT/$arm.jsonl > $OUT/$arm.analysis.json 2>&1
   hw=$(grep -o "hwinfo: threads [0-9]*, hvx [0-9]*, hmx [0-9]*" $OUT/$arm.lane.log | head -1); bh=$(grep -m1 -o "build [0-9]* ([0-9a-f]*)" $OUT/$arm.lane.log)
@@ -51,6 +55,5 @@ print('odd', o['odd'], 'of', o['calls'], 'first100', sum(1 for x in c if x<100),
   t0=$(env -u PYTHONPATH .venv/bin/python -c "import json; print(json.load(open('$OUT/$arm.before.json'))['cpu_max_c'])")
   hotnote=""; [[ $start == hot ]] && { awk "BEGIN{exit !($t0 >= 70)}" && hotnote="hot start ok" || hotnote="NOT HOT (start below 70 C)"; }
   say "$arm done: $hw; $bh; start cpu_max_c $t0 $hotnote; $s"
-  if [ -e $OUT/.stop_sampler.heat ]; then say "arm $arm: HEAT STOP (cpu_max_c above ${HEAT_STOP_C:-98.0} C), rows kept: $(wc -l < $OUT/$arm.jsonl | tr -d ' '); no further arm started"; exit 1; fi
 done
 say "M9-45 done"
