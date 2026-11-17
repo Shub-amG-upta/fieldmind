@@ -125,14 +125,47 @@ def analyse_dir(d: str, arm: str | None = None) -> dict:
     return {"summary": summary, "per_prompt": {a: {str(p): r for p, r in per.items()} for a, per in res.items()}}
 
 
+def s61_reading(summary: dict, n_prompts: int = 10, pa: str = "P_a", pb: str = "P_b", ctl: str = "PS") -> dict:
+    """M9-S61's reading, fixed before any run. `summary` is analyse_dir()["summary"].
+    Control first: the patched tool at the safe thread count (PS) must have 0 prompts varying, else "control varies".
+    Then on the patched arms at the default thread count: 0 prompts varying in both passes -> "a per-layer sync removes it";
+    >= 2 in both -> "localised" (first diverging layer reported); otherwise "partial". Any arm with fewer than n_prompts
+    comparable prompts -> "incomplete"."""
+    for arm in (pa, pb, ctl):
+        if arm not in summary or summary[arm]["comparable"] < n_prompts:
+            return {"reading": "incomplete", "arm": arm}
+    if summary[ctl]["prompts_varying"] > 0:
+        return {"reading": "control varies", "control_prompts_varying": summary[ctl]["prompts_varying"]}
+    a, b = summary[pa]["prompts_varying"], summary[pb]["prompts_varying"]
+    if a == 0 and b == 0:
+        r = "a per-layer sync removes it"
+    elif a >= 2 and b >= 2:
+        r = "localised"
+    else:
+        r = "partial"
+    pooled = collections.Counter()
+    for arm in (pa, pb):
+        for k, v in summary[arm]["first_layer_counts"].items():
+            pooled[k] += v
+    layers = [k for k in pooled if k != "out"]
+    return {"reading": r, "prompts_varying": [a, b], "first_layer_pooled": dict(pooled),
+            "first_layer_min": min(layers) if layers else None,
+            "first_layer_mode": max(pooled, key=lambda k: (pooled[k], -1 if k == "out" else -k)) if pooled else None,
+            "share_starting_in_layer_0": (pooled.get(0, 0) / sum(pooled.values())) if pooled else None}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
     a_ = sub.add_parser("analyse")
     a_.add_argument("dir")
     a_.add_argument("--arm")
+    a_.add_argument("--s61", action="store_true", help="add M9-S61's reading")
     a = ap.parse_args(argv)
-    print(json.dumps(analyse_dir(a.dir, a.arm), indent=1))
+    res = analyse_dir(a.dir, a.arm)
+    if a.s61:
+        res["s61"] = s61_reading(res["summary"])
+    print(json.dumps(res, indent=1))
     return 0
 
 

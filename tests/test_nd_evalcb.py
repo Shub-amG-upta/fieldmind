@@ -133,3 +133,33 @@ def test_mismatched_hash_line_raises():
     except ValueError:
         return
     raise AssertionError("a hash line naming another tensor must raise")
+
+
+from bench.nd_evalcb import s61_reading  # noqa: E402
+
+
+def summ(varying, comparable=10, layers=None):
+    return {"comparable": comparable, "prompts_varying": varying, "first_layer_counts": layers or {}}
+
+
+def test_s61_removes():
+    r = s61_reading({"P_a": summ(0), "P_b": summ(0), "PS": summ(0)})
+    assert r["reading"] == "a per-layer sync removes it"
+
+
+def test_s61_localised_with_layers():
+    r = s61_reading({"P_a": summ(3, layers={0: 2, 5: 1}), "P_b": summ(2, layers={0: 1, 7: 1}), "PS": summ(0)})
+    assert r["reading"] == "localised" and r["first_layer_min"] == 0 and r["first_layer_mode"] == 0
+    assert r["first_layer_pooled"] == {0: 3, 5: 1, 7: 1} and abs(r["share_starting_in_layer_0"] - 0.6) < 1e-9
+
+
+def test_s61_partial_and_boundaries():
+    assert s61_reading({"P_a": summ(1), "P_b": summ(5), "PS": summ(0)})["reading"] == "partial"
+    assert s61_reading({"P_a": summ(2), "P_b": summ(2), "PS": summ(0)})["reading"] == "localised"
+    assert s61_reading({"P_a": summ(0), "P_b": summ(1), "PS": summ(0)})["reading"] == "partial"
+
+
+def test_s61_control_and_incomplete_first():
+    assert s61_reading({"P_a": summ(0), "P_b": summ(0), "PS": summ(1)})["reading"] == "control varies"
+    assert s61_reading({"P_a": summ(0, comparable=9), "P_b": summ(0), "PS": summ(0)})["reading"] == "incomplete"
+    assert s61_reading({"P_a": summ(0), "PS": summ(0)})["reading"] == "incomplete"

@@ -2569,3 +2569,45 @@ Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S run
   Wait patterns: M9-S62 waits for S44–S55 and S57; M9-S47 also waits for M9-S62; M9-S58 also waits for `run_m9_s61.sh`;
   M9-S56 also waits for `run_m9_s61.sh` and `run_m9_s63.sh`. A driver not yet started cannot hold the queue, so if #49's
   or #54's driver is not running when its turn comes, the next one goes first. No design, measure or reading changes.
+
+## Amendment M9-S61 (#49): where do two runs first split? Layer outputs with a sync only between layers (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 ("find the first
+layer where executions diverge"). Shubham 2026-11-17: yes to #49.
+- **Seen before:** the variation needs HMX, more than one HVX thread and back-to-back work in a graph: one HMX multiply
+  alone does not vary on v79 and rarely on v75 (M9-40, M9-S6c3), short chains rarely (M9-S49). On the agent prompts the
+  default's records differ on every call from the 1-thread reference (M9-S60), so the prompt pass itself already varies.
+  **No tensor inside the model has been compared across runs.**
+- **Tool:** `llama-eval-callback` (prompt pass only, no generation). **Stock** (pinned 99b95488c package): asks for every
+  tensor, so the scheduler computes one node at a time with a synchronize after each (`ggml-backend.cpp` ~1960–1990);
+  prints edge values and a float sum. **Patched** (G, `pin-s49cb`, commit `b95c91b20` on 99b95488c, patch
+  `paper_nd/patches/s49_evalcb/`): asks only for `l_out-*` and `result_output`, so each layer runs as one graph with a
+  synchronize between layers, and logs `nd-hash <name> <FNV-1a 64 of the raw bytes> <bytes>`.
+- **Prompts:** the first 10 of `reports/data/nd_m9_first20.json`, rendered once by the pinned host `llama-server`
+  `/apply-template` (one user message, as `bench.nd_probs` sends them): `reports/data/nd_evalcb_prompts.json`
+  (sha256 `6094cee70014…`), 665–738 tokens with BOS, every text round-trips exactly. The template inserts the server's date, so
+  these texts are not byte-identical to earlier board calls; only repeats of the same text are compared.
+- **Command per run** (a fresh process each): `llama-eval-callback -m Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf -f <prompt>
+  --device HTP0 -ngl 99 -c 4096 -fit off -lv 4`, `LD_LIBRARY_PATH` and `ADSP_LIBRARY_PATH` set to the package's lib.
+- **Arms, in this order** (each 10 prompts × 5 runs, rep-major; cooling as usual before each arm): **P_a** patched,
+  default threads; **S** stock, default threads; **PS** patched, the safe thread count (`GGML_HEXAGON_NHVX` = 1 on the
+  SM8650, 3 on the SM8750); **P_b** patched, default threads. Default = 4 (SM8650) / 6 (SM8750).
+- **Validity per run:** the log shows `hwinfo: threads <as set>`, `offloaded 29/29 layers`, and `number of input tokens`
+  equal to the file's `n_tokens_with_bos`; a run without `result_output` counts as failed. Packages pushed by sha256 and
+  `--version` (commit `b95c91b20` for the patched one). Deletes nothing.
+- **Measure** (`bench/nd_evalcb.py`, 17 tests, mutation checked): per arm and prompt, whether the last `result_output`
+  differs between the 5 runs ("varies") and the first diverging tensor (by name and occurrence; hash when present, else
+  sum).
+- **Reading** (`s61_reading`, fixed now): control first: PS must have 0 prompts varying, else **"control varies"**
+  (reported, not read); any arm with < 10 comparable prompts: **"incomplete"**. Then the patched default arms:
+  1 **"a per-layer sync removes it"**: 0 prompts varying in both P_a and P_b;
+  2 **"localised"**: ≥ 2 prompts varying in both, with the first diverging layer reported (pooled counts, lowest layer,
+  modal layer, share starting in layer 0);
+  3 **"partial"**: anything else.
+  **Reported beside it (not part of the reading):** the stock arm's prompts varying (sum-only fingerprints: equal sums do
+  not prove equal bytes) and its first diverging tensor.
+- **Expected (a guess):** 2 "localised", with divergence from early layers. Low confidence.
+- **Limits:** prompt pass only (the replies' first differing token is about the 16th generated); 10 prompts; one model;
+  a sync per layer changes timing, so "removes it" would show a per-layer sync is enough, not where the race sits.
+- **Drivers:** `results/nd/run_m9_s61.sh sm8650|sm8750`. SM8650: after M9-S47 (order note 18:20). If the patched package
+  is not on the laptop when its turn comes, it stops without any call ("not run: package missing") and the queue moves
+  on. No run starts after 2026-11-20 12:00.
