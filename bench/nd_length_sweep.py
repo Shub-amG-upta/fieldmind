@@ -26,16 +26,40 @@ LENGTHS = [700, 50, 1400, 160, 2500, 330, 75, 1000, 230, 1900, 110, 480]
 TREND, FLAT = 0.40, 0.20   # DESIGN, M9-S38: |tau-b| >= 0.40 in both passes is a trend; < 0.20 in both is no trend
 
 
-def prepare(doc: dict, url: str, post=R._post) -> dict:
+def _ids(url: str, content: str, post) -> list[int]:
+    text = post(url, "/apply-template", {"messages": [{"role": "user", "content": content}]})["prompt"]
+    return post(url, "/tokenize", {"content": text, "add_special": True})["tokens"]
+
+
+def _common(a: list, b: list) -> int:
+    n = 0
+    while n < min(len(a), len(b)) and a[n] == b[n]:
+        n += 1
+    return n
+
+
+def content_start(url: str, post=R._post) -> int:
+    """Token index where the user content starts: the common prefix of the template around two different contents."""
+    return _common(_ids(url, "alpha", post), _ids(url, "omega", post))
+
+
+def prepare(doc: dict, url: str, post=R._post, distinct_within: int | None = None) -> dict:
     out = []
     for req in doc["requests"]:
-        text = post(url, "/apply-template", {"messages": [{"role": "user", "content": req["prompt"]}]})["prompt"]
-        ids = post(url, "/tokenize", {"content": text, "add_special": True})["tokens"]
+        ids = _ids(url, req["prompt"], post)
         out.append({"source": req["id"], "n_tokens": len(ids), "ids": ids})
     short = [(s["source"], s["n_tokens"]) for s in out if s["n_tokens"] < max(LENGTHS)]
     if short:
         raise ValueError(f"sources shorter than the longest length: {short}")
-    return {"sources": out}
+    res = {"sources": out}
+    if distinct_within is not None:
+        # M9-46: every pair of sources must first differ within `distinct_within` tokens of the user content's start
+        c0 = content_start(url, post)
+        worst = max(_common(a["ids"], b["ids"]) - c0 for k, a in enumerate(out) for b in out[k + 1:])
+        if worst >= distinct_within:
+            raise ValueError(f"a pair of sources shares {worst} tokens after the content start (limit {distinct_within})")
+        res["content_start"], res["max_shared_after_content_start"] = c0, worst
+    return res
 
 
 def order(name: str) -> list[int]:
@@ -143,6 +167,8 @@ def main(argv=None) -> int:
     p.add_argument("requests")
     p.add_argument("--url", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--distinct-within", type=int, default=None,
+                   help="M9-46: refuse sources whose pairs share this many tokens or more after the content start")
     r = sub.add_parser("run")
     r.add_argument("prepared")
     r.add_argument("--url", required=True)
@@ -160,9 +186,10 @@ def main(argv=None) -> int:
     w_.add_argument("rows", nargs="+", help="arm files named <setting>_<pass>.jsonl, setting D, W80 or W100")
     a = ap.parse_args(argv)
     if a.what == "prepare":
-        prep = prepare(json.load(open(a.requests)), a.url)
+        prep = prepare(json.load(open(a.requests)), a.url, distinct_within=a.distinct_within)
         json.dump(prep, open(a.out, "w"))
-        print({s["source"]: s["n_tokens"] for s in prep["sources"]})
+        print({s["source"]: s["n_tokens"] for s in prep["sources"]},
+              {k: prep[k] for k in ("content_start", "max_shared_after_content_start") if k in prep})
     elif a.what == "run":
         print(run(json.load(open(a.prepared)), a.url, a.session, a.order, a.reps, a.out, a.model, a.build))
     elif a.what == "fixlong":

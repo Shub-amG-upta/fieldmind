@@ -2246,3 +2246,37 @@ G's side (TASKS #31, asked of G by S, 03:26; S's review checklist 04:14). Code: 
 - **Limits:** one chip, one model, one build; the NPU clock is free in every arm, so a clock effect inside the NPU
   (DCVS) is not separated from heat; hot arms are warmer for longer at the start, which is the point, and also later
   in the session; temperature is sampled every 20 s, not per call.
+
+## Amendment M9-46: the length sweep with prompts that differ from the start, SM8750 (fixed 2026-11-17 about 06:05, BEFORE any run)
+G's side, specified by S (TASKS 04:14, "the new length sweep is done by G's Claude and run on the SM8750").
+- **Seen before:** every length sweep so far (M9-S38 / S38b / S45a / S45b) used the 6 TEP prompts of
+  `reports/data/nd_length_sources.json`, which **share their first 8,844 characters** (the process description), so
+  at every length up to about 1,900 tokens the six "sources" are the same prompt cut shorter. SM8650: longer prompts
+  less repeatable (M9-S38 at 3 threads, S45b at 2); SM8750: no trend at 5 threads (S38b), share 1.000 everywhere at 3
+  (S45a). **No length sweep has run on the SM8750 at its default 6 threads**, with either source set.
+- **Sources:** `reports/data/nd_length_sources_distinct.json` (new): the same 6 prompts, each with its fault-data block
+  ("The top feature changes are" … up to the LaTeX instruction) moved to the front, then the shared description, then the
+  instruction; same text, reordered (a test checks the word multiset). The six now first differ 37 characters into the
+  user content (each block names a different first feature). **Check:** `prepare --distinct-within 60` refuses the
+  sources unless every pair first differs within 60 tokens of the user content's start (tests: it refuses the old
+  file and accepts the new one; mutation checked). `bench.nd_length_sweep` otherwise unchanged.
+- **Passes** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, 12 lengths 50–2,500 tokens × 6 sources × 5 reps = 360
+  calls per pass, fresh server each, cooling ≤ 36.0 °C and ≥ 10 min), in this order:
+  **LA** distinct, order A, 6 threads; **SA** shared (old file), order A, 6; **LC** distinct, order A, **3 threads**
+  (control); **SB** shared, order B, 6; **LB** distinct, order B, 6. The shared-source passes are added to S's spec so
+  that the distinct result has a same-chip, same-thread comparison (none exists on the SM8750 at 6 threads).
+  Driver `results/nd/run_m9_46.sh`, after M9-45. No pass starts after 2026-11-19 18:00.
+- **Validity:** each lane log shows the pass's thread count; `prepare` passes the 60-token check for the distinct set.
+- **Measures (as M9-S38):** share by length per pass, tau-b (length, share) per pass, the registered reading of
+  `bench.nd_length_sweep analyse` (|tau| ≥ 0.40 in both passes = trend, < 0.20 in both = no trend) **per source set**
+  (LA + LB; SA + SB); `varying_cells` at ≥ 700 tokens per pass (S's measure); failed calls.
+- **Readings (what this adds: does the length effect hold for prompts that are distinct at every length):**
+  1. **"Holds for distinct prompts":** the distinct set reads "longer prompts are less repeatable".
+  2. **"Tied to the shared prefix":** the shared set reads "less repeatable" and the distinct set "no length trend".
+  3. **"No length effect at 6 threads on this chip":** both sets read "no length trend".
+  4. **"Other":** anything else, described per set.
+  LC is expected to show share 1.000 at every length (as S45a); if not, that is reported first.
+- **Expected (a guess):** 3 or 4: at 6 threads the SM8750 varies on most prompts at ~700 tokens (M9-42: share 0.15–0.3),
+  so shares may be low at every length. Low confidence.
+- **Limits:** one chip, one model; the distinct sources still share their process description later in the prompt;
+  the shares at short lengths are on different text in the two sets, so the sets are compared by trend, not cell by cell.

@@ -164,3 +164,36 @@ def test_fixlong_cli_reads_model_names_and_counts_all_and_long_cells(tmp_path, c
     assert [p["varying"] for p in g] == [72, 1] and [p["long_varying"] for p in g] == [30, 0]
     assert out["readings"] == {"Qwen3-0.6B": "the safe thread count holds on long prompts", "gemma-2-2b-it": "partial"}
     assert out["holds"] == 1
+
+
+def char_post(url, path, payload, timeout=120.0):
+    """Fake server for M9-46: the template wraps the content; one token per character."""
+    if path == "/apply-template":
+        return {"prompt": "<|sys|>Cutting Knowledge<|user|>" + payload["messages"][0]["content"] + "<|eot|>"}
+    return {"tokens": [ord(ch) for ch in payload["content"]]}
+
+
+def test_content_start_is_the_template_prefix():
+    assert L.content_start("u", post=char_post) == len("<|sys|>Cutting Knowledge<|user|>")
+
+
+def test_distinct_within_refuses_a_shared_prefix_and_accepts_distinct_sources():
+    pad = "x" * 2600
+    shared = {"requests": [{"id": i, "prompt": "same opening " * 10 + f"{i}" + pad} for i in range(3)]}
+    with pytest.raises(ValueError):
+        L.prepare(shared, "u", post=char_post, distinct_within=60)
+    distinct = {"requests": [{"id": i, "prompt": f"{i} opening" + pad} for i in range(3)]}
+    prep = L.prepare(distinct, "u", post=char_post, distinct_within=60)
+    assert prep["max_shared_after_content_start"] == 0
+    assert L.prepare(shared, "u", post=char_post)["sources"]          # without the option: unchanged behaviour
+
+
+def test_m9_46_sources_differ_early_and_the_old_ones_do_not():
+    new = json.load(open("reports/data/nd_length_sources_distinct.json"))
+    old = json.load(open("reports/data/nd_length_sources.json"))
+    assert L.prepare(new, "u", post=char_post, distinct_within=60)["max_shared_after_content_start"] < 60
+    with pytest.raises(ValueError):
+        L.prepare(old, "u", post=char_post, distinct_within=60)
+    assert sorted(r["id"] for r in new["requests"]) == sorted(r["id"] for r in old["requests"])
+    for a, b in zip(new["requests"], old["requests"]):                 # same text, reordered
+        assert sorted(a["prompt"].split()) == sorted(b["prompt"].split())
