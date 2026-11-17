@@ -126,11 +126,14 @@ def varying_cells(rows: list[dict], min_len: int = LONG) -> dict:
     out = {}
     for sess in sorted({r["session"] for r in rows}):
         mine = sorted([r for r in rows if r["session"] == sess], key=lambda r: r.get("_order", 0))[2:]
-        by = collections.defaultdict(set)
+        seq = collections.defaultdict(list)                    # each cell's records in call order
         for r in mine:
             if r["length"] >= min_len and r["status"] == "ok" and r.get("tokens"):
-                by[r["id"]].add(record_hash(r["tokens"]))
-        out[sess] = {"cells": len(by), "varying": sum(len(v) > 1 for v in by.values()),
+                seq[r["id"]].append(record_hash(r["tokens"]))
+        var = [v for v in seq.values() if len(set(v)) > 1]
+        # M9-S57 secondary: only the cell's first kept call differs, all later calls agree
+        first_only = sum(1 for v in var if len(set(v[1:])) == 1)          # varies, and every later call agrees
+        out[sess] = {"cells": len(seq), "varying": len(var), "first_only": first_only,
                      "failed_calls": sum(r["status"] != "ok" for r in mine)}
     return out
 
@@ -200,6 +203,7 @@ def main(argv=None) -> int:
             for sess, v in varying_cells(rows, min_len=0).items():
                 lv = varying_cells(rows)[sess]
                 per.setdefault(model, []).append({"session": sess, "cells": v["cells"], "varying": v["varying"],
+                                                  "first_only": v["first_only"], "long_first_only": lv["first_only"],
                                                   "long_cells": lv["cells"], "long_varying": lv["varying"],
                                                   "failed_calls": v["failed_calls"]})
         res = {"models": per, "readings": {m: fix_long_reading([p["varying"] for p in v], [p["long_varying"] for p in v])

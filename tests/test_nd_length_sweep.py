@@ -197,3 +197,48 @@ def test_m9_46_sources_differ_early_and_the_old_ones_do_not():
     assert sorted(r["id"] for r in new["requests"]) == sorted(r["id"] for r in old["requests"])
     for a, b in zip(new["requests"], old["requests"]):                 # same text, reordered
         assert sorted(a["prompt"].split()) == sorted(b["prompt"].split())
+
+
+# M9-S57 secondary: cells that vary only at their first kept call.
+def first_only_rows(session, first_odd=(), later_odd=(), second_odd=()):
+    """4 reps; (T, s) in first_odd: the cell's rep-0 call differs; second_odd: rep 1; later_odd: rep 3."""
+    rows, k = [], 0
+    for rep in range(4):
+        for T in L.LENGTHS:
+            for s in range(6):
+                lp = -1.0
+                if rep == 0 and (T, s) in first_odd:
+                    lp = -1.7
+                if rep == 3 and (T, s) in later_odd:
+                    lp = -1.9
+                if rep == 1 and (T, s) in second_odd:
+                    lp = -1.3
+                rows.append({"id": f"T{T}_s{s}", "length": T, "session": session, "status": "ok", "_order": k,
+                             "tokens": [{"id": 7, "logprob": lp, "top": {}}]})
+                k += 1
+    return rows
+
+
+def test_first_only_counts_cells_whose_only_odd_call_is_their_first():
+    rows = first_only_rows("P", first_odd={(480, 2), (1900, 1)}, later_odd={(2500, 4)})
+    v = L.varying_cells(rows, min_len=0)["P"]
+    assert v["varying"] == 3 and v["first_only"] == 2              # 480 and 1900 first-only; 2500 varies later
+    lv = L.varying_cells(rows)["P"]
+    assert lv["varying"] == 2 and lv["first_only"] == 1             # long cells: 1900 (first-only) and 2500
+
+
+def test_a_cell_that_also_varies_later_is_not_first_only():
+    both = {(1000, 3)}                                              # differs at rep 0 and again at rep 3
+    v = L.varying_cells(first_only_rows("P", first_odd=both, later_odd=both), min_len=0)["P"]
+    assert v["varying"] == 1 and v["first_only"] == 0
+
+
+def test_a_cell_whose_second_call_differs_is_not_first_only():
+    v = L.varying_cells(first_only_rows("P", second_odd={(1400, 5)}), min_len=0)["P"]
+    assert v["varying"] == 1 and v["first_only"] == 0
+
+
+def test_first_only_ignores_the_two_calls_set_aside():
+    first = (L.LENGTHS[0], 0)                                        # 700, source 0: the session's very first call
+    v = L.varying_cells(first_only_rows("P", first_odd={first}), min_len=0)["P"]
+    assert v["varying"] == 0 and v["first_only"] == 0

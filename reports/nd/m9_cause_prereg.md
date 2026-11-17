@@ -2335,3 +2335,40 @@ G's side, S's spec (TASKS 12:51, "please pre-register and run it after M9-47"; S
 - **Limits:** 1B, which varies less than the 3B; Genie's own W4A16 export, so different weights and kernels from the
   llama.cpp Q4_0 file (a difference between runtimes, not a controlled swap); one process per call (Genie) against one
   server per pass (llama.cpp); reply text only for Genie (no log-probabilities).
+
+## Amendment M9-S57 (#39): 1 thread on long prompts on the SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes" to the 1-thread long-prompt run).
+- **Seen before:** 1 thread is the SM8650's safe count on ~700-token agent prompts (M9-S39: 500 / 500; M9-S46: 6 of 6
+  models; M9-13 on master: 99.4 %). On long prompts this chip varies at 2 threads (M9-S45b: 28 / 26 of 30 long cells), at
+  3 threads (M9-S38) and at 4 (M9-S50 D); the 100 µs wait reads "partial" there (M9-S50: 4 and 1 long cells, interim).
+  A deterministic first-occurrence difference at 1 thread is known on agent prompts (call 14 in M9-S44 T_a, T_b and
+  M9-S55 T1). **1 thread has never been run on prompts longer than ~700 tokens on this chip.**
+- **Question:** is 1 thread repeatable on prompts up to 2,500 tokens on the SM8650, so it can be recommended where the
+  wait is only partial?
+
+**Design: M9-S38's length sweep (as M9-S45b), unchanged except the thread count:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0,
+pinned 99b95488c, NPU lane, `GGML_HEXAGON_NHVX=1`, `reports/data/nd_length_sources.json` (the 6 TEP sources; the same
+prompts as M9-S45b and M9-S50, same-prompt property as recorded there), 12 lengths 50–2,500 tokens, 5 reps, passes **LA**
+(order A) and **LB** (order B), a fresh server each, cooling ≤ 35.1 °C and ≥ 10 min. Validity: lane log
+`hwinfo: threads 1`, 29/29 layers. Driver `results/nd/run_m9_s57.sh`, right after M9-S50 and before M9-S51. No pass
+starts after 2026-11-20 12:00.
+
+**Primary measure and reading: M9-S53's, unchanged** (`bench.nd_length_sweep fixlong`, first 2 calls of a pass set aside;
+a cell varies when its calls have more than one full token record):
+- **"the safe thread count holds on long prompts"**: 0 varying cells of 72 in both passes;
+- **"does not hold"**: ≥ 5 varying long cells (≥ 700 tokens, of 30) in both passes;
+- **"partial"**: anything else.
+
+**Secondary (fixed now, because of the known first-occurrence effect):** per pass, the number of varying cells whose
+only differing call is the cell's **first** call in the pass while all its later calls agree ("first-occurrence only").
+Reported next to the reading; **if every varying cell is first-occurrence only, that is stated first**, as it is a
+deterministic effect, not run-to-run variation; the registered reading is still given as above.
+
+**Also reported:** share by length per pass; failed calls; median call per length; chip °C; comparison with M9-S45b
+(2 threads), M9-S50 (default, 80 µs, 100 µs) by length.
+
+**Expected (a guess):** "holds", or "partial" through first-occurrence cells only. Low-to-medium confidence.
+
+**Limits:** one model, one prompt family (one prompt per length up to 1,900 tokens), 16 answer tokens.
+- **SM8650 order (2026-11-17, before any M9-S57, S51, S47 or S56 call):** M9-S50 → **M9-S57** → M9-S51 → M9-S47 → M9-S56.
+  Only the drivers' wait lists changed.

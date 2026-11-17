@@ -13,7 +13,7 @@ DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S51 driver start; waiting for M9-S50 and the earlier SM8650 drivers"
 grep -q '^## Amendment M9-S51' reports/nd/m9_cause_prereg.md || { say "M9-S51 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_m9_s4[4-9].sh|run_m9_s50.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s4[4-9].sh|run_m9_s50.sh|run_m9_s57.sh" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server test-backend-ops < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
