@@ -100,3 +100,13 @@ def test_jitter_and_far_off_calls():
     assert abs(j["share_bit_identical"] - 0.3333) < 1e-9  # only position 2
     assert abs(j["spread_median_when_nonzero"] - (12.97 + 0.0005) / 2) < 1e-9
     assert s["far_off_calls"] == [(0, "s1", 2, -13.0)]   # only the call 13 nats from the median
+
+
+def test_jitter_skips_null_logprob_positions_and_counts_them():
+    """M9-46: a NaN logprob comes back as null ("@" garbage); the position is skipped and counted, not a crash."""
+    from bench.nd_probs import jitter
+    t = lambda i, lp: {"id": i, "logprob": lp, "top": {}}
+    runs = [{"tokens": [t(5, -0.5), t(31, None), t(7, -0.2)]}, {"tokens": [t(5, -0.5), t(31, None), t(7, -0.3)]}]
+    j = jitter({"r": runs})
+    assert j["null_logprob_positions_skipped"] == 1
+    assert j["identical_prefix_positions"] == 2 and j["share_bit_identical"] == 0.5

@@ -127,6 +127,7 @@ def jitter(by: dict) -> dict:
     """Per request, the positions where every call has produced the same tokens so far: spread
     (max - min) of the chosen token's logprob across the calls. Bit-identical numerics give 0."""
     spreads = []
+    null_positions = 0
     for runs in by.values():
         seqs = [r["tokens"] for r in runs]
         if len(seqs) < 2:
@@ -135,9 +136,14 @@ def jitter(by: dict) -> dict:
             if len({s[k]["id"] for s in seqs}) > 1:
                 break
             lps = [s[k]["logprob"] for s in seqs]
+            if any(lp is None for lp in lps):
+                # M9-46: the server writes a NaN logprob as null ("@" garbage, token 31); such a position has no
+                # measurable spread, so it is skipped and counted (no earlier run reached this line: it raised)
+                null_positions += 1
+                continue
             spreads.append(max(lps) - min(lps))
     nz = sorted(x for x in spreads if x > 0)
-    return {"identical_prefix_positions": len(spreads),
+    return {"identical_prefix_positions": len(spreads), "null_logprob_positions_skipped": null_positions,
             "share_bit_identical": round(sum(x == 0 for x in spreads) / len(spreads), 4) if spreads else None,
             "spread_median_when_nonzero": statistics.median(nz) if nz else None,
             "spread_p90_when_nonzero": nz[int(0.9 * len(nz))] if nz else None}
