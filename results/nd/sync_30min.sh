@@ -4,7 +4,7 @@
 # running drivers' files are never touched), commit "unscored, in progress" if anything changed, push. Never deletes.
 B=/Users/shubhamgupta/Desktop/field-mind/.worktrees/board; N=/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper
 LOG=$N/results/nd/sync_30min.log
-DIRS=(length_sm8650_t2 m9_modelsweep_sm8650 m9_hmxswitch_sm8650 m9_chain_sm8650)
+DIRS=(m9_modelsweep_sm8650 m9_hmxswitch_sm8650 m9_chain_sm8650 m9_waitlong_sm8650 m9_gsm8k_sm8650 m9_genielen_sm8650 m9_w100rate_sm8650 m9_probe_sm8650 m9_sweep3_sm8650)
 say() { echo "$(date '+%F %T') $*" >> $LOG; }
 while true; do
   cd $B
@@ -16,7 +16,7 @@ while true; do
   fi
   [ -n "$new" ] && echo "$new" | while read -r l; do say "NEW FROM G: $l"; done
   for d in $DIRS; do [ -d $N/results/nd/$d ] && { mkdir -p results/nd/$d; rsync -a $N/results/nd/$d/ results/nd/$d/; }; done
-  git add results/nd/${^DIRS} 2>/dev/null
+  git add --sparse results/nd/${^DIRS} 2>>$LOG   # --sparse: the board checkout is sparse; plain add silently skipped new folders (fixed 17 Nov 09:50)
   if ! git diff --cached --quiet; then
     git commit -q -m "nd (S): auto-sync, raw data in progress, unscored ($(git diff --cached --name-only | cut -d/ -f3 | sort -u | tr '\n' ' '))
 
