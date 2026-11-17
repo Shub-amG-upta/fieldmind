@@ -2336,7 +2336,6 @@ G's side, S's spec (TASKS 12:51, "please pre-register and run it after M9-47"; S
   llama.cpp Q4_0 file (a difference between runtimes, not a controlled swap); one process per call (Genie) against one
   server per pass (llama.cpp); reply text only for Genie (no log-probabilities).
 
-<<<<<<< Updated upstream
 ## Amendment M9-S57 (#39): 1 thread on long prompts on the SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
 Shubham's side (Shubham 2026-11-17: "yes" to the 1-thread long-prompt run).
 - **Seen before:** 1 thread is the SM8650's safe count on ~700-token agent prompts (M9-S39: 500 / 500; M9-S46: 6 of 6
@@ -2373,7 +2372,7 @@ deterministic effect, not run-to-run variation; the registered reading is still 
 **Limits:** one model, one prompt family (one prompt per length up to 1,900 tokens), 16 answer tokens.
 - **SM8650 order (2026-11-17, before any M9-S57, S51, S47 or S56 call):** M9-S50 → **M9-S57** → M9-S51 → M9-S47 → M9-S56.
   Only the drivers' wait lists changed.
-=======
+
 ## Amendment M9-49: does the 3-thread fix hold under background CPU and memory load (E12; fixed 2026-11-17 about 13:39, BEFORE any run)
 G's side; Gagan 2026-11-17 ("yea sure" to G's proposal from an external experiment plan, item E12).
 - **Seen before:** 3 threads on the SM8750: 0 odd calls in 800+ per model (M9-39, M9-41), 0 / 1,998 in one session
@@ -2416,4 +2415,3 @@ G's side; same approval as M9-49 (item E2).
 - **Expected (a guess):** 1 on ordinary positions (small spreads, M9-17: median 0.010 nats), with the damage coming from
   where replies split and from "@" garbage rather than from drift size. Low confidence.
 - **Limits:** the CPU lane is not ground truth, only a second correct backend; 20 prompts; reply text is not graded.
->>>>>>> Stashed changes
