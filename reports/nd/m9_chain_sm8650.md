@@ -61,7 +61,8 @@ runs at D, not 0. **Reading 3, "rare in a short chain"**, on both chips.
 - **On the SM8650 the odd runs came early in their arm** (first differing run 6, 11, 23, 32, 62, 78 of 250); on the
   SM8750 they came late (177–248). With 9 and 4 events this is a description, not a finding; it does not support a
   "late onset" reading for chains.
-- Bytes differing ranged from 87 to 16,683 (up to 27 % of one case's 61,440-byte output).
+- Bytes differing ranged from 87 to 16,683, at most 9.9 % of a case's output (6,093 of 61,440 bytes). (Corrected
+  2026-11-17 in the audit: first written as "up to 27 %", which matches no case.)
 
 ## Verification
 | step | result |

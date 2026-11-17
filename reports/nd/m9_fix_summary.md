@@ -19,12 +19,13 @@ PARTIAL (living summary). Built only from registered runs' reported numbers; eac
 **What the paper can say today:**
 - SM8750: use **3 threads** (cheap and tested in every way we have).
 - SM8650: **1 thread** is the safe fix on agent prompts and across models (about 2× time). **The 100 µs wait** is the cheap
-  fix for prompts up to about 700 tokens, including long sessions; on prompts of 1,900–2,500 tokens it lets some
-  variation through (interim, pass A).
+  fix for prompts up to about 1,400 tokens, including long sessions (M9-S55); on prompts of 1,900–2,500 tokens it lets a
+  little variation through (M9-S50 "partial": 5 of 60 long cells over two passes). 1 thread on long prompts: M9-S57,
+  pass A 0 of 72 cells (interim).
 - **Gap:** 1 thread on the SM8650 has never been run on long prompts. If the wait does not hold there, the SM8650's
   recommended fix for long prompts rests on an untested setting.
 
-## 2. M9-S50 (#32) pass A by prompt length (interim; the registered reading needs pass B)
+## 2. M9-S50 (#32) pass A by prompt length (both passes are in `m9_waitlong_sm8650.md`; readings: 100 µs "partial", 80 µs "does not hold")
 Varying cells of 6 per length (first 2 calls set aside; full token records compared):
 
 | tokens | 50 | 75 | 110 | 160 | 230 | 330 | 480 | 700 | 1000 | 1400 | 1900 | 2500 |

@@ -43,7 +43,8 @@ Data: `results/nd/m9_waitlong_sm8650/` (`waitlong.json`).
    tokens and fails from about 480; 100 µs keeps them identical up to 1,400 tokens (one cell at 480 in pass A) and lets a
    little through at 1,900–2,500 tokens (5 of 60 long cells over the two passes, 4 of them at 2,500).
 2. **So the 100 µs wait is this chip's cheap fix for normal prompts, not for the longest ones.** Its cost here is
-   +6–10 % per call against the default (16-token answers; +18 % in M9-S44 with longer answers).
+   +10–15 % per call against the default (100 µs: 1.68 / 1.69 s against 1.53 / 1.48 s; 80 µs: +7–8 %; 16-token
+   answers; +18 % in M9-S44 with longer answers). (Corrected 2026-11-17 in the audit: first written as +6–10 %.)
 3. **Combined with M9-S55** (100 µs: 0 / 596 odd calls over 300-call sessions of ~700-token prompts): on this chip the wait
    holds over long sessions but not fully over long prompts. Whether 1 thread holds on long prompts is M9-S57 (#39).
 4. **A hint about the mechanism (not tested):** a longer prompt needs a longer wait. If the wait covers a window in which
