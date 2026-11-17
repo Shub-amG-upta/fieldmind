@@ -102,3 +102,34 @@ def test_varies_reads_the_last_output_occurrence():
     assert compare_runs([a, b])["varies"] is True
     c = parse(log([tensor("result_output", "8"), tensor("result_output", "10")]))
     assert compare_runs([a, c])["varies"] is False
+
+
+def g_tensor(name, h, s=None, typ="f32"):
+    """G's patched build: header, then `nd-hash <name> <hex> <bytes>`, then values and sum (non-quantized only)."""
+    lines = [f"common_debug_cb_eval: {name:>24} = ({typ}) {'ADD':>10}(a{{3072, 7, 1, 1}}, b}}) = {{3072, 7, 1, 1}}",
+             f"nd-hash {name} {h} 86016"]
+    if s is not None:
+        lines += ["    [", "    ]", f"    sum = {s}"]
+    return "\n".join(lines)
+
+
+def test_g_patched_format_hash_line():
+    a = parse(log([g_tensor("l_out-0", "aa", "1"), g_tensor("l_out-1", "bb", "2"), g_tensor("result_output", "cc", "9")]))
+    b = parse(log([g_tensor("l_out-0", "aa", "1"), g_tensor("l_out-1", "bd", "2"), g_tensor("result_output", "ce", "9")]))
+    assert a[1]["hash"] == "bb" and a[1]["sum"] == "2"
+    r = compare_runs([a, b])
+    assert r["sum_only"] is False and r["first_diverging"]["layer"] == 1 and r["varies"] is True
+
+
+def test_g_hash_for_quantized_tensor_without_sum():
+    a = parse(log([g_tensor("l_out-0", "aa", typ="q8_0"), g_tensor("result_output", "cc", "9")]))
+    assert a[0]["hash"] == "aa" and a[0]["sum"] is None
+
+
+def test_mismatched_hash_line_raises():
+    bad = log([g_tensor("l_out-0", "aa", "1").replace("nd-hash l_out-0", "nd-hash l_out-9")])
+    try:
+        parse(bad)
+    except ValueError:
+        return
+    raise AssertionError("a hash line naming another tensor must raise")

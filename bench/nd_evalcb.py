@@ -4,8 +4,9 @@
 
 Log files are named `<arm>_p<prompt>_r<rep>.log` (one process per call). Each matched tensor in a log is a header line
     common_debug_cb_eval:  l_out-3 = (f32) ADD(...) = {...}
-followed (for non-quantized tensors) by its edge values, `sum = <float>` and, in the patched build, `hash = <hex>` (a
-64-bit hash of the tensor's raw bytes). A tensor's fingerprint is its hash when present, otherwise its float sum (marked
+followed, in G's patched build (`paper_nd/patches/s49_evalcb/`), by `nd-hash <name> <fnv1a64 hex> <bytes>` (a 64-bit hash of
+the tensor's raw bytes; also for quantized types) and, for non-quantized tensors, its edge values and `sum = <float>`.
+(`    hash = <hex>` after the sum is also accepted.) A tensor's fingerprint is its hash when present, otherwise its float sum (marked
 "sum only": equal sums do not prove equal bytes). Tensors are keyed by (name, occurrence), so a prompt longer than one
 micro-batch, which runs the graph more than once, is compared occurrence by occurrence.
 
@@ -26,6 +27,7 @@ import sys
 HEADER = re.compile(r"^common_debug_cb_eval:\s+(\S+) = \((\w+)\)\s+(\S+?)\(")
 SUM = re.compile(r"^\s*sum = (\S+)\s*$")
 HASH = re.compile(r"^\s*hash = (?:0x)?([0-9a-fA-F]+)\s*$")
+NDHASH = re.compile(r"^nd-hash (\S+) ([0-9a-fA-F]+) (\d+)\s*$")
 FNAME = re.compile(r"^(?P<arm>.+)_p(?P<prompt>\d+)_r(?P<rep>\d+)\.log$")
 
 
@@ -40,6 +42,12 @@ def parse(text: str) -> list[dict]:
             seen[name] += 1
             continue
         if not out:
+            continue
+        m = NDHASH.match(line)
+        if m:
+            if m.group(1) != out[-1]["name"]:
+                raise ValueError(f"nd-hash for {m.group(1)} follows the header of {out[-1]['name']}")
+            out[-1]["hash"] = m.group(2).lower()
             continue
         m = SUM.match(line)
         if m and out[-1]["sum"] is None:
