@@ -22,8 +22,9 @@ git -C $SRC checkout -q $COMMIT
 # HF_UI_VERSION (optional, passed into the container): the web-UI asset version to download. A commit more than one
 # above a tag can name a build number with no published UI assets (b11373 failed, 18 Nov); b11371 = the pinned UI.
 BDIR=build-snapdragon${ND_IMAGE:+-${ND_IMAGE: -12}}
+uienv=(); [[ -n ${HF_UI_VERSION:-} ]] && uienv=(-e HF_UI_VERSION=$HF_UI_VERSION)   # an array: zsh passes "${x:+-e A=$x}" as one word
 echo "$(date '+%F %T') build $LABEL $COMMIT in $BDIR"
-docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR ${HF_UI_VERSION:+-e HF_UI_VERSION=$HF_UI_VERSION} $IMAGE bash -lc '
+docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR $uienv $IMAGE bash -lc '
   set -e; cd /workspace
   cp docs/backend/snapdragon/CMakeUserPresets.json .
   cmake --preset arm64-android-snapdragon-release -B $BDIR -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF
