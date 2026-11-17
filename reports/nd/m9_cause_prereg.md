@@ -2697,3 +2697,23 @@ G wrote it (Shubham's split, 17 Nov 22:28: "#59 gpu lane in `bench/board.py` + M
   speed against the NPU and CPU lanes from earlier runs, reported only).
 - **Expected (a guess):** CPU repeatable on both chips; GPU repeatable or partly. Low confidence for the GPU.
 - **Limits:** the OpenCL backend may place some ops on the CPU (reported from the lane log, not controlled); one model.
+
+## Amendment M9-S65 (#62): MMLU at the default against the safe thread count, both chips (fixed 2026-11-17 about 23:32, BEFORE any run)
+G wrote it (Shubham's split, 22:28: "#62 MMLU request file + M9-S65"); one driver for both boards.
+- **Seen before:** GSM8K (free text): the fix makes it repeatable on v79 (M9-41: 0 / 4,500 differing pairs; default
+  13–63 % accuracy) and the wait on v75 (M9-S51). **No multiple-choice benchmark has been run.**
+- **Requests:** `reports/data/nd_mmlu300_requests.json` (sha256 ffddacad38feddfe40b0d0f139881eec2425103ca22bf6145e70aa4dc245243d): 300 questions drawn with seed 20261117 from the
+  MMLU test split (`cais/mmlu`, `all/test-00000-of-00001.parquet`, revision c30699e8356d…, file sha256 74a41822ce7d…;
+  14,042 available; 56 subjects in the draw); zero-shot prompt naming the subject, options A–D, "Answer with the letter
+  of the correct option only"; **GBNF grammar `root ::= [ABCD]`** (one-letter reply), cap 4 tokens. Builder and scorer
+  `bench/nd_mmlu.py` (3 tests, mutation checked).
+- **Sessions** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `bench.nd_repeat`, 300 questions × 3 per session,
+  fresh server each, cooling as usual): **D_s1** default, **T_s1** safe (`GGML_HEXAGON_NHVX` = 3 on the SM8750, 1 on the
+  SM8650), **T_s2** safe, **D_s2** default. Driver `results/nd/run_m9_s65.sh sm8650|sm8750` (waits by exact names).
+- **Validity:** lane log `hwinfo` thread count as set; request file sha256 as above.
+- **Primary measure:** per session, questions whose letter differs among its 3 calls. Also accuracy per pass, failed
+  calls, non-letter replies.
+- **Reading (per chip):** 1 **"the fix makes MMLU repeatable"**: 0 differing questions in both safe sessions and > 0 in
+  at least one default session; 2 **"no difference at this depth"**: 0 in all four; 3 **"other"**.
+- **Expected (a guess):** 1 on the SM8750; 1 or 2 on the SM8650 (its default varies less). Low confidence.
+- **Limits:** one-token answers see only the prompt-reading pass, where HMX is used; 3 calls per question; one model.
