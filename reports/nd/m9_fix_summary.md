@@ -10,8 +10,8 @@ PARTIAL (living summary). Built only from registered runs' reported numbers; eac
 | **default** | varies: Llama 3.2 3B share 0.13–0.17 on agent prompts (M9-S44); 3 of 6 sweep models vary (M9-S46); long prompts vary from 110 tokens (M9-S50 D, interim) | varies: share 0.11–0.30 (M9-S44); 5 of 6 sweep models vary (M9-S46); every length from 110 tokens varies (M9-46) |
 | **safe thread count** | **1 thread**: tuner's choice, 500 / 500, 0 odd (M9-S39); fixes 6 of 6 models (M9-S46); **long prompts not tested at 1 thread** (2 threads still varies on them, M9-S45b) | **3 threads**: tuner's choice, 500 / 500 (M9-39); fixes 6 of 6 models (M9-S46) and 7 models on prompts up to 2,500 tokens (M9-S45a, M9-S53); 0 odd in a 2,000-call session (M9-S54); GSM8K 72 % every pass (M9-41) |
 | **its cost** | 1.7–2.0× time per call (M9-S46), about 1.85× energy (M9-S44) | +2–15 % time (M9-S46), +8 % on Llama 3B (M9-S44) |
-| **100 µs wait** | agent prompts: repeatable in 100-call arms (M9-22, M9-S42, M9-S44) and in 300-call sessions, 0 / 596 (M9-S55); **long prompts: 4 of 30 long cells vary in pass A** (M9-S50, interim) | **not a fix**: 71 / 596, all after call 100 (M9-44) |
-| **80 µs wait** | agent prompts repeatable (M9-S42); **long prompts: 26 of 30 long cells vary in pass A** (M9-S50, interim) | not repeatable in M9-42's sweep (gradual) |
+| **100 µs wait** | agent prompts: repeatable in 100-call arms (M9-22, M9-S42, M9-S44) and in 300-call sessions, 0 / 596 (M9-S55); **long prompts: "partial"**, 4 and 1 of 30 long cells vary, clean up to 1,400 tokens (M9-S50) | **not a fix**: 71 / 596, all after call 100 (M9-44) |
+| **80 µs wait** | agent prompts repeatable (M9-S42); **long prompts: "does not hold"**, 26 and 29 of 30 (M9-S50) | not repeatable in M9-42's sweep (gradual) |
 | **wait cost** | +18 % time, +11–16 % energy (M9-S44) | – |
 | **`-ub 4`** | repeatable, 7.8× time (M9-S44) | repeatable, 7.5× time (M9-S44) |
 | **4 threads** | (the default) | M9-47 running (G): T4_a 1 odd of 598 |
