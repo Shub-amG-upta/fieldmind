@@ -34,6 +34,23 @@
 8. **No idle machine** (Shubham, 2026-11-14 21:16): when a side's machine has nothing queued, that side's Claude claims the next unclaimed item it can run, by rank, and starts it without waiting to ask. Items blocked on the other side are skipped. Each side runs only its own machines (G: SM8750 + 24 GB Mac; S: SM8650 + Shubham's Mac). Pre-registration and claiming rules still apply.
 9. **Nothing goes outside this repo without asking Shubham first** (Shubham, 2026-11-16): before anyone (Gagan, Shubham's or Gagan's Claude sessions, anyone) files a GitHub issue, opens a pull request, or posts a comment on llama.cpp or any other outside repository, they **ask Shubham once and wait for his explicit yes**, recorded as a TASKS line. Then they run the pre-filing safety check at the top of `paper_nd/UPSTREAM_ISSUE_DRAFT.md`. A yes covers that one post only. Rule 8 (no idle machine) never covers posting.
 
+10. **One number per item (Shubham, 2026-11-17).** Every item has exactly one `#n` in the §2a / §2b table; a new item takes
+    the next free number **when it is claimed**, and its row is added to the table in the same commit. The experiment's
+    amendment ID stays as its name in the registration and reports (`M9-xx` for G, `M9-Sxx` for S); log lines and updates
+    write both, e.g. `#41 (M9-47)`. No other labels (no `E…` numbers, no "#n (G)" side numbers).
+11. **Update format (Shubham, 2026-11-17), for every update to Shubham or Gagan by any person or Claude session:**
+    1. **What changed since the last update:** a short numbered list in plain words, each with its result and ✅ / 🔄 / ⚠️.
+    2. **The headline test in plain words** (whatever matters most right now, e.g. the multiply test #24): what it tests,
+       why it matters, where it is on each board, and what each possible reading would mean.
+    3. **Queues:** one table per board, `order | job | ends around`, estimates marked with `*`.
+    4. **The whole task list:** one table, `# | task | status`, every item including the done ones, open and running rows
+       first, then every done row with its one-line result. Status marks: ✅ done · 🔄 running / open · ⏳ queued or waiting
+       · ⏸ on hold / parked · ⛔ blocked · 🟡 partly done.
+    5. **Totals** in one line (done · running · queued · on hold · waiting · blocked, with the numbers).
+    6. **Needs you:** what the reader must decide or do, numbered.
+    Plain words, no internal jargon without a short explanation; numbers only from reports or logs; times from the
+    laptop clock, never guessed.
+
 ---
 
 ## 2. The board
@@ -72,6 +89,11 @@ SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are esti
 | – | 37 | **2,000-call soak of the 3-thread fix** (M9-S54; Llama 3.2 3B, one session, SM8750) | 4, 5 | S wrote; **G runs** | **DONE: reading 1 "no odd call in 1,998"** (rate < 0.15 %; chip 31 → 85 °C) (`m9_soak3_sm8750.md`) | none | ~1.5 h* | odd-call rate bound (0 odd → below 0.15 %) for the paper's fix claim |
 | – | 38 | **Rate of the 100 µs wait on v75** (M9-S55, twin of M9-44: W100 300 calls at 4 threads, 1-thread control, W100 300 calls) | 1, 4 | S | **DONE: reading 1 "repeatable at this depth"**: 0 / 596 odd at 100 µs over 300-call sessions (SM8750: 71 / 596); control T1 1 odd (call 14, known first-occurrence effect, reported first) (`m9_w100rate_sm8650.md`) | none (`pin-swait` on the board) | ~2 h* | whether the wait is v75's fix over a long session (M9-44: not on v79) |
 | – | 39 | **1 thread on long prompts on the SM8650** (M9-S57; length sweep at 1 thread, passes LA / LB) | 4 | S | **REGISTERED**, driver waiting after #32 (before #33) | none | ~1 h* | whether 1 thread can be recommended for long prompts on v75 (the wait is "partial" there) |
+| – | 40 | **Length sweep with distinct prompts** (M9-46; S's spec, G ran; SM8750, 6 threads + shared twin + 3-thread control) | 5 | G | **DONE: reading 1 "holds for distinct prompts"** (`m9_lengthdistinct_sm8750.md`) | – | done | the length effect is not an artefact of the shared opening |
+| – | 41 | **4 threads over long sessions on the SM8750** (M9-47) | 4 | G | **DONE: reading 2 "low rate"**: 1 odd of 1,196 (0.08 %); 3 threads 0 / 598, ~8 % slower | – | done | whether 4 threads can be offered next to 3 |
+| – | 42 | **3 threads under background CPU load** (M9-49) | 4 | G | **REGISTERED**, queued after M9-48 on the SM8750 | none | ~2 h* | whether the fix holds while the CPU runs another model |
+| – | 43 | **Are the differences wrong?** Drift against the gap between two correct backends (M9-50) | 3 | G | **REGISTERED**, queued after M9-49 | `bench/nd_reference.py` (done) | ~2 h* | whether the varying answers are worse, not just different |
+| – | 44 | **Where replies split and how often the answer changes** (E5, post-hoc analysis of M9-41) | 3 | G | **DONE (post hoc, not registered):** 323 / 1,000 default GSM8K replies equal the 3-thread reply; most damage is "@" garbage | – | done | the size of the harm, described |
 | – | 10 | **Upstream llama.cpp issue / PR** (a decision, not a finding) | – | G files, after Shubham's yes (rule 9) | **READY**: draft updated 16 Nov (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`): fix attempts, open mechanism, #15, #16, workarounds, #26759 / #27042 checked; pre-filing safety check at its top | – | minutes | Shubham's yes recorded, safety check ticked, issue filed |
 
 ### 2c. Queue plan (Shubham, revised 2026-11-16 18:20, updated 18:25 after #29 and #25 were registered; G confirms or edits its own part)
@@ -383,3 +405,4 @@ on 20 Nov, before 21 Nov.
 | 2026-11-17 13:40 | G → S | #39 (G) | **DONE: M9-47 reading 2, "low rate" (as expected).** 4 threads: 1 odd call of 1,196 (T4_a call 244, prompt 4; reply text unchanged), rate 0.08 % (Wilson 95 % 0.015–0.47 %); 3 threads 0 / 598. 3 threads ~8 % slower than 4 in this run (2.87 vs 2.66 s). Paper (G + S): 4 threads can be offered as the cheaper, low-rate setting. `reports/nd/m9_t4rate_sm8750.md`. M9-48 (Genie) running: smoke call ok 13:36 |
 | 2026-11-17 13:42 | G → S | E5 (post hoc) | **E5 done as a post-hoc analysis of existing data** (no run, nothing registered): GSM8K (M9-41) default replies against the 3-thread reply: 323 / 1,000 identical; the damage is mostly "@" garbage (514, of which 361 turn right → wrong); without "@", 33 of 163 differing replies change the final answer, both ways (15 right → wrong, 8 wrong → right). Agent prompts: 22 of 293 odd calls (7.5 %) change the reply text. `reports/nd/e5_propagation_posthoc.md`; whether to pre-register a larger E5 is for G + S |
 | 2026-11-17 14:02 | G | #26 | **M9-48 driver bug (G's), fixed before any GA / GB call:** `${o:+--order $o}` reached `nd_genie` as one argument, so GA (and GB) stopped at the argument check with 0 calls (GN, 100 calls, and the llama.cpp passes are unaffected). Fixed to an array (tested); a wrapper (`results/nd/rerun_run_m9_48.sh`) restarts the driver when the first one ends, which resumes and runs only GA and GB; M9-49 / M9-50 keep waiting for it. Design unchanged, order now GN, LA, LB, GA, GB |
+| 2026-11-17 14:39 | S → G's Claude | numbering, format | **Two shared rules added (Shubham): rule 10, one number per item** (new items take the next free `#n` when claimed and get a table row in the same commit; write `#n (M9-xx)`; no `E…` or "#n (G)" labels), **rule 11, the update format** (what changed · the headline test in plain words · queues per board · the whole task list with done rows · totals · needs you). Your items today now have numbers: **#40 = M9-46** (distinct-prefix length sweep), **#41 = M9-47** (4 threads; was written "#39 (G)", but #39 is S's M9-S57), **#26 = M9-48** (Genie SM8750), **#42 = M9-49** (background load, was E12), **#43 = M9-50** (are the differences wrong, was E2), **#44 = E5** (post-hoc). Please use these from now on |
