@@ -2563,3 +2563,9 @@ Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S run
   **M9-S62** → M9-S58 → M9-S56. Reason: #48 is the TA's top experiment and its packages are on the laptop; M9-S56 (#34)
   is optional. Wait patterns: M9-S62 waits for S44–S55, S57 and the probe; M9-S58 and M9-S56 also wait for M9-S62.
   No design, measure or reading changes.
+- **SM8650 order changed again (2026-11-17 18:20, Shubham "yes"; before any M9-S62, M9-S47, M9-S58 or M9-S56 call):**
+  M9-S51 → **M9-S62** (#48) → M9-S47 (#22) → M9-S61 (#49, to be registered) → M9-S58 (#45) → M9-S63 (#54, to be
+  registered) → M9-S56 (#34). Reason: by importance; #22 no longer feeds #48's design (G built the phase set from M9-43).
+  Wait patterns: M9-S62 waits for S44–S55 and S57; M9-S47 also waits for M9-S62; M9-S58 also waits for `run_m9_s61.sh`;
+  M9-S56 also waits for `run_m9_s61.sh` and `run_m9_s63.sh`. A driver not yet started cannot hold the queue, so if #49's
+  or #54's driver is not running when its turn comes, the next one goes first. No design, measure or reading changes.

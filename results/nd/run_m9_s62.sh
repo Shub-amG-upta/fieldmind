@@ -2,7 +2,7 @@
 # Amendment M9-S62 (#48): SM8650 twin of M9-51 (which HMX-matmul phase holds the race). Default 4 threads, one phase
 # single-threaded per build: DQ1, AC1, OC1 (G's builds), against the pinned build (D). Palindromic:
 # D DQ1 AC1 OC1 OC1 AC1 DQ1 D, 20 prompts x 5 per arm. Pushes the three packages (sha256 + --version); deletes nothing.
-# Runs after M9-S47, before M9-S58 and M9-S56 (order 17 Nov 18:13).
+# Runs right after M9-S51 (order 17 Nov 18:20).
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s62.sh > results/nd/m9_s62.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
@@ -13,7 +13,7 @@ REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8
 B=/data/local/tmp/llm/nd_m3
 typeset -A C=(dq1 0f8ae57e5 ac1 d0c7f9309 oc1 a02c5839c)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
-WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh|run_probe_m9_s47.sh"
+WAIT_FOR="run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_m9_s57.sh"
 say "M9-S62 driver start; waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S62' reports/nd/m9_cause_prereg.md || { say "M9-S62 not in the pre-registration; stop"; exit 1; }
 while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
