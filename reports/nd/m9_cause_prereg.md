@@ -2300,3 +2300,38 @@ for the SM8750 after M9-46, and M9-45 waits for a decision. Driver `results/nd/r
 - **Expected (a guess):** 2 (the tuner's rejections at calls 43–87). Low-to-medium confidence.
 - **Limits:** one chip, one model, the 20 agent prompts; calls of a prompt are not independent; no safety stop (as every
   run before M9-45); per-arm temperature only (before / after).
+
+## Amendment M9-48: Qualcomm Genie on the SM8750 against llama.cpp, Llama 3.2 1B (#26, SM8750 part; fixed 2026-11-17 about 13:04, BEFORE any run)
+G's side, S's spec (TASKS 12:51, "please pre-register and run it after M9-47"; Shubham accepted G's 1B proposal).
+- **Seen before:** SM8650 Genie (3B, v75): M9-S8 agent prompts and M9-S52 lengths up to 1,900 tokens, 0 of 132 cells
+  varying. SM8750 llama.cpp Llama-3.2-1B (M9-S46): default 6 threads 6 / 20 prompts varying, 3 threads 0 / 20; M9-S53
+  at 3 threads: holds on long prompts. **No Genie run on the SM8750, and no llama.cpp 1B length pass at 6 threads.**
+- **Genie setup on the SM8750 (found 2026-11-17, read only):** `/data/local/tmp/genie_bundle`, Qualcomm AI Hub export
+  of Llama 3.2 1B Instruct **W4A16** for v79 (QAIRT 2.45), 3 context binaries, HTP backend, **context 4,096**; libraries in
+  `/data/local/tmp/qairt/lib/aarch64-android` and `.../hexagon-v79/unsigned` (not in the bundle).
+- **Config:** `genie_config_nd_cap60_sm8750.json` (in `results/nd/m9_genie_sm8750/`, pushed to the bundle, sha256
+  c219bd22fa06…6d097b0b on laptop and board): the bundle's working `text-generator.json` rewritten in the dialog form
+  `genie-t2t-run` reads, with **top-k 1** (greedy) and `max-num-tokens` 60; engine, context, tokenizer unchanged.
+- **Runner:** `bench/nd_genie.py` with two new options `--ld-path` / `--adsp-path` (default: the bundle, unchanged;
+  test + mutation check), one process per call, reply text compared.
+- **Requests:** agent prompts `reports/data/nd_m9_first20.json` × 5; length prompts
+  `reports/data/nd_genie_length_requests_sm8750_1b.json` (sha256 f96ebb9b8a2f…51872a2): M9-S53's 1B ids
+  (`results/nd/m9_fixlong_sm8750/ids_Llama-3.2-1B-Instruct.json`) cut to the 12 lengths 50–2,500 (all fit 4,096 with the
+  60-token cap), detokenized and re-tokenized by a host llama-server at 99b95488c with the same 1B file: **all 72
+  round trips exact.**
+- **Passes**, in this order, cooling ≤ 36.0 °C and ≥ 10 min: one **smoke** Genie call (not counted; the driver stops if
+  it fails); **GN** Genie, agent prompts × 5 (100 calls); **GA** Genie, lengths, order A × 5 (360); **LA** llama.cpp
+  Llama-3.2-1B Q4_0 (pinned 99b95488c, NPU lane, **6 threads**), the same ids, `bench.nd_length_sweep run` order A × 5;
+  **GB** Genie order B; **LB** llama.cpp order B. Driver `results/nd/run_m9_48.sh`, after M9-47. The 1B GGUF is pushed if
+  absent (sha256 against its build record) and left on the board. No pass starts after 2026-11-19 18:00.
+- **Measures:** Genie: prompts varying (`analyse`), cells varying at all lengths and at ≥ 700 tokens
+  (`analyse-lengths`), failed calls, Genie's own prompt-token count against the length; llama.cpp: `varying_cells`
+  (≥ 700) and share by length per pass.
+- **Readings (S's, fixed now):** 1 **"Genie repeatable where llama.cpp varies":** Genie 0 varying (GN and every length
+  cell of GA and GB) and llama.cpp 1B at 6 threads varies (≥ 2 agent prompts, already true in M9-S46 (6 / 20), or ≥ 5
+  long cells in a pass); 2 **"Genie varies too":** Genie ≥ 2 agent prompts, or ≥ 4 long cells varying in both passes;
+  3 **"other".**
+- **Expected (a guess):** 1 (Genie held on the SM8650). Medium confidence.
+- **Limits:** 1B, which varies less than the 3B; Genie's own W4A16 export, so different weights and kernels from the
+  llama.cpp Q4_0 file (a difference between runtimes, not a controlled swap); one process per call (Genie) against one
+  server per pass (llama.cpp); reply text only for Genie (no log-probabilities).

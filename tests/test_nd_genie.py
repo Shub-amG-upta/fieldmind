@@ -194,3 +194,13 @@ def test_board_uses_the_given_bundle_and_config(monkeypatch):
     assert "cd /data/local/tmp/other_bundle" in seen[0] and "-c text-generator-cap60.json" in seen[0]
     G.Board("s").generate("t2")
     assert f"cd {G.BUNDLE}" in seen[1] and f"-c {G.CONFIG}" in seen[1]
+
+
+def test_board_library_paths_default_to_the_bundle_and_can_be_set(monkeypatch):
+    """M9-48: the SM8750 bundle keeps its libraries elsewhere; the default command is unchanged."""
+    seen = []
+    monkeypatch.setattr(G, "_sh", lambda serial, cmd, timeout=0: seen.append(cmd) or type("P", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    G.Board("s").generate("t")
+    G.Board("s", "/b", "c.json", "/q/lib", "/q/dsp").generate("t")
+    assert "LD_LIBRARY_PATH=/data/local/tmp/genie_bundle ADSP_LIBRARY_PATH=/data/local/tmp/genie_bundle " in seen[0]
+    assert "cd /b && LD_LIBRARY_PATH=/q/lib ADSP_LIBRARY_PATH=/q/dsp ./genie-t2t-run -c c.json " in seen[1]

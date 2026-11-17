@@ -60,8 +60,11 @@ def _sha_local(path: str) -> str:
 class Board:
     """The few board operations the runner needs (replaced by a fake in the tests)."""
 
-    def __init__(self, serial: str, bundle: str = BUNDLE, config: str = CONFIG):
+    def __init__(self, serial: str, bundle: str = BUNDLE, config: str = CONFIG, ld_path: str | None = None,
+                 adsp_path: str | None = None):
+        # M9-48 (SM8750): that bundle keeps no libraries; they live in the QAIRT folder. Default: the bundle (unchanged).
         self.serial, self.bundle, self.config = serial, bundle, config
+        self.ld_path, self.adsp_path = ld_path or bundle, adsp_path or bundle
 
     def sha256(self, name: str) -> str:
         out = _sh(self.serial, f"sha256sum {self.bundle}/{name}", 60).stdout.split()
@@ -79,7 +82,7 @@ class Board:
             os.unlink(local)
 
     def generate(self, tag: str) -> tuple[int, str, str]:
-        cmd = (f"cd {self.bundle} && LD_LIBRARY_PATH={self.bundle} ADSP_LIBRARY_PATH={self.bundle} ./genie-t2t-run -c {self.config} "
+        cmd = (f"cd {self.bundle} && LD_LIBRARY_PATH={self.ld_path} ADSP_LIBRARY_PATH={self.adsp_path} ./genie-t2t-run -c {self.config} "
                f"--prompt_file {PROMPT_FILE} --profile {PROFILE_FILE.format(tag=tag)}")
         p = _sh(self.serial, cmd)
         return p.returncode, p.stdout, p.stderr
@@ -235,6 +238,8 @@ def main(argv=None) -> int:
     r.add_argument("--order", choices=["A", "B"], default=None, help="M9-S52: run a length-request file in pass order")
     r.add_argument("--bundle", default=BUNDLE, help="Genie bundle folder on the board (default: the SM8650's)")
     r.add_argument("--config", default=CONFIG, help="Genie config file in the bundle (default: the SM8650's cap-60 config)")
+    r.add_argument("--ld-path", default=None, help="LD_LIBRARY_PATH on the board (default: the bundle folder)")
+    r.add_argument("--adsp-path", default=None, help="ADSP_LIBRARY_PATH on the board (default: the bundle folder)")
     pl = sub.add_parser("prepare-lengths", help="M9-S52: text for each (length, source) from M9-S38's ids")
     pl.add_argument("ids")
     pl.add_argument("--url", required=True, help="a pinned-build llama-server with the same model (host is fine)")
@@ -251,7 +256,7 @@ def main(argv=None) -> int:
             doc = order_lengths(doc, a.order)
         if a.limit:
             doc = {**doc, "requests": doc["requests"][:a.limit]}
-        print(run(doc, Board(a.serial, a.bundle, a.config), a.session, a.reps, a.out))
+        print(run(doc, Board(a.serial, a.bundle, a.config, a.ld_path, a.adsp_path), a.session, a.reps, a.out))
         return 0
     if a.what == "prepare-lengths":
         from bench import nd_shape_run as R
