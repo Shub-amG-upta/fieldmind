@@ -5,6 +5,7 @@ Every number is read from the results files below; nothing is typed in by hand e
                  every scored position (pinned build, Llama 3B, NPU, results/nd/m4_probs/Llama-3.2-3B-Instruct_npu_s1.jsonl)
   fig2_switch    m9: share of identical-prefix positions that are bit-identical, default vs 2 vs 1 HVX thread
   fig3_agent     m6: ticks (of 3,559 aligned) that differ between two identical runs, per layer of the agent
+  fig4_repeatability  #55: odd-call rate by HVX thread count (both chips) and by model (default vs safe threads)
 Palette: dataviz reference categorical slots 1-3 (validated light: all checks pass; slot 3 below 3:1 -> every bar labelled,
 CSV table beside each figure). Run from the repo root: .venv/bin/python paper_nd/figures/make_figures.py
 """
@@ -169,6 +170,90 @@ def fig3():
     write("fig3_agent", "".join(g), W, H, rows, ["layer", "ticks_differ"])
 
 
+# ---------------------------------------------------------------- fig 4: repeatability heatmap (#55)
+# Odd-call rate (bench.nd_stats: calls after the first 2 whose full token record differs from the prompt's most common
+# record) per cell. Sequential encoding: one blue ramp (dataviz reference sequential steps 100 -> 700), binned so that
+# exact zero is the lightest step. Every cell is labelled (count / calls) and the CSV holds the same table.
+SEQ = [("#cde2fb", INK), ("#86b6ef", INK), ("#3987e5", INK), ("#256abf", "#ffffff"), ("#184f95", "#ffffff"),
+       ("#0d366b", "#ffffff")]
+BINS = [0.0, 0.01, 0.05, 0.20, 0.50]          # 0 | (0,1 %] | (1,5 %] | (5,20 %] | (20,50 %] | > 50 %
+
+
+def _bin(rate):
+    if rate == 0:
+        return 0
+    return 1 + sum(rate > b for b in BINS[1:])
+
+
+def fig4():
+    from bench import nd_stats as NS
+
+    def cell(path):
+        if not os.path.exists(path):
+            return None
+        s = NS.summarise([json.loads(ln) for ln in open(path) if ln.strip()])
+        return s["odd"], s["calls"]
+
+    R = "results/nd"
+    thr = ["1", "2", "3", "4", "5", "6", "CPU"]
+    panel_a = [("SM8750 (v79), llama.cpp", [cell(f"{R}/m9_energy_threads_sm8750/N{t}.jsonl") for t in thr[:6]]
+                + [cell(f"{R}/m9_energy_threads_sm8750/C.jsonl")]),
+               ("SM8650 (v75), llama.cpp", [cell(f"{R}/energy_threads_sm8650/N{t}.jsonl") for t in thr[:6]]
+                + [cell(f"{R}/energy_threads_sm8650/C.jsonl")])]
+    models = ["Qwen3-0.6B", "Llama-3.2-1B-Instruct", "Qwen2.5-1.5B-Instruct", "SmolLM2-1.7B-Instruct", "gemma-2-2b-it",
+              "Qwen2.5-3B-Instruct"]
+    cols_b = ["SM8750 default (6)", "SM8750 3 threads", "SM8650 default (4)", "SM8650 1 thread"]
+    panel_b = [(m, [cell(f"{R}/m9_modelsweep_sm8750/D_{m}.jsonl"), cell(f"{R}/m9_modelsweep_sm8750/T_{m}.jsonl"),
+                    cell(f"{R}/m9_modelsweep_sm8650/D_{m}.jsonl"), cell(f"{R}/m9_modelsweep_sm8650/T_{m}.jsonl")])
+               for m in models]
+
+    cw, ch, L = 74, 34, 190
+    W = L + 7 * cw + 20
+    g, rows = [], []
+
+    def grid(top, title, sub, cols, prow):
+        g.append(text(10, top, title, 13, INK, weight="bold"))
+        g.append(text(10, top + 16, sub, 11, INK2))
+        y0 = top + 60
+        for j, c in enumerate(cols):
+            head, _, rest = c.partition(" ") if len(c) > 8 else (c, "", "")
+            g.append(text(L + j * cw + cw / 2, y0 - (20 if rest else 8), head, 10, INK2, "middle"))
+            if rest:
+                g.append(text(L + j * cw + cw / 2, y0 - 8, rest, 10, INK2, "middle"))
+        for i, (name, cells) in enumerate(prow):
+            y = y0 + i * ch
+            g.append(text(L - 10, y + ch / 2 + 4, name, 11, INK, "end"))
+            for j, c in enumerate(cells):
+                x = L + j * cw
+                if c is None:
+                    g.append(f"<rect x='{x+1}' y='{y+1}' width='{cw-2}' height='{ch-2}' rx='4' fill='{SURFACE}' "
+                             f"stroke='{AXIS}' stroke-dasharray='3 3'/>")
+                    g.append(text(x + cw / 2, y + ch / 2 + 4, "not run", 9, MUTED, "middle"))
+                    rows.append([title, name, cols[j], "", "", ""])
+                    continue
+                k, n = c
+                fill, ink = SEQ[_bin(k / n if n else 0)]
+                g.append(f"<rect x='{x+1}' y='{y+1}' width='{cw-2}' height='{ch-2}' rx='4' fill='{fill}'>"
+                         f"<title>{name}, {cols[j]}: {k} / {n} odd calls</title></rect>")
+                g.append(text(x + cw / 2, y + ch / 2 + 4, f"{k}/{n}", 10, ink, "middle"))
+                rows.append([title, name, cols[j], k, n, f"{k / n:.4f}" if n else ""])
+        return y0 + len(prow) * ch
+
+    yA = grid(22, "Run-to-run variation by HVX thread count", "odd calls / calls, Llama 3.2 3B Q4_0, 20 agent prompts "
+              "(M9-36, M9-S36; CPU = llama.cpp CPU lane)", thr[:6] + ["CPU"], panel_a)
+    yB = grid(yA + 40, "Across six models: default vs the safe thread count", "odd calls / calls, same prompts "
+              "(M9-S46)", cols_b, panel_b)
+    ly = yB + 30
+    g.append(text(10, ly, "odd-call rate:", 10, INK2))
+    labels = ["0", "≤ 1 %", "1–5 %", "5–20 %", "20–50 %", "> 50 %"]
+    for i, (fill, _) in enumerate(SEQ):
+        x = 100 + i * 70
+        g.append(f"<rect x='{x}' y='{ly-11}' width='16' height='14' rx='3' fill='{fill}'/>")
+        g.append(text(x + 22, ly, labels[i], 10, INK2))
+    H = ly + 20
+    write("fig4_repeatability", "".join(g), W, H, rows, ["panel", "row", "column", "odd", "calls", "rate"])
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    fig1(); fig2(); fig3()
+    fig1(); fig2(); fig3(); fig4()
