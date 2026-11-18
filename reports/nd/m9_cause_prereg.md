@@ -3057,3 +3057,15 @@ before #63's export, S 22:08). Widens M9-S75 (20 prompts) the way M9-S76 widened
   model already use 0; local diff in `paper_nd/patches/s71_executorch_host/et_local_changes.patch`). This changes how
   the weights' quantization scales are chosen, not the runtime: QNN's execution on the HTP, the arms, measures and
   readings are unchanged. Model quality may differ slightly from ExecuTorch's 1B default; accuracy is not a measure here.
+
+## Amendment M9-S79 (#65 control): Phi-3.5-mini at `-c 2048` on the SM8750 (fixed 2026-11-18 22:25, BEFORE any run)
+S's request (22:22, Shubham approves the context exception **for this control run only**). M9-S74's SM8750 design and
+readings unchanged, except every lane runs with `-c 2048` instead of 4096 (whitelisted as the only allowed `-c` value in
+`bench/board.py`, appended after the default; test `test_context_override_only_2048_and_after_the_default`, mutation
+checked). Question: does the context size change M9-S74's result on this chip (D varies 0.097 / 0.102, 3 threads
+1.000 / 1.000)? Lets a later #65 SM8650 run at 2048 (not assigned) be read against the SM8750 at both sizes.
+- Arms: D_a (6 threads), T_a (3), T_b, D_b; 20 agent prompts × 5 (the longest is ~790 tokens + 60, inside 2048).
+  Driver `results/nd/run_m9_s79.sh` (M9-S74's driver with `ND_LANE_ARGS="-c 2048"`), after M9-S78; steps aside for
+  #63 / #66 at an arm boundary.
+- Readings as M9-S74; plus a stated comparison: "the context does not change the result" if both readings match M9-S74's.
+- Validity: each lane log shows `n_ctx = 2048` (or the server's equivalent context line).

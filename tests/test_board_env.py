@@ -118,3 +118,14 @@ def test_gpu_lane_offloads_to_opencl_on_its_own_port():
     assert "--device GPUOpenCL -ngl 99" in gpu and "--port 8083" in gpu
     assert " -c 4096 -np 1 " in gpu and gpu.endswith("-fit off --cache-ram 0 -lv 4")
     assert "HTP0" not in gpu and board.LANE_PORT["gpu"] not in (board.LANE_PORT["npu"], board.LANE_PORT["cpu"], 8082)
+
+
+def test_context_override_only_2048_and_after_the_default():
+    from bench import board
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["-c", "2048"])
+    assert cmd.index("-c 4096") < cmd.index("-c 2048")          # the last -c wins in llama-server
+    import pytest
+    for bad in ("4096", "1024", "8192"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["-c", bad])
+    assert "-c 2048" not in board.lane_command("npu", "x.gguf")  # the default stays 4096
