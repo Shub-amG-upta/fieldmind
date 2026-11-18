@@ -3069,3 +3069,14 @@ checked). Question: does the context size change M9-S74's result on this chip (D
   #63 / #66 at an arm boundary.
 - Readings as M9-S74; plus a stated comparison: "the context does not change the result" if both readings match M9-S74's.
 - Validity: each lane log shows `n_ctx = 2048` (or the server's equivalent context line).
+
+## Amendment M9-S81 (#65): Phi-3.5-mini at `-c 2048` on the SM8650 (fixed 2026-11-18 22:53, BEFORE any run)
+Shubham (18 Nov, "yes"): run #65 without waiting for the M9-S79 control. **Design = M9-S74's SM8650 design at `-c 2048`**:
+arms D_a (4 threads), T_a (1 thread), W_a, W_b (100 µs wait build pin-swait f7a381369, 4 threads), T_b, D_b; 20 agent prompts
+× 5 (`reports/data/nd_m9_first20.json`); model `Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf` (sha256 952d95c2…, on the board);
+every lane `-c 2048` via `ND_LANE_ARGS` (the context exception, now extended by Shubham to this run). At 4096 this model cannot
+be mapped on the v75 NPU (M9-S74 SM8650 log). **Readings as M9-S74**, all within this run (same chip, same context): the main
+claim needs no control. **Comparison with the SM8750** (M9-S74 at 4096) is stated only after M9-S79 (SM8750 at 2048) is in:
+if M9-S79 matches M9-S74, the SM8650 numbers may be set beside the SM8750's; otherwise only within-chip claims.
+Driver `results/nd/run_m9_s81.sh sm8650` (M9-S79's driver, SM8650 case); after M9-S77 and #34; steps aside for #63 / #66.
+Validity: each lane log shows `n_ctx = 2048`; any arm with no valid call is reported as not run.
