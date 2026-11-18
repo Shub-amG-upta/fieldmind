@@ -2977,3 +2977,11 @@ weakness in Shubham's list ("small samples, 20 × 5"): every default-vs-fix resu
   median call.
 - **Expected (a guess):** 1.
 - **Limits:** dev-set prompts from the same agent; 3 calls per prompt per arm (fewer than 5).
+
+## Amendment M9-S77: SM8650 twin of M9-S76 (100 agent prompts) (fixed 2026-11-18 19:18, BEFORE any run)
+S wrote it (Shubham: "yes", SM8650 twin of G's M9-S76). **Everything as M9-S76** (requests `reports/data/nd_requests.json`
+sha256 b3bf4e05…, 100 prompts × 3 per arm, rep-major, first 2 set aside, fresh server, cooling as usual, palindromic arms,
+the same per-setting rules, readings 1–4 and measures), except the chip's settings: **D** = default (4 HVX threads on v75),
+**T** = **1 thread** (the SM8650's safe count, M9-S53 / M9-S57), `ANDROID_SERIAL=ab8f6592`, out `results/nd/m9_req100_sm8650`.
+Driver `results/nd/run_m9_s77.sh`; waits for M9-S69 and the #64 / #63 twins (M9-S75 / M9-S71); M9-S56 (#34) waits for it.
+**Expected (a guess):** 1 "the fix holds on 100 prompts". **Limits:** as M9-S76.
