@@ -65,7 +65,7 @@ readings (M9-S44), gross, as read.
 | **1 thread** | SM8650 | repeatable on agent prompts, 6 / 6 sweep models, prompts to 2,500 tokens | 1.7–2.1× | ~1.85× (gauge) | M9-S39, M9-S46, M9-S57, M9-S44 |
 | **100 µs wait** | SM8650 | repeatable on agent prompts (0 / 596 over 300-call sessions) and GSM8K (0 / 1,000 pairs); "partial" above ~1,400 tokens | +14–18 % | +11–16 % (gauge) | M9-22, M9-S55, M9-S51, M9-S50, M9-S44 |
 | 100 µs wait | SM8750 | **not a fix**: 71 / 596 odd, all after call 100 | +19–21 % | no claim | M9-44, M9-20, M9-34 |
-| 65 / 70 / 75 µs | SM8750 | not repeatable (raw, M9-S73 running): W65_a 109, W70_a 75, W75_a 78, W75_b 77 odd of 298 | – | – | M9-S73 (unscored, in progress) |
+| 65 / 70 / 75 µs | SM8750 | not repeatable: 220 / 596, 161 / 595, 155 / 596 pooled odd (37 / 27 / 26 %); falls with the wait | – | – | M9-S73 |
 | `-ub 4` | both | repeatable | 7.5× (v79), 7.8× (v75) | – | M9-S44 |
 | per-layer sync / copy-out in the server | SM8750 | **not a fix** (M9-S67, M9-S69); as a policy base it still changes 1–2 decisions of 200 | +16–19 % | – | M9-S67, M9-S69, M9-S68 |
 | re-ask on the safe setting when a check fires | SM8750 | removes failed calls, **not changed decisions** (1–6 remain) | +1–2 % | – | M9-S68 |
