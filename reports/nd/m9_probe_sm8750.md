@@ -81,3 +81,9 @@ flipped element is always in thread 0's slice.
 - Which ops and tiles changed in P6_b's pass 5: the probe compares copy against VTCM, not call against call.
 - Whether the probe's timing or the board state (heat stayed low) caused P6_a's full repeatability.
 - Anything about the scattered and other HMX output paths (not probed).
+
+## Post hoc note (2026-11-19, S's request, Shubham said yes; reading unchanged)
+P6_b's pass-5 shift (calls 78–81) fell at the board's midnight (≈ 20:26–20:27 laptop time), when the date the chat template
+inserts changed. The probe build was repeatable in both sessions before it, so "output varies while every copy is
+faithful" does not hold; the 0-wrong-copies result stands. Evidence: `reports/nd/review_recheck_2026-11-19.md` §2,
+`reports/nd/leads_2026-11-19.md`.

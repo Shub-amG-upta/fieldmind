@@ -74,3 +74,8 @@ None. M9-37 is amended before its run to report each arm's share before and afte
 ## What I could not verify
 - **Whether the calls after the shift agree with each other** (each prompt was called once after it).
 - **The trigger of the shift** (temperature, clock, call count or time). No log line marks it.
+
+## Post hoc note (2026-11-19, S's request, Shubham said yes; reading unchanged)
+UB1_b's late shift at call 82 fell at ≈ 20:26–20:27 laptop time, the SM8750's board midnight: the chat template inserts the
+board's date, so the shift is the date line, not "a second, rarer effect". `-ub 1` was repeatable in both sessions before
+it. Evidence: `reports/nd/review_recheck_2026-11-19.md` §2, `reports/nd/leads_2026-11-19.md`.

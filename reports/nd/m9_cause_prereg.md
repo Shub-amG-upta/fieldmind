@@ -3185,3 +3185,20 @@ commit.
   "new registrations pin the date"); no arm starts between 20:20 and 21:00 laptop time.
 - **Order:** see M9-S84; if the package is not on the laptop when its turn comes, M9-S84 runs and M9-S85 follows it.
 - **Limits:** one cap value; short arms (a 300-call follow-up if it reads 1).
+
+## Amendment M9-S86 (2.5 + 1.3, v79): M9-S84's heat-or-session-age test with the 100 µs wait build on the SM8750 (fixed 2026-11-19 04:05, BEFORE any run)
+G, Shubham's suggestion (2) for the SM8750 after M9-S83 (TASKS 03:55), taken under Gagan's standing rule (no idle board).
+**Seen before:** M9-44 (100 µs, `pin-swait` f7a381369, 6 threads, SM8750): odd calls appeared mainly after ~100 calls.
+**Design: M9-S84 unchanged except:** board SM8750 (serial 1d9c8f40), **build `pin-swait` f7a381369** (100 µs, already on the
+board from M9-44: verified file by file against the laptop package by sha256 and `--version`, **not pushed, not deleted**),
+**6 HVX threads (default)**, cooling **≤ 36.0 °C** (pauses in P and between arms, ≥ 10 min between arms), output
+`results/nd/m9_heatage_sm8750/`. Same 20 prompts × 15 passes = 300 calls per arm; conditions B / P / R; order
+B_a P_a R_a R_b P_b B_b; the same 3.3 date check first (arms pin "26 Jul 2024" only if `/apply-template` honours it);
+the same per-pass logging; the same client `bench/nd_probs_s83.py`; the same measure (odd calls with the first 2 after
+every server start set aside, pooled per condition: b, p, r; also calls 1–100 against 101–300).
+- **Validity:** `hwinfo: threads 6` and f7a381369 in every lane log (each R segment); **b ≥ 10**, else "no reading: B too clean".
+- **Reading:** as M9-S84 (1 heat, 2 session age, 3 both help, 4 neither, 5 mixed; and "r = 0 → restarting every 60 calls
+  keeps the 100 µs build repeatable over 300 calls").
+- **Expected (a guess):** 2 or 3, low confidence; b may fall short of 10 (M9-44's rate was low), which gives no reading.
+- **Order:** SM8750, after M9-S83. Driver `results/nd/run_m9_s86.sh`. No arm starts after 2026-11-19 19:00 (board midnight
+  ≈ 20:27 laptop time).

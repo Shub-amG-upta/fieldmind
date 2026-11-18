@@ -24,3 +24,8 @@ recur in s2. No other board job was running (one lane at a time). What the earli
 varies on long free-form replies", overstated it: in 2 sessions the CPU varied in one window of one pass.
 
 For comparison, NPU on the same questions: 125 and 120 / 1,000 within s1 and s2, spread over every pass.
+
+## Post hoc note (2026-11-19, S's request, Shubham said yes)
+This fits a date switch: the board's date was 20 Sep at s1's start and 21 Sep at s2's; pass-0 calls 60–99 and passes 1–4
+equal s2 (400 / 400). Not provable from the text-only rows. Evidence: `reports/nd/review_recheck_2026-11-19.md` §2,
+`reports/nd/leads_2026-11-19.md`.
