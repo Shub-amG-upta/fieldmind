@@ -51,3 +51,21 @@ does not? The llama.cpp NPU race is the case study; the mechanism is one section
 ## Rules that still apply
 Pre-register before any call; board runs always win over Mac work; no idle board (skip items waiting on Shubham); no
 external posting without Shubham's yes; never push to main or force-push; update format = TASKS rule 11.
+
+## Not queued: unassigned, paused, parked, dropped — by importance to the paper (added 18 Nov, Shubham asked)
+
+| rank | item | state | what it gives the paper | what it needs |
+|---|---|---|---|---|
+| 1 | **A second NPU vendor** (AMD Ryzen AI laptop NPU, or a MediaTek / Google Tensor phone) | idea, unassigned | Answers weakness 2 ("both chips Qualcomm"). If any other vendor's NPU stack varies, the paper becomes "a cross-vendor problem" | Hardware (Shubham may get an AMD NPU machine; chip model decides the software); its own runtime and model format; ~1–2 days setup |
+| 2 | **#10 report upstream to llama.cpp** | NOT FILING (Shubham) | Reviewers may ask "did you tell the maintainers?"; a filed issue also stakes priority | Shubham's yes, then the pre-filing safety check (rule 9). Ask the prof / TA in the brief |
+| 3 | **#30 Cai et al.'s failing model** (Phi-3.5-mini, 4-bit; a 7B does not fit) | ON HOLD (Shubham's call) | Ties our finding to prior published work: same model, same symptom, now explained | Shubham: Phi-3.5-mini or skip; S/G quantize Q4_0 pure; ~2 h board per chip |
+| 4 | **#60 rerun on the SM8750 with a model that answers** (LiteRT-LM CPU) | optional | Turns a weak point into a clean "second runtime, CPU, repeatable" | A `.litertlm` model that follows the prompt (e.g. a larger Gemma); GPU stays unreachable (Adreno compiler) |
+| 5 | **#34's SM8750 twin** (wait 65 / 70 / 75 µs on v79) | optional, fills the idle SM8750 | Completes the fix-cost section for v79 (the 100 µs wait is not a fix there, #35, so expect "no") | G's wait builds for v79; ~2 h board |
+| 6 | **#58 iPhone 16e** (Apple A18 NPU via Core ML) | PAUSED (Shubham) | A third phone NPU on the map; likely repeatable (the Mac's ANE already is, #51) | Shubham's phone, Xcode signing, #51's Core ML cases; ~½–1 day |
+| 7 | **Value-size harness** (#50 follow-up: dump the differing floats, not just byte counts) | idea, not registered | "How wrong" in numbers, not bytes; closes the TA's E2 fully | A small op-checker change + rerun of the 10 differing MUL_MAT cases on the SM8650; ~½ day |
+| 8 | **#23 FaultExplainer A5 (GPT-4o)** | PAUSED | A cloud baseline for the agent part (paper part B), not the NPU study | Shubham's OpenAI key (via `read -s` only); sender already built |
+| 9 | **Cause leads** (eval-callback repeatable but server not; the fixed 83–90-byte piece; 80 µs sharp on v75 vs gradual on v79; per-chip phase) | STOPPED (framing note) | A mechanism section; could become a fix that keeps all threads | Board time + builds; only if the prof / TA ask for the root cause |
+| 10 | **LC_a's 22 "@" failures** (M9-S69 SM8750) | left recorded | Nothing new expected | – |
+| 11 | **#31 temperature with clocks pinned** | PARKED (safety stop at 98 °C) | Rules heat out as a cause | A design that stays below the safety stop (lower load, shorter runs) |
+| 12 | **#52 QNN HTP vs QNN CPU direct** | PARKED | Already covered: Genie (Qualcomm's own stack) is repeatable (#26) | – |
+| 13 | **#47 longer Genie test** | DROPPED | Covered by #26 | – |
