@@ -2954,3 +2954,9 @@ G wrote it (Shubham 14:25: "do #30 with Phi-3.5-mini-instruct … write the pre-
 - **Naming note (G, 2026-11-18 14:36, before any call of either):** in S's 14:35 order note, "M9-S73 (#30 Phi-3.5-mini
   twin)" means **M9-S74** (driver `run_m9_s74.sh sm8650`). **M9-S73 is #34's SM8750 twin** (`run_m9_s73.sh`,
   SM8750 only). The SM8650 order S fixed stays as written, with S74 in place of S73.
+
+## Order note (2026-11-18 17:16; before any M9-S74, M9-S69, M9-S56 call on the SM8650)
+#30 is **M9-S74** (G), so #64 becomes **M9-S75** (registered separately before its first call). SM8650 after M9-S68 (#57):
+the Phi GGUF is pushed and its sha256 checked on the board, then **M9-S74 (#30)** → **M9-S69** → M9-S71 (#63) / **M9-S75
+(#64)** as built → **M9-S56 (#34)**. M9-S69 waits for run_m9_s74.sh (not s73, which is G's SM8750 #34 twin); M9-S56 waits
+for run_m9_s69.sh and run_m9_s7[45].sh. No design, measure or reading changes.
