@@ -2960,3 +2960,20 @@ G wrote it (Shubham 14:25: "do #30 with Phi-3.5-mini-instruct … write the pre-
 the Phi GGUF is pushed and its sha256 checked on the board, then **M9-S74 (#30)** → **M9-S69** → M9-S71 (#63) / **M9-S75
 (#64)** as built → **M9-S56 (#34)**. M9-S69 waits for run_m9_s74.sh (not s73, which is G's SM8750 #34 twin); M9-S56 waits
 for run_m9_s69.sh and run_m9_s7[45].sh. No design, measure or reading changes.
+
+## Amendment M9-S76: the headline result on 100 agent prompts instead of 20, SM8750 (fixed 2026-11-18 18:56, BEFORE any run)
+G wrote it (Gagan 18:45: "run something"; the SM8750 is idle while #63 builds and #64's zip is not here). Answers a
+weakness in Shubham's list ("small samples, 20 × 5"): every default-vs-fix result on the agent prompts uses the same 20.
+- **Requests:** `reports/data/nd_requests.json` (100 dev agent prompts, sha256 b3bf4e05…; its first 20 are the usual
+  `nd_m9_first20.json` set, so the 80 others are new to these runs).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, 100 prompts × 3 = 300 calls per arm, rep-major, first 2 set
+  aside, fresh server, cooling as usual), palindromic: **D_a** (6 threads), **T_a** (3), **T_b**, **D_b**. Driver
+  `results/nd/run_m9_s76.sh`; it stops before an arm if another SM8750 driver is running (so #63 / #64 can take the board).
+- **Per setting (both passes):** "repeatable": ≤ 1 of 100 prompts varying and share ≥ 0.99 in both; "varies": ≥ 10
+  prompts varying in both; else "partly".
+- **Reading:** 1 **"the fix holds on 100 prompts"**: T repeatable and D varies or partly; 2 **"the default does not vary
+  here"**: D repeatable; 3 **"the fix does not hold on 100 prompts"**: T not repeatable; 4 "other".
+- **Measures:** prompts varying (all 100; and the 80 new ones apart), share, odd calls (`bench.nd_stats`), failed / "@",
+  median call.
+- **Expected (a guess):** 1.
+- **Limits:** dev-set prompts from the same agent; 3 calls per prompt per arm (fewer than 5).
