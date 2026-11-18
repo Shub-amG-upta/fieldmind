@@ -132,6 +132,10 @@ CANDIDATES = {
         "00d3bb3f9210f132ef246cc5db2a7d8c9f8b63785679a95aef3558875b50e341",
     # nondeterminism paper, module 2 (8-bit arm): the same 3B, every matrix Q8_0 (`llama-quantize --pure ... Q8_0` from
     # the 16-bit conversion at the pinned commit); identical sha256 on Gagan's and Shubham's Macs (echo-test M2)
+    # nondeterminism paper #30 (M9-S73): Cai et al.'s model, microsoft/Phi-3.5-mini-instruct, the Phase 0b recipe
+    # (bench/build_candidate_gguf.sh at 99b95488c; every matrix Q4_0, embedding + output Q8_0; gguf_types OK), 18 Nov
+    "Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf":
+        "952d95c215941c5248c4234666961ed7375952df451d166c8e058fa75fd0c081",
     "Llama-3.2-3B-Instruct-Q8_0-pure.gguf":
         "d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2",
     # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
