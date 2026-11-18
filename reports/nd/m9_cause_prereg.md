@@ -3135,3 +3135,53 @@ is used** removes it at less cost than 3 threads everywhere.
 - **Expected (a guess):** 1 or 2 (the race needs HMX; generation does not use it). Low confidence on speed.
 - **Limits:** one cap value, one chip (v75 would use 1, not registered here), short arms (S's review: long sessions can
   differ; a 300-call follow-up if this reads 1).
+
+## Amendment M9-S84 (2.5 + 1.3): heat or session age? Cooling pauses against restarts on the 75 µs wait build, SM8650 (fixed 2026-11-19 03:53, BEFORE any run)
+S, Shubham's go-ahead (19 Nov, "start your earlier plan"). **Seen before:** M9-S56 (#34): the 75 µs build (7822f2ca6) had
+0 odd calls in calls 1–100 in both arms and 42 / 17 after; the re-check (`review_recheck_2026-11-19.md` 4.3) found heat and
+session age both associated with the race, and an onset that followed call count in the 100 µs build on v79.
+- **Build 7822f2ca6** (`pin-swait75`), Llama 3.2 3B Q4_0, 4 HVX threads, `nd_m9_first20.json`, **15 passes × 20 = 300 calls
+  per arm**, three conditions:
+  - **B, back to back:** one server start, 15 passes without pause;
+  - **P, cooling pauses:** one server start; before every pass after the first, wait until cpu_max_c ≤ 35.1 °C (server
+    kept running, no minimum wait);
+  - **R, restarts:** back to back, server stopped and started again after every 3 passes (5 starts, 60 calls each).
+  Order **B_a P_a R_a R_b P_b B_b**; between arms the usual cooling (≥ 10 min and ≤ 35.1 °C). Driver `results/nd/run_m9_s84.sh`
+  with `bench/nd_probs_s83.py` (the branch's `bench/nd_probs.py` at 2e21350d, sha256 6c0a26e74bf5806e…).
+- **Date (3.3):** first, one server start with no model call except `POST /apply-template`, rendering prompt 0 with and
+  without `chat_template_kwargs` {"date_string": "26 Jul 2024"}. If the pinned date appears and the board's date does not,
+  every arm sets `ND_DATE_STRING="26 Jul 2024"`; otherwise no arm does. Reported either way.
+- **Logged per pass:** cpu_max_c and the NPU zone (`bench.board temp`), each CPU's `scaling_cur_freq`, the server main thread's
+  last CPU (2.8); per call: prompt and generation time from the lane logs (one per server start).
+- **Measure:** odd calls by `bench.nd_tune.odd_calls` with the **first 2 calls after every server start set aside** (B, P: 2;
+  R: 10), pooled per condition over its two arms (b, p, r); also odd calls in calls 1–100 against 101–300, failed calls,
+  median call.
+- **Validity:** `hwinfo: threads 4` and 7822f2ca6 in every lane log (each R segment); **b ≥ 10** (B must vary), else
+  "no reading: B too clean".
+- **Reading:** 1 **"heat"**: p ≤ b / 4 and r ≥ b / 2; 2 **"session age"**: r ≤ b / 4 and p ≥ b / 2; 3 **"both help"**:
+  p ≤ b / 2 and r ≤ b / 2 and neither 1 nor 2; 4 **"neither"**: p ≥ b / 2 and r ≥ b / 2; 5 **"mixed"**: otherwise.
+  Also reported: **r = 0 → "restarting every 60 calls keeps the 75 µs build repeatable over 300 calls"** (1.3).
+- **Expected (a guess):** 2 or 3. Low confidence.
+- **Limits:** one build, one chip, 300-call arms; P's pauses also idle the NPU, so heat and idle time are tangled in P;
+  R also resets the server's memory state, so "session age" means "anything a restart resets".
+- **Order on the SM8650 (Shubham's rule, 19 Nov: no idle board while a build is missing):** after M9-S81; if M9-S85's
+  package is on the laptop when M9-S81 ends, M9-S85 runs first and M9-S84 after it. No arm starts after 2026-11-19 19:00
+  (board midnight ≈ 20:50 laptop time).
+
+## Amendment M9-S85 (1.2, v75): M9-S83's HMX-only thread cap on the SM8650, cap 1 (fixed 2026-11-19 03:53, BEFORE any run)
+S, the v75 twin of G's M9-S83 (#67). **Build `pin-hmxcap`**: G's patch (`paper_nd/patches/s83_hmxcap/`) on 99b95488c, built
+on S's laptop (its own commit id, recorded in `results/nd/m9_s85_build.txt` with the check that its diff equals G's patch)
+or G's package (29fde96d6), whichever reaches the laptop first; it must carry `libggml-htp-v75.so` and print its recorded
+commit.
+- **Cap 1** = the SM8650's established safe count (M9-S39 tuner: 1 thread); session default 4 threads.
+- **Arms** (Llama 3.2 3B Q4_0, 20 agent prompts × 5, first 2 set aside, cooling as usual), palindromic **D_a** (pinned, 4),
+  **C_a** (pin-hmxcap, `ND_HMX_NHVX=1`), **T_a** (pinned, `GGML_HEXAGON_NHVX=1`, the current fix), **T_b**, **C_b**, **D_b**.
+  Driver `results/nd/run_m9_s85.sh` (G's `run_m9_s83.sh` with v75 values).
+- **Validity and reading:** as M9-S83: 1 **"fixes it, faster than 1 thread"**: C share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes and C's median call < T's in both; 2 "fixes it, not faster"; 3 "does not fix it": C share < 0.95 in both;
+  4 "partly". Prompt and generation timings from the lane logs reported.
+- **Expected (a guess):** 1 (writing at 4 threads is 2.3× faster than at 1 on v75; the race needs HMX).
+- **Date:** the same request path as M9-S83 (no date pin), so the twins match (decision taken: twin fidelity over 3.3's
+  "new registrations pin the date"); no arm starts between 20:20 and 21:00 laptop time.
+- **Order:** see M9-S84; if the package is not on the laptop when its turn comes, M9-S84 runs and M9-S85 follows it.
+- **Limits:** one cap value; short arms (a 300-call follow-up if it reads 1).
