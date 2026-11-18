@@ -2845,3 +2845,24 @@ any run, driver `run_m9_s66.sh sm8650|sm8750`"). Breadth: a second vendor-neutra
   symbols (`bench/nd_litert_build.sh`; the source and the library file are unchanged, library sha256 still d000b466…);
   runner sha256 now 04a6ffaf…. On the SM8750 M9-S66 now runs **after M9-S68** (which took the board at 06:12). Nothing
   else changes.
+
+## Amendment M9-S70 (#61): llama.cpp on the Apple M5 GPU (Metal), G's Mac (fixed 2026-11-18 10:03, BEFORE any run)
+G wrote it (Shubham 01:23: "#61: build pinned 99b95488c with Metal on the Mac, register a short amendment before any
+run (the 20 agent prompts × 5, default settings, share / prompts varying as in M9-17), run it"). Breadth: a non-mobile
+GPU with the same runtime, build and model.
+- **Build:** the existing macOS build `~/fieldmind-build/llama.cpp/build-host` (`llama-server --version`: build 11371,
+  commit 99b95488c; AppleClang 21, Darwin arm64; used for the echo replay, 11–12 Nov). **No new build.** Device MTL0
+  Apple M5 (`--list-devices`).
+- **Model:** `Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`, sha256 5aa3ece5… (equal to `bench.board.CANDIDATES`, the
+  board file).
+- **Server:** the lane flags `-c 4096 -np 1 -fit off --cache-ram 0 -ngl 99`, default threads, port 8090, fresh
+  server per arm; startup log must show every layer offloaded to MTL0, or the arm stops before any counted call.
+- **Arms:** **M_a**, **M_b** (identical settings; two passes), `reports/data/nd_m9_first20.json` × 5 = 100 calls each via
+  `bench.nd_probs run`, first 2 set aside. **Timing (Shubham's "board runs always win"):** each arm starts only in a
+  SM8750 cooling gap (no `llama-server` on the board and the board driver's last log line a "cool" line less than 90 s
+  into the gap), so the Mac's GPU never runs during a board arm. Driver `results/nd/run_m9_s70.sh`.
+- **Reading (as M9-S64, per pass):** **"repeatable"**: share ≥ 0.99 and ≤ 1 prompt varying in both; **"varies"**: share
+  < 0.95 in both; else **"partly"**.
+- **Measures:** share (M9-17), prompts varying, odd calls (`bench.nd_stats`), failed / "@" calls, median call.
+- **Expected (a guess):** repeatable (one GPU, one request at a time, no thread split like HVX). Low confidence.
+- **Limits:** one machine, one model; the Mac is not a phone; Metal kernels differ from Adreno OpenCL.
