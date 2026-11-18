@@ -14,7 +14,7 @@ case $CHIP in
           WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s68.sh"   # S 14:54: after #57 only; s56 / s69 wait for this one
           ARMS=("D_a -" "T_a 1" "W_a w" "W_b w" "T_b 1" "D_b -") ;;
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0
-          WAIT_FOR="run_m9_s72.sh"
+          WAIT_FOR="run_m9_s72.sh|run_m9_s73.sh"   # s73 steps aside before its next arm when results/nd/m9_phi_sm8750/GO exists
           ARMS=("D_a -" "T_a 3" "T_b 3" "D_b -") ;;
   *) echo "usage: run_m9_s74.sh sm8650|sm8750"; exit 2 ;;
 esac

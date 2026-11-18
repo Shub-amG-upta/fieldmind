@@ -53,6 +53,7 @@ for arm in W65_a W70_a W75_a W75_b W70_b W65_b; do
   w=${${arm%_*}#W}
   [ -s $OUT/$arm.jsonl ] && [ $(wc -l < $OUT/$arm.jsonl) -ge 300 ] && { say "arm $arm: done before, skipped"; continue; }
   [ $(date +%s) -ge $DEADLINE ] && { say "deadline reached: $arm not run"; break; }
+  [ -e results/nd/m9_phi_sm8750/GO ] && { say "Phi (M9-S74) ready: stop before $arm, resume later"; [[ -n $cur ]] && drop $cur; exit 0; }
   [[ $cur == $w ]] || push $w
   print "probs $REQ $MODEL npu $arm $OUT/$arm.jsonl ${C[$w]:0:9} $B/pin-swait$w" > $OUT/$arm.jobs
   REPS=15 DEADLINE=$DEADLINE LAST_END=$last zsh bench/nd_queue.sh $OUT/$arm.jobs $LOG; rc=$?; last=$(date +%s)
