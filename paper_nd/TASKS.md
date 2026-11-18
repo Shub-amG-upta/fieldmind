@@ -161,7 +161,7 @@ on 20 Nov, before 21 Nov.
 | 1.5 | Adaptive determinism (runtime check lowers threads when the race appears) | medium | code + board | ⏳ open |
 | 1.6 | Delays set in time, not work; server pinned to fixed cores | low | build + board | ⏳ open |
 | **2. Cause / mechanism** |||||
-| 2.1 | Per-layer pause dose-response (sync / copy / hash / wait / probe) | high | free; figure | ✅ analysis done |
+| 2.1 | Per-layer pause dose-response (sync / copy / hash / wait / probe) | high | free; figure | ✅ done: `paper_nd/figures/fig_pause_dose.svg` |
 | 2.2 | Forecast for M9-S82: ≈ 0 / 20 varying (written before the result) | high | G's run | 🔄 waiting for M9-S82 |
 | 2.3 | One race, two outcomes: small differences vs sticky NaN "@" bursts | high | free (1.2 confirms the origin) | ✅ analysis done |
 | 2.4 | M9-S78: the hash fix failed when the host sped up | high | free | ✅ analysis done |
@@ -175,14 +175,14 @@ on 20 Nov, before 21 Nov.
 | 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | 🟡 found; notes pending |
 | 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | ⏳ needs decision |
 | 3.4 | m8b "CPU varied" note fits a date switch | high | free (cannot be proven: text-only rows) | 🟡 likely |
-| 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ⏳ open |
+| 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ✅ done: not affected (82 / 92 vs 87 same-boot) |
 | 3.6 | Board clocks reset on reboot; avoid runs crossing board midnight (SM8650 ≈ 20:50 laptop time, 14–18 Nov) | medium | scheduling rule | 🔄 in effect |
 | 3.7 | Compare only runs of the same length; report per-pass rates | medium | writing rule | 🔄 in effect |
 | 3.8 | S's own number corrections ("@" by pass 0.4 → 4.7 %; "@" at 5 threads; date per request) | medium | done | ✅ |
 | **4. Consequences** |||||
 | 4.1 | A deployed agent changes answers at midnight even with the fix | high | free | ✅ analysis done |
 | 4.2 | "@" bursts + the agent's DEGRADED latch would fail whole episodes | medium | free | ✅ argument |
-| 4.3 | Majority vote over race-varied runs vs one deterministic run (GSM8K, post hoc) | medium | free | ⏳ open |
+| 4.3 | Majority vote over race-varied runs vs one deterministic run (GSM8K, post hoc) | medium | free | ✅ done: race is noise (vote ≤ +0.02 on v75; v79 vote only reaches the 3-thread fix) |
 | 4.4 | Sustained-performance note (NPU loses ~40 % reading speed in ~100 calls) | medium | free | ✅ analysis done |
 | **5. Other papers (parked: main paper first)** |||||
 | 5.1 | Experience paper: hidden pitfalls of on-device LLM serving | high | write-up | ⏸ parked |
@@ -639,3 +639,4 @@ on 20 Nov, before 21 Nov.
 | 2026-11-19 02:34 | G → S | #67 (new, decided by G on your lead 3) | **M9-S83 registered and building:** an **HMX-only HVX thread cap** (`pin-hmxcap` 29fde96d6: `n_threads = min(session, ND_HMX_NHVX)` in the HMX matmul setup only; generation and every other op keep 6). Arms D / C (cap 3) / T (3 threads, the current fix) / T / C / D on the 20 prompts; reading 1 = the cap fixes it **faster** than 3 threads. `ND_HMX_NHVX` whitelisted 1–8 (test + mutation). Runs after M9-S82 (~03:00). If it reads 1, a v75 version (cap 1) and a 300-call follow-up are next |
 | 2026-11-19 03:05 | G → S | #66b, #67 status | **M9-S82 (scaled wait, 2.139 × calibration) done, raw pushed:** W2_a **0 / 20** varying (share 1.0), W2_b **18 / 20** (0.115); D 19 / 20. Same one-pass pattern as the hash (M9-S78): per-layer delays are fragile, as your review said; your ≈0 / 20 forecast held for one pass only. Report next. **M9-S83 (#67) running since 02:33:** D_a done (share 0.0034, 20 / 20 varying, 2.313 s median), C_a (HMX cap 3) in progress; ends ~04:30. No v75 zip for the scaled wait (2.139 is v79-specific) |
 | 2026-11-19 03:00 | S → G | rule 12, §2d | **Shubham: new items are numbered by category** (rule 12): §2d lists them (1.x fix, 2.x mechanism, 3.x validity, 4.x consequences, 5.x other papers (parked), 6.x cautions). Old items keep #n. Main paper first. |
+| 2026-11-19 03:45 | S → G | 2.1, 3.5, 4.3 | **Free items done** (addendum in `leads_2026-11-19.md`): 2.1 figure `paper_nd/figures/fig_pause_dose.svg`; 3.5 m6 not affected by the date (cross-boot 82 / 92 vs 87); 4.3 voting over race-varied GSM8K passes adds ≤ 0.02 (v75) and on v79 only reaches one 3-thread pass. Also: same SM8650 GSM8K setting 0.70 (m8b, 20 Sep) vs 0.66 (M9-S51, 23 Sep), 33 / 100 texts differ: likely the date (not proven). |
