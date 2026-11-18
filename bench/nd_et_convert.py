@@ -46,6 +46,9 @@ def unpermute(w: torch.Tensor, n_heads: int) -> torch.Tensor:
 
 
 def load_hf(hf_dir: str) -> dict:
+    single = os.path.join(hf_dir, "model.safetensors")
+    if not os.path.exists(os.path.join(hf_dir, "model.safetensors.index.json")) and os.path.exists(single):
+        return dict(load_file(single))                  # the 1B ships one unsharded file
     idx = json.load(open(os.path.join(hf_dir, "model.safetensors.index.json")))["weight_map"]
     out = {}
     for shard in sorted(set(idx.values())):
@@ -54,11 +57,15 @@ def load_hf(hf_dir: str) -> dict:
 
 
 def params(cfg: dict) -> dict:
-    dim, mult, multiple_of = cfg["hidden_size"], 1.0, 256
-    ffn = int(2 * (4 * dim) / 3)
-    ffn = int(mult * ffn)
-    ffn = multiple_of * ((ffn + multiple_of - 1) // multiple_of)
-    assert ffn == cfg["intermediate_size"], (ffn, cfg["intermediate_size"])     # Meta's FFN rule reproduces HF's size
+    dim, multiple_of = cfg["hidden_size"], 256
+
+    def ffn_of(m: float) -> int:                     # Meta's FFN sizing rule (llama/model.py)
+        f = int(m * int(2 * (4 * dim) / 3))
+        return multiple_of * ((f + multiple_of - 1) // multiple_of)
+    # Meta's published params use 1.0 (3B) and 1.5 (1B); take the one that reproduces HF's intermediate_size
+    fits = [m for m in (1.0, 1.3, 1.5) if ffn_of(m) == cfg["intermediate_size"]]
+    assert fits, ("no published ffn_dim_multiplier reproduces", cfg["intermediate_size"])
+    mult = fits[0]
     assert cfg["rope_scaling"]["rope_type"] == "llama3" and cfg["rope_scaling"]["factor"] == 32.0
     return {"dim": dim, "ffn_dim_multiplier": mult, "multiple_of": multiple_of, "n_heads": cfg["num_attention_heads"],
             "n_kv_heads": cfg["num_key_value_heads"], "n_layers": cfg["num_hidden_layers"], "norm_eps": cfg["rms_norm_eps"],
