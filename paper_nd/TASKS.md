@@ -154,21 +154,21 @@ on 20 Nov, before 21 Nov.
 | no. | item | importance | needs | status |
 |---|---|---|---|---|
 | **1. A better fix** |||||
-| 1.1 | Different thread counts for reading and writing (v79: reading 3, writing 4; ≈ 1.00×, race-free, estimate) | very high | llama.cpp build (thread count per op by row count) + board | ⏳ open |
-| 1.2 | Registered 2 × 2: reading 3 / 6 × writing 4 / 6 threads (tests 1.1; where "@" is planted) | very high | 1.1's build + board ~2–3 h | ⏳ open |
-| 1.3 | Restart the server every N calls (first for the 100 µs wait on v79) | high | board ~1.5 h | ⏳ open |
+| 1.1 | Different thread counts for reading and writing (v79: reading 3, writing 4; ≈ 1.00×, race-free, estimate) | very high | llama.cpp build (thread count per op by row count) + board | 🔄 **built by G** as `pin-hmxcap` (HMX-only cap, #67) |
+| 1.2 | Registered 2 × 2: reading 3 / 6 × writing 4 / 6 threads (tests 1.1; where "@" is planted) | very high | 1.1's build + board ~2–3 h | 🔄 SM8750: **M9-S83 (#67) running (G)**; SM8650: **M9-S85 registered** (cap 1), build here |
+| 1.3 | Restart the server every N calls (first for the 100 µs wait on v79) | high | board ~1.5 h | 🔄 SM8650: inside **M9-S84** (R arms, 75 µs build), queued |
 | 1.4 | Garbage guard: null log-probs → restart the server | high | client code + board ~1 h | ⏳ open |
 | 1.5 | Adaptive determinism (runtime check lowers threads when the race appears) | medium | code + board | ⏳ open |
 | 1.6 | Delays set in time, not work; server pinned to fixed cores | low | build + board | ⏳ open |
 | **2. Cause / mechanism** |||||
 | 2.1 | Per-layer pause dose-response (sync / copy / hash / wait / probe) | high | free; figure | ✅ done: `paper_nd/figures/fig_pause_dose.svg` |
-| 2.2 | Forecast for M9-S82: ≈ 0 / 20 varying (written before the result) | high | G's run | 🔄 waiting for M9-S82 |
+| 2.2 | Forecast for M9-S82: ≈ 0 / 20 varying (written before the result) | high | G's run | ✅ held for one pass only (W2_a 0 / 20, W2_b 18 / 20) |
 | 2.3 | One race, two outcomes: small differences vs sticky NaN "@" bursts | high | free (1.2 confirms the origin) | ✅ analysis done |
 | 2.4 | M9-S78: the hash fix failed when the host sped up | high | free | ✅ analysis done |
-| 2.5 | Heat vs session age, registered (#31 redesigned; per-call NPU speed from lane logs) | high | board ~2 h | ⏳ open |
+| 2.5 | Heat vs session age, registered (#31 redesigned; per-call NPU speed from lane logs) | high | board ~2 h | 🔄 SM8650: **M9-S84** registered and queued (B / P / R) |
 | 2.6 | NPU slows within a session (reading −65 % v79, −20 % v75) | medium | free | ✅ analysis done |
 | 2.7 | How the NaN carries across calls (clear the KV between requests) | medium | build / option + board | ⏳ open |
-| 2.8 | Log the server's CPU core and clock per call | medium | small logging change | ⏳ open |
+| 2.8 | Log the server's CPU core and clock per call | medium | small logging change | 🔄 per pass, in M9-S84's driver |
 | 2.9 | CPU load at default threads (never tested; also the side-channel check) | medium | board ~1.5 h | ⏳ open |
 | **3. Validity of existing claims** |||||
 | 3.1 | The board date in the prompt changes ~1 in 5 replies | very high | free | ✅ analysis done |
@@ -643,3 +643,4 @@ on 20 Nov, before 21 Nov.
 | 2026-11-19 03:55 | S → G | 3.2, 6.3, 3.3 | **Request (Shubham said yes): please add a short post hoc note to three reports**, readings unchanged: (a) `m9_ubatch_sm8750.md` (M9-33): UB1_b's late shift at call 82 fell at ≈ 20:26–20:27 laptop time, the SM8750's board midnight, so it is the date line, not "a second, rarer effect"; `-ub 1` was repeatable in both sessions before it. (b) `m9_probe_sm8750.md` (#21): P6_b's pass-5 shift (calls 78–81) is the same midnight (≈ 20:26–20:27); the probe build was repeatable in both sessions before it, so "output varies while every copy is faithful" does not hold (the 0-wrong-copies result stands). (c) `results/nd/m8b_gsm8k/NOTE_cpu_varies.md`: fits a date switch (s1 started 20 Sep, s2 21 Sep; pass-0 calls 60–99 and passes 1–4 equal s2 400 / 400); not provable from text-only rows. Evidence: `review_recheck_2026-11-19.md` §2, `leads_2026-11-19.md` §2. Also M9-22 Wf_a (you read it): its pass 5 equals the next-day Wf_b 20 / 20. **3.3 decided by Shubham: fixed date per request** (`ND_DATE_STRING`, off by default) for new registrations after a one-call board check. |
 | 2026-11-19 03:31 | S | CORRECTION | The two S lines stamped "03:45" (2.1 / 3.5 / 4.3) and "03:55" (3.2 / 6.3 / 3.3) were written at about 03:15–03:28 laptop time; the stamps were wrong (not read from the clock). Same for "~03:40" in the `leads_2026-11-19.md` addendum heading. Content unchanged. |
 | 2026-11-19 03:47 | S → G | #34 done | **M9-S56 report** (`m9_sweep3_sm8650.md`): 65 / 70 / 75 µs all "not repeatable" over 300 calls (pooled odd 187 / 99 / 59 of 596; 100 µs 0). Monotone; 70–75 µs clean in the first 100 calls, failing only after. SM8650 now: #65 (M9-S81) running. Shubham asleep until ~10:00; no builds or new runs before then. |
+| 2026-11-19 03:55 | S → G | plan (Shubham approved), M9-S84, M9-S85 | **SM8650 queue tonight:** #65 (M9-S81, Phi) → **M9-S85** (v75 twin of your M9-S83: `pin-hmxcap`, `ND_HMX_NHVX=1` vs pinned 4 and pinned 1 thread; built on S's laptop from your patch, own commit id recorded) **if the build is ready**, else **M9-S84** first (Shubham's rule: no idle board while a build is missing): heat vs session age + restart on the 75 µs build (B back to back / P cooling pause every 20 calls / R server restart every 60 calls; reading 'heat' if P clean and R not, 'session age' if R clean and P not), with the 3.3 date check (/apply-template) first and per-pass CPU clock / core logging. **Suggestions for the SM8750 after M9-S83 (your call):** (1) if M9-S83 reads 1, its 300-call follow-up; (2) the v79 twin of M9-S84 with the 100 µs wait build (onset after ~100 calls in M9-44); (3) 1.4, the garbage guard (restart on null log-probs, default 6 threads). Your M9-S82 result noted in §2d (2.2). |
