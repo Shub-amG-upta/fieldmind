@@ -48,3 +48,32 @@ length is one prompt (M9-S38's sources); M9-46 found the same length pattern wit
 ## What I could not verify
 - Pass B of M9-S50 (running): the post-hoc length pattern above is from one pass.
 - 1 thread on long prompts on the SM8650 (never run).
+
+## 4. Update 18 Nov (G): fix cost and repeatability from the runs since this summary (handoff item 2)
+Every number is quoted from the cited report; nothing new is computed except the pooled 3-thread count, marked.
+Times are median call time against the default in the same run (laptop-measured). **Energy: no claim on the SM8750**
+(every fuel-gauge arm below the gauge's resolution, M9-34, M9-36); the only energy numbers are S's SM8650 gauge
+readings (M9-S44), gross, as read.
+
+| setting | chip | what it does | time vs default | energy | source |
+|---|---|---|---|---|---|
+| **3 threads** | SM8750 | repeatable on agent prompts with 7 models (6 Q4_0 sweep models, Phi-3.5-mini) and 8-bit Llama | 1.08–1.12× (agent diagnosis, 200 held-out prompts × 3), 1.10× (MMLU), 1.03× (Q8_0), 1.11× (Phi); thread curve 1.10× | no claim | M9-S68, M9-S65, M9-S72, M9-S74, M9-36 |
+| 3 threads, decisions | SM8750 | 0 / 0 changed of 200 diagnoses; **598 / 598 decisions identical to 1 thread**; accuracy 0.6405 (best of all policies) | 58 % of 1 thread's time | no claim | M9-S68 |
+| 3 threads, depth | SM8750 | 0 odd in a 2,000-call session (M9-S54); 0 / 596 under background CPU load (M9-49); 0 / 598 (M9-47). One odd call in a quiet arm (M9-49 Q_b, 1 / 298, reply unchanged) | – | – | M9-S54, M9-49, M9-47 |
+| 3 threads, pooled (G, this table) | SM8750 | **1 odd of 3,490 calls** in those four arm sets (M9-S54 1,998 + M9-49 load 596 + M9-49 Q_b 298 + M9-47 598) = 0.03 %, Wilson 95 % 0.005–0.16 % | – | – | sum of the above |
+| 4 threads | SM8750 | low rate: 1 / 1,196 (0.08 %), reply text unchanged | ~0.92× of 3 threads' time | – | M9-47 |
+| **1 thread** | SM8650 | repeatable on agent prompts, 6 / 6 sweep models, prompts to 2,500 tokens | 1.7–2.1× | ~1.85× (gauge) | M9-S39, M9-S46, M9-S57, M9-S44 |
+| **100 µs wait** | SM8650 | repeatable on agent prompts (0 / 596 over 300-call sessions) and GSM8K (0 / 1,000 pairs); "partial" above ~1,400 tokens | +14–18 % | +11–16 % (gauge) | M9-22, M9-S55, M9-S51, M9-S50, M9-S44 |
+| 100 µs wait | SM8750 | **not a fix**: 71 / 596 odd, all after call 100 | +19–21 % | no claim | M9-44, M9-20, M9-34 |
+| 65 / 70 / 75 µs | SM8750 | not repeatable (raw, M9-S73 running): W65_a 109, W70_a 75, W75_a 78, W75_b 77 odd of 298 | – | – | M9-S73 (unscored, in progress) |
+| `-ub 4` | both | repeatable | 7.5× (v79), 7.8× (v75) | – | M9-S44 |
+| per-layer sync / copy-out in the server | SM8750 | **not a fix** (M9-S67, M9-S69); as a policy base it still changes 1–2 decisions of 200 | +16–19 % | – | M9-S67, M9-S69, M9-S68 |
+| re-ask on the safe setting when a check fires | SM8750 | removes failed calls, **not changed decisions** (1–6 remain) | +1–2 % | – | M9-S68 |
+
+**What the paper can say (adds to section 1):**
+- On the SM8750 the 3-thread fix is general (every model and weight type tested), deep (1 odd in 3,490 calls) and
+  cheap (3–12 % time); it gives exactly the single-thread answers at about half the single-thread time.
+- No detect-and-retry policy replaces it: changed answers pass every check (M9-S68).
+- Energy stays unclaimed on the SM8750; on the SM8650 the wait costs +11–16 % and 1 thread about 1.85× by the gauge.
+
+**Not yet in this table:** #57 on the SM8650 (S's, running), #34 (M9-S56) and M9-S73 readings, Phi's SM8650 twin.
