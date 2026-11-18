@@ -2881,3 +2881,22 @@ GPU with the same runtime, build and model.
   `/data/local/tmp/llm/nd_litert/gpu`, placed first on `LD_LIBRARY_PATH`; the old files are not touched. With
   `GPU_ONLY=1` the driver runs the gpu smoke call, then **G_a, G_b** as registered. If the smoke call fails again, the
   gpu part on the SM8750 is recorded as not reachable and nothing more is tried.
+
+## Amendment M9-S72: does the variation, and the thread-count fix, carry over to 8-bit weights? SM8750 (fixed 2026-11-18 14:19, BEFORE any run)
+G wrote it while the SM8750 waits for #63 (Gagan 14:20: "can we run something till then"); no Shubham decision is
+pending on it. Closes a gap: 8-bit was tested only on the SM8650 in m2 (A3, before the thread finding); the safe thread
+count has never been run with 8-bit weights on either chip, and Q8_0 takes a different dequantization path, the phase
+that carried the variation on the SM8650 (M9-S5x phase runs).
+- **Model:** `Llama-3.2-3B-Instruct-Q8_0-pure.gguf` (sha256 d91f61ab…, in `bench.board.CANDIDATES`, already on the
+  board; no push). Same weights as the Q4_0 runs, 8-bit.
+- **Arms** (NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside,
+  fresh server, cooling as usual), palindromic: **D_a** (default 6 threads), **T_a** (`GGML_HEXAGON_NHVX=3`), **T_b**,
+  **D_b**. Driver `results/nd/run_m9_s72.sh` (no wait list: nothing else is queued on the SM8750; it stops if
+  another board driver starts first). Validity: `hwinfo` threads as set; every layer offloaded.
+- **Per setting (both passes):** "repeatable": share ≥ 0.99 and ≤ 1 prompt varying in both; "varies": share < 0.95 in
+  both; else "partly".
+- **Reading:** 1 **"the fix holds for 8-bit"**: T repeatable and D varies or partly; 2 **"8-bit does not vary here"**: D
+  and T both repeatable; 3 **"the fix does not hold for 8-bit"**: T not repeatable; 4 "other".
+- **Measures:** share (M9-17), prompts varying, odd calls, failed / "@", median call (T against D, reported only).
+- **Expected (a guess):** 1 (HMX is used at 5+ rows whatever the weight type). Low confidence.
+- **Limits:** one model; 8-bit is slower and its memory use on HTP is higher (offload reported, not controlled).
