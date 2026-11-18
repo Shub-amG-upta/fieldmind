@@ -3050,3 +3050,10 @@ before #63's export, S 22:08). Widens M9-S75 (20 prompts) the way M9-S76 widened
   both); H lane logs print "nd layerhash".
 - **Measures:** as M9-S76 (prompts varying, all and the 80 new apart; share; odd calls; failed; median call H / D).
 - **Expected (a guess):** 1 or 3.
+- **Note 1 to M9-S71 (2026-11-18 22:21, before any call; Gagan: "yes do it"):** the 1B's export recipe runs SeqMSE
+  (`seq_mse_candidates = 50`, a search over candidate weight scales per layer); its exports were killed for memory in
+  the quantize step (19–20.5 GB of G's 21.5 GB Docker VM). **Set to 0 for the 1B** (one line in ExecuTorch's
+  `examples/qualcomm/oss_scripts/llama/__init__.py`, source and installed copy; the 3B recipe and every other listed
+  model already use 0; local diff in `paper_nd/patches/s71_executorch_host/et_local_changes.patch`). This changes how
+  the weights' quantization scales are chosen, not the runtime: QNN's execution on the HTP, the arms, measures and
+  readings are unchanged. Model quality may differ slightly from ExecuTorch's 1B default; accuracy is not a measure here.
