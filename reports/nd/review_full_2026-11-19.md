@@ -1,5 +1,9 @@
 # Full sweep of every nd run, both chips (19 Nov 2026, ~00:30) — report
 
+> **Correction (19 Nov ~02:00, S): see `review_recheck_2026-11-19.md`.** The "@" by-pass figures below (1.9 … 9.9 %) are
+> wrong (recount: 0.4, 2.7, 1.7, 2.8, 4.7 %, same direction); "0 at 1–5 threads" should read "0 at 1–4 threads, 2 at 5";
+> the template date is rendered per request, not once per session. The rest stands.
+
 ## Status
 DONE — post hoc. Every arm on the branch in the probs format (token ids + top log-probabilities per call) was re-read
 from raw rows: **522 arms in 79 run folders** (SM8650 local, SM8750 from `origin/nd-paper`), plus the 28 pass pairs of
