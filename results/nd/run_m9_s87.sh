@@ -19,7 +19,7 @@ stop_all() { [[ -n ${LP:-} ]] && kill $LP 2>/dev/null; LP=""; "${PY[@]}" -m benc
 trap 'stop_all; exit' INT TERM
 say "M9-S87 driver start; waiting for M9-S81 / M9-S84 / M9-S85"
 grep -q '^## Amendment M9-S87' reports/nd/m9_cause_prereg.md || { say "M9-S87 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_m9_s81.sh|run_m9_s84.sh|run_m9_s85.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s81.sh|run_m9_s84.sh|run_m9_s85.sh|run_m9_s88.sh sm8650" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server test-backend-ops genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a board process is running; waiting"; sleep 60; done

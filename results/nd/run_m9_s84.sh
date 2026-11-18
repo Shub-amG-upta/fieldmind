@@ -13,7 +13,7 @@ OUT=results/nd/m9_heatage_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 B=/data/local/tmp/llm/nd_m3; P=$B/pin-swait75; L=$HOME/nd-m3-build/pin-swait75/pkg/llama.cpp; LC=7822f2ca6
-WAIT_FOR="run_m9_s81.sh|run_m9_s85.sh if-ready"
+WAIT_FOR="run_m9_s81.sh|run_m9_s85.sh if-ready|run_m9_s88.sh sm8650 if-ready"
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-19 19:00:00' +%s)
 PIN_DATE="26 Jul 2024"
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
