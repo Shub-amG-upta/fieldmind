@@ -2839,3 +2839,9 @@ any run, driver `run_m9_s66.sh sm8650|sm8750`"). Breadth: a second vendor-neutra
 - **Expected (a guess):** CPU repeatable on both chips; GPU repeatable. Low confidence for the GPU.
 - **Limits:** one model, one release; the score is a single float per call (coarser than llama.cpp's per-token record,
   finer than the text); the accelerator libraries on the board are whatever was installed on 12 Nov.
+- **Note (2026-11-18 06:33, before any counted call):** the first SM8750 attempt (06:05) stopped at the gpu smoke call
+  because the runner did not link on Android (`cannot find "liblitert-lm.so" from verneed[0]`: the library has no
+  SONAME and a Bazel-path version definition). The runner is now linked against an unversioned stub of the same 29
+  symbols (`bench/nd_litert_build.sh`; the source and the library file are unchanged, library sha256 still d000b466…);
+  runner sha256 now 04a6ffaf…. On the SM8750 M9-S66 now runs **after M9-S68** (which took the board at 06:12). Nothing
+  else changes.

@@ -12,13 +12,13 @@ case $CHIP in
   sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1
           WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s69.sh" ;;
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0
-          WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s69.sh|run_m9_s65.sh" ;;
+          WAIT_FOR="run_m9_s61.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s69.sh|run_m9_s65.sh|run_m9_s68.sh" ;;   # after M9-S68 since the 06:05 link failure
   *) echo "usage: run_m9_s66.sh sm8650|sm8750"; exit 2 ;;
 esac
 OUT=results/nd/m9_litert_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
 REQ=reports/data/nd_m9_first20.json
 LD=${LITERT_DIR:-$HOME/nd-litert}; BD=/data/local/tmp/llm/nd_litert; BM=/data/local/tmp/llm/model.litertlm
-SHA_RUN=62e95675ba4816020bc74e335183100f339995cf353251962a1fb4b85956d6a6   # bench/nd_litert_runner.c, NDK r29 API 31, image c012b817 (rebuild gives the same sha)
+SHA_RUN=04a6ffaf5256b8fb254f166cf7802a550b83844b30747ab8ae95a87a40619558   # bench/nd_litert_build.sh (stub link; see there), NDK r29 API 31, image c012b817; reproducible
 SHA_LIB=d000b46697a43bfae6181f280240ddeff08ef25049902f42d54b35c519ec7764
 SHA_MOD=1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be
 ENVS="LD_LIBRARY_PATH=$BD:/data/local/tmp/llm ADSP_LIBRARY_PATH=$BD:/data/local/tmp/llm"
