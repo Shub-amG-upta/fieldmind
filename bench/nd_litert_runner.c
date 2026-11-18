@@ -1,6 +1,6 @@
 /* #60 / M9-S66: repeat runner for the LiteRT-LM C API (v0.19.1 c_api.zip), CPU or GPU backend.
  *
- *   nd_litert_runner <model.litertlm> <cpu|gpu> <calls.tsv> <out.jsonl> [max_output_tokens] [cache_dir]
+ *   nd_litert_runner <model.litertlm> <cpu|gpu> <calls.tsv> <out.jsonl> [max_output_tokens] [cache_dir|:nocache] [raw]
  *
  * calls.tsv: one call per line, "id<TAB>rep<TAB>prompt_file". The engine is created once; every call gets a fresh
  * session (no state carried between calls), greedy sampling (argmax), the model's own prompt template. One JSON line
@@ -62,6 +62,8 @@ int main(int argc, char **argv) {
     const char *model = argv[1], *backend = argv[2], *calls = argv[3], *outp = argv[4];
     int max_out = argc > 5 ? atoi(argv[5]) : 60;
     const char *cache = argc > 6 ? argv[6] : NULL;
+    /* argv[7] "raw": prompts are already wrapped in the model's chat template (M9-S66 note 4: the LFM file carries none) */
+    int raw = argc > 7 && strcmp(argv[7], "raw") == 0;
 
     litert_lm_set_min_log_level(kLiteRtLmLogSeverityWarning);
     LiteRtLmEngineSettings *es = NULL;
@@ -85,6 +87,7 @@ int main(int argc, char **argv) {
     CHECK(litert_lm_session_config_create(&sc));
     CHECK(litert_lm_session_config_set_max_output_tokens(sc, max_out));
     CHECK(litert_lm_session_config_set_sampler_params(sc, sp));
+    if (raw) CHECK(litert_lm_session_config_set_apply_prompt_template(sc, false));
 
     FILE *in = fopen(calls, "r");
     FILE *out = fopen(outp, "a");

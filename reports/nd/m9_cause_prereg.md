@@ -2900,3 +2900,26 @@ that carried the variation on the SM8650 (M9-S5x phase runs).
 - **Measures:** share (M9-17), prompts varying, odd calls, failed / "@", median call (T against D, reported only).
 - **Expected (a guess):** 1 (HMX is used at 5+ rows whatever the weight type). Low confidence.
 - **Limits:** one model; 8-bit is slower and its memory use on HTP is higher (offload reported, not controlled).
+- **Note 4 to M9-S66 (2026-11-18 14:34, no call made on the board):** Shubham 14:24 asked for the cpu arms again with a
+  model that answers. Tried on the Mac only (not data): **LFM2.5-1.2B-Instruct int4** (litert-community, sha256
+  e904729a…, 736 MB; the largest instruction model that fits the board's free space with our finished build folders
+  removed) answers "]" / "}" without its chat template and "1" to every prompt with it (the prompt says "answer with
+  line numbers only"). Qwen2.5-1.5B (1.6 GB) and Qwen3.5-2B (2.1 GB) do not fit the board's free space (443 MB plus our
+  534 MB of finished builds); nothing else may be deleted. **No better model runs: the rerun is not made**, and the
+  SM8750 twin of #34 runs instead (Shubham's fallback), as M9-S73 below. The runner gained an optional `raw` argument
+  (prompt already in the chat template); not used in any counted call.
+
+## Amendment M9-S73: the SM8750 twin of #34 (M9-S56): waits of 65 / 70 / 75 µs on v79 (fixed 2026-11-18 14:34, BEFORE any run)
+G wrote it on Shubham's fallback (14:24: "If no better model runs within ~1 h, run the SM8750 twin of #34 instead").
+- **Note before any call:** M9-S56's condition (run only if 100 µs is repeatable over long arms) **is not met on this
+  chip**: M9-44 read "not a fix on this chip" (71 / 596 odd at 100 µs). On M9-S56's own logic this twin is moot; it runs
+  as a filler on Shubham's request, and the expected result is "not repeatable" at every wait.
+- **Builds:** the same three as M9-S56 (`results/nd/m9_s56_builds.txt`: 65 fef8b6ab1, 70 94e47de7d, 75 7822f2ca6),
+  their `libggml-htp-v79.so`; each push checked by MANIFEST, sha256 and `--version`; one on the board at a time; the
+  driver deletes only the folder it pushed.
+- **Arms:** SM8750, Llama 3.2 3B Q4_0, **default 6 threads**, the 20 agent prompts × 15 = 300 calls per arm, palindromic
+  W65_a W70_a W75_a W75_b W70_b W65_b; cooling ≤ 36.0 °C and ≥ 10 min. Driver `results/nd/run_m9_s73.sh`, after M9-S72.
+- **Measure and reading:** as M9-S56 (pooled odd calls per wait over 596 calls; "repeatable at this depth" with 0;
+  w\* with M9-44's 100 µs as the larger anchor, which is not repeatable, so a w\* can exist only if the order is not
+  monotone → reported as "not monotone").
+- **Expected:** "not repeatable" at 65, 70 and 75 µs.
