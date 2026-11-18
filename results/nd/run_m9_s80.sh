@@ -8,7 +8,7 @@ cd "${0:A:h}/../.."
 CHIP=${1:-}
 case $CHIP in
   sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1; DEF=4; V=v75
-          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s68.sh|run_m9_s74.sh|run_m9_s69.sh" ;;   # S: after M9-S69
+          WAIT_FOR="run_probe_m9_s47.sh|run_m9_s61.sh|run_m9_s58.sh|run_m9_s63.sh|run_m9_s67.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s68.sh|run_m9_s74.sh|run_m9_s69.sh|run_m9_s77.sh" ;;   # S: after M9-S69
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0; DEF=6; V=v79
           WAIT_FOR="run_m9_s80_none_" ;;   # nothing: top priority; fillers handled below; #63's driver waits for this one
   *) echo "usage: run_m9_s80.sh sm8650|sm8750"; exit 2 ;;

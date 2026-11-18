@@ -4,7 +4,7 @@
 # running drivers' files are never touched), commit "unscored, in progress" if anything changed, push. Never deletes.
 B=/Users/shubhamgupta/Desktop/field-mind/.worktrees/board; N=/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper
 LOG=$N/results/nd/sync_30min.log
-DIRS=(m9_modelsweep_sm8650 m9_hmxswitch_sm8650 m9_chain_sm8650 m9_waitlong_sm8650 m9_gsm8k_sm8650 m9_genielen_sm8650 m9_w100rate_sm8650 m9_probe_sm8650 m9_sweep3_sm8650 m9_onethread_long_sm8650 m9_distinct_sm8650 m9_phase_sm8650 m9_evalcb_sm8650 m9_diag_sm8650 m9_gpucpu_sm8650 m9_mmlu_sm8650 m9_layersync_sm8650 m9_safeguard_sm8650 m9_layercopy_sm8650 m9_phi_sm8650 m9_layerhash_sm8650 m9_req100_sm8650)
+DIRS=(m9_modelsweep_sm8650 m9_hmxswitch_sm8650 m9_chain_sm8650 m9_waitlong_sm8650 m9_gsm8k_sm8650 m9_genielen_sm8650 m9_w100rate_sm8650 m9_probe_sm8650 m9_sweep3_sm8650 m9_onethread_long_sm8650 m9_distinct_sm8650 m9_phase_sm8650 m9_evalcb_sm8650 m9_diag_sm8650 m9_gpucpu_sm8650 m9_mmlu_sm8650 m9_layersync_sm8650 m9_safeguard_sm8650 m9_layercopy_sm8650 m9_phi_sm8650 m9_layerhash_sm8650 m9_req100_sm8650 m9_phi2048_sm8650 m9_layerwait_sm8650)
 say() { echo "$(date '+%F %T') $*" >> $LOG; }
 while true; do
   cd $B

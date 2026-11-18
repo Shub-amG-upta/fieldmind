@@ -15,7 +15,7 @@ DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S56 driver start; waiting for every earlier SM8650 driver"
 grep -q '^## Amendment M9-S56' reports/nd/m9_cause_prereg.md || { say "M9-S56 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_probe_m9_s47.sh|run_m9_s57.sh|run_m9_s58.sh|run_m9_s62.sh|run_m9_s61.sh|run_m9_s63.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh|run_m9_s67.sh|run_m9_s68.sh|run_m9_s69.sh|run_m9_s7[457].sh|phi_push_then_s74" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s4[4-9].sh|run_m9_s5[0-5].sh|run_probe_m9_s47.sh|run_m9_s57.sh|run_m9_s58.sh|run_m9_s62.sh|run_m9_s61.sh|run_m9_s63.sh|run_m9_s64.sh|run_m9_s65.sh|run_m9_s66.sh|run_m9_s67.sh|run_m9_s68.sh|run_m9_s69.sh|run_m9_s7[457].sh|run_m9_s80.sh|phi_push_then_s74" > /dev/null; do sleep 60; done
 pooled=$("${PY[@]}" -c "
 import json, sys; sys.path.insert(0, '.')
 from bench.nd_tune import odd_calls
