@@ -3100,3 +3100,16 @@ G's proposal (M9-S75 report), Shubham yes 18 Nov 22:08 (#66 row); Gagan 22:52: "
   which may cost more or less per byte (the W / D time ratio against 1.61× shows how close it is).
 - **Order:** SM8750 at once (top priority with #63, Gagan 22:28): the driver stops the filler M9-S78 in a cooling gap
   (arms resumable) and M9-S79 steps aside; SM8650: S starts it.
+
+## Amendment M9-S82 (#66b): the #66 plain wait scaled to the hash's measured length, SM8750 (fixed 2026-11-19 01:03, BEFORE any run)
+G, under Gagan's standing rule (19 Nov 23:21: "keep running the board, don't wait for my decisions"); follows M9-S80's
+caveat. M9-S80's start-up calibration gave a wait of ~0.66 s per call where M9-S75's copy + hash took ~1.42 s.
+- **Build `pin-layerwait2`** (commit **41ec52f22** = M9-S80's 3bb3dc71b + one change; patch `paper_nd/patches/s82_layerwait2/`):
+  the calibrated ns-per-byte is multiplied by **2.139 = (3.740 − 2.320) / (2.973 − 2.309)**, the extra median call time of
+  M9-S75 (H − D) over that of M9-S80 (W − D), both SM8750 (DERIVED from those reports, not tuned against this run). Lane log
+  prints "nd layerwait2".
+- **Arms, measures, validity:** as M9-S80 (D_a W2_a W2_b D_b, 20 agent prompts × 5, default threads). Driver
+  `results/nd/run_m9_s82.sh sm8750` (M9-S80's driver with the build swapped), after M9-S79; steps aside for #63.
+- **Reading:** 1 **"a wait of the hash's length removes it"**: W2 share ≥ 0.99 and ≤ 1 prompt varying in both; 2 **"does
+  not"**: W2 share < 0.95 in both; 3 **"partly"**. Reported beside it: median call W2 / D against M9-S75's H / D (1.61×).
+- **Expected:** given M9-S78 and S's full review, a short-arm result may look better than a long session would; stated now.

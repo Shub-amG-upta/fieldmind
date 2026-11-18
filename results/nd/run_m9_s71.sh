@@ -28,7 +28,7 @@ say "M9-S71 driver start ($CHIP); package $PKG"
 grep -q '^## Amendment M9-S71' reports/nd/m9_cause_prereg.md || { say "M9-S71 not in the pre-registration; stop"; exit 1; }
 for f in qnn_llama_runner kv_llama_qnn.pte tokenizer.model; do [ -s $PKG/$f ] || { say "$PKG/$f missing; stop"; exit 1; }; done
 # wait for any other SM8750 driver (#63 goes next, so the others wait for this one, not the reverse)
-while pgrep -f "run_m9_s75.sh sm8750|run_m9_s76.sh|run_m9_s78.sh|run_m9_s79.sh|run_m9_s80.sh" > /dev/null; do sleep 30; done   # s78 steps aside at its next arm when this driver runs
+while pgrep -f "run_m9_s75.sh sm8750|run_m9_s76.sh|run_m9_s78.sh|run_m9_s79.sh|run_m9_s80.sh|run_m9_s82.sh" > /dev/null; do sleep 30; done   # s78 steps aside at its next arm when this driver runs
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "not connected; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server nd_litert_runner qnn_llama_runner < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 adb shell mkdir -p $BD/prompts < /dev/null
