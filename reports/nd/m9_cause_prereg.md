@@ -2985,3 +2985,22 @@ the same per-setting rules, readings 1–4 and measures), except the chip's sett
 **T** = **1 thread** (the SM8650's safe count, M9-S53 / M9-S57), `ANDROID_SERIAL=ab8f6592`, out `results/nd/m9_req100_sm8650`.
 Driver `results/nd/run_m9_s77.sh`; waits for M9-S69 and the #64 / #63 twins (M9-S75 / M9-S71); M9-S56 (#34) waits for it.
 **Expected (a guess):** 1 "the fix holds on 100 prompts". **Limits:** as M9-S76.
+
+## Amendment M9-S75 (#64): the #49 tool's exact callback inside llama-server (sync + host copy + FNV-1a hash after every l_out-* and result_output), both chips (fixed 2026-11-18 19:20, BEFORE any run)
+S designed it (#64 row, 14:46 / 19:08: "please build pin-layerhash on your Mac … register as M9-S75"); G builds and
+registers it because S's Docker could not pull the build image.
+- **Seen before:** the eval-callback tool with this callback is repeatable on v79 (M9-S61); the server with the per-layer
+  sync alone (M9-S67) and with sync + copy (M9-S69) is not. The one thing the tool adds is the hash after each layer.
+- **Build `pin-layerhash`:** S's patch `paper_nd/patches/s74_layerhash/0001-*.patch` applied on 99b95488c by G →
+  commit **5887f3c45** (tree f0b83a0a…; S's own commit 29cefd385 differs only in committer metadata), `bench/nd_build_m3.sh`
+  (pinned image, `HF_UI_VERSION=b11371`). The lane log prints "nd layerhash".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads**, 20 agent prompts × 5 = 100 calls, first 2 set aside, fresh
+  server, cooling as usual), palindromic: **D_a** (pinned), **H_a**, **H_b**, **D_b**. Driver `results/nd/run_m9_s75.sh
+  sm8650|sm8750` (M9-S69's driver with the build swapped). Pushed by sha256 and `--version`; deletes nothing.
+- **Validity:** `hwinfo` default threads; H lane logs contain "nd layerhash"; D must vary (share < 0.95 in both).
+- **Reading:** 1 **"the tool's callback removes it in the server"**: H share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes; 2 **"does not"**: H share < 0.95 in both; 3 **"partly"**: otherwise. Reported beside it: median call H / D.
+- **What each reading would mean (S's row):** 1 → a per-layer delay of the hash's size hides the race (fits the wait
+  results): a mechanism pointer; 2 → the tool's repeatability comes from outside the callback (fresh process, one
+  prompt, its batch settings); 3 → described.
+- **Order:** SM8750 after M9-S76; SM8650 per S's order (after M9-S69's current position, S starts it).
