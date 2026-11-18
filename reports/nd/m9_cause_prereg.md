@@ -3004,3 +3004,35 @@ registers it because S's Docker could not pull the build image.
   results): a mechanism pointer; 2 → the tool's repeatability comes from outside the callback (fresh process, one
   prompt, its batch settings); 3 → described.
 - **Order:** SM8750 after M9-S76; SM8650 per S's order (after M9-S69's current position, S starts it).
+
+## Amendment M9-S71 (#63): a second runtime on the same Qualcomm NPU: ExecuTorch's Qualcomm (QNN HTP) backend, Llama 3.2 1B, SM8750 (fixed 2026-11-18 20:28, BEFORE any run)
+G wrote it (Shubham 19:46: "#63 top priority … register M9-S71 (1B, ExecuTorch QNN vs llama.cpp on the same 20 prompts,
+default settings, D_a / D_b at least)"). The question: **does run-to-run variation on this NPU appear outside llama.cpp?**
+- **Runtime:** ExecuTorch v1.5.1 (tag commit 3b60683), Qualcomm backend, QAIRT 2.42.0.251225 (public SDK). Host build on
+  G's Mac in an arm64 Linux container with one local patch (the Python adaptor is built on aarch64 hosts too;
+  `paper_nd/patches/s71_executorch_host/`). Android runner `qnn_llama_runner` cross-built with NDK r29 in the pinned
+  toolchain image. **Default runtime settings**: nothing changed in how QNN schedules work on the HTP.
+- **Model:** Llama 3.2 1B Instruct (`unsloth/Llama-3.2-1B-Instruct` @ 5a8abab4, model.safetensors sha256 1ff795ff…),
+  converted to Meta format by `bench/nd_et_convert.py` (RoPE self-test 1.2e-7; tokenizer equal to HF's on 20 / 20 prompts).
+  Exported by ExecuTorch's own example (`examples/qualcomm/oss_scripts/llama/llama.py`), documented defaults for this
+  model (`Llama3_1BQuantRecipe`: 16-bit activations, 4-bit block weights by default, `static_llm_quant_recipe.py`; wikitext calibration limit 1), `--soc_model SM8750`, `--model_mode kv` (prompt read one
+  token per step; the hybrid mode's three graphs need more memory than G's Mac has: killed at 13–19 GB, 18 Nov),
+  `--max_seq_len 1024`. The 1B (not the 3B) because the 3B export does not fit either. Calibration never sees the agent prompts.
+- **Comparison point (already run, same chip, same prompts):** llama.cpp Llama 3.2 1B Q4_0 at its default 6 HVX threads
+  varies on 6 / 20 prompts (M9-S46 D arm); Genie 1B (M9-48) 0 / 20 agent prompts. Different quantization recipes, so
+  the comparison is "does each runtime repeat itself", not "do they agree".
+- **Calls:** the 20 agent prompts (`nd_m9_first20.json`), each wrapped in the Llama 3 chat template and tokenized on the
+  laptop with the verified tokenizer, pushed as token files (`--tokenized_prompt`), `--eval_mode 0` (kv), temperature 0
+  (argmax), `--seq_len` = prompt tokens + 60 (the agent's answer cap), **one fresh runner process per call**, no grammar.
+- **Record per call:** sha256 of the runner's full logits dump (`--dump_logits_path`, every generated position; hashed
+  on the board, then overwritten by the next call) and the output text.
+- **Arms:** **D_a**, **D_b** (identical settings, two passes), 20 prompts × 5 = 100 calls each, rep-major, first 2 set
+  aside, cooling as usual. A smoke call first (one prompt; it must return text and a logits dump), or nothing is counted.
+  Driver `results/nd/run_m9_s71.sh sm8750`.
+- **Per pass:** prompts varying (any two calls of a prompt with different logits hashes), odd calls (calls whose hash
+  differs from the prompt's most common hash), prompts whose text varies, failed calls, median call time.
+- **Reading:** 1 **"repeatable: the variation is llama.cpp's"**: ≤ 1 prompt varying in both passes; 2 **"varies: not
+  only llama.cpp"**: ≥ 2 prompts varying in both passes; 3 **"partly"**: otherwise.
+- **Expected:** none stated (this is the open question).
+- **Limits:** one model (1B), kv mode only, one SoC; a fresh process per call (llama.cpp ran a persistent server);
+  ExecuTorch's 16a4w recipe differs from llama.cpp's Q4_0.
