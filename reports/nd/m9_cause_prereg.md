@@ -2874,3 +2874,10 @@ GPU with the same runtime, build and model.
   (fewer arms, nothing else): with `CPU_ONLY=1` the driver skips the gpu smoke and the G arms and runs **C_a, C_b**
   only; the cpu reading is unchanged; the **gpu part on the SM8750 is recorded as not reachable** unless a matching
   accelerator set is found later (then G_a, G_b run as registered, after C).
+- **Note 3 (2026-11-18 13:08, before any gpu call counted):** C_a and C_b are done (CPU_ONLY run, 12:32–13:04). The
+  board's GPU accelerator libraries came from an **August** LiteRT-LM checkout (sizes differ from v0.19.1's). One more
+  try at the registered gpu part: the **v0.19.1** `prebuilt/android_arm64` libraries (Git LFS from the v0.19.1 tag;
+  sha256 in `~/nd-litert-gpu-v0.19.1/SHA256SUMS`, copied into the report) are pushed to a separate folder
+  `/data/local/tmp/llm/nd_litert/gpu`, placed first on `LD_LIBRARY_PATH`; the old files are not touched. With
+  `GPU_ONLY=1` the driver runs the gpu smoke call, then **G_a, G_b** as registered. If the smoke call fails again, the
+  gpu part on the SM8750 is recorded as not reachable and nothing more is tried.

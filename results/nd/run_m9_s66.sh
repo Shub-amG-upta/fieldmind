@@ -22,6 +22,8 @@ SHA_RUN=04a6ffaf5256b8fb254f166cf7802a550b83844b30747ab8ae95a87a40619558   # ben
 SHA_LIB=d000b46697a43bfae6181f280240ddeff08ef25049902f42d54b35c519ec7764
 SHA_MOD=1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be
 ENVS="LD_LIBRARY_PATH=$BD:/data/local/tmp/llm ADSP_LIBRARY_PATH=$BD:/data/local/tmp/llm"
+GPU_LIBS=${GPU_LIBS:-}   # note 3: a folder of v0.19.1 accelerator libraries, pushed to $BD/gpu and put first
+[[ -n $GPU_LIBS ]] && ENVS="LD_LIBRARY_PATH=$BD/gpu:$BD:/data/local/tmp/llm ADSP_LIBRARY_PATH=$BD/gpu:$BD:/data/local/tmp/llm"
 PY=(env -u PYTHONPATH .venv/bin/python)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
@@ -52,6 +54,12 @@ fi
 adb shell mkdir -p $BD/prompts $BD/out < /dev/null
 for f in nd_litert_runner liblitert-lm.so; do adb push $LD/$f $BD/$f < /dev/null > /dev/null; done
 adb shell chmod 755 $BD/nd_litert_runner < /dev/null
+if [[ -n $GPU_LIBS ]]; then
+  adb shell mkdir -p $BD/gpu < /dev/null
+  for f in $GPU_LIBS/*.so; do adb push $f $BD/gpu/ < /dev/null > /dev/null
+    [[ $(bsha $BD/gpu/${f:t}) == $(shasum -a 256 $f | cut -d' ' -f1) ]] || { say "gpu lib ${f:t} sha256 differs after push; stop"; exit 1; }; done
+  say "gpu libs from $GPU_LIBS pushed to $BD/gpu (sha256 equal)"
+fi
 [[ $(bsha $BD/nd_litert_runner) == $SHA_RUN && $(bsha $BD/liblitert-lm.so) == $SHA_LIB ]] || { say "board sha256 of runner or library differs after push; stop"; exit 1; }
 "${PY[@]}" -m bench.nd_litert calls $REQ $OUT/stage $BD --reps 5 | tee -a $LOG
 adb push $OUT/stage/prompts/. $BD/prompts/ < /dev/null > /dev/null; adb push $OUT/stage/calls.tsv $BD/calls.tsv < /dev/null > /dev/null
@@ -64,7 +72,7 @@ grep -q '"status":"ok"' $OUT/smoke.jsonl 2>/dev/null || { say "gpu backend did n
 say "gpu smoke ok: $(grep -o '"latency_ms":[0-9.]*' $OUT/smoke.jsonl)"
 fi
 last=$(( $(date +%s) - 600 ))
-ARMS=("C_a cpu" "G_a gpu" "G_b gpu" "C_b cpu"); [[ -n ${CPU_ONLY:-} ]] && ARMS=("C_a cpu" "C_b cpu")
+ARMS=("C_a cpu" "G_a gpu" "G_b gpu" "C_b cpu"); [[ -n ${CPU_ONLY:-} ]] && ARMS=("C_a cpu" "C_b cpu"); [[ -n ${GPU_ONLY:-} ]] && ARMS=("G_a gpu" "G_b gpu")
 for spec in "${ARMS[@]}"; do
   arm=${spec%% *}; be=${spec#* }
   [ -s $OUT/$arm.score.json ] && { say "arm $arm: already done, skipped (resume)"; continue; }
