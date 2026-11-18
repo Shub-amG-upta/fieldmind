@@ -3080,3 +3080,23 @@ claim needs no control. **Comparison with the SM8750** (M9-S74 at 4096) is state
 if M9-S79 matches M9-S74, the SM8650 numbers may be set beside the SM8750's; otherwise only within-chip claims.
 Driver `results/nd/run_m9_s81.sh sm8650` (M9-S79's driver, SM8650 case); after M9-S77 and #34; steps aside for #63 / #66.
 Validity: each lane log shows `n_ctx = 2048`; any arm with no valid call is reported as not run.
+## Amendment M9-S80 (#66): #64's per-layer callback with the copy and hash replaced by a plain wait of the same length, both chips (fixed 2026-11-18 23:02, BEFORE any run)
+G's proposal (M9-S75 report), Shubham yes 18 Nov 22:08 (#66 row); Gagan 22:52: "start 66".
+- **Question:** M9-S75 (sync + host copy + FNV-1a hash after each layer) removes the variation on v79; sync alone (M9-S67)
+  and sync + copy (M9-S69) do not. Is it the **time** the hash takes (a delay between layers) or **reading the bytes**?
+- **Build `pin-layerwait`** (commit **3bb3dc71b** on 99b95488c; patch `paper_nd/patches/s80_layerwait/`;
+  `bench/nd_build_m3.sh`, pinned image, UI b11371): the server asks for every `l_out-*` and `result_output` (sync after
+  each, as M9-S75) and then **busy-waits `ggml_nbytes(t) × ns_per_byte`** without reading or copying the tensor.
+  `ns_per_byte` is **measured at start-up** on the same CPU (best of 5 timings of a host memcpy + FNV-1a-64 over 16 MiB,
+  per byte), so the wait tracks M9-S75's per-layer copy + hash work by size; no constant is chosen by hand. The lane log
+  prints "nd layerwait: … X ns per byte".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, default HVX threads, 20 agent prompts × 5, first 2 set aside, fresh server,
+  cooling as usual), palindromic **D_a** (pinned), **W_a**, **W_b**, **D_b**. Driver `results/nd/run_m9_s80.sh sm8650|sm8750`.
+- **Validity:** default threads; W lane logs print "nd layerwait"; D varies (share < 0.95 in both). Reported beside it:
+  median call W / D against M9-S75's H / D (1.61×), to show the wait's length matches the hash's.
+- **Reading:** 1 **"a plain wait removes it: timing between layers"**: W share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes; 2 **"a plain wait does not: reading the bytes matters"**: W share < 0.95 in both; 3 **"partly"**: otherwise.
+- **Limits:** the start-up calibration measures copy + hash over host memory; M9-S75's copy reads the backend buffer,
+  which may cost more or less per byte (the W / D time ratio against 1.61× shows how close it is).
+- **Order:** SM8750 at once (top priority with #63, Gagan 22:28): the driver stops the filler M9-S78 in a cooling gap
+  (arms resumable) and M9-S79 steps aside; SM8650: S starts it.
