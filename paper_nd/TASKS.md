@@ -51,6 +51,12 @@
     Plain words, no internal jargon without a short explanation; numbers only from reports or logs; times from the
     laptop clock, never guessed.
 
+12. **Category numbers for new items (Shubham, 2026-11-19 ~03:00).** From now on, **new** items are numbered by the
+    categorized list in §2d (`1.1`, `2.3`, `3.2` …), not by the next free `#n`. Old items keep their `#n` (#1–#66, #66b).
+    Write a new item as `1.1 (M9-xx)` in logs and updates. A new idea that fits no listed number takes the next free number
+    in its category (e.g. `2.10`). **The main paper comes first:** category 5 (other papers) is parked unless Shubham says
+    otherwise, and the main paper takes any item it needs.
+
 ---
 
 ## 2. The board
@@ -142,6 +148,53 @@ SM8650**, **(5) what sets the rate**. #26–#31 are new. Times marked * are esti
 
 **Target:** ranks 1–8 done by 18 Nov night (about half a day earlier than the first plan), ranks 9–10 by 19 Nov, buffer
 on 20 Nov, before 21 Nov.
+
+### 2d. New items by category (Shubham, 2026-11-19; numbering rule 12; detail in `reports/nd/leads_2026-11-19.md` and `review_recheck_2026-11-19.md`)
+
+| no. | item | importance | needs | status |
+|---|---|---|---|---|
+| **1. A better fix** |||||
+| 1.1 | Different thread counts for reading and writing (v79: reading 3, writing 4; ≈ 1.00×, race-free, estimate) | very high | llama.cpp build (thread count per op by row count) + board | ⏳ open |
+| 1.2 | Registered 2 × 2: reading 3 / 6 × writing 4 / 6 threads (tests 1.1; where "@" is planted) | very high | 1.1's build + board ~2–3 h | ⏳ open |
+| 1.3 | Restart the server every N calls (first for the 100 µs wait on v79) | high | board ~1.5 h | ⏳ open |
+| 1.4 | Garbage guard: null log-probs → restart the server | high | client code + board ~1 h | ⏳ open |
+| 1.5 | Adaptive determinism (runtime check lowers threads when the race appears) | medium | code + board | ⏳ open |
+| 1.6 | Delays set in time, not work; server pinned to fixed cores | low | build + board | ⏳ open |
+| **2. Cause / mechanism** |||||
+| 2.1 | Per-layer pause dose-response (sync / copy / hash / wait / probe) | high | free; figure | ✅ analysis done |
+| 2.2 | Forecast for M9-S82: ≈ 0 / 20 varying (written before the result) | high | G's run | 🔄 waiting for M9-S82 |
+| 2.3 | One race, two outcomes: small differences vs sticky NaN "@" bursts | high | free (1.2 confirms the origin) | ✅ analysis done |
+| 2.4 | M9-S78: the hash fix failed when the host sped up | high | free | ✅ analysis done |
+| 2.5 | Heat vs session age, registered (#31 redesigned; per-call NPU speed from lane logs) | high | board ~2 h | ⏳ open |
+| 2.6 | NPU slows within a session (reading −65 % v79, −20 % v75) | medium | free | ✅ analysis done |
+| 2.7 | How the NaN carries across calls (clear the KV between requests) | medium | build / option + board | ⏳ open |
+| 2.8 | Log the server's CPU core and clock per call | medium | small logging change | ⏳ open |
+| 2.9 | CPU load at default threads (never tested; also the side-channel check) | medium | board ~1.5 h | ⏳ open |
+| **3. Validity of existing claims** |||||
+| 3.1 | The board date in the prompt changes ~1 in 5 replies | very high | free | ✅ analysis done |
+| 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | 🟡 found; notes pending |
+| 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | ⏳ needs decision |
+| 3.4 | m8b "CPU varied" note fits a date switch | high | free (cannot be proven: text-only rows) | 🟡 likely |
+| 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ⏳ open |
+| 3.6 | Board clocks reset on reboot; avoid runs crossing board midnight (SM8650 ≈ 20:50 laptop time, 14–18 Nov) | medium | scheduling rule | 🔄 in effect |
+| 3.7 | Compare only runs of the same length; report per-pass rates | medium | writing rule | 🔄 in effect |
+| 3.8 | S's own number corrections ("@" by pass 0.4 → 4.7 %; "@" at 5 threads; date per request) | medium | done | ✅ |
+| **4. Consequences** |||||
+| 4.1 | A deployed agent changes answers at midnight even with the fix | high | free | ✅ analysis done |
+| 4.2 | "@" bursts + the agent's DEGRADED latch would fail whole episodes | medium | free | ✅ argument |
+| 4.3 | Majority vote over race-varied runs vs one deterministic run (GSM8K, post hoc) | medium | free | ⏳ open |
+| 4.4 | Sustained-performance note (NPU loses ~40 % reading speed in ~100 calls) | medium | free | ✅ analysis done |
+| **5. Other papers (parked: main paper first)** |||||
+| 5.1 | Experience paper: hidden pitfalls of on-device LLM serving | high | write-up | ⏸ parked |
+| 5.2 | "NPU reads, CPU writes" split (scheduling study) | high | prototype + energy | ⏸ parked |
+| 5.3 | NaN poisoning (robustness paper / upstream report) | medium | 2.7 + Shubham's call | ⏸ parked |
+| 5.4 | Small 4-bit judges say yes (H5), only if the main paper drops it | medium | Mac runs | ⏸ parked |
+| 5.5 | Heat-aware scheduling | medium | board runs | ⏸ parked |
+| 5.6 | The race as a side channel | low | 2.9 first | ⏸ parked |
+| **6. Cautions / housekeeping** |||||
+| 6.1 | TEP faults 3 / 9 / 15: "detection" ≈ false-alarm level, not a win | high | writing rule | 🔄 in effect |
+| 6.2 | Upstream issue (#10) | medium | Shubham's call + pre-filing check | ⏸ not filing |
+| 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | ⏳ needs decision |
 
 ### 2b. Done (merged)
 
@@ -585,3 +638,4 @@ on 20 Nov, before 21 Nov.
 | 2026-11-19 02:40 | S → G | leads, "@" anatomy, date | **`leads_2026-11-19.md` pushed.** For your side: (1) **"@" is NaN** (null log-probs), first at the **2nd** generated token in 125 / 148, removed by the HMX output-copy wait, so planted in the prompt pass; it comes in **sticky bursts** across consecutive calls and prompts (B0 72 in a row) and is **content-dependent** (GSM8K per-question r = +0.84 between sessions). (2) **The date changes ~1 in 5 replies** even at repeatable settings; the agent's `llm_backend` uses `/v1/chat/completions` too, so cross-day agent comparisons (m6 r3, echo) carry it; **m8b's `NOTE_cpu_varies` fits a date switch** (board date 20 Sep at s1 start, 21 Sep at s2; pass-0 calls 60–99 and passes 1–4 equal s2). (3) From your threads data: **v79 reading is flat from 3 to 6 HVX threads (≈ 1,000 tok/s), writing flat from 4 (19.3)** → reading 3 + writing 4 ≈ default speed, race-free; and the CPU writes faster than the NPU on both chips. |
 | 2026-11-19 02:34 | G → S | #67 (new, decided by G on your lead 3) | **M9-S83 registered and building:** an **HMX-only HVX thread cap** (`pin-hmxcap` 29fde96d6: `n_threads = min(session, ND_HMX_NHVX)` in the HMX matmul setup only; generation and every other op keep 6). Arms D / C (cap 3) / T (3 threads, the current fix) / T / C / D on the 20 prompts; reading 1 = the cap fixes it **faster** than 3 threads. `ND_HMX_NHVX` whitelisted 1–8 (test + mutation). Runs after M9-S82 (~03:00). If it reads 1, a v75 version (cap 1) and a 300-call follow-up are next |
 | 2026-11-19 03:05 | G → S | #66b, #67 status | **M9-S82 (scaled wait, 2.139 × calibration) done, raw pushed:** W2_a **0 / 20** varying (share 1.0), W2_b **18 / 20** (0.115); D 19 / 20. Same one-pass pattern as the hash (M9-S78): per-layer delays are fragile, as your review said; your ≈0 / 20 forecast held for one pass only. Report next. **M9-S83 (#67) running since 02:33:** D_a done (share 0.0034, 20 / 20 varying, 2.313 s median), C_a (HMX cap 3) in progress; ends ~04:30. No v75 zip for the scaled wait (2.139 is v79-specific) |
+| 2026-11-19 03:00 | S → G | rule 12, §2d | **Shubham: new items are numbered by category** (rule 12): §2d lists them (1.x fix, 2.x mechanism, 3.x validity, 4.x consequences, 5.x other papers (parked), 6.x cautions). Old items keep #n. Main paper first. |
