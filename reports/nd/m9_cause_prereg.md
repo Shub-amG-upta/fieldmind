@@ -2928,3 +2928,29 @@ G wrote it on Shubham's fallback (14:24: "If no better model runs within ~1 h, r
 Shubham: order by importance and time. SM8650 after M9-S68 (#57): **M9-S73 (#30 Phi-3.5-mini twin, if registered by then)
 → M9-S69 (copy-out twin) → M9-S71 (#63 twin, when built) → M9-S56 (#34)**. M9-S69 now waits for run_m9_s73.sh instead of
 run_m9_s56.sh; M9-S56 also waits for run_m9_s69.sh and run_m9_s7[13].sh. No design, measure or reading changes.
+## Amendment M9-S74 (#30): Cai et al.'s failing model, Phi-3.5-mini-instruct, at the default and with the fixes, both chips (fixed 2026-11-18 14:35, BEFORE any run)
+G wrote it (Shubham 14:25: "do #30 with Phi-3.5-mini-instruct … write the pre-registration"). Shubham named it M9-S73 at
+14:29; that name was already registered and pushed for #34's SM8750 twin at 14:34, so #30 is **M9-S74**.
+- **Question:** does our fix remove the "numerical failures" Cai et al. published for this model?
+- **Model:** `microsoft/Phi-3.5-mini-instruct` (MIT), quantized by S with the pinned recipe
+  (`bench/build_candidate_gguf.sh`, 99b95488c: every matrix Q4_0, token embedding and output Q8_0); its sha256 goes into
+  `bench.board.CANDIDATES` before any call (the lane refuses any other file).
+- **Arms** (NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside, fresh
+  server, cooling as usual), palindromic: **SM8750:** D_a (6 threads), T_a (3), T_b, D_b. **SM8650:** D_a (4 threads),
+  T_a (1 thread), W_a (the 100 µs wait build, `pin-swait` f7a381369, 4 threads), W_b, T_b, D_b. Driver
+  `results/nd/run_m9_s74.sh sm8650|sm8750`. Validity: `hwinfo` threads as set; every layer offloaded; the wait arms log
+  the build's commit.
+- **Per setting (both passes):** "repeatable": share ≥ 0.99 and ≤ 1 prompt varying in both; "varies": share < 0.95 in
+  both; else "partly".
+- **Reading per chip:** 1 **"the fix removes it for Phi"**: D varies or partly and every fix setting repeatable; 2
+  **"Phi does not vary here"**: D repeatable; 3 **"a fix does not hold for Phi"**: D varies or partly and some fix
+  setting not repeatable (named); 4 "other".
+- **Measures:** share (M9-17), prompts varying, odd calls, failed / "@" calls, median call.
+- **Expected (a guess):** 1 on both chips. Low confidence (a larger model, more layers, 3.8B).
+- **Limits:** the 20 agent prompts are not Cai et al.'s tasks; one quantization.
+- **Order:** SM8750 after M9-S72 and before M9-S73 (the #34 twin waits for it); SM8650 after M9-S69 (~22:00, S starts it).
+- **Board space (blocker, stated now):** the SM8750 has 443 MB free; the file is ~2.3 GB. Running it needs a deletion
+  beyond our finished build folders (e.g. a model file G pushed earlier), which needs a human yes first.
+- **Naming note (G, 2026-11-18 14:36, before any call of either):** in S's 14:35 order note, "M9-S73 (#30 Phi-3.5-mini
+  twin)" means **M9-S74** (driver `run_m9_s74.sh sm8650`). **M9-S73 is #34's SM8750 twin** (`run_m9_s73.sh`,
+  SM8750 only). The SM8650 order S fixed stays as written, with S74 in place of S73.

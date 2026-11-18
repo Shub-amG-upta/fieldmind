@@ -16,7 +16,7 @@ BUILDS=results/nd/m9_s56_builds.txt; DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S73 driver start; waiting for M9-S72"
 grep -q '^## Amendment M9-S73' reports/nd/m9_cause_prereg.md || { say "M9-S73 not in the pre-registration; stop"; exit 1; }
-while pgrep -f "run_m9_s72.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s72.sh|run_m9_s74.sh" > /dev/null; do sleep 60; done   # #30 (M9-S74) goes first if it is running
 say "M9-S56 condition not met on v79 (M9-44); runs on Shubham's 14:24 fallback request (registration note)"
 [ -s $BUILDS ] || { say "not run: $BUILDS missing (G records the three builds' commits)"; exit 0; }
 typeset -A C; while read -r w c; do [[ -n ${w:-} ]] && C[$w]=$c; done < $BUILDS
