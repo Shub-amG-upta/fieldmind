@@ -129,3 +129,12 @@ def test_context_override_only_2048_and_after_the_default():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_args=["-c", bad])
     assert "-c 2048" not in board.lane_command("npu", "x.gguf")  # the default stays 4096
+
+
+def test_hmx_cap_env_allowed_only_as_a_small_integer():
+    from bench import board
+    import pytest
+    assert "ND_HMX_NHVX=3 " in board.lane_command("npu", "x.gguf", nd_env=["ND_HMX_NHVX=3"])
+    for bad in ("ND_HMX_NHVX=0", "ND_HMX_NHVX=12", "ND_HMX_NHVX=3;rm", "ND_HMX=3"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])

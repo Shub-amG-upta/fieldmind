@@ -183,7 +183,9 @@ def check_model(model_file: str, serial: str = "") -> str:
 # injected into the board shell. Unset (the default) = the standard lane command, unchanged.
 _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|OPBATCH|OPQUEUE|HOSTBUF)=[0-9]{1,4}$"
                          # M9-19 hash probe only: trace mode (3) and its buffer size; other profile modes stay refused
-                         r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$")
+                         r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$"
+                         # M9-S83 (#67, pin-hmxcap only): cap the HVX threads of HMX matmuls
+                         r"|^ND_HMX_NHVX=[1-8]$")
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
 # the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
 _ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",)}

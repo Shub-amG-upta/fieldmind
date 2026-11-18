@@ -3113,3 +3113,25 @@ caveat. M9-S80's start-up calibration gave a wait of ~0.66 s per call where M9-S
 - **Reading:** 1 **"a wait of the hash's length removes it"**: W2 share ≥ 0.99 and ≤ 1 prompt varying in both; 2 **"does
   not"**: W2 share < 0.95 in both; 3 **"partly"**. Reported beside it: median call W2 / D against M9-S75's H / D (1.61×).
 - **Expected:** given M9-S78 and S's full review, a short-arm result may look better than a long session would; stated now.
+
+## Amendment M9-S83 (#67): cap the HVX threads of HMX matmuls only (prompt pass), SM8750 (fixed 2026-11-19 02:34, BEFORE any run)
+G, under Gagan's standing rule (don't wait for decisions), on S's lead (3) (`leads_2026-11-19.md`: on v79 reading is flat
+from 3 to 6 HVX threads, writing flat from 4; "reading 3 + writing more ≈ default speed, race-free"). The race needs HMX
+(≥ 5 rows, M9-37 / M9-S48) and fewer HVX threads (M9-8, M9-35); this asks whether limiting the threads **only where HMX
+is used** removes it at less cost than 3 threads everywhere.
+- **Build `pin-hmxcap`** (commit **29fde96d6** on 99b95488c; patch `paper_nd/patches/s83_hmxcap/`): in
+  `ggml-hexagon.cpp`'s HMX matmul parameter setup, `n_threads = min(session threads, ND_HMX_NHVX)`; every other op (incl.
+  the 1-row generation matmuls on HVX) keeps the session's count. `ND_HMX_NHVX` unset = 99b95488c's behaviour. The device
+  log prints "nd hmxcap: HMX matmuls use N HVX threads" once. `ND_HMX_NHVX` is whitelisted in `bench/board.py` as 1–8 only
+  (test, mutation checked).
+- **Cap value: 3** = the SM8750's established safe count (M9-35 / M9-39 tuner choice; not chosen for this run).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, session default 6 threads, 20 agent prompts × 5, first 2 set aside, cooling as
+  usual), palindromic **D_a** (pinned, 6), **C_a** (pin-hmxcap, ND_HMX_NHVX=3), **T_a** (pinned, GGML_HEXAGON_NHVX=3, the
+  current fix), **T_b**, **C_b**, **D_b**. Driver `results/nd/run_m9_s83.sh sm8750`, after M9-S82.
+- **Validity:** C lane logs print "nd hmxcap: HMX matmuls use 3"; D and T print none; D varies (share < 0.95 both).
+- **Reading:** 1 **"the HMX-only cap fixes it, faster than 3 threads"**: C share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes and C's median call < T's in both; 2 **"fixes it, not faster"**: C repeatable as in 1, median not lower;
+  3 **"does not fix it"**: C share < 0.95 in both; 4 "partly". Median generation and prompt timings (lane log) reported.
+- **Expected (a guess):** 1 or 2 (the race needs HMX; generation does not use it). Low confidence on speed.
+- **Limits:** one cap value, one chip (v75 would use 1, not registered here), short arms (S's review: long sessions can
+  differ; a 300-call follow-up if this reads 1).
