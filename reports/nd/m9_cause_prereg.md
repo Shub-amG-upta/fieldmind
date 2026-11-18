@@ -2923,3 +2923,8 @@ G wrote it on Shubham's fallback (14:24: "If no better model runs within ~1 h, r
   w\* with M9-44's 100 µs as the larger anchor, which is not repeatable, so a w\* can exist only if the order is not
   monotone → reported as "not monotone").
 - **Expected:** "not repeatable" at 65, 70 and 75 µs.
+
+## Order note (2026-11-18 14:35; before any M9-S69, M9-S56, M9-S73, M9-S71 call on the SM8650)
+Shubham: order by importance and time. SM8650 after M9-S68 (#57): **M9-S73 (#30 Phi-3.5-mini twin, if registered by then)
+→ M9-S69 (copy-out twin) → M9-S71 (#63 twin, when built) → M9-S56 (#34)**. M9-S69 now waits for run_m9_s73.sh instead of
+run_m9_s56.sh; M9-S56 also waits for run_m9_s69.sh and run_m9_s7[13].sh. No design, measure or reading changes.
