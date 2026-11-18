@@ -2866,3 +2866,11 @@ GPU with the same runtime, build and model.
 - **Measures:** share (M9-17), prompts varying, odd calls (`bench.nd_stats`), failed / "@" calls, median call.
 - **Expected (a guess):** repeatable (one GPU, one request at a time, no thread split like HVX). Low confidence.
 - **Limits:** one machine, one model; the Mac is not a phone; Metal kernels differ from Adreno OpenCL.
+- **Note 2 (2026-11-18 12:31, before any counted call):** the second SM8750 attempt (12:09) linked and loaded, but the
+  **gpu backend failed at the smoke call**: the Adreno 830 shader compiler aborted while building LiteRT's OpenCL kernels
+  (`ENCODE FATAL ERROR … QGPUMachineEncoder.cpp:1083: address register can't be src operand in direct addressing`, then
+  `Failed to build program executable - Out of host memory`, "Failed to modify graph with delegate"); the board's GPU
+  accelerator libraries date from 12 Nov and their version against the v0.19.1 C API is not known. Conservative change
+  (fewer arms, nothing else): with `CPU_ONLY=1` the driver skips the gpu smoke and the G arms and runs **C_a, C_b**
+  only; the cpu reading is unchanged; the **gpu part on the SM8750 is recorded as not reachable** unless a matching
+  accelerator set is found later (then G_a, G_b run as registered, after C).

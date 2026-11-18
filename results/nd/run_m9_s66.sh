@@ -56,13 +56,16 @@ adb shell chmod 755 $BD/nd_litert_runner < /dev/null
 "${PY[@]}" -m bench.nd_litert calls $REQ $OUT/stage $BD --reps 5 | tee -a $LOG
 adb push $OUT/stage/prompts/. $BD/prompts/ < /dev/null > /dev/null; adb push $OUT/stage/calls.tsv $BD/calls.tsv < /dev/null > /dev/null
 say "board files: model $SHA_MOD, runner $SHA_RUN, library $SHA_LIB"
-# smoke: one call on the gpu backend, or nothing is counted
+# smoke: one call on the gpu backend, or nothing is counted (skipped with CPU_ONLY=1, note 2 of the registration)
+if [[ -z ${CPU_ONLY:-} ]]; then
 adb shell "head -1 $BD/calls.tsv > $BD/smoke.tsv; rm -f $BD/out/smoke.jsonl; cd $BD && $ENVS ./nd_litert_runner $BM gpu $BD/smoke.tsv $BD/out/smoke.jsonl 60 $BD/out" < /dev/null > $OUT/smoke.log 2>&1
 adb pull $BD/out/smoke.jsonl $OUT/smoke.jsonl < /dev/null > /dev/null 2>&1
 grep -q '"status":"ok"' $OUT/smoke.jsonl 2>/dev/null || { say "gpu backend did not start (see smoke.log); stop before any counted call"; exit 1; }
 say "gpu smoke ok: $(grep -o '"latency_ms":[0-9.]*' $OUT/smoke.jsonl)"
+fi
 last=$(( $(date +%s) - 600 ))
-for spec in "C_a cpu" "G_a gpu" "G_b gpu" "C_b cpu"; do
+ARMS=("C_a cpu" "G_a gpu" "G_b gpu" "C_b cpu"); [[ -n ${CPU_ONLY:-} ]] && ARMS=("C_a cpu" "C_b cpu")
+for spec in "${ARMS[@]}"; do
   arm=${spec%% *}; be=${spec#* }
   [ -s $OUT/$arm.score.json ] && { say "arm $arm: already done, skipped (resume)"; continue; }
   [ $(date +%s) -ge $DEADLINE ] && { say "deadline reached: $arm not run"; break; }
