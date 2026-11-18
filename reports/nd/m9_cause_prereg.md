@@ -3217,3 +3217,29 @@ AirDrop fails. **Seen before:** M9-49 (SM8750, 3 threads): 0 / 596 odd under loa
   The quiet arms' odd calls are reported first (the 1-thread "first occurrence" quirk, M9-S55's T1, is known).
 - **Expected:** 1.
 - **Limits:** one load type, 300-call arms; no arm starts between 20:20 and 21:00 laptop time; none after 2026-11-20 12:00.
+
+## Amendment M9-S88 (1.1 / 1.2): cap the HVX threads of every op in reading-pass graphs (`pin-readcap`), both chips (fixed 2026-11-19 05:00, BEFORE any run)
+S, Shubham's plan (19 Nov: builds on S's laptop). **Seen before:** M9-S83 (G, SM8750): capping only the HMX matmuls at 3
+does not fix it (C 18 / 20 varying in both passes; 3 threads everywhere 0 / 20); the re-check (`leads_2026-11-19.md` §3):
+on v79 reading is flat from 3 to 6 threads and writing flat from 4.
+- **Build `pin-readcap`** (commit **14a6d2363** on 99b95488c; patch `paper_nd/patches/s88_readcap/`; built on S's laptop with
+  `bench/nd_build_m3.sh`): in `ggml_backend_hexagon_graph_compute`, a graph with any matmul of ≥ 5 rows (the HMX switch,
+  M9-37) is a reading-pass graph; while it is set up and queued, `sess->n_threads = min(session, ND_READ_NHVX)`, so every
+  op whose parameters the host computes (HMX and HVX matmuls, fused matmuls, binary, unary / norm, rope, softmax, flash
+  attention, get / set rows) gets the cap; restored on every return. 1-row generation graphs keep the session's count.
+  **Not covered:** ops the NPU runs with its full pool regardless of the host (`act-ops`, `cpy-ops`, …). `ND_READ_NHVX`
+  unset = 99b95488c's behaviour; whitelisted 1–8 in `bench/board.py` (test + mutation check). The device log prints
+  "nd readcap: reading-pass graphs use N HVX threads" once.
+- **Cap** = each chip's established safe count: **1 on the SM8650** (M9-S39), **3 on the SM8750** (M9-35 / M9-39).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, session default threads, 20 agent prompts × 5, first 2 set aside, cooling as usual),
+  palindromic **D_a** (pinned, default), **C_a** (pin-readcap, cap), **T_a** (pinned, `GGML_HEXAGON_NHVX` = cap), **T_b**, **C_b**,
+  **D_b**. Driver `results/nd/run_m9_s88.sh sm8650|sm8750` (G's `run_m9_s83.sh` with the read cap).
+- **Validity:** C lane logs print "nd readcap: reading-pass graphs use <cap>"; default threads in every arm; D varies.
+- **Reading (as M9-S83):** 1 **"the reading-pass cap fixes it, faster than the full cap"**: C share ≥ 0.99 and ≤ 1 prompt
+  varying in both passes and C's median call < T's in both; 2 "fixes it, not faster"; 3 "does not fix it": C share < 0.95
+  in both; 4 "partly". Reported beside it: per-arm prompt ms / token and generation tok / s (lane logs; C's reading should
+  match T's and its writing D's if the cap acts as built) and "@" / failed calls (SM8750).
+- **Expected (a guess):** 1 or 3. If 3, the remaining suspects are the ops the host does not parameterise (`act`, `cpy`).
+- **Order (order note for M9-S84 and M9-S87, before any of their calls):** SM8650: after M9-S85, **before M9-S84** if the
+  package is ready when M9-S85 ends (it is the more important item), else after M9-S84; M9-S87 last. SM8750: G's call (the
+  package reaches G by AirDrop). No arm starts between 20:20 and 21:00 laptop time, none after 2026-11-20 12:00.

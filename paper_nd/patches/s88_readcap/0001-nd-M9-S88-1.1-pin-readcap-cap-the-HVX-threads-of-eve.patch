@@ -1,0 +1,49 @@
+From 14a6d2363107d6cf0596b18b45a6d229ea2dfd39 Mon Sep 17 00:00:00 2001
+From: shubham gupta <aarav.muni@gmail.com>
+Date: Thu, 19 Nov 2026 04:59:22 +0530
+Subject: [PATCH] nd M9-S88 (1.1, pin-readcap): cap the HVX threads of every
+ host-parameterised op in reading-pass graphs (ND_READ_NHVX)
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 454594472..fb2a86ea0 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -7244,6 +7244,31 @@ static ggml_status ggml_backend_hexagon_graph_compute(ggml_backend_t backend, gg
+         return GGML_STATUS_FAILED;
+     }
+ 
++    // nd pin-readcap (M9-S88): in a reading-pass graph (any matmul with >= 5 rows, the HMX switch, M9-37), every op whose
++    // parameters the host computes (matmul HMX + HVX, fused matmuls, binary, unary/norm, rope, softmax, flash attention,
++    // get/set rows) uses min(session threads, ND_READ_NHVX) HVX threads. 1-row generation graphs keep the session's count.
++    // Ops the NPU runs with its full pool regardless of the host (act, cpy, ...) are not covered. ND_READ_NHVX unset or 0 =
++    // 99b95488c's behaviour. sess->n_threads is restored on every return (RAII below).
++    static const int nd_read_cap = [] { const char * e = getenv("ND_READ_NHVX"); return e ? atoi(e) : 0; }();
++    const uint32_t nd_saved = sess->n_threads;
++    struct nd_restore_t { ggml_hexagon_session * s; uint32_t v; ~nd_restore_t() { s->n_threads = v; } } nd_restore{ sess, nd_saved };
++    if (nd_read_cap > 0) {
++        bool nd_reading = false;
++        for (int i = 0; i < graph->n_nodes && !nd_reading; i++) {
++            const ggml_tensor * t = graph->nodes[i];
++            nd_reading = (t->op == GGML_OP_MUL_MAT || t->op == GGML_OP_MUL_MAT_ID) && t->src[1] && t->src[1]->ne[1] >= 5;
++        }
++        static bool nd_logged = false;
++        if (!nd_logged) {
++            nd_logged = true;
++            fprintf(stderr, "nd readcap: reading-pass graphs use %u HVX threads (session %u, ND_READ_NHVX=%d)\n",
++                    (std::min)(nd_saved, (uint32_t) nd_read_cap), nd_saved, nd_read_cap);
++        }
++        if (nd_reading) {
++            sess->n_threads = (std::min)(nd_saved, (uint32_t) nd_read_cap);
++        }
++    }
++
+     HEX_VERBOSE("ggml-hex: %s graph-compute n_nodes %d\n", sess->c_name(), graph->n_nodes);
+ 
+     const std::vector<htp_opnode> * nodes_ptr = nullptr;
+-- 
+2.50.1 (Apple Git-155)
+

@@ -138,3 +138,12 @@ def test_hmx_cap_env_allowed_only_as_a_small_integer():
     for bad in ("ND_HMX_NHVX=0", "ND_HMX_NHVX=12", "ND_HMX_NHVX=3;rm", "ND_HMX=3"):
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_read_cap_env_allowed_only_as_a_small_integer():
+    from bench import board
+    import pytest
+    assert "ND_READ_NHVX=1 " in board.lane_command("npu", "x.gguf", nd_env=["ND_READ_NHVX=1"])
+    for bad in ("ND_READ_NHVX=0", "ND_READ_NHVX=9", "ND_READ_NHVX=1;rm", "ND_READ=1"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
