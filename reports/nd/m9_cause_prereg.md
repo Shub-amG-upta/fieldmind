@@ -3202,3 +3202,18 @@ every server start set aside, pooled per condition: b, p, r; also calls 1–100 
 - **Expected (a guess):** 2 or 3, low confidence; b may fall short of 10 (M9-44's rate was low), which gives no reading.
 - **Order:** SM8750, after M9-S83. Driver `results/nd/run_m9_s86.sh`. No arm starts after 2026-11-19 19:00 (board midnight
   ≈ 20:27 laptop time).
+
+## Amendment M9-S87 (2.9 / fallback): does the 1-thread fix hold under background CPU load? SM8650 twin of M9-49 (fixed 2026-11-19 04:19, BEFORE any run)
+S, Shubham's request (19 Nov ~04:20): a no-build item queued after M9-S84 so the SM8650 never idles if a build or an
+AirDrop fails. **Seen before:** M9-49 (SM8750, 3 threads): 0 / 596 odd under load. The SM8650's fix is 1 thread
+(M9-S39); it has never been tested under load.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane at `GGML_HEXAGON_NHVX=1`, `nd_m9_first20.json` × 15 = 300 calls per
+  arm, first 2 set aside), palindromic **Q_a** (quiet), **L_a** (load), **L_b** (load), **Q_b** (quiet). Load = M9-49's: a
+  second llama-server on the CPU lane (same model, pinned package) answering a continuous request loop for the whole arm.
+  Cooling ≥ 10 min and ≤ 35.1 °C. Driver `results/nd/run_m9_s87.sh` (G's `run_m9_49.sh` with SM8650 values), after M9-S84.
+- **Validity:** `hwinfo: threads 1` in every NPU lane log; ≥ 10 load calls during each L arm.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`) pooled over L_a and L_b (596), and over Q_a and Q_b; failed calls; median.
+- **Reading:** 1 **"the fix holds under load"**: 0 pooled odd in L; 2 **"rare under load"**: 1–2; 3 **"load breaks it"**: ≥ 3.
+  The quiet arms' odd calls are reported first (the 1-thread "first occurrence" quirk, M9-S55's T1, is known).
+- **Expected:** 1.
+- **Limits:** one load type, 300-call arms; no arm starts between 20:20 and 21:00 laptop time; none after 2026-11-20 12:00.
