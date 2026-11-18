@@ -3036,3 +3036,17 @@ default settings, D_a / D_b at least)"). The question: **does run-to-run variati
 - **Expected:** none stated (this is the open question).
 - **Limits:** one model (1B), kv mode only, one SoC; a fresh process per call (llama.cpp ran a persistent server);
   ExecuTorch's 16a4w recipe differs from llama.cpp's Q4_0.
+
+## Amendment M9-S78: the #64 layer-hash result on 100 agent prompts, SM8750 (fixed 2026-11-18 22:17, BEFORE any run)
+G wrote it (Gagan 22:20: "run something"; the SM8750 is idle while #63 waits for a decision and #66 may not be built
+before #63's export, S 22:08). Widens M9-S75 (20 prompts) the way M9-S76 widened the headline result.
+- **Build and arms:** as M9-S75 (`pin-layerhash` 5887f3c45, already on the board; pinned 99b95488c for D), default 6
+  HVX threads, Llama 3.2 3B Q4_0, palindromic D_a H_a H_b D_b, but the requests are `reports/data/nd_requests.json` (100
+  prompts, sha256 b3bf4e05…; first 20 = the usual set) × 3 = 300 calls per arm, first 2 set aside. Driver
+  `results/nd/run_m9_s78.sh` (M9-S75's driver with the request file and repeats changed); it stops before an arm if
+  the #63 (`run_m9_s71.sh`) driver is running.
+- **Reading:** 1 **"the hash callback holds on 100 prompts"**: H ≤ 1 of 100 prompts varying and share ≥ 0.99 in both
+  passes; 2 **"does not"**: H ≥ 10 of 100 varying in both; 3 **"partly"**: otherwise. Validity: D varies (≥ 10 of 100 in
+  both); H lane logs print "nd layerhash".
+- **Measures:** as M9-S76 (prompts varying, all and the 80 new apart; share; odd calls; failed; median call H / D).
+- **Expected (a guess):** 1 or 3.
