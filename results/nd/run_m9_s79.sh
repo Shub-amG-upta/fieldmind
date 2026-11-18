@@ -34,7 +34,7 @@ adb shell ls /data/local/tmp/llm/$MODEL < /dev/null > /dev/null 2>&1 || { say "$
 while [[ -n "$(adb shell pidof llama-server test-backend-ops genie-t2t-run nd_litert_runner < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 60; done
 last=$(( $(date +%s) - 600 ))
 for spec in "${ARMS[@]}"; do
-  pgrep -f "run_m9_s71.sh|run_m9_s66.sh" > /dev/null && { say "#63 / #66 driver running: stop before $spec, resume later"; exit 0; }
+  pgrep -f "run_m9_s71.sh|run_m9_s80.sh" > /dev/null && { say "#63 / #66 driver running: stop before $spec, resume later"; exit 0; }
   arm=${spec%% *}; nt=${spec#* }
   [ -s $OUT/$arm.analysis.json ] && { say "arm $arm: already done, skipped (resume)"; continue; }
   [ $(date +%s) -ge $DEADLINE ] && { say "deadline reached: $arm not run"; break; }
