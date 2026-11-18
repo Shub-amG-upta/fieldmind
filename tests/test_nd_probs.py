@@ -110,3 +110,22 @@ def test_jitter_skips_null_logprob_positions_and_counts_them():
     j = jitter({"r": runs})
     assert j["null_logprob_positions_skipped"] == 1
     assert j["identical_prefix_positions"] == 2 and j["share_bit_identical"] == 0.5
+
+
+def test_date_pin_is_off_by_default_and_on_when_set(monkeypatch, tmp_path):
+    """3.3: no ND_DATE_STRING -> the body and rows are exactly as before; set -> the request pins the
+    template's date and every row records it."""
+    req = {"id": 0, "prompt": "p", "max_tokens": 4, "grammar": None}
+    monkeypatch.delenv(nd_probs.DATE_ENV, raising=False)
+    assert "chat_template_kwargs" not in nd_probs.body(req)
+    out = tmp_path / "a.jsonl"
+    nd_probs.run({"requests": [req]}, "u", "npu", "m", "b", "s1", 1, str(out),
+                 caller=lambda url, r: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0})
+    import json as _json
+    assert "date_string" not in _json.loads(out.read_text())
+    monkeypatch.setenv(nd_probs.DATE_ENV, "26 Jul 2024")
+    assert nd_probs.body(req)["chat_template_kwargs"] == {"date_string": "26 Jul 2024"}
+    out2 = tmp_path / "b.jsonl"
+    nd_probs.run({"requests": [req]}, "u", "npu", "m", "b", "s1", 1, str(out2),
+                 caller=lambda url, r: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0})
+    assert _json.loads(out2.read_text())["date_string"] == "26 Jul 2024"

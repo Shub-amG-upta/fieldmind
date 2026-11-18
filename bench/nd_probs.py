@@ -48,6 +48,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOP_K = 20
 THRESHOLDS = (0.01, 0.1, 1.0)   # DESIGN: report bands, nothing is tuned on them
 
+# 3.3 (Shubham, 2026-11-19): the Llama 3 chat template writes "Today Date: <server date>" into every
+# prompt, and the boards' clocks roll over and reset on reboot (reports/nd/review_recheck_2026-11-19.md,
+# section 2). Set ND_DATE_STRING (e.g. "26 Jul 2024", the template's own fallback) to pin the date through
+# the request's chat_template_kwargs. Off when unset, so older runs and running drivers are unchanged.
+# Whether the pinned build honours it must be checked on the board before a registration relies on it.
+DATE_ENV = "ND_DATE_STRING"
+
+
+def date_string() -> str | None:
+    v = os.environ.get(DATE_ENV, "").strip()
+    return v or None
+
 
 def body(req: dict, top_k: int = TOP_K) -> dict:
     b = {"messages": [{"role": "user", "content": req["prompt"]}], "max_tokens": req["max_tokens"],
@@ -55,6 +67,9 @@ def body(req: dict, top_k: int = TOP_K) -> dict:
          "logprobs": True, "top_logprobs": top_k}
     if req.get("grammar") is not None:
         b["grammar"] = req["grammar"]
+    ds = date_string()
+    if ds:
+        b["chat_template_kwargs"] = {"date_string": ds}
     return b
 
 
@@ -90,8 +105,11 @@ def run(doc: dict, url: str, lane: str, model: str, build: str, session: str, re
             for req in doc["requests"]:
                 res = caller(url, req)
                 counts[res["status"]] += 1
-                f.write(json.dumps({"id": req["id"], "lane": lane, "model": model, "build": build,
-                                    "session": session, "rep": rep} | res) + "\n")
+                row = {"id": req["id"], "lane": lane, "model": model, "build": build,
+                       "session": session, "rep": rep}
+                if date_string():
+                    row["date_string"] = date_string()
+                f.write(json.dumps(row | res) + "\n")
                 f.flush()
     return dict(counts)
 

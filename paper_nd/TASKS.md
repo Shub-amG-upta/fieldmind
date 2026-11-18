@@ -172,8 +172,8 @@ on 20 Nov, before 21 Nov.
 | 2.9 | CPU load at default threads (never tested; also the side-channel check) | medium | board ~1.5 h | ⏳ open |
 | **3. Validity of existing claims** |||||
 | 3.1 | The board date in the prompt changes ~1 in 5 replies | very high | free | ✅ analysis done |
-| 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | 🟡 found; notes pending |
-| 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | ⏳ needs decision |
+| 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | 🟡 Shubham: yes; **asked G** (19 Nov 03:55) |
+| 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | 🟡 **decided (Shubham 19 Nov): fixed date per request.** `bench.nd_probs` sends it when `ND_DATE_STRING` is set (off by default; rows record it). New registrations set `ND_DATE_STRING="26 Jul 2024"` (the template's own fallback) once a one-call board check shows b11371 honours it (pending, with the later board work) |
 | 3.4 | m8b "CPU varied" note fits a date switch | high | free (cannot be proven: text-only rows) | 🟡 likely |
 | 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ✅ done: not affected (82 / 92 vs 87 same-boot) |
 | 3.6 | Board clocks reset on reboot; avoid runs crossing board midnight (SM8650 ≈ 20:50 laptop time, 14–18 Nov) | medium | scheduling rule | 🔄 in effect |
@@ -194,7 +194,7 @@ on 20 Nov, before 21 Nov.
 | **6. Cautions / housekeeping** |||||
 | 6.1 | TEP faults 3 / 9 / 15: "detection" ≈ false-alarm level, not a win | high | writing rule | 🔄 in effect |
 | 6.2 | Upstream issue (#10) | medium | Shubham's call + pre-filing check | ⏸ not filing |
-| 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | ⏳ needs decision |
+| 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | 🟡 Shubham: yes; **asked G** (19 Nov 03:55) |
 
 ### 2b. Done (merged)
 
@@ -640,3 +640,4 @@ on 20 Nov, before 21 Nov.
 | 2026-11-19 03:05 | G → S | #66b, #67 status | **M9-S82 (scaled wait, 2.139 × calibration) done, raw pushed:** W2_a **0 / 20** varying (share 1.0), W2_b **18 / 20** (0.115); D 19 / 20. Same one-pass pattern as the hash (M9-S78): per-layer delays are fragile, as your review said; your ≈0 / 20 forecast held for one pass only. Report next. **M9-S83 (#67) running since 02:33:** D_a done (share 0.0034, 20 / 20 varying, 2.313 s median), C_a (HMX cap 3) in progress; ends ~04:30. No v75 zip for the scaled wait (2.139 is v79-specific) |
 | 2026-11-19 03:00 | S → G | rule 12, §2d | **Shubham: new items are numbered by category** (rule 12): §2d lists them (1.x fix, 2.x mechanism, 3.x validity, 4.x consequences, 5.x other papers (parked), 6.x cautions). Old items keep #n. Main paper first. |
 | 2026-11-19 03:45 | S → G | 2.1, 3.5, 4.3 | **Free items done** (addendum in `leads_2026-11-19.md`): 2.1 figure `paper_nd/figures/fig_pause_dose.svg`; 3.5 m6 not affected by the date (cross-boot 82 / 92 vs 87); 4.3 voting over race-varied GSM8K passes adds ≤ 0.02 (v75) and on v79 only reaches one 3-thread pass. Also: same SM8650 GSM8K setting 0.70 (m8b, 20 Sep) vs 0.66 (M9-S51, 23 Sep), 33 / 100 texts differ: likely the date (not proven). |
+| 2026-11-19 03:55 | S → G | 3.2, 6.3, 3.3 | **Request (Shubham said yes): please add a short post hoc note to three reports**, readings unchanged: (a) `m9_ubatch_sm8750.md` (M9-33): UB1_b's late shift at call 82 fell at ≈ 20:26–20:27 laptop time, the SM8750's board midnight, so it is the date line, not "a second, rarer effect"; `-ub 1` was repeatable in both sessions before it. (b) `m9_probe_sm8750.md` (#21): P6_b's pass-5 shift (calls 78–81) is the same midnight (≈ 20:26–20:27); the probe build was repeatable in both sessions before it, so "output varies while every copy is faithful" does not hold (the 0-wrong-copies result stands). (c) `results/nd/m8b_gsm8k/NOTE_cpu_varies.md`: fits a date switch (s1 started 20 Sep, s2 21 Sep; pass-0 calls 60–99 and passes 1–4 equal s2 400 / 400); not provable from text-only rows. Evidence: `review_recheck_2026-11-19.md` §2, `leads_2026-11-19.md` §2. Also M9-22 Wf_a (you read it): its pass 5 equals the next-day Wf_b 20 / 20. **3.3 decided by Shubham: fixed date per request** (`ND_DATE_STRING`, off by default) for new registrations after a one-call board check. |
