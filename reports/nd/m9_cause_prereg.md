@@ -3386,3 +3386,8 @@ than the agent's, and chats whose prompt holds an earlier answer?
 - **Limits:** one chip; answers capped at 60 tokens (FaultExplainer's own answers are long, M9-25 used 1,400); one fixed
   assistant turn.
 - **Driver:** `results/nd/run_m9_s94.sh`; folder `results/nd/m9_longprompt_sm8650/`.
+- **Run note (appended 2026-11-19 10:42, laptop clock):** S stopped M9-S91 at 10:40 after pass a (100 / 100 calls) and 17 calls of pass b.
+  S's laptop server was started without `--cache-ram 0` (the lanes' rule, CLAUDE.md); its host prompt cache grew to 11 GB
+  and drove the 8 GB laptop to 13.4 GB of swap and 2.0 GB of free disk while the SM8650 driver ran on the same laptop. Files
+  kept (renamed `stopped_a.jsonl`, `stopped_b.jsonl`, scratchpad). Not scored. M9-S91 is rerun from pass a with
+  `--cache-ram 0` added (the only change; it does not touch the request or the model's arithmetic: `cache_prompt` is off).
