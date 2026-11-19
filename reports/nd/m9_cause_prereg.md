@@ -3606,3 +3606,31 @@ late failures / varies, first 2 calls set aside); A2 counts as arm A in the ST-2
 **GSM8K CPU baseline (Gagan's proposal run 3):** not rerun. M8b (`reports/nd/m8b_gsm8k.md`) already has it on the SM8650: same
 100 questions (`nd_gsm8k100_requests.json` bab2f8d3…), same model and build, CPU lane 100 × 5 × 2 = 1,000 calls (0.69 on 9 / 10
 passes; one transient window in s1). An SM8750 CPU twin is Gagan's call.
+- **ST-2 note G4 (G, SM8750; fixed 2026-11-20 04:55, before any call):** S's ST-2 on the SM8750's Llama 3.2 1B Genie bundle,
+  driver `results/nd/run_st2_sm8750.sh` (S's driver with board / configs / order changed). Config variants made on the board
+  20 Nov ~05:0x as new files, each one value off `genie_config_nd_cap60_sm8750.json` (c219bd22…): `genie_config_nd_cap200_sm8750.json`
+  (319fca35…; max-num-tokens 60 → 200), `genie_config_nd_cap60_t8_sm8750.json` (4eb5efa9…; n-threads 3 → 8). Arms in order:
+  **T** (t8, 300), **B** (cap60 + the board's 3B CPU lane answering ST-1 ids back to back, 300), **L** (cap60, 900), **A2**
+  (cap200 on the 1,400-only set `nd_stress_genie_1400.json` 53128df5…, 6 × 50 = 300; the 1B's context is 4,096, so S's
+  A-arm overflow does not apply, but A2 is S's ST-2a form). Readings as ST-2. After ST-1 G3, before M9-S98.
+
+## Amendment M9-S98 (proposal runs 1 + 2): heat without rest or session age — every pass starts on a chip heated to ≥ 85 °C (fixed 2026-11-20 04:55, BEFORE any run)
+G, Shubham's "add them in the queue" (TASKS 20 Nov 03:23). **Seen before:** M9-S86 (100 µs `pin-swait` f7a381369, v79):
+odd calls 0 / 864 below 75 °C, 89 / 480 above 85 °C; cooling pauses 0 / 596; **no odd call in the first 100 calls of any of
+its 6 arms** (every arm started cool); registered reading 3 "both help", because P's pauses also rest the NPU.
+- **Conditions** (pin-swait f7a381369, 6 threads, Llama 3.2 3B, `nd_m9_first20.json`, `bench.nd_probs_s83`, date pinned
+  "26 Jul 2024", one server start per arm, 15 passes × 20 = 300 calls):
+  - **HP, hot pauses:** before **every** pass (pass 0 included), a CPU heater (8 `yes > /dev/null` processes on the board, no
+    model work) runs until cpu_max_c ≥ 85.0 °C (at most 15 min), is stopped, and the pass starts at once: no CPU load during
+    calls, the server idles while the chip heats. Pass 0 is a fresh server on a hot chip (proposal run 1); passes 1–14 are
+    pauses held hot (run 2).
+  - **B, back to back** (as M9-S86): the control for today's board state.
+  Order **HP_a B_a B_b HP_b**; between arms ≥ 10 min and ≤ 36.0 °C.
+- **Measure:** odd calls (first 2 after the server start set aside), pooled: h (HP), b (B); h100 = HP odd calls in calls 1–100;
+  per pass cpu / npu °C at pass start; failed; median call.
+- **Validity:** `hwinfo: threads 6` and f7a381369 in every lane log; b ≥ 10; ≥ 12 of each HP arm's 15 passes start at
+  ≥ 85.0 °C (else "heat not reached").
+- **Reading:** 1 **"heat brings it out (not rest, not session age)"**: h ≥ b / 2 and h100 ≥ 5; 2 **"rest, not heat"**: h ≤ b / 4;
+  3 **"heat, but not from a fresh start"**: h ≥ b / 2 and h100 < 5; 4 other.
+- **Expected (a guess):** 1. **Limits:** the heater heats the CPU cluster; the NPU's own temperature is logged, not set; one build.
+- **Order:** SM8750 after ST-2 G4. Driver `results/nd/run_m9_s98.sh`. No arm starts after 2026-11-20 19:00.
