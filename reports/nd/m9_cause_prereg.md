@@ -3589,3 +3589,20 @@ separated; n-threads is Genie's host-side setting, not the HTP's internal thread
   Llama 3 template tokens, which LiteRT treats as plain text; it measures repeatability, not answers. **Stop rule:** if LR's
   calls fail (runner rc ≠ 0 or < 96 rows, e.g. the prompts exceed the model's context), LR is "not run (context)" and
   nothing is scored. Cooling ≥ 10 min and ≤ 36.0 °C before each arm.
+
+## Amendment ST-2a (Shubham 20 Nov 03:20: "add them in the queue"): arm A rerun, 1,400-token prompts only. SM8650 (fixed 2026-11-20 03:22 before any ST-2a call)
+
+**Why.** ST-2 arm A (cap200) is void. (1) Every 1,900-token prompt failed ("Failed to query", 50 / 50, from the first call): 1,900
+prompt + 200 answer tokens exceed the bundle's 2,048-token context, a design error in ST-2 (S's), not a Genie result. (2) The QIDK
+was unplugged at ~02:45 (call 101, rc 255; client stopped on adb push). Its 51 ok 1,400-token calls (0 varying, chip up to ~95 °C)
+are kept as `A.jsonl`, reported as partial, not scored as the arm.
+
+**Fixed:** as ST-2 arm A (config `genie_config_nd_cap200.json` 50db12eb5c0cf3f2, same bundle, same tool, cooling rule), except
+prompts = the 6 1,400-token prompts of the ST-2 set, unchanged and in order: `reports/data/nd_stress_genie_1400.json` (sha256
+53128df5dbe61353); 50 reps × 6 = **300 calls**; arm name **A2**, output `results/nd/st2_sm8650/A2.*`. Runs after ST-2 arm L.
+**Valid** if A2's median generated tokens exceed ST-1 G's (i.e. the cap really lengthened replies). **Readings** as ST-2 (holds /
+late failures / varies, first 2 calls set aside); A2 counts as arm A in the ST-2 study reading.
+
+**GSM8K CPU baseline (Gagan's proposal run 3):** not rerun. M8b (`reports/nd/m8b_gsm8k.md`) already has it on the SM8650: same
+100 questions (`nd_gsm8k100_requests.json` bab2f8d3…), same model and build, CPU lane 100 × 5 × 2 = 1,000 calls (0.69 on 9 / 10
+passes; one transient window in s1). An SM8750 CPU twin is Gagan's call.
