@@ -62,7 +62,9 @@ def date_string() -> str | None:
 
 
 def body(req: dict, top_k: int = TOP_K) -> dict:
-    b = {"messages": [{"role": "user", "content": req["prompt"]}], "max_tokens": req["max_tokens"],
+    # 7.5 (M9-S94): a request may carry its own "messages" (a multi-turn chat); otherwise one user message, as before
+    msgs = req.get("messages") or [{"role": "user", "content": req["prompt"]}]
+    b = {"messages": msgs, "max_tokens": req["max_tokens"],
          "temperature": 0.0, "seed": 0, "cache_prompt": False, "stream": False,
          "logprobs": True, "top_logprobs": top_k}
     if req.get("grammar") is not None:

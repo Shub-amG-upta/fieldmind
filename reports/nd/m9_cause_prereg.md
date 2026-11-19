@@ -3358,3 +3358,31 @@ make the same decisions on identical runs, and what does the fix cost it?
   the D pair may show 0 decision changes by chance; the CPU lane (gemma) is not the subject.
 - **Driver:** `results/nd/run_m9_s93.sh`; arm folders `results/benchmarks/m9s93_<arm>`, copied to
   `results/nd/m9_agent_sm8650/`.
+
+## Amendment M9-S94 (7.5 / B3, v75): long prompts and multi-turn chats, default vs the 1-thread fix, date pinned (fixed 2026-11-19 10:33, BEFORE any run)
+S, Gagan's breadth item B3, Shubham's SM8650 order. Question: does the race reach (and the fix hold on) prompts 3–4× longer
+than the agent's, and chats whose prompt holds an earlier answer?
+- **Sets** (built by `bench/nd_make_75.py`, committed with this registration, from files already in the repo):
+  **L** = `reports/data/nd_long27.json`: FaultExplainer's 27 TEP prompts (9 requests × forms eval / eval_noleak / app,
+  `ext_faultexplainer_requests.json` from `fe-baseline` e3a8f126, sha256 690dbc18…), 9.7–10.3 k characters each (≈ 2.5 k
+  tokens, as M9-25 logged), answer cap 60, no grammar. **M** = `reports/data/nd_multiturn20.json`: the 20 agent prompts of
+  `nd_m9_first20.json` as a two-turn chat (prompt; the reply saved for it in run bevideas_A1 as the assistant turn; a fixed
+  follow-up "Check your answer once more against the facts above and give it again in the same format."), cap 60, the
+  request's own grammar. `bench.nd_probs` sends a request's own `messages` when present (test added).
+- **Arms**, palindromic, Llama 3.2 3B Q4_0, pinned build 99b95488c, NPU lane: **D_a** default (4 HVX threads), **F_a**
+  `GGML_HEXAGON_NHVX=1`, **F_b**, **D_b**. Each arm runs L then M (one fresh server per set, `bench/nd_queue.sh`, 5 reps,
+  cooling ≥ 10 min and ≤ 35.1 °C before each set). Date pinned "26 Jul 2024" if the one-start `/apply-template` check shows
+  it is honoured (else unpinned for all arms and no set starts 20:20–21:00).
+- **Measures, per arm and set** (first 2 calls set aside): prompts varying (token ids + IEEE-754 bytes of the log-probs),
+  share bit-identical, odd calls, calls with a null log-prob ("@"), failed calls, median call, reading / writing tok / s and
+  prompt tokens from the lane log.
+- **Validity, per set:** D varies in both D arms (share < 0.95); `hwinfo` threads 4 in D and 1 in F. A set whose D does not
+  vary is reported but gives no fix reading.
+- **Reading, per set (L and M separately):** 1 **"the fix holds"**: both F arms share ≥ 0.99, 0 prompts varying, 0 null
+  log-probs; 2 **"holds except rare outliers"**: ≤ 1 prompt varying per F arm; 3 **"fails on this shape"**: ≥ 2 varying in
+  either F arm.
+- **Expected (a guess):** 1 for both. Also expected, not a reading: D on L varies on more prompts than on the agent prompts
+  (longer prompts, more positions), and "@" may appear at default on L (M9-25 on v79: 95 / 108 garbage on these prompts).
+- **Limits:** one chip; answers capped at 60 tokens (FaultExplainer's own answers are long, M9-25 used 1,400); one fixed
+  assistant turn.
+- **Driver:** `results/nd/run_m9_s94.sh`; folder `results/nd/m9_longprompt_sm8650/`.
