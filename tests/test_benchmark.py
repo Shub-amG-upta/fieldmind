@@ -344,3 +344,17 @@ def test_connection_failures_are_recognised_as_a_lost_board():
     assert DISCONNECT.search("http.client.RemoteDisconnected: Remote end closed connection without response")
     assert DISCONNECT.search("adb: no devices/emulators found")
     assert not DISCONNECT.search("ValueError: unknown merge rule")
+
+
+def test_npu_lane_env_only_on_the_npu_lane_and_whitelisted(monkeypatch):
+    """nd 7.1: ND_LANE_ENV reaches the NPU lane only; unset = no settings; outside the whitelist = refused."""
+    import pytest
+    from bench.benchmark import npu_lane_env
+    monkeypatch.delenv("ND_LANE_ENV", raising=False)
+    assert npu_lane_env("npu") == []
+    monkeypatch.setenv("ND_LANE_ENV", "GGML_HEXAGON_NHVX=1")
+    assert npu_lane_env("npu") == ["GGML_HEXAGON_NHVX=1"]
+    assert npu_lane_env("cpu") == []
+    monkeypatch.setenv("ND_LANE_ENV", "LD_PRELOAD=/x.so")
+    with pytest.raises(ValueError):
+        npu_lane_env("npu")

@@ -143,3 +143,12 @@ def test_registered_and_built_from_config(server):
                       "llamaserver": {"url": server, "lane": "cpu", "model_file": "m"}})
     assert isinstance(b, LlamaServerBackend)
     assert b.generate("x").backend == "cpu"
+
+
+def test_date_pin_is_off_by_default_and_sent_when_set(monkeypatch):
+    """nd 3.3 / 7.1: ND_DATE_STRING pins the template date; unset, the request is unchanged."""
+    b = LlamaServerBackend(url="http://x")
+    monkeypatch.delenv("ND_DATE_STRING", raising=False)
+    assert "chat_template_kwargs" not in b._body("p", 5)
+    monkeypatch.setenv("ND_DATE_STRING", "26 Jul 2024")
+    assert b._body("p", 5)["chat_template_kwargs"] == {"date_string": "26 Jul 2024"}
