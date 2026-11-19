@@ -147,3 +147,14 @@ def test_read_cap_env_allowed_only_as_a_small_integer():
     for bad in ("ND_READ_NHVX=0", "ND_READ_NHVX=9", "ND_READ_NHVX=1;rm", "ND_READ=1"):
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_npu_sessions_env_allowed_only_as_a_small_integer_and_8b_listed():
+    """7.6: GGML_HEXAGON_DEVICES (two NPU sessions for the 8B) passes only as 1-4; the 8B is a listed candidate."""
+    from bench import board
+    import pytest
+    assert "GGML_HEXAGON_DEVICES=2 " in board.lane_command("npu", "x.gguf", nd_env=["GGML_HEXAGON_DEVICES=2"])
+    for bad in ("GGML_HEXAGON_DEVICES=0", "GGML_HEXAGON_DEVICES=5", "GGML_HEXAGON_DEVICES=HTP0,HTP1", "GGML_HEXAGON_DEVICES=2;x"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+    assert board.CANDIDATES["Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf"].startswith("cc8f3ba7")

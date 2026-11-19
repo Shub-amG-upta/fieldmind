@@ -124,6 +124,11 @@ TIMED_LOG_LEVEL: int | None = 4
 CANDIDATES = {
     "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf":
         "5aa3ece50ab33d09a7181888a75f8755f924c662dc99626e7f45440adfeadcdb",
+    # 7.6 (19 Nov): Llama 3.1 8B by the pinned recipe; 5,051,115,200 B. Built on G's Mac 12 Nov (results/echo/RUNLOG.txt,
+    # bc-runs) and rebuilt from unsloth/Meta-Llama-3.1-8B-Instruct @ a2856192 on S's laptop 13 Nov with the same sha256
+    # (~/fieldmind-build/gguf/RUNLOG_q8_builds.txt). Needs two NPU sessions (GGML_HEXAGON_DEVICES=2): ~5.4 GiB on HTP.
+    "Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf":
+        "cc8f3ba748a7722fb10bf7ef952c61c031a284d9317cec215ed1a6ba595ee4a6",
     "Qwen3-1.7B-Q4_0-pure-embq8.gguf":
         "4a4ebf10354822c45dfa38b9248a42a59ebae53c0ad992147b881dd7ed09c56c",
     "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf":
@@ -186,6 +191,7 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$"
                          # M9-S83 (#67, pin-hmxcap only): cap the HVX threads of HMX matmuls
                          r"|^ND_HMX_NHVX=[1-8]$"
+                         r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
                          r"|^ND_READ_NHVX=[1-8]$")
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
