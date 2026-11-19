@@ -155,7 +155,7 @@ on 20 Nov, before 21 Nov.
 |---|---|---|---|---|
 | **1. A better fix** |||||
 | 1.1 | Different thread counts for reading and writing (v79: reading 3, writing 4; ≈ 1.00×, race-free, estimate) | very high | llama.cpp build (thread count per op by row count) + board | 🔄 HMX-only cap (`pin-hmxcap`, #67) **does not fix it** on v79; **every-op reading cap `pin-readcap` 14a6d2363 built on S's laptop, M9-S88 registered** |
-| 1.2 | Registered 2 × 2: reading 3 / 6 × writing 4 / 6 threads (tests 1.1; where "@" is planted) | very high | 1.1's build + board ~2–3 h | 🔄 SM8750: **M9-S83 (#67) running (G)**; SM8650: **M9-S85 registered** (cap 1), build here |
+| 1.2 | Registered 2 × 2: reading 3 / 6 × writing 4 / 6 threads (tests 1.1; where "@" is planted) | very high | 1.1's build + board ~2–3 h | ✅ HMX-only cap: **v75 fixes it** (M9-S85, 0 / 0 varying, 1.06× vs 2.00×); **v79 does not** (M9-S83, 18 / 18). 🔄 every-op reading cap: M9-S88 SM8650 running (19 Nov), SM8750 after G's breadth items |
 | 1.3 | Restart the server every N calls (first for the 100 µs wait on v79) | high | board ~1.5 h | 🔄 SM8650: inside **M9-S84** (R arms, 75 µs build), queued |
 | 1.4 | Garbage guard: null log-probs → restart the server | high | client code + board ~1 h | ⏳ open |
 | 1.5 | Adaptive determinism (runtime check lowers threads when the race appears) | medium | code + board | ⏳ open |
@@ -172,7 +172,7 @@ on 20 Nov, before 21 Nov.
 | 2.9 | CPU load at default threads (never tested; also the side-channel check) | medium | board ~1.5 h | ⏳ open |
 | **3. Validity of existing claims** |||||
 | 3.1 | The board date in the prompt changes ~1 in 5 replies | very high | free | ✅ analysis done |
-| 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | 🟡 Shubham: yes; **asked G** (19 Nov 03:55) |
+| 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | ✅ G added post hoc date notes (19 Nov 04:02), readings unchanged |
 | 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | 🟡 **decided (Shubham 19 Nov): fixed date per request.** `bench.nd_probs` sends it when `ND_DATE_STRING` is set (off by default; rows record it). New registrations set `ND_DATE_STRING="26 Jul 2024"` (the template's own fallback) once a one-call board check shows b11371 honours it (pending, with the later board work) |
 | 3.4 | m8b "CPU varied" note fits a date switch | high | free (cannot be proven: text-only rows) | 🟡 likely |
 | 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ✅ done: not affected (82 / 92 vs 87 same-boot) |
@@ -194,7 +194,7 @@ on 20 Nov, before 21 Nov.
 | **6. Cautions / housekeeping** |||||
 | 6.1 | TEP faults 3 / 9 / 15: "detection" ≈ false-alarm level, not a win | high | writing rule | 🔄 in effect |
 | 6.2 | Upstream issue (#10) | medium | Shubham's call + pre-filing check | ⏸ not filing |
-| 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | 🟡 Shubham: yes; **asked G** (19 Nov 03:55) |
+| 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | ✅ G added the notes (19 Nov 04:02) |
 
 ### 2b. Done (merged)
 
