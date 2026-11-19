@@ -43,7 +43,7 @@ step first, so the gap changes nothing in the procedure.
 | step | result |
 |---|---|
 | ran the module | `results/nd/run_m9_s85.sh if-ready` (through `chain_sm8650.sh`) ran all six arms to "M9-S85 done" (09:04:15). Per arm: `bench.nd_probs analyse` and `bench.nd_tune.odd_calls` |
-| self-tests | `tests/test_board_env.py`, `tests/test_nd_probs.py` and `tests/test_nd_tune.py`: 31 passed (09:58) |
+| self-tests | `tests/test_board_env.py`, `tests/test_nd_probs.py` and `tests/test_nd_tune.py`: 31 passed (≈ 09:50; time corrected, not read from the clock at the time) |
 | independent re-derivation | Prompts varying, recounted from the raw rows: for each call, the tuple of (token id, IEEE-754 bytes of the log-prob), with the first 2 calls of each prompt set aside. Result: D_a 20, C_a 0, T_a 0, T_b 0, C_b 0, D_b 20, matching the driver's counts (relative difference 0). Odd calls by majority vote come out at 38 / 40 for D, against the driver's 59 / 61. That is a different definition (`odd_calls` does not use a majority), so the two are not compared. Both give 0 for C and T. |
 | mutation check | On a scratch copy of `bench/board.py`, the `ND_HMX_NHVX` whitelist was widened from `[1-8]` to `.*`. `test_hmx_cap_env_allowed_only_as_a_small_integer` FAILED. The real file was not touched. |
 

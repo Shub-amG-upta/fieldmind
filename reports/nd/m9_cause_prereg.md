@@ -3299,3 +3299,6 @@ dates), and the 22 differing replies are all before call 60.
   rebuilt 11 Nov 20:02) has sha256 **dace5753…0e37**, not the board's 5aa3ece5…; why the bytes differ is not checked.
   M9-S91 uses the laptop copy (the board is mid-run; pulling 2 GB over USB would load its CPU). One more limit: a different
   file as well as a different CPU. Readings unchanged.
+- **Time correction (appended 2026-11-19 10:15, laptop clock):** M9-S91's heading says "fixed 10:14" and its correction says
+  "10:17"; both were written without reading the clock. The commits are the record: registration e8c9061c at 10:12:15,
+  correction e4ac5729 at 10:13:00; the first M9-S91 call was sent at 10:13:08 (after both).
