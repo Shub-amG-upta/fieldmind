@@ -1,4 +1,4 @@
-\documentclass[sigconf,review,anonymous]{acmart}
+\documentclass[sigconf,review]{acmart}
 \usepackage{booktabs}
 \usepackage{pgfplots}
 \usepackage{tikz}
@@ -22,8 +22,11 @@
 \title{Can You Trust an Answer from a Phone NPU?\\Silent Faults of On-Device LLM Agents}
 \subtitle{Mock submission draft, 19 Nov 2026 --- layout and structure of the final paper; numbers from runs to date; \textcolor{orange!80!black}{orange} marks results still running}
 
-\author{Anonymous Author(s)}
-\affiliation{\institution{Submission \#TBD}\country{}}
+\author{Gagan Adithya Reddy}
+\affiliation{\institution{Institution (to be filled)}\country{}}
+\author{Shubham Gupta}
+\affiliation{\institution{Institution (to be filled)}\country{}}
+\renewcommand{\shortauthors}{Reddy and Gupta}
 
 \begin{abstract}
 Small language models now run entirely on phone NPUs, and the agents built on them assume that the same prompt at temperature~0 returns the same answer. We test that assumption on two generations of Qualcomm Hexagon NPUs (Snapdragon 8~Gen~3 and 8~Elite) with llama.cpp, inside an industrial fault-monitoring agent and on public benchmarks. It does not hold, and nothing reports an error. At default settings, 90--94 of 100 agent prompts give different answers across three repeats; identical GSM8K runs score between 13\% and 63\%; on 2{,}500-token prompts up to 88\% of replies are garbage produced by NaN logits. The board's CPU, Apple's GPU and Qualcomm's own runtime are repeatable on the same prompts. Through a series of pre-registered isolation experiments we locate the fault in the multithreaded hand-off of the HMX matrix unit's results during the prompt pass: it appears only when HMX is used, needs a full model graph, grows over a session and with chip temperature, shrinks with any pause between layers, and disappears with fewer HVX threads. We give a fix per chip with its measured cost---3 HVX threads on the 8~Elite (1.08--1.11$\times$ time, 0 deviating calls in 1{,}998), and on the 8~Gen~3 a thread cap on the HMX phase only (1.06$\times$, against 2.0$\times$ for one thread). We also report two silent faults outside the kernel: the chat template writes the board's clock date into every prompt, which alone changes about one reply in five and had masqueraded as ``CPU answers change after a reboot''; and a case-sensitive grammar that pushes a 4-bit verifier to answer ``yes''. Finally, inside the agent the model mostly repeats the code's first guess; calling it only when the code is unsure keeps accuracy with a third fewer model calls.
@@ -272,7 +275,7 @@ Two chips of one vendor and one runtime: the fix differs between them, so a thir
 On a phone NPU, the same prompt at temperature 0 does not reliably give the same answer, and nothing reports it. The cause is a thread race around the matrix unit in one widely used backend; fewer threads, chosen per chip, remove it at 6--11\% extra time instead of the 2$\times$ of the obvious fix. Two further silent faults---a clock date inside the prompt and a case-sensitive grammar---change answers in the same quiet way. An agent whose code keeps the last word absorbs most of this; a benchmark does not.
 
 \begin{acks}
-Omitted for review.
+We thank Prof.\ Priyesh Shukla and Aryama Murthy for their guidance. \note{author order, the advisor's place on the author list, and affiliations to be decided}
 \end{acks}
 
 \bibliographystyle{ACM-Reference-Format}
