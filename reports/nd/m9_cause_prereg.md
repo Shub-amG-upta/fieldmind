@@ -3455,3 +3455,9 @@ Shubham's yes to G's ask. Same design, arms and readings as the amendment; SM865
 35.1 °C (as every SM8650 run), URL 8080. The 1B (e98128a5…) is pushed by the driver from
 `device/nd_pkgs/m9_s46_models_backup/` when the board is free and checked by sha256 before the arms. Order on the SM8650:
 after M9-S93 and ST-1 (`chain_sm8650_d.sh`), before M9-S94.
+
+**M9-S93 / ST-1 order note (19 Nov 20:45, laptop clock; Shubham: "move 8.x up the board").** M9-S93 is paused at an arm
+boundary after F_a (no call lost), ST-1 runs next, then M9-S93 resumes F_b and D_b (`run_m9_s93_resume.sh`, identical
+except the no-start cutoff 20 Nov 08:00 -> 12:00). Consequence for M9-S93: its palindrome D_a F_a | F_b D_b now has a
+multi-hour gap (with ST-1's load) in the middle; D_a vs F_a and F_b vs D_b remain back-to-back pairs, and the report
+compares within each half as well as overall. Readings and scoring are unchanged.
