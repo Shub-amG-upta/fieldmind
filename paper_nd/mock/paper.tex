@@ -227,6 +227,9 @@ This explains an earlier finding of ours that the CPU ``gives a different fixed 
 \subsection{A grammar that makes a verifier agree}
 A yes/no verifier was constrained to lowercase ``yes''/``no'' while the model preferred ``Yes''/``No''. The forced answer disagreed with the model's own probability on 88\% of calls (Llama 3B, 4-bit), and the 4-bit model said ``yes'' to wrong cases far more often than the 8-bit one ($+0.32$ on the laptop, $+0.23$ on the NPU). Allowing both cases restored agreement to 100\% and shrank the gap to $+0.04$ and $+0.08$. The NPU race itself flips only 0.27--0.75\% of yes/no answers and does not interact with 4-bit weights ($+0.003$).
 
+\subsection{Is it just 4-bit?}
+No. On the NPU, 8-bit Llama varies about as much as 4-bit (18 of 20 prompts) and the same thread count fixes it; one thread is bit-identical at 4 bits; the race does not interact with 4-bit weights ($+0.003$); the model echoes line 1 at 4, 8 and 16 bits; the 4-bit ``yes'' bias was the grammar; and energy per answer is the same at 4 and 8 bits (0.95--1.03$\times$, as read). 4-bit differs only in what its probabilities carry (\S\ref{sec:agent}).
+
 %--------------------------------------------------------------------
 \section{What the LLM Does Inside the Agent}\label{sec:agent}
 \begin{table}[t]
@@ -246,7 +249,9 @@ never ask, no tie-break & $-0.126$ \\
 \bottomrule
 \end{tabular}
 \end{table}
-Given the code's ranked list of candidate causes, Llama 3B chooses the first line in 91--99\% of answers at 4, 8 and 16 bits, and still in 87--97\% after the list is shuffled (Table~\ref{tab:agent}). Accuracy is the same with and without the model on Cranfield and TEP, and none of eight models beats the code's first line. The model helps where the code is unsure---its top two causes close---by $+0.19$, and not elsewhere. A gate that calls the model only on such ticks, measured on the NPU board over 34 episodes, keeps accuracy ($+0.003$) with 33\% fewer model calls and 31\% less time; a code tie-break does about as well as the model over all ticks ($-0.016$). A published LLM fault explainer does not copy, but its evaluation prompt leaks the true fault number, and Llama 3B uses it ($+0.20$ [$+0.11$, $+0.29$]). We therefore make no claim that the on-device LLM improves diagnosis overall.
+Given the code's ranked list of candidate causes, Llama 3B chooses the first line in 91--99\% of answers at 4, 8 and 16 bits, and still in 87--97\% after the list is shuffled (Table~\ref{tab:agent}). Accuracy is the same with and without the model on Cranfield and TEP, and none of eight models beats the code's first line. We call this \emph{echo}. A pre-registered cause study (laptop replays, not the NPU) shows it is explained neither by size nor by precision: copying peaks at the 3B; the 0.5B and Gemma 1B copy the prompt's worked example; Llama 3.1 8B finds the code's top case by its content even off line 1; Qwen2.5 7B rebuilds most of the code's ranking from a shuffled list (0.394 vs 0.401). The model helps where the code is unsure---its top two causes close---by $+0.19$, and not elsewhere. A gate that calls the model only on such ticks, measured on the NPU board over 34 episodes, keeps accuracy ($+0.003$) with 33\% fewer model calls and 31\% less time; a code tie-break does about as well as the model over all ticks ($-0.016$). A published LLM fault explainer does not copy, but its evaluation prompt leaks the true fault number, and Llama 3B uses it ($+0.20$ [$+0.11$, $+0.29$]). We therefore make no claim that the on-device LLM improves diagnosis overall.
+
+\paragraph{Exploratory: 4-bit hides a signal.} \note{not pre-registered; boiler only; confirmation pending} With nearly the same answers, the probability Llama 3B gives line 1 tracks whether line 1 is right at 8 bits (AUC 0.780 on the NPU) but hardly at 4 bits (0.555; 0.558 in a second session), a difference of $+0.225$ [$+0.160$, $+0.298$]. If confirmed, 4-bit removes a confidence signal an agent could use, without changing its answers.
 
 %--------------------------------------------------------------------
 \section{What the Race Does to an Agent}
