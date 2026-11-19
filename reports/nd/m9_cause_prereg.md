@@ -3524,3 +3524,12 @@ and F_a; D_a is compared with D_b and with the resumed F_a, and the report state
   arms follow as a second SM8750 note** (the board's Genie 1B bundle needs its own path in `bench.nd_genie`). Starts after
   M9-S95; M9-S97 (SM8750 cell) moves after it (S's "8.x before anything not yet started"). **Phone (SM8550) ST-1 cell:**
   after M9-S95 too (one adb device during the agent run); its note before its first call.
+- **M9-S95 note 1 (G, 21:06, S's ask 21:00 "8.x first"):** M9-S95 stopped at 21:05 in F_b (6 / 18 episodes; set aside unscored as
+  `results/benchmarks/m9s95_F_b.interrupted_2105` and `results/nd/m9_agent_sm8750/F_b.interrupted_2105*`). D_a and F_a stand.
+  It resumes after ST-1 on the SM8750 and the phone, F_b from the start, then D_b; nothing else changes.
+- **ST-1 note G2 (G, phone SM8550; fixed 21:06, before any phone ST-1 call):** S's ST-1 on the OnePlus Open, driver
+  `results/nd/run_st1_sm8550.sh`: **Llama 3.2 1B** (the 3B cannot map, M9-S96 note 1; same tokenizer, so the same saved ids),
+  arms **D** pinned default 4 threads (300), **C** pin-hmxcap cap 1 (300), **T** pinned **1** thread (300), **CPU** (96), **GPU**
+  (96); laptop ports +10 (`ND_HOST_PORT_OFFSET=10`), COOL 45.0 °C (M9-S96). Runs whenever the phone is on adb, alongside
+  the SM8750's ST-1. The 1,400 / 2,500-token prompts at `-c 4096` may not map on the phone even with the 1B; an arm whose
+  server is not healthy stops the driver and is reported as "not run (mapping)".

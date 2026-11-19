@@ -17,7 +17,7 @@ grep -q '^## Amendment M9-S95' reports/nd/m9_cause_prereg.md || { say "M9-S95 no
 for e in $EP; do [ -s data/episodes_dev/$e/timeseries.csv ] || { say "episode $e missing; stop"; exit 1; }; done
 grep -q 'def npu_lane_env' bench/benchmark.py && grep -q 'ND_DATE_STRING' fieldmind/runtime/llm_backend.py || { say "agent switches missing; stop"; exit 1; }
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8750 not connected; stop"; exit 1; }
-while pgrep -f "run_m9_s89.sh|run_m9_s90.sh|run_m9_s88.sh sm8750" > /dev/null; do sleep 60; done   # G: after M9-S88 (S's order)
+while pgrep -f "run_m9_s89.sh|run_m9_s90.sh|run_m9_s88.sh sm8750|run_st1_sm8750.sh|run_st1_sm8550.sh" > /dev/null; do sleep 60; done   # G: after M9-S88 (S's order); 21:05: after ST-1 on the SM8750 and the phone (S, 21:00)
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server test-backend-ops genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 
