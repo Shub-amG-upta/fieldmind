@@ -3579,3 +3579,13 @@ then M9-S93 resumes F_b and D_b (`run_m9_s93_resume2.sh`: identical to `run_m9_s
 
 **Limits:** one chip, one Genie bundle, one model; the B arm's load also heats the chip, so heat and contention are not
 separated; n-threads is Genie's host-side setting, not the HTP's internal threading.
+- **ST-1 note G3 (G, SM8750 Genie + LiteRT arms; fixed 2026-11-20 01:21, before any call; S's ask 20 Nov 01:04):** driver
+  `results/nd/run_st1g_sm8750.sh`, after M9-S97 (SM8750), before M9-S95 resumes. **G**: Genie, the board's Llama 3.2 1B
+  W4A16 AI Hub bundle (`/data/local/tmp/genie_bundle`, config `genie_config_nd_cap60_sm8750.json` c219bd22…, QAIRT libs as
+  M9-48), `bench.nd_genie run reports/data/nd_stress_genie.json --reps 25` (12 prompts at 1,400 / 1,900 tokens, 300 calls,
+  chip temperature every 12 calls), analysed with `bench.nd_stress analyse` (S's readings). **LR**: LiteRT-LM CPU, Gemma 3
+  1B (`model.litertlm` 1325ae36…, runner 04a6ffaf…, library d000b466…, as M9-S66), the same 12 texts × 8 = 96 calls via
+  `bench.nd_litert calls` / the runner / `bench.nd_litert score`. Caveats: a different model (Gemma 1B), and the texts carry
+  Llama 3 template tokens, which LiteRT treats as plain text; it measures repeatability, not answers. **Stop rule:** if LR's
+  calls fail (runner rc ≠ 0 or < 96 rows, e.g. the prompts exceed the model's context), LR is "not run (context)" and
+  nothing is scored. Cooling ≥ 10 min and ≤ 36.0 °C before each arm.
