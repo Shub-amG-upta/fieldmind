@@ -349,6 +349,18 @@ def check_pkg(pkg: str) -> str:
     return pkg
 
 
+def host_port_offset() -> int:
+    """ND_HOST_PORT_OFFSET (G, 19 Nov, second device): the laptop port is the lane's port plus this offset, so a second
+    device (e.g. the SM8550 phone, offset 10 -> laptop 8090) never takes over the board's forwarded 8080. Off (0) by
+    default; only 0, 10, 20, 30 are accepted."""
+    v = os.environ.get("ND_HOST_PORT_OFFSET", "").strip()
+    if not v:
+        return 0
+    if v not in ("0", "10", "20", "30"):
+        raise SystemExit(f"ND_HOST_PORT_OFFSET={v!r} not allowed (0, 10, 20, 30)")
+    return int(v)
+
+
 def start_lane(lane: str, model_file: str, threads: int = 6, serial: str = "",
                log_level: int | None = 4, pkg: str = DEVICE_PKG,
                nd_env: tuple[str, ...] | list[str] = (), nd_args: tuple[str, ...] | list[str] = ()) -> dict:
@@ -358,12 +370,13 @@ def start_lane(lane: str, model_file: str, threads: int = 6, serial: str = "",
     cmd = lane_command(lane, model_file, threads, log_level, pkg, nd_env, nd_args)
     sha = check_model(model_file, serial)
     port = LANE_PORT[lane]
+    host = port + host_port_offset()
     _adb("shell", f"mkdir -p {DEVICE_LOGS}", serial=serial)
     _adb("shell", f"nohup sh -c '{cmd}' > {lane_log_path(lane)} 2>&1 &", serial=serial)
-    _adb("forward", f"tcp:{port}", f"tcp:{port}", serial=serial)
+    _adb("forward", f"tcp:{host}", f"tcp:{port}", serial=serial)
     return {"lane": lane, "started_laptop_time": laptop_time(), "command": cmd,
             "model_file": model_file, "model_sha256": sha, "package": pkg,
-            "board_log": lane_log_path(lane), "url": f"http://localhost:{port}"}
+            "board_log": lane_log_path(lane), "url": f"http://localhost:{host}"}
 
 
 def stop_lanes(serial: str = "") -> str:

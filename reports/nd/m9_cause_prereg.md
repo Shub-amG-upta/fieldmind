@@ -3406,3 +3406,26 @@ not make the agent repeatable") and limits. Both lanes' model files are on the b
   `rerun1_b.jsonl`. A leftover `c.jsonl` from the first stopped run (100 connection errors at 10:40, server already down) is kept
   as `stopped_c_errors.jsonl`. Rerun 2 started 11:32 detached (nohup), same command, all three passes from a fresh server.
   Not scored before it ends.
+
+## Amendment M9-S96 (B6 / 7.8, v73): a third chip: the OnePlus Open phone (Snapdragon 8 Gen 2, SM8550, Hexagon v73), default vs the two fixes (fixed 2026-11-19 16:06, BEFORE any model call)
+G, Gagan's phone (serial 8b898790, CPH2551, Android 16, 16 GB), the TA's "across chips" (19 Nov 12:07) and breadth item 7.8.
+**Seen before:** m1c (iQOO SM8735, v73): llama.cpp's NPU output was garbage on every build (llama.cpp #29473: some lower v73
+parts lack FP16 HMX). The SM8550 is the flagship v73; whether its NPU path works is the first question.
+- **Files (pushed and checked before this registration, no model call):** pinned 99b95488c package (26 / 26 files equal by
+  sha256, `--version` 99b95488c) at `/data/local/tmp/llm/llama.cpp`; `pin-hmxcap` 29fde96d6 (26 / 26, `--version` 29fde96d6)
+  at `/data/local/tmp/llm/nd_m3/pin-hmxcap`; Llama 3.2 3B Q4_0 sha256 5aa3ece5… (= CANDIDATES). A first push of a different
+  laptop copy (dace5753…) was replaced before any call.
+- **Arms**, palindromic, 20 agent prompts × 5 (`nd_m9_first20.json`, `bench.nd_probs`), date pinned (`ND_DATE_STRING="26 Jul 2024"`):
+  **D_a** pinned, default HVX threads (as `hwinfo` reports on v73); **C_a** pin-hmxcap, `ND_HMX_NHVX=1`; **T_a** pinned,
+  `GGML_HEXAGON_NHVX=1`; **T_b**; **C_b**; **D_b**. Laptop port 8090 (`ND_HOST_PORT_OFFSET=10`) so the SM8750's 8080 is untouched.
+- **Cooling:** ≥ 10 min between arms and cpu_max_c ≤ **45.0 °C** (the phone read 43.0 °C idle while charging at 16:04; the dev
+  kits' 36.0 °C is not reachable on a charging phone). Phone in airplane / do-not-disturb, charging, not used.
+- **Stop check after D_a (decides only whether to continue):** if > 50 % of D_a's calls fail or the median chosen-token
+  log-prob over D_a is below −3.0 (between m1c's broken medians −6.6 … −17.7 and 0), the NPU path is called **broken on
+  this v73** (as m1c), the other arms are not run, and that is the result.
+- **Readings** (prompts varying, first 2 calls set aside): 0 **"NPU path broken"** (stop check); 4 **"no race at the default"**:
+  D share ≥ 0.99 and ≤ 1 prompt varying in both D arms; else (D varies): 1 **"both fixes remove it"**: C and T each ≤ 1 prompt
+  varying and share ≥ 0.99 in both passes; 2 **"T fixes it, C does not"**; 3 **"neither fixes it"**; 5 other.
+- **Reported:** hwinfo threads, prompt-pass ms / token, generation tok / s, failed / "@", median call, temperatures; cost C / D, T / D.
+- **Expected (a guess):** 0 or 1, low confidence. **Limits:** one phone, one boot, a consumer device (background services).
+- **Driver** `results/nd/run_m9_s96.sh`; output `results/nd/m9_v73_sm8550/`. Runs alongside the SM8750 (separate USB, separate port).

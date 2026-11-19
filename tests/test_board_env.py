@@ -158,3 +158,22 @@ def test_npu_sessions_env_allowed_only_as_a_small_integer_and_8b_listed():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
     assert board.CANDIDATES["Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf"].startswith("cc8f3ba7")
+
+
+def test_host_port_offset_moves_only_the_laptop_side(monkeypatch):
+    """A second device must not take over the board's laptop port 8080 (G, 19 Nov)."""
+    calls = []
+    monkeypatch.setattr(board, "_adb", lambda *a, **k: calls.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(board, "check_model", lambda *a, **k: "sha")
+    monkeypatch.setenv("ND_HOST_PORT_OFFSET", "10")
+    out = board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+    assert ("forward", "tcp:8090", "tcp:8080") in calls
+    assert out["url"] == "http://localhost:8090"
+    monkeypatch.delenv("ND_HOST_PORT_OFFSET")
+    calls.clear()
+    out = board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+    assert ("forward", "tcp:8080", "tcp:8080") in calls and out["url"] == "http://localhost:8080"
+    monkeypatch.setenv("ND_HOST_PORT_OFFSET", "1")
+    import pytest
+    with pytest.raises(SystemExit):
+        board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
