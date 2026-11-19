@@ -3437,3 +3437,22 @@ parts lack FP16 HMX). The SM8550 is the flagship v73; whether its NPU path works
   also cannot map, the result is "the 3B and 1B cannot be mapped on this phone's NPU at 4096" and nothing else runs. The
   driver now stops (no scoring) when a server is not healthy, and the stop check applies only to a healthy server. All
   else as registered. 3B on this phone would need `-c 2048` (a human-rule exception; not asked).
+
+## Amendment M9-S97 (1B across chips, long and hot): Llama 3.2 1B at the default vs the HMX-only cap, 300 calls back to back per arm, SM8550 phone and SM8750 (fixed 2026-11-19 18:14, BEFORE any run)
+G, Gagan's go-ahead (19 Nov ~17:50) after M9-S96 (phone, 1B: default 0 / 20 varying in D_a, a short arm that reached 57 °C).
+**Question:** does the 1B vary at the default on v73 once the chip is hot and the session long, and how does that compare
+with v79 (M9-S46: the 1B was "partial" at the default on the SM8750)?
+- **Arms** (each one server start, 15 passes × the 20 agent prompts = 300 calls back to back, `bench.nd_probs` with
+  `--reps 1` per pass, date pinned "26 Jul 2024"): **B_a** pinned default threads; **C_a** pin-hmxcap `ND_HMX_NHVX=1`; **C_b**;
+  **B_b**. Between arms ≥ 10 min and cpu_max_c ≤ COOL (phone 45.0 °C as M9-S96; SM8750 36.0 °C). Per pass: cpu_max_c and
+  npu_max_c (`bench.board temp`). Model Llama-3.2-1B Q4_0 e98128a5… on both devices.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm and pooled per condition (b, c); odd calls by
+  pass and by cpu °C at pass start; prompts varying; failed; median call; temperatures.
+- **Validity:** `hwinfo` default (phone 4, SM8750 6) in B, "nd hmxcap: HMX matmuls use 1" in C.
+- **Reading (per chip):** 1 **"the 1B varies at the default when long / hot; the cap removes it"**: b ≥ 5 and c = 0;
+  2 **"no race even long and hot"**: b = 0 and c = 0; 3 **"the cap does not remove it"**: c > 0; 4 other (b 1–4, c = 0:
+  "rare at the default").
+- **Expected (a guess):** phone 2 or 4; SM8750 1. Low confidence.
+- **Order:** phone after M9-S96 (`run_m9_s97.sh sm8550`); SM8750 after M9-S95 (`run_m9_s97.sh sm8750`). **SM8650: asked of S**
+  (same design, his order). **Genie on the phone:** needs an AI Hub export for the 8 Gen 2; open.
+- **Limits:** one model (1B), 20 prompts; the phone is a consumer device with background services.
