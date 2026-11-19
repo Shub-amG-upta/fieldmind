@@ -173,7 +173,7 @@ on 20 Nov, before 21 Nov.
 | **3. Validity of existing claims** |||||
 | 3.1 | The board date in the prompt changes ~1 in 5 replies | very high | free | ✅ analysis done |
 | 3.2 | Three late shifts were midnight (M9-22 Wf_a, M9-33 UB1_b, #21 P6_b) | very high | G's post hoc notes (Shubham's go-ahead) | ✅ G added post hoc date notes (19 Nov 04:02), readings unchanged |
-| 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | 🟡 **decided (Shubham 19 Nov): fixed date per request.** `bench.nd_probs` sends it when `ND_DATE_STRING` is set (off by default; rows record it). New registrations set `ND_DATE_STRING="26 Jul 2024"` (the template's own fallback) once a one-call board check shows b11371 honours it (pending, with the later board work) |
+| 3.3 | Fix the date for all future runs (`chat_template_kwargs` `date_string` or host-rendered prompt) | high | Shubham's decision + check on b11371 | 🟡 **decided (Shubham 19 Nov): fixed date per request.** `bench.nd_probs` sends it when `ND_DATE_STRING` is set (off by default; rows record it). New registrations set `ND_DATE_STRING="26 Jul 2024"` (the template's own fallback) once a one-call board check shows b11371 honours it (pending, with the later board work). **Code check (S, 19 Nov 10:20): at 99b95488c `common/chat.cpp` sets the board date, then overwrites it with each `chat_template_kwargs` entry, so the pin should work; the board check (`/apply-template`) still confirms it** |
 | 3.4 | m8b "CPU varied" note fits a date switch | high | free (cannot be proven: text-only rows) | 🟡 likely |
 | 3.5 | Check m6 r3 (agent cross-boot run) for a date change | medium | free if logs exist | ✅ done: not affected (82 / 92 vs 87 same-boot) |
 | 3.6 | Board clocks reset on reboot; avoid runs crossing board midnight (SM8650 ≈ 20:50 laptop time, 14–18 Nov) | medium | scheduling rule | 🔄 in effect |
@@ -195,6 +195,15 @@ on 20 Nov, before 21 Nov.
 | 6.1 | TEP faults 3 / 9 / 15: "detection" ≈ false-alarm level, not a win | high | writing rule | 🔄 in effect |
 | 6.2 | Upstream issue (#10) | medium | Shubham's call + pre-filing check | ⏸ not filing |
 | 6.3 | G re-reads M9-33, #21, m8b CPU note for midnight | medium | Shubham's go-ahead | ✅ G added the notes (19 Nov 04:02) |
+| **7. Breadth (Gagan's plan B1–B6, 19 Nov 09:07; each registered before any run, date pinned)** |||||
+| 7.1 | B1: the agent itself (FieldMind episodes through the NPU lane, default vs the fix): do diagnoses / actions / plant state change between identical runs? | very high | no build; board ~2–3 h per chip; agent harness on the laptop | ⏳ open (G: SM8750 after M9-S89; SM8650 slot after M9-S87, Shubham's call) |
+| 7.2 | B2a: seeded sampling (temperature > 0, fixed seed): does the race still change replies? | high | no build; board ~1.5 h | ⏳ open |
+| 7.3 | B2b: two parallel slots (`-np 2`) | medium | **human-rule exception** (`-np 1` rule, Shubham / Gagan) | 🟡 needs Shubham's yes |
+| 7.4 | B2c: prompt cache on (`cache_prompt`, KV reuse across calls) | medium | no build; board ~1.5 h; `--cache-ram 0` rule stays | ⏳ open |
+| 7.5 | B3: workload shapes: long prompts (≈ 1k–3k tokens) and multi-turn chats | high | no build; board ~2 h; prompt set | ⏳ open |
+| 7.6 | B4: a 7–8B model (Q4_0 by our recipe) | medium–high | GGUF build here; memory check (Phi 3.8B could not map at 4096 on v75, so SM8750 likely only) | ⏳ open |
+| 7.7 | B5: another runtime (ONNX Runtime QNN or MLC-LLM): is the race llama.cpp's or the NPU's? | high | large: new runtime set-up | ⏳ open |
+| 7.8 | B6: another device | medium | hardware access | ⏳ open |
 
 ### 2b. Done (merged)
 
