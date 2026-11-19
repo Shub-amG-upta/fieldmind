@@ -8,13 +8,13 @@ export ANDROID_SERIAL=8b898790 ND_HOST_PORT_OFFSET=10 ND_DATE_STRING="26 Jul 202
 COOL_C=45.0; URL=http://localhost:8090
 OUT=results/nd/m9_v73_sm8550; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
-REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
+REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf   # note 1: 3B cannot map
 PKG=/data/local/tmp/llm/llama.cpp; HC=/data/local/tmp/llm/nd_m3/pin-hmxcap
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S96 driver start"
 grep -q '^## Amendment M9-S96' reports/nd/m9_cause_prereg.md || { say "M9-S96 not in the pre-registration; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8550* ]] || { say "device is $soc; stop"; exit 1; }
-[[ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-16)" == 5aa3ece50ab33d09 ]] || { say "model sha differs; stop"; exit 1; }
+[[ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-16)" == e98128a58563d115 ]] || { say "model sha differs; stop"; exit 1; }
 temp() { "${PY[@]}" -m bench.board temp 2>/dev/null | "${PY[@]}" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("cpu_max_c"), d.get("npu_max_c"))'; }
 last=$(( $(date +%s) - 600 ))
 for spec in "D_a pin" "C_a cap" "T_a t1" "T_b t1" "C_b cap" "D_b pin"; do
@@ -24,6 +24,7 @@ for spec in "D_a pin" "C_a cap" "T_a t1" "T_b t1" "C_b cap" "D_b pin"; do
   temp > $OUT/$arm.before.txt
   case $v in pin) P=$PKG; B=99b95488c; E="";; cap) P=$HC; B=29fde96d6; E="ND_HMX_NHVX=1";; t1) P=$PKG; B=99b95488c; E="GGML_HEXAGON_NHVX=1";; esac
   ND_LANE_ENV="$E" "${PY[@]}" -m bench.board start npu $MODEL $P > $OUT/$arm.start.txt 2>&1 || { say "start failed ($arm); stop"; exit 1; }
+  grep -q "\"ready_after_s\": null" $OUT/$arm.start.txt && { "${PY[@]}" -m bench.board log npu > $OUT/$arm.startfail.lane.log 2>&1; "${PY[@]}" -m bench.board stop > /dev/null 2>&1; say "arm $arm: server never healthy (see $arm.startfail.lane.log); stop, nothing scored"; exit 1; }
   for i in {1..60}; do curl -s $URL/health 2>/dev/null | grep -q ok && break; sleep 5; done
   say "arm $arm start ($v, env '$E', build $B, $(temp))"
   "${PY[@]}" -m bench.nd_probs run $REQ --url $URL --lane npu --model $MODEL --build $B --session $arm --reps 5 --out $OUT/$arm.jsonl > $OUT/$arm.client.txt 2>&1 < /dev/null

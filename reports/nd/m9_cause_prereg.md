@@ -3429,3 +3429,11 @@ parts lack FP16 HMX). The SM8550 is the flagship v73; whether its NPU path works
 - **Reported:** hwinfo threads, prompt-pass ms / token, generation tok / s, failed / "@", median call, temperatures; cost C / D, T / D.
 - **Expected (a guess):** 0 or 1, low confidence. **Limits:** one phone, one boot, a consumer device (background services).
 - **Driver** `results/nd/run_m9_s96.sh`; output `results/nd/m9_v73_sm8550/`. Runs alongside the SM8750 (separate USB, separate port).
+- **M9-S96 note 1 (fixed 2026-11-19 16:18, before any further call):** the first D_a (3B, 16:17) did **not** run: the phone's
+  server aborted at start-up (`ggml-hex: HTP0 buffer mapping failed … size 934678528 … fastrpc_mmap failed`; hwinfo threads 4,
+  hvx 4, hmx 1, vtcm 8 MB), so all 100 calls failed in 6 s against no server, and the stop check wrongly printed "broken".
+  This is a **mapping limit, not wrong output** (as S's Phi at 4096 on v75). Its files are kept as `D_a_3B_mapfail.*`. **Change:**
+  every arm uses **Llama 3.2 1B Q4_0** (e98128a5…, in CANDIDATES; the M9-48 / M9-S46 model) at the usual `-c 4096`; if 1B
+  also cannot map, the result is "the 3B and 1B cannot be mapped on this phone's NPU at 4096" and nothing else runs. The
+  driver now stops (no scoring) when a server is not healthy, and the stop check applies only to a healthy server. All
+  else as registered. 3B on this phone would need `-c 2048` (a human-rule exception; not asked).
