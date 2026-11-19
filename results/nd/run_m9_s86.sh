@@ -13,7 +13,7 @@ OUT=results/nd/m9_heatage_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 B=/data/local/tmp/llm/nd_m3; P=$B/pin-swait; L=$HOME/nd-m3-build/pin-swait/pkg/llama.cpp; LC=f7a381369
-WAIT_FOR="run_m9_s83.sh|run_m9_s89.sh|run_m9_s90.sh"   # G 19 Nov 10:25: resumed after the unplug, behind M9-S89 and M9-S90
+WAIT_FOR="run_m9_s83.sh|run_m9_s89.sh|run_m9_s90.sh|run_m9_s88.sh sm8750|run_m9_s95.sh"   # G 19 Nov 10:10 (resumed after the unplug), 10:41 (S's order: after M9-S88 and M9-S95)
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-19 19:00:00' +%s)
 PIN_DATE="26 Jul 2024"
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }

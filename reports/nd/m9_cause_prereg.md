@@ -3391,3 +3391,13 @@ than the agent's, and chats whose prompt holds an earlier answer?
   and drove the 8 GB laptop to 13.4 GB of swap and 2.0 GB of free disk while the SM8650 driver ran on the same laptop. Files
   kept (renamed `stopped_a.jsonl`, `stopped_b.jsonl`, scratchpad). Not scored. M9-S91 is rerun from pass a with
   `--cache-ram 0` added (the only change; it does not touch the request or the model's arithmetic: `cache_prompt` is off).
+
+## Amendment M9-S95 (7.1 / B1, v79): the SM8750 twin of M9-S93, the agent at the default vs the 3-thread fix, date pinned (fixed 2026-11-19 10:41, BEFORE any run)
+G, Shubham's suggested SM8750 order (TASKS 10:23: "M9-S89 → M9-S90 → M9-S88 → 7.1 → …"). **M9-S93 unchanged except:** board
+SM8750 (serial 1d9c8f40), **default 6 HVX threads, fix `GGML_HEXAGON_NHVX=3`** (the v79 safe count), cooling ≤ 36.0 °C and
+≥ 10 min between arms, arm folders `results/benchmarks/m9s95_<arm>` copied to `results/nd/m9_agent_sm8750/`. Same system
+(m6's, `--overlay configs/bev_ideas.yaml --merge-rule hybrid --plain`), same 18 dev episodes and order, same arms D_a F_a F_b
+D_b, same date check and pin, same analysis (`bench/nd_decisions.py`), validity (lanes files show `hwinfo: threads 3` in F,
+6 in D), readings (1 "with the fix the agent repeats itself", 2 "same decisions, some reply differences", 3 "the fix does
+not make the agent repeatable") and limits. Both lanes' model files are on the board (Llama 3.2 3B, gemma-3-1b).
+- **Expected (a guess):** 1. **Order:** SM8750 after M9-S88; M9-S86's last two arms after it. Driver `results/nd/run_m9_s95.sh`.

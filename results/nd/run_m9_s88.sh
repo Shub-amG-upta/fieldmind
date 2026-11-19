@@ -11,7 +11,7 @@ case $CHIP in
   sm8650) export ANDROID_SERIAL=ab8f6592 COOL_C=35.1; DEF=4; V=v75; CAP=1
           WAIT_FOR="run_m9_s81.sh|run_m9_s85.sh if-ready"; [[ $MODE == wait ]] && WAIT_FOR="run_m9_s81.sh|run_m9_s85.sh|run_m9_s84.sh|run_m9_s88.sh sm8650 if-ready" ;;
   sm8750) export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0; DEF=6; V=v79; CAP=3
-          WAIT_FOR="run_m9_s83.sh|run_m9_s86.sh|run_m9_s89.sh|run_m9_s90.sh" ;;   # after M9-S86, then G's fallback M9-S89 (G, 19 Nov 07:26)
+          WAIT_FOR="run_m9_s83.sh|run_m9_s89.sh|run_m9_s90.sh" ;;   # G 19 Nov 10:41: after M9-S89 and M9-S90 (S's order)
   *) echo "usage: run_m9_s88.sh sm8650|sm8750 [if-ready|wait]"; exit 2 ;;
 esac
 export ALLOW_ERRORS=1
