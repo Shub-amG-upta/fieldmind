@@ -3329,3 +3329,32 @@ package, the one M9-S85 used; push checked by sha256 and `--version`), SM8650 `a
 - **Limits:** one chip; one cap value; 300 calls per arm is still small against a rare event (at 0 / 600 the 95 % upper bound
   on the per-call rate is about 0.5 %).
 - **Driver:** `results/nd/run_m9_s92.sh`.
+
+## Amendment M9-S93 (7.1 / B1, v75): the agent itself at the default vs the 1-thread fix, date pinned (fixed 2026-11-19 10:30, BEFORE any run)
+S, Gagan's breadth item B1 (TASKS 19 Nov 09:07), Shubham's SM8650 order (10:23). Question: with the fix, does the agent
+make the same decisions on identical runs, and what does the fix cost it?
+- **System:** exactly m6's (`reports/nd/m6_decisions_prereg.md`): `scripts/benchmark.sh <name> <episodes> --overlay
+  configs/bev_ideas.yaml --merge-rule hybrid --plain` (multi-agent, lockstep, backend llamaserver; NPU lane Llama 3.2 3B
+  Q4_0 `5aa3ece5…`, CPU lane gemma-3-1b, bev-decide loaded as in m6, where it took no calls); the runner's own cooling
+  (`--cool-margin 5`, `--cool-max 900`). Pinned build 99b95488c. Agent code as on `nd-paper`, plus two switches that
+  are off by default: `ND_DATE_STRING` (the backend sends `chat_template_kwargs.date_string`) and `ND_LANE_ENV`
+  (whitelisted settings for the NPU lane only).
+- **Episodes:** m6's 18 dev episodes (16 fault, 2 normal), same list and order.
+- **Arms**, palindromic: **D_a** default (4 HVX threads), **F_a** fix (`GGML_HEXAGON_NHVX=1` on the NPU lane), **F_b**, **D_b**.
+  Every arm pins the date "26 Jul 2024" if a one-start `/apply-template` check on the board shows it is honoured; else all
+  four arms run unpinned and no arm starts between 20:20 and 21:00 laptop time. Between arms: ≥ 10 min and ≤ 35.1 °C.
+- **Analysis:** `bench/nd_decisions.py` unchanged, as m6: D_a vs D_b, F_a vs F_b (each the identical-request pair),
+  aligned ticks only, levels reply, reply rank-1, published top cause, top 3, actions, right vs wrong, state, escalation;
+  recorded rule hybrid (must replay faithfully). Also D vs F across arms (reported, not part of a reading). Cost: per-episode
+  wall time, model-call latency median and p95, tick p95, NPU lane per arm.
+- **Validity:** D_a vs D_b reply text differs on ≥ 1 % of aligned ticks (the race is present; m6: 8.5 %); every F
+  episode's lanes file shows `hwinfo: threads 1` for the NPU lane, every D episode 4; ≥ 50 % of ticks aligned in both
+  pairs; 0 unusable model calls (or the episode is rerun once with `--again` and the first run kept as a file).
+- **Reading:** 1 **"with the fix the agent repeats itself"**: F_a vs F_b differ on 0 aligned ticks at every level, reply
+  text included; 2 **"same decisions, some reply differences"**: F reply text differs on > 0 ticks but every decision level
+  (rank-1 case onward) is 0; 3 **"the fix does not make the agent repeatable"**: F differs at any decision level.
+- **Expected (a guess):** 1 (m9: 1 thread gives share 1.000 on these agent prompts).
+- **Limits:** one chip, one boot; 18 dev episodes; the decision-level effect at default is rare (m6: 7 / 3,559 ticks), so
+  the D pair may show 0 decision changes by chance; the CPU lane (gemma) is not the subject.
+- **Driver:** `results/nd/run_m9_s93.sh`; arm folders `results/benchmarks/m9s93_<arm>`, copied to
+  `results/nd/m9_agent_sm8650/`.
