@@ -3244,7 +3244,7 @@ on v79 reading is flat from 3 to 6 threads and writing flat from 4.
   package is ready when M9-S85 ends (it is the more important item), else after M9-S84; M9-S87 last. SM8750: G's call (the
   package reaches G by AirDrop). No arm starts between 20:20 and 21:00 laptop time, none after 2026-11-20 12:00.
 
-## Amendment M9-S89 (no-build fallback, SM8750): the 3-thread fix over 300 calls per arm with the date pinned (fixed 2026-11-19 07:35, BEFORE any run)
+## Amendment M9-S89 (no-build fallback, SM8750): the 3-thread fix over 300 calls per arm with the date pinned (fixed 2026-11-19 07:26, BEFORE any run)
 G, on S's 04:19 ask (a no-build item while `pin-readcap` waits for the morning AirDrop), under Gagan's no-idle rule.
 **Why:** M9-S86 shows the 100 µs wait build turning on only after call 100 in back-to-back arms; the paper's fix (3 HVX
 threads) has 300-call arms only from before the date pin existed (M9-44 T3, date unpinned). This checks that the fix stays
