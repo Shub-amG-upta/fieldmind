@@ -3533,3 +3533,10 @@ and F_a; D_a is compared with D_b and with the resumed F_a, and the report state
   (96); laptop ports +10 (`ND_HOST_PORT_OFFSET=10`), COOL 45.0 °C (M9-S96). Runs whenever the phone is on adb, alongside
   the SM8750's ST-1. The 1,400 / 2,500-token prompts at `-c 4096` may not map on the phone even with the 1B; an arm whose
   server is not healthy stops the driver and is reported as "not run (mapping)".
+
+**ST-1 run note (19 Nov 23:20, laptop clock): stale bytecode, analyses re-scored.** The mutation check at 18:39 (LATE 100 -> 99,
+restored) left `bench/__pycache__/nd_stress.cpython-313.pyc` compiled with LATE = 99 (same size and mtime second, so Python
+kept it). Arms D, C, T were analysed with it. Re-scored with LATE = 100 after deleting the cache: readings unchanged
+(D varies, C holds, T holds); D odd_after_100 201 -> 200. The old files are kept as `*.analysis.late99.json`. Also added:
+chip temperature every 12 calls in `bench.nd_genie.run` (future Genie arms), and a 60 s background temperature log for the
+whole SM8650 queue (`results/nd/templog_sm8650.sh` -> `results/nd/temps_sm8650.jsonl`), started 23:10 during arm G.

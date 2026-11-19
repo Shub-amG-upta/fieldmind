@@ -99,8 +99,15 @@ class Board:
                 "ttft_us": get("time-to-first-token"), "init_us": (ev.get("GenieDialog_create", {}).get("init-time") or {}).get("value")}
 
 
-def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
-    """reps passes over the requests (rep-major, as bench.nd_probs.run); one row per call; resumable by (rep, id)."""
+def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: int = 12, temp=None) -> dict:
+    """reps passes over the requests (rep-major, as bench.nd_probs.run); one row per call; resumable by (rep, id).
+    Chip temperature every `temp_every` calls to <out>.temps.jsonl (Shubham 19 Nov: temperature for every run)."""
+    if temp is None:
+        def temp():
+            from bench.board import chip_temperature
+            t = chip_temperature()
+            return {"cpu_max_c": t.get("cpu_max_c"), "npu_max_c": t.get("npu_max_c")}
+    n_call = 0
     done = set()
     if os.path.exists(out_path):
         for ln in open(out_path):
@@ -114,6 +121,13 @@ def run(doc: dict, board, session: str, reps: int, out_path: str) -> dict:
             for req in doc["requests"]:
                 if (rep, req["id"]) in done:
                     continue
+                if n_call % temp_every == 0:
+                    with open(out_path.replace(".jsonl", ".temps.jsonl"), "a") as ft:
+                        try:
+                            ft.write(json.dumps({"session": session, "call": n_call, "rep": rep} | temp()) + "\n")
+                        except Exception as e:   # a missed reading is logged, never fatal
+                            ft.write(json.dumps({"session": session, "call": n_call, "error": str(e)[:200]}) + "\n")
+                n_call += 1
                 row = {"id": req["id"], "session": session, "rep": rep, "runtime": "genie", "config_sha256": cfg_sha}
                 if "length" in req:
                     row["length"] = req["length"]

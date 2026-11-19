@@ -204,3 +204,11 @@ def test_board_library_paths_default_to_the_bundle_and_can_be_set(monkeypatch):
     G.Board("s", "/b", "c.json", "/q/lib", "/q/dsp").generate("t")
     assert "LD_LIBRARY_PATH=/data/local/tmp/genie_bundle ADSP_LIBRARY_PATH=/data/local/tmp/genie_bundle " in seen[0]
     assert "cd /b && LD_LIBRARY_PATH=/q/lib ADSP_LIBRARY_PATH=/q/dsp ./genie-t2t-run -c c.json " in seen[1]
+
+
+def test_run_logs_chip_temperature_every_12_calls(tmp_path):
+    out = tmp_path / "S1.jsonl"
+    doc = {"requests": [{"id": k, "prompt": f"prompt number {k}"} for k in range(12)]}
+    G.run(doc, FakeBoard(), "S1", 3, str(out), temp=lambda: {"cpu_max_c": 50.0, "npu_max_c": 49.0})
+    temps = [json.loads(l) for l in open(str(out).replace(".jsonl", ".temps.jsonl"))]
+    assert [t["call"] for t in temps] == [0, 12, 24] and temps[1]["cpu_max_c"] == 50.0
