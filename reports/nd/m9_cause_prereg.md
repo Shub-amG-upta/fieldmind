@@ -3274,3 +3274,24 @@ whether the v79 race also leaves when the HMX phase runs on one HVX thread.
   Prompt-pass ms / token, generation tok / s and "@" per arm reported.
 - **Expected (a guess):** 3 (M9-S83 suggests the v79 race is not in the HMX phase alone). Low confidence.
 - **Order:** SM8750 after M9-S89; then M9-S86's last two arms; then M9-S88. Driver `results/nd/run_m9_s90.sh`.
+
+## Amendment M9-S91 (3.4 / F12, laptop only): does the board date alone flip the same prompts that F12 calls "per-boot CPU answers"? (fixed 2026-11-19 10:14, BEFORE any call)
+S. **Post hoc evidence that motivates it (already seen, so this run is a cause check, not a discovery):** each lane log
+prints the template example with the board date at start-up. m1 CPU boot 1 (s1–s3) 20 Sep 2023, boot 2 (s4–s5) 21 Sep,
+boot 3 (s6) 20 Sep; s1 vs s4 differ on 25 / 100 prompts, s1 vs s6 (another boot, same date) on 0. m4 CPU s1 21 Sep vs
+s2 20 Sep: 25 / 100. In m8b cpu_s1 the slot-reuse line ("checking sim", tokens shared with the previous prompt) drops
+from 62 to 19 at call 60 (token 19 is the day token of "Today Date: "; checked by tokenizing the template with both
+dates), and the 22 differing replies are all before call 60.
+- **Run:** laptop only, no board. Homebrew `llama-server` (build 11429, d81235049; `common/chat.cpp` byte-identical to
+  99b95488c, so date rendering is the same code) on the CPU (`-ngl 0`, `--jinja`, `-c 4096 -np 1`, port 8095), same GGUF
+  (sha256 5aa3ece5…). `bench.nd_probs run reports/data/nd_requests.json` (m1's 100 prompts, temperature 0, seed 0,
+  grammar on), 1 rep per date, `ND_DATE_STRING` = "20 Sep 2023" then "21 Sep 2023", then "20 Sep 2023" again (control).
+- **Sets:** B = the 25 prompts whose reply differs between m1 CPU s1 and s4 on the board; H = prompts whose laptop reply
+  differs between the two dates; C = prompts whose laptop reply differs between the two 20 Sep passes.
+- **Validity:** C = 0 (the laptop CPU repeats itself); otherwise unreadable.
+- **Reading:** 1 "the date is the cause of F12": |H| ≥ 10 and |H ∩ B| ≥ 0.6 · min(|H|, |B|); 2 "the date changes laptop
+  replies, but on other prompts" (|H| ≥ 10, overlap below that); 3 "the date barely moves laptop replies" (|H| < 10).
+  The laptop's CPU arithmetic is not the board's, so reading 2 or 3 does not refute the board pattern; reading 1 confirms
+  the mechanism (same prompts are date-sensitive on another machine).
+- **Expected (a guess):** 1.
+- **Limits:** different CPU and kernels from the board; one rep per date (justified only if C = 0).
