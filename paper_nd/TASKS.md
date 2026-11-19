@@ -206,6 +206,21 @@ on 20 Nov, before 21 Nov.
 | 7.6 | B4: a 7–8B model (Q4_0 by our recipe) | medium–high | GGUF build here; memory check (Phi 3.8B could not map at 4096 on v75, so SM8750 likely only) | ⏳ open |
 | 7.7 | B5: another runtime (ONNX Runtime QNN or MLC-LLM): is the race llama.cpp's or the NPU's? | high | large: new runtime set-up | ⏳ open |
 | 7.8 | B6: another device | medium | hardware access | ⏳ open |
+| **8. Stress across runtimes (TA discussion, 19 Nov; core message "NPU inference is not reliably repeatable under stress, across runtimes"; plan in `reports/nd/longrun_comparison_2026-11-19.md`; register before any run; Shubham says when to start)** |||||
+| 8.1 | G1: long prompts (1,400 and 2,500 tokens) × long session (300 calls) for each chip's fix (v79 3 threads / HMX cap; v75 HMX-only cap, 1 thread) and the default | very high | no build; board ~3 h per chip | ⏳ open, waiting for Shubham's start |
+| 8.2 | G2: the same stress for the other runtimes: Genie (both chips), board CPU and GPU (100 calls), LiteRT CPU, Metal and Mac CPU | very high | no build; SM8650 ~3 h, SM8750 ~3 h (G), Mac ~1 h (G) | ⏳ open |
+| 8.3 | G3: Genie at 2,500 tokens on v75; why Genie's one 2,500-token cell always fails on v79 (context limit or fault) | high | no build; board ~1 h | ⏳ open |
+| 8.4 | Check how Genie and LiteRT fill their chat templates (does a date go into the prompt?) | medium | analysis only | ⏳ open |
+| 8.5 | Heat as a stress axis: chip temperature per block of calls in every 8.x arm; hot vs cool where the arm allows | medium | logging only | ⏳ open |
+| 8.6 | Engine × stress table (short / long prompts / long session) filled from 8.1–8.3 for the paper; "not tested" stays marked until a run fills it | high | analysis only | 🔄 table drafted (2-page brief), cells pending |
+| **9. Devices and asks to the professor (TA discussion, 19 Nov)** |||||
+| 9.1 | Ask for devices: MediaTek or Google Tensor phone, Snapdragon 8 Elite Gen 5 and 8 Gen 2, a retail Android phone, an AMD / Intel NPU laptop, a USB power meter (one before 27 Nov if possible) | very high | Shubham sends the message (drafted 19 Nov) | ⏳ to send |
+| 9.2 | Ask for advice: is two Qualcomm chips enough scope; headline framing; reporting the bug to llama.cpp / Qualcomm before submission; fallback venue; draft read ~1 Dec | high | Shubham | ⏳ to send |
+| 9.3 | New-device checklist: build, push, sha check, 20 prompts × 5 at default vs fewest threads, date pinned; target "tested within a day" | high | prep only, no board | ⏳ open |
+| 9.4 | Lab access: boards available all day for long runs, a cool place for them | medium | Shubham asks | ⏳ to ask |
+| **10. Paper framing (TA discussion, 19 Nov)** |||||
+| 10.1 | Re-frame every draft around "not reliably repeatable under stress, across runtimes"; cause + per-chip fix as the second contribution | high | writing | 🔄 2-page brief done; mock / full / 2-page drafts to align |
+| 10.2 | Say plainly which engines are tested only on short runs until 8.2 lands | high | writing rule | 🔄 in effect |
 
 ### 2b. Done (merged)
 
