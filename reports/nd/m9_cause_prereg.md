@@ -797,6 +797,20 @@ the M9-13 resume. Driver: `results/nd/run_m9_s8.sh`.
 
 **Fixed** by commit `a29fc54` (pushed `614ce88`) before any Genie call, as every M9 amendment is. Started 2026-11-14 20:16 on Shubham's instruction ("start" for #8); this amendment follows Gagan's convention (commit before run), with no separate "agreed" line.
 
+**Runner fix before any counted call (2026-11-15 00:20):** the pilot's second call failed because `genie-t2t-run` will
+not overwrite its `--profile` output file. The runner now writes one profile file per call (`_nd_genie_profile_<session>_<rep>_<id>.json`); a test fails if a name is reused. The pilot is rerun; its first rows are kept as `pilot_try1_profilebug.jsonl`. No G1/G2 call had been made. Nothing else changed.
+
+**Second fix before any counted call (2026-11-15 06:05):**
+- **The problem:** the rerun pilot's second call failed ("Failed to query" after 57 s). With no length cap, the reply ran
+  past Genie's 2,048-token context.
+- **The cap:** the runner now uses `genie_config_nd_cap60.json` (sha256 `351760d6…`), which is the bundle's
+  `genie_config_fieldmind.json` plus `dialog.max-num-tokens: 60`. That is the requests' own `max_tokens` (60), the cap
+  every llama.cpp arm used.
+- **Profile file names** now also carry a timestamp, so no name repeats across reruns.
+- **The pilot was rerun** outside the driver, with the same code: 2 of 2 ok (4.2 s and 4.7 s; 698 / 709 prompt tokens,
+  60 generated). Earlier pilot rows are kept as `pilot_try2_nocap.jsonl` and `pilot_try3_profilename.jsonl`.
+- **No G1/G2 call had been made. Nothing else changed.**
+
 ## Amendment M9-S6c: operation-level determinism map on the SM8650 (v75), task #6c, Shubham's side (fixed 2026-11-14 about 20:45, BEFORE any run)
 **Why:** M9-17 and M9-20 located the SM8750's variation in the matrix multiply's output copy. On v75 most of it came from
 fused attention (m9). An operation map from G's #6a harness shows which NPU operations vary, op by op, without the model
@@ -809,7 +823,14 @@ around them.
 
 **Arms** (SM8650 `ab8f6592`, NPU backend `HTP0`, `-r 10`):
 - **Order:** D_a, T1_a, T1_b, D_b (palindromic). **D** = default HVX threads; **T1** = `GGML_HEXAGON_NHVX=1`.
-- Each arm is capped at 90 min on the board; a cut arm is reported as partial.
+- **Changed before any run (2026-11-14 ~22:10), on G's advice** (TASKS #6a status: a long Metal run crashed): each arm
+  runs in **operation groups**, one invocation each, capped at 45 min:
+  1. `MUL_MAT`;
+  2. `FLASH_ATTN_EXT`;
+  3. `MUL_MAT_ID`;
+  4. `ADD,MUL,RMS_NORM,ROPE,SOFT_MAX,GET_ROWS,CPY,CONT,SCALE,SILU,SWIGLU,SET_ROWS`.
+
+  A group that crashes or is cut is reported as partial for that group only.
 - Cooling: the SM8650 rule, ≤ 35.1 °C and ≥ 10 min.
 - Driver `results/nd/run_6c_sm8650.sh`. It runs after the SM8650 queue (M9-22, M9-13 resume, M9-S8), with sha256
   checks on push.
@@ -835,3 +856,2539 @@ every arm are compared.
 - The test's random inputs are not model activations.
 - Shapes are those in test-backend-ops (eval + perf), not every shape the model uses.
 - "Identical" over 10 runs does not prove "never varies".
+
+## Amendment M9-24: a poll fix, the job is marked done only when HMX has written its output (fixed 2026-11-14 about 22:44, BEFORE any run)
+Started under task-board rule 8 (no idle machine).
+- **Seen before:** M9-21 (1–30 µs no effect, 100 µs 100% / 93.5%; the wait's cost is hidden up to 30 µs); M9-23 F1_a
+  (read-back) 12.8%. The rest of M9-23 is running.
+- **Code reading (pinned `hmx-queue.c`):** the queue thread sets `done` as soon as `hmx_matmul_worker_fn` returns,
+  and that function only *issues* the HMX instructions. **If HMX executes them asynchronously, the copy is released
+  while HMX is still computing.** That fits 30 µs not being enough, and a read-back not helping (the loads return stale
+  values instead of stalling).
+
+**Build F3** (1897ac77c: 99b95488c plus ~15 lines in `hmx_matmul_worker_fn`):
+- **Before the job:** write a marker (0xFFFFFFFF, two fp16 NaNs) into the last 32-bit word of every 128-byte vector of
+  every output tile, then `syncht`.
+- **After issuing the job:** spin until every marker has been overwritten, then return, so the job is marked done.
+- **Guard:** a 2 ms timeout per job, counted in `nd_poll_timeouts` (not read on the board; a timeout would show as
+  variation).
+- Nothing else changes: 6 threads, the column split, no wait.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min; after M9-23):
+P_a, B0_a, P_b, B0_b. No arm starts after 2026-11-15 09:00.
+
+**Measures:** as M9-17. Also reported: "@" failed calls; median latency against B0 (laptop load noted).
+
+**Reading (primary):**
+1. **"The poll fixes it":** both P ≥ 0.99 and both B0 < 0.95.
+2. **"No effect":** both P < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes it uninformative.
+
+**Also, a cost reading:** if reading 1 holds, "near-free" means P's median call within 5% of B0's.
+
+**Expected (a guess):** 1, with a cost under 5%.
+
+## Amendment M9-25: garbage at scale, do the "@" bursts on long prompts go away with the wait? (fixed 2026-11-14 about 23:03, BEFORE any run)
+Human (about 23:05): "i give ok for garbage or any other thing just start working". Task #5.
+- **Seen before:** Shubham's F1 FaultExplainer run on the SM8750 (13 Nov): 104 of 108 replies were "@" to the length cap,
+  after 4 good calls. The "@" counts in M9-17, M9-20 and M9-21 (none at 100 µs in 400 calls; 1.9% of calls at the
+  default; S-out 4.5%).
+
+**Design:**
+- **Runner:** Shubham's `fieldmind-bc` `bench/ext_faultexplainer.py run` with its request set
+  (`reports/data/ext_faultexplainer_requests.json`): 9 requests × 3 forms × 4 orderings = 108 calls per arm, prompts of
+  2,470–2,641 tokens, `max_tokens` 1,400. His garbage rule (A2): a reply holding 20 or more "@" in a row.
+- **Model and lane:** Llama 3.2 3B Q4_0, the standard NPU lane (`-c 4096 -np 1`), 6 HVX threads, SM8750.
+
+**Arms**, in this order (cooling 36.0 °C and ≥ 10 min; a fresh server each):
+- **B0:** pinned 99b95488c.
+- **W:** the 100 µs wait, f7a381369.
+- **P:** the poll fix, 1897ac77c, **only if M9-24 reads 1** ("the poll fixes it"); otherwise not run.
+
+No arm starts after 2026-11-15 08:00.
+
+**Measures per arm:** garbage replies (count, share), errors, the index of the first garbage reply, finish reasons.
+Replies are not scored for content.
+
+**Reading:**
+1. **"The wait removes the garbage":** B0 garbage ≥ 5% (≥ 6 of 108), and W garbage = 0 of 108. The same for P, if run.
+2. **"No effect":** W garbage ≥ 5%.
+3. **"Partial":** W garbage 1–5 of 108.
+4. **B0 garbage < 5%:** uninformative (the effect did not appear).
+
+**Expected (a guess):** 1 for W. Low confidence: S-out removed the jitter but not the "@".
+
+## Amendment M9-26: operation-level determinism map on the SM8750 (v79), task #6b (fixed 2026-11-14 about 23:03, BEFORE any run)
+The same design as Shubham's M9-S6c (the SM8650), so the two maps compare.
+- **Tool:** the #6a repeat mode (patch 55dac3750, package `pin-6a-55dac3750`; checksums in `results/nd/m9_opaudit/`).
+- **Arms:** D_a, T1_a, T1_b, D_b. **D** = default 6 HVX threads; **T1** = `GGML_HEXAGON_NHVX=1`.
+- **Groups:** each arm runs `test-backend-ops repeat -b HTP0 -r 10` per operation group (MUL_MAT; FLASH_ATTN_EXT;
+  MUL_MAT_ID; the common element-wise/normalisation group), each capped at 30 min.
+- **Cooling:** 36.0 °C and ≥ 10 min between arms. After M9-25.
+- **Reading:** M9-S6c's readings, **unchanged and in its exact words** (see M9-S6c above), applied to the v79 arms. Parser
+  `bench/nd_opaudit.py`. (Corrected at the time of writing, before any run: an earlier paraphrase here is replaced by
+  the reference.)
+- **Expected:** MUL_MAT varies at D and not at T1.
+
+## Amendment M9-27: does the copy go wrong because it overlaps the *next* HMX job? (fixed 2026-11-15 about 00:05, BEFORE any run)
+Human (about 23:55): "yeah do it" (Q and P20 run after M9-24, ahead of M9-25 and M9-26; time-boxed: if Q fails, the
+mechanism is written up as open).
+- **Seen before:** M9-24 P_a (the poll) 15.3% against B0_a 4.2%; its other arms are still running when this is fixed.
+- **Code reading (pinned `matmul-ops.c`, both pipelined loops):** each iteration submits HMX job C_i, *then* pops
+  C_{i−1} and runs the 6-thread HVX copy of C_{i−1}'s output, so **that copy always runs while HMX computes C_i.** The
+  queue's done flag, the pop and the worker pool's barrier look correct. Every other HMX matmul site is push-then-pop.
+  In existing pinned data (M9-24 B0_a, M9-23 B0_b) the first token's distribution, which comes from prefill (the
+  pipelined path), varies on 20 / 20 prompts.
+- **Hypotheses (interpretations, not readings):**
+  - **H1:** C_{i−1} is marked done before HMX has finished it (the one M9-23 and M9-24 tested).
+  - **H2a:** HMX holds C_{i−1}'s last store until its next instruction (C_i's) runs.
+  - **H2b:** an HMX job writing VTCM while HVX threads read VTCM gives wrong reads (a concurrency hazard).
+
+**Build Q** (2df84d18b: 99b95488c plus a reorder in both pipelined loops): pop C_{i−1} and copy D_{i−1} **before**
+submitting C_i. Nothing else changes: 6 threads, the column split, no wait. The dequantisation of A_{i+1} still overlaps C_i.
+
+**Build P20** (08c2af20b: F3 1897ac77c with the poll's per-job timeout raised from 2 ms to 20 ms). Nothing else changes.
+
+Both are built incrementally in a copy of pin-spoll's source tree and build folder (same image digest, same preset);
+`--version` and sha256 are checked on the board as always.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min; after M9-24, before
+M9-25): Q_a, P20_a, B0_a, Q_b, P20_b. No arm starts after 2026-11-15 08:00.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: "@" failed calls; median call.
+
+**Reading Q (primary):**
+1. **"No overlap fixes it":** both Q ≥ 0.99 and B0_a < 0.95.
+2. **"No effect":** both Q < 0.95.
+3. **"Partial":** anything else. B0_a ≥ 0.95 makes it uninformative.
+
+**Reading P20 (timeouts):** against the mean of M9-24's P_a and P_b medians, call it m_P.
+1. **"Timeouts fire":** both P20 medians ≥ m_P + 0.5 s.
+2. **"No timeouts":** both P20 medians within 5% of m_P.
+3. **"Unclear":** anything else.
+
+**What each hypothesis predicts** (interpretation only): H1 → Q no effect, no timeouts. H2a → Q no effect (or worse),
+timeouts fire. H2b → Q fixes it, no timeouts. Q's cost (its median against B0_a) is reported, not read.
+
+**Expected (a guess):** Q reading 1, P20 "no timeouts" (H2b). Low confidence.
+- **Correction to M9-27, 2026-11-15 00:50, BEFORE any M9-27 call:** M9-25 and M9-26 were not moved (the human did not
+  stop their drivers), so M9-27 runs **after M9-26**. The "no arm starts after" time is moved from 08:00 to
+  **2026-11-15 14:00** so the run can happen at all. Nothing else changes (builds, arms, measures, readings).
+
+## Amendments M9-27, M9-28, M9-29 (fixed 2026-11-15 about 02:02, BEFORE any run)
+**WITHDRAWN 2026-11-15 about 02:15, BEFORE any run.** This block was written by a second, parallel Claude session that
+had not seen the other session's M9-27 (no-overlap test Q and P20, `ffe74fd`, fixed about 00:05). The numbers collide,
+and its board run would have collided with that queue. Its driver was stopped before any board action. **None of these
+arms ran.** The builds F4 (5d0ba8451, pin-srelock) and master+W100 (8ddbfd97e, master-swait) exist on the laptop only,
+as spare candidates. If they are used later, they get new amendment numbers.
+Started under Gagan's standing OK (2026-11-14 23:05) and rule 8.
+- **Seen before:** M9-20/21/22 (a 100 µs wait works on both chips); M9-23 (read-back) and M9-24 (poll): no effect;
+  M9-25 B0 so far 48 of 61 garbage.
+- **Common settings:** SM8750, 6 HVX threads, 20 prompts × 5 (`nd_m9_first20.json`); cooling 36.0 °C and ≥ 10 min.
+- **Order:** after M9-25 and before M9-26 (whose driver is made to wait for these). No arm starts after 2026-11-15 14:00.
+- **Measures:** as M9-17. Also reported: "@" failed calls; median latency against the arm's control.
+- **Board space:** our finished builds pin-syncht (P1), pin-sreadback (F1) and pin-spoll (F3) are deleted before the pushes
+  (standing OK). Every push is checked by sha256 and `--version`.
+
+### M9-27: F4, release and re-take HMX after each job
+- **Build F4** (5d0ba8451: 99b95488c plus 2 lines in `hmx-queue.c`): `hmx_unlock(q); hmx_lock(q);` right after each job's
+  `d->func`, before `done` is set. If releasing HMX makes it finish its outstanding work, the copy is released only
+  after HMX is done.
+- **Arms:** R_a, B0_a, R_b, B0_b (Llama 3.2 3B Q4_0; B0 = pinned).
+- **Reading:**
+  1. **"Relock fixes it":** both R ≥ 0.99, both B0 < 0.95.
+  2. **"No effect":** both R < 0.95.
+  3. **"Partial":** otherwise. Both B0 ≥ 0.95: uninformative.
+- **Also:** the cost (R's median against B0's).
+- **Expected (a guess):** 1, at a cost under 10%.
+
+### M9-28: the 100 µs wait on current llama.cpp master
+- **Builds:** master + W100 (8ddbfd97e: adde94c11 plus the same wait at the entry of `transfer_output_chunk_threaded`);
+  control = master adde94c11 (already on the board).
+- **Arms:** MW_a, M0_a, MW_b, M0_b (Llama 3.2 3B Q4_0).
+- **Reading:**
+  1. **"The wait works on master":** both MW ≥ 0.99, both M0 < 0.95.
+  2. **"No effect on master":** both MW < 0.95.
+  3. **"Partial":** otherwise. Both M0 ≥ 0.95: uninformative.
+- **Expected (a guess):** 1.
+
+### M9-29: the 100 µs wait with Qwen3-1.7B (pinned + W)
+- **Builds:** W (f7a381369) against pinned.
+- **Arms:** QW_a, Q0_a, QW_b, Q0_b (`Qwen3-1.7B-Q4_0-pure-embq8.gguf`).
+- **Reading:**
+  1. **"The wait works for Qwen3":** both QW ≥ 0.99, both Q0 < 0.95.
+  2. **"No effect":** both QW < 0.95.
+  3. **"Partial":** otherwise. Both Q0 ≥ 0.95: uninformative.
+- **Expected (a guess):** 1.
+- **Second order change to M9-27, 2026-11-15 02:10, BEFORE any M9-27 call (human: "move Q up, ahead of the M9-26
+  audit"):** M9-27 runs **after M9-25 and before M9-26**; the M9-26 driver now waits for `run_m9_27.sh` (both drivers
+  restarted at 02:08; neither had made a call). The 14:00 limit stays. Nothing else changes.
+
+### Result M9-S8 (scored 2026-11-15 ~06:40 by the M9-S8 rule; nothing rerun, dropped or re-thresholded)
+SM8650 `ab8f6592`, the Llama 3.2 3B Genie bundle (QNN HTP v75), `genie_config_nd_cap60.json`, 20 prompts × 5 calls per
+session.
+- **Calls:** G1 99 of 100 ok (one segmentation fault, G1 prompt 11 rep 0; 1% < 5%); G2 100 of 100 ok.
+- Median call 4.4 s; 45–60 tokens generated.
+
+| session | reply-identical prompts | differing reply pairs |
+|---|---|---|
+| G1 | 20 / 20 (1.0) | 0 / 196 |
+| G2 | 20 / 20 (1.0) | 0 / 200 |
+
+- **Reading: 1, "Genie is repeatable here"** (both sessions 1.0, 0 differing pairs). The expected reading.
+- **Independent check:** the replies of each prompt are also identical **across** the two sessions (20 of 20 prompts:
+  one reply over all 10 calls).
+- **Also reported:** the same text-level measure on llama.cpp's saved runs on this board, same 20 prompts × 5, default
+  threads (M9-22):
+
+  | run | reply-identical prompts | differing pairs |
+  |---|---|---|
+  | pinned B0_a | 14 / 20 | 36 / 200 |
+  | pinned B0_b | 13 / 20 | 36 / 200 |
+  | wait W_a | 20 / 20 | 0 / 200 |
+  | wait W_b | 19 / 20 | 4 / 200 |
+
+- **Meaning:** on the same chip, with the same prompts and the same model family, **Qualcomm's own runtime gave the same
+  text every time**, while llama.cpp's pinned build varied on 6–7 of 20 prompts. That fits the cause found in M9-20:
+  the variation sits in llama.cpp's own Hexagon output-copy code, not in the chip.
+- **Limits:** as stated in M9-S8.
+  - Different weights (AI Hub's quantization).
+  - Text only.
+  - A 60-token cap without grammar.
+  - A new process per call.
+  - One chip.
+
+## Amendment M9-30: operation-level map on the SM8750 with the fixed #6a harness, perf (model-sized) cases included (fixed 2026-11-15 about 07:55, BEFORE any run)
+(M9-28 and M9-29 are taken by the withdrawn block above.) Under task-board rule 8; the SM8750 is idle.
+- **Seen before:** M9-26 (eval cases only, 4,814 per arm, 0 nondeterministic in any arm; every group crashed with rc 139).
+  Shubham's #6c note (TASKS 06:46). G's laptop debug (07:40): `eval_repeat` built the graph in a local variable, but some
+  tests' `build_graph()` (e.g. `test_moe_reduce`, at the end of the eval list) build into the member `gf`, which was
+  null. **No perf case had ever run.**
+- **Fix** (63ec5dac9, on top of 55dac3750): create the member `gf` before `build_graph()`, as upstream's `eval_support`
+  and `eval_perf` do, and use it. **Checked on the Mac CPU backend:** MUL_MAT runs 1,907 cases (1,689 eval + 218 perf),
+  rc 0, summary printed; before the fix, 1,689 then rc 139. The perf list holds Q4_0 `m=4096 n=512 k=14336` (a
+  prefill-sized shape that uses the pipelined HMX loop).
+
+**Design:** M9-26's, unchanged, with the package built from 63ec5dac9 (same image digest and preset; pushed with sha256
+checked). Arms D_a, T1_a, T1_b, D_b; groups MUL_MAT; FLASH_ATTN_EXT; MUL_MAT_ID; the element-wise group; `-r 10`; each group
+capped at 30 min; cooling 36.0 °C and ≥ 10 min between arms. No arm starts after 2026-11-15 16:00.
+
+**Measures and reading:** M9-S6c's, **unchanged and in its exact words**, parser `bench/nd_opaudit.py`. Also reported
+apart: the same reading on the perf cases only (the cases M9-26 lacked).
+
+**Expected (a guess):** MUL_MAT's prefill-sized Q4_0 case varies at D and not at T1 (reading 1 then 2). Low confidence:
+the test's random inputs are not model activations.
+
+### Result M9-S6c (scored 2026-11-15 ~07:45 by the M9-S6c rule; nothing rerun, dropped or re-thresholded)
+SM8650 `ab8f6592`, G's #6a package (checksum confirmed by G). Arms D_a, T1_a, T1_b, D_b (`-r 10`).
+- **Coverage:** 4,814 cases ran in every arm, plus 5,857 "not supported", 0 failed.
+- **Every one of the 16 group runs ended with a segmentation fault (rc 139)** at the first model-sized perf case. This
+  is the crash G saw on Metal at the same case count (TASKS log 06:44). The model-sized cases are therefore missing.
+- Summary: `results/nd/m9_opaudit_sm8650/summary.json`.
+
+**Reading by the rule: 4, "no variation at operation level".** No case was nondeterministic in any arm, at default
+threads or at 1 thread. Covered:
+- FLASH_ATTN_EXT 2,595 cases;
+- MUL_MAT 904;
+- MUL_MAT_ID 405;
+- ROPE 287;
+- CPY 138;
+- SOFT_MAX 84;
+- the element-wise ops.
+
+**What it does and does not show (read with the coverage above):**
+- **The largest MUL_MAT that ran is m = k = 2,880 with n = 32: a single 32-column block.** M9-20 located the race in
+  the output copy across many 32-column blocks per thread, so these test shapes are too small to trigger it.
+- So the map shows that **the NPU's operations are bit-repeatable at test-suite shapes** on v75 (4,814 cases × 10 runs
+  × 4 arms). It is a clean negative control.
+- It **says nothing about model-sized shapes**, which crashed. "No variation at operation level" must not be read as
+  "the model's variation needs the whole graph": the decisive shapes were not run.
+- **Next:** after G fixes the repeat mode for perf cases (or adds a per-shape filter), rerun only the model-sized
+  MUL_MAT and FLASH_ATTN_EXT cases on both chips.
+
+## Amendment M9-S6c2: the SM8650 map rerun with the fixed #6a harness, perf (model-sized) cases included, task #6c (fixed 2026-11-15 09:54 by commit 9675a47, BEFORE any run)
+Shubham's side; the SM8650 is idle (task-board rule 8). The SM8650 twin of G's M9-30, so the two chips can be compared.
+- **Seen before:** the M9-S6c result above (4,814 eval cases × 10 runs × 4 arms, 0 nondeterministic; every group run
+  ended with rc 139 at the first perf case, so no perf case ran). G's fix and its Mac check, as written in M9-30. Nothing
+  from M9-30's board run.
+- **Package:** G's `pin-6afix-63ec5dac9-pkg.tar.gz` (63ec5dac9 on 55dac3750, on 99b95488c), sha256
+  `95ee5545c197aa88a5c0a4535d8aa39d48eabba4dacce60daf845daff4436153`, 48,847,007 bytes (TASKS 08:05). Before any push,
+  every file is checked against `results/nd/m9_opaudit2/6afix_package_files.sha256`; after the push, board against laptop.
+  Board folder `/data/local/tmp/llm/nd_m3/pin-6afix` (new; nothing on the board is deleted or overwritten).
+
+**Design:** M9-S6c's, unchanged except for the package:
+- arms D_a, T1_a, T1_b, D_b;
+- groups `MUL_MAT`; `FLASH_ATTN_EXT`; `MUL_MAT_ID`; the element-wise group;
+- `-r 10`; each group capped at 45 min;
+- cooling ≤ 35.1 °C and ≥ 10 min.
+
+Driver `results/nd/run_6c2_sm8650.sh` (a copy of `run_6c_sm8650.sh` with the new package, board folder and output folder
+`results/nd/m9_opaudit2_sm8650/`).
+
+**Measures and reading:** M9-S6c's, **unchanged and in its exact words**, parser `bench/nd_opaudit.py`, on every case
+present in all four arms.
+
+**Also reported apart, by the same reading:** the **new cases only**, defined as the (operation, variables) pairs present
+in all four arms here and in **no** M9-S6c arm (`results/nd/m9_opaudit_sm8650/`). These are the perf cases that never
+ran before, plus any eval case that crashed before. Defined by that set difference, not by reading the case names.
+
+**Expected (a guess, the same as M9-30's):** MUL_MAT's prefill-sized Q4_0 case varies at D and not at T1 (reading 1,
+then 2). Low confidence: the test's random inputs are not model activations, and the M9-S6c eval cases were all
+identical.
+
+**Limits:** M9-S6c's. One more: on v75 most of the model-level variation came from fused attention (m9), so a clean
+MUL_MAT here would not contradict M9-20 on the SM8750.
+
+**Time (estimate, not measured):** at most 16 group runs × 45 min plus cooling, so under 14 h; likely much less (the
+M9-S6c groups crashed within minutes, and the perf list adds 218 MUL_MAT cases on the Mac).
+
+## Amendment M9-31: do op fusion or op batching carry the variation? (fixed 2026-11-15 about 10:44, BEFORE any run)
+Human (about 10:40): keep finding the cause. Under the standing OK; the SM8750 is free after M9-30.
+- **Seen before:** M9-26 and M9-30 so far (3 of 4 arms): no single operation varies in 10 runs, including the
+  model-sized Q4_0 multiply at 6 threads, while every model call at 6 threads varies. M9-27: Q and the poll "no effect".
+- **Code reading (pinned `ggml-hexagon.cpp`):** inside the model, operations are **fused** before they run
+  (`GGML_HEXAGON_OPFUSION`, default 1 = all: multiply+add, multi-weight multiply, RMS norm+multiply, …) and sent to the
+  NPU in **batches** of up to 1,280 operations (`GGML_HEXAGON_OPBATCH`). The single-operation test runs neither a fused
+  kernel nor two operations back to back. Neither switch has been used in any report.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **FU0_a** (`GGML_HEXAGON_OPFUSION=0`), **OB1_a** (`GGML_HEXAGON_OPBATCH=1`), **B0_a**, **B0_b**, **OB1_b**,
+**FU0_b**. No arm starts after 2026-11-15 20:00.
+
+**Validity:** OB1 counts only if the lane log prints `n-ops 1`. FU0 has no log line for the setting; the arm's
+`start.txt` records the environment, and the report says so. An arm whose server does not start, or with more than 20
+failed calls, is reported as failed, not read.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: failed calls; median call.
+
+**Reading, for each switch separately:**
+1. **"It fixes it":** both of its arms ≥ 0.99 and both B0 < 0.95.
+2. **"No effect":** both of its arms < 0.95.
+3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes the run uninformative.
+
+**If a switch reads 1,** the follow-up (which fusion kind; which batch size) is a new amendment.
+
+**Expected (a guess):** both "no effect" or "partial". Low confidence; this is a search, not a prediction.
+
+## Amendment M9-32: can the v73 phone's battery counter measure power? A validity probe (fixed 2026-11-15 about 10:55, BEFORE any run)
+Human (about 10:50): "yea sure" (try the energy method on the phone; it may run unplugged for a few hours).
+- **Device:** vivo/iQOO I2405, SM8735 (v73), Android 16, not rooted, serial `10BF5N0RZK000ZA`.
+- **Seen before:** no power-telemetry zones (`/sys/class/powercap` empty), no PowerStats HAL, battery sysfs blocked.
+  `cmd battery get counter` (µAh) and `cmd battery get current_now` are readable. A 6 s all-core load while charging over
+  USB did not move `current_now` (690 throughout): not a valid test (charging; value looks cached).
+- **Probe** (`/data/local/tmp/nd_a4/power_probe.sh`, started over USB, runs by itself): wait for the USB cable to be
+  pulled; 60 s settle; **idle 300 s; 8 busy loops 300 s; idle 300 s**; screen kept on (its timeout is set to 30 min and
+  restored at the end); one row every 10 s (charge counter, `current_now`, voltage, temperature).
+- **Power per window** = (charge counter at the window's start − at its end) × mean voltage ÷ 300 s.
+- **PASS** (Shubham's rule, `bench/power_probe.py`): load − mean(idle) ≥ 0.5 W **and** ≥ 5 × |idle1 − idle2|. Also
+  reported: the counter's step size, and whether `current_now` follows the load.
+- **If it fails,** no energy number is taken from this phone. If it passes, the energy runs are a new amendment.
+
+## Amendment M9-S31: the SM8650 twin of M9-31, op fusion and op batching on v75 (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side, claimed from TASKS 10:45 ("S: the SM8650 twin of M9-31 is free to claim (same arms, env only)"); the
+SM8650 is idle while M9-S6c2 waits for its package (task-board rule 8).
+- **Seen before:** M9-31's text; M9-30's report (no single operation varies on the SM8750); on the SM8650, M9-22's pinned
+  control at default threads (B0 bit-identical share 0.0018 and 0.0, `hwinfo: threads 4, hvx 4, hmx 1`) and m9's
+  finding that on v75 the variation is carried mostly by fused attention (`-fa off` 94%). **No M9-31 result** (none was
+  pushed when this was written).
+- **Note:** M9-31's op fusion (`GGML_HEXAGON_OPFUSION`) is the backend's fusing of operations before they run, which is
+  not the same switch as fused attention (`-fa`). This twin tests M9-31's two switches only.
+
+**Design: M9-31's, unchanged except for the board.**
+- **Board:** SM8650 `ab8f6592` (v75), pinned 99b95488c, Llama 3.2 3B Q4_0 (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`),
+  NPU lane at the default HVX threads (4 on this chip), 20 prompts × 5 (`reports/data/nd_m9_first20.json`).
+- **Cooling:** the SM8650 rule, ≤ 35.1 °C and ≥ 10 min.
+- **Arms, in this order:**
+  - FU0_a (`GGML_HEXAGON_OPFUSION=0`);
+  - OB1_a (`GGML_HEXAGON_OPBATCH=1`);
+  - B0_a, B0_b;
+  - OB1_b, FU0_b.
+- **Deadline:** no arm starts after 2026-11-15 23:00.
+- **Driver:** `results/nd/run_m9_s31.sh` (M9-31's driver with the SM8650 serial and cooling); output
+  `results/nd/m9_fusion_sm8650/`.
+
+**Validity, measures and reading: M9-31's, in its exact words:**
+- **Validity:** OB1 counts only if the lane log prints `n-ops 1`. FU0 has no log line for the setting; the arm's
+  `start.txt` records the environment, and the report says so. An arm whose server does not start, or with more than 20
+  failed calls, is reported as failed, not read.
+- **Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside). Also: failed calls; median call.
+- **Reading, for each switch separately:**
+  1. **"It fixes it":** both of its arms ≥ 0.99 and both B0 < 0.95.
+  2. **"No effect":** both of its arms < 0.95.
+  3. **"Partial":** anything else. B0 ≥ 0.95 in both arms makes the run uninformative.
+
+**Expected (a guess):** "no effect" for both. On v75 the carrier is fused attention, which neither switch turns off.
+Low confidence.
+
+**Afterwards on the same board:** M9-S6c2, unchanged (its driver waits for this one).
+
+## Amendment M9-33: does the variation need many rows at once? The micro-batch size (fixed 2026-11-15 about 14:45, BEFORE any run)
+Under the standing OK; the SM8750 has been idle since 13:01 (rule 8). (M9-32 is the phone's power probe.)
+- **Seen before:** M9-30 (no single operation varies, including a 512-row multiply) and M9-31 (fusion off and batch 1:
+  no effect). M9-9: `-ub 32` still varies (8.3%, with fused attention off). `-ub 1` has never been run on the SM8750.
+  The v73 phone only gives correct answers with `-ub 1 -fa off`. A fork (cera, PR 540) calls the HMX path "racy below
+  8" rows on v79.
+- **Question:** with the prompt read 1 row at a time, every operation of a call is single-row (as in decoding). If that
+  is repeatable, the fault needs the multi-row path; if not, it is also in the single-row path that every decode uses.
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **UB1_a** (`-ub 1`), **UB8_a** (`-ub 8`), **B0_a** (default, `-ub 512`), **UB8_b**, **UB1_b**.
+Nothing else changes (fused attention stays on). No arm starts after 2026-11-16 02:00.
+
+**Validity:** the lane log's `n_ubatch` equals the setting. An arm with more than 20 failed calls is reported, not read.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside); failed calls; median call.
+
+**Reading, for each setting separately:**
+1. **"Repeatable":** both of its arms ≥ 0.99 and B0_a < 0.95.
+2. **"Varies":** both of its arms < 0.95.
+3. **"Partial":** anything else. B0_a ≥ 0.95 makes the run uninformative.
+
+**Expected (a guess):** UB1 "repeatable" (decoding alone has looked stable: one-token arithmetic), UB8 "varies". Low
+confidence. UB1 is slow: about 35 s of prompt reading per call (722 tokens at about 21 per second), about 1 h per arm.
+- **M9-33 paused, 2026-11-15 15:06 (human, 15:05: the SM8750 is being disconnected for a while):** the first arm, UB1_a,
+  was stopped after 21 of its 100 calls; its files are kept unread in `results/nd/m9_ubatch_sm8750/aborted_UB1_a_1506/`.
+  When the board is back, M9-33 restarts from UB1_a with nothing else changed; the aborted calls are not used. The
+  "no arm starts after" time (2026-11-16 02:00) stays.
+
+## Amendments M9-34, M9-35, M9-36: energy of the fix, the tuner on the board, energy along the thread curve (fixed 2026-11-15 about 17:41, BEFORE any run)
+Human (about 17:45): "resume running stuff". M9-34 and M9-36 follow Shubham's handoff `paper_nd/HANDOFF_ENERGY_NEXT.md`
+(E1, E2). M9-35 is the tuner of plan 8.1. All three run on the SM8750 after M9-33 and after Shubham's shape test
+(`reports/nd/shape3_prereg.md`), in the order M9-34, M9-35, M9-36. No arm starts after 2026-11-16 10:00.
+
+**Energy method (M9-34, M9-36): `reports/nd/energy_fuelgauge_prereg.md`, unchanged** (logger `fg_log.sh` through
+`su 0`, 2 warm-up calls kept apart, 30 s idle, the calls, 30 s idle, clock sync at both ends; analysis
+`results/nd/energy_fuelgauge_sm8750/analysis.py`, now taking the arm list as an argument, checked to reproduce the
+committed `result.json` exactly). **Human decision (15 Nov, relayed by Shubham from the TA):** energy is reported from the
+fuel-gauge readings as read. **Label kept from the 14 Nov pre-registration:** every number is a "fuel-gauge reading
+(failed validity probe)" on a dev board whose battery is emulated; it is never called the board's energy without that label.
+Calls per arm: `reports/data/nd_m9_first20.json` × 3 = 60. Cooling 36.0 °C and ≥ 10 min before each arm.
+
+### M9-34 (E1): the energy cost of the fix
+Llama 3.2 3B Q4_0. Arms, in this order: **N6_a** (pinned 99b95488c, default 6 HVX threads), **W6_a** (the 100 µs wait,
+f7a381369, package `pin-swait`, 6 threads), **N3_a** (pinned, `GGML_HEXAGON_NHVX=3`), **N3_b**, **W6_b**, **N6_b**.
+**Reported:** gross and above-idle J per call per arm, and the ratios W6/N6, N3/N6, W6/N3 in each pass. A ratio "agrees"
+if both passes fall on the same side of 1. No pass/fail reading (as-read decision).
+
+### M9-36 (E2): energy along the thread curve
+Llama 3.2 3B Q4_0, pinned. Arms, one pass, in this order: **N4, N1, N6, C** (the CPU lane), **N3, N5, N2** (`Nk` =
+`GGML_HEXAGON_NHVX=k`). **Reported:** J per call against k, beside the bit-identical share at the same k (M9-8), and each
+Nk/N6 and Nk/C. No pass/fail reading.
+
+### M9-35: the tuner on the board (`bench/nd_tune.py`, 7d9559d)
+For **Llama 3.2 3B Q4_0**, then **Qwen3 1.7B Q4_0**, pinned build:
+1. **Tune:** candidates 6, 5, 4, 3, 2, 1; 2 warm-up calls per start; 100 identical calls to accept; prompts
+   `nd_m9_first20.json` in rotation. Record the chosen count and the wall time.
+2. **Validate:** a fresh server at the chosen count, `nd_m9_first20.json` × 25 = 500 calls.
+3. **Reference:** a fresh server at the default, `nd_m9_first20.json` × 5 = 100 calls (cost reference, same session).
+Cooling 36.0 °C and ≥ 10 min before each of the three steps.
+
+**Measures:** the validation's bit-identical share (M9-17 primary, first 2 calls set aside), failed ("@") calls, median
+call against the reference's median.
+
+**Reading, per model:**
+1. **"The tuner works":** chosen count ≥ 2, validation share ≥ 0.99, and 0 failed calls in the validation.
+2. **"The tuner's choice is unsafe":** validation share < 0.95.
+3. **"Partial":** anything else (including a choice of 1, or none).
+
+**Expected (from the offline replay, `7d9559d`):** Llama chosen 3 or 4, Qwen3 chosen 4; both reading 1; cost within
+1.1× of the default.
+
+## Amendments M9-S34, M9-S36: the SM8650 twins of M9-34 and M9-36 (energy of the fix; energy along the thread curve) (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side (handoff `paper_nd/HANDOFF_ENERGY_NEXT.md`, S-E1 and S-E2; Shubham ~18:00: "more energy details we get
+the better"). They run on the SM8650 `ab8f6592` right after M9-S6c2, by `results/nd/queue_energy_sm8650.sh`. No arm
+starts after 2026-11-16 10:00.
+- **Seen before:** the SM8650 fuel-gauge run of 14 Nov (`fe-baseline` 71293e3); M9-34 and M9-36's text. No M9-34 or
+  M9-36 result exists yet.
+- **S-E3 (Genie) is not registered.** Our Genie runner starts a new process for every call, so a call's energy would
+  include the model load. It is not comparable with a llama-server call.
+
+**Energy method: M9-34's, unchanged.**
+- `reports/nd/energy_fuelgauge_prereg.md`, Gagan's logger `fg_log.sh` through `su 0`.
+- 2 warm-up calls kept apart; 30 s idle; the calls; 30 s idle; clock sync at both ends.
+- Analysis `results/nd/energy_fuelgauge_sm8750/analysis.py` with `--arms`/`--pairs`.
+- Driver `results/nd/run_energy2_sm8650.sh`: M9-34's driver with the SM8650 serial and the SM8650 cooling rule
+  (35.1 °C and ≥ 10 min).
+- Calls per arm: `reports/data/nd_m9_first20.json` × 3 = 60.
+- **Human decision (15 Nov):** readings as read. **Label kept:** every number is a "fuel-gauge reading (failed
+  validity probe)" from a dev board; never called the board's energy without that label.
+
+### M9-S34 (S-E1): the energy cost of the fix on v75
+Llama 3.2 3B Q4_0. Arms, in this order:
+- **N4_a:** pinned 99b95488c, default 4 HVX threads.
+- **W4_a:** the 100 µs wait, f7a381369, board package `/data/local/tmp/llm/nd_m3/pin-swait` pushed and checked in
+  M9-22. Its `libggml-htp-v75.so` is checked by sha256 against the laptop package before the first arm.
+- **N1_a:** pinned, `GGML_HEXAGON_NHVX=1`, the safe count for Llama on v75.
+- **N1_b, W4_b, N4_b.**
+
+**Reported:** gross and above-idle J per call per arm; the ratios W4/N4, N1/N4 and W4/N1 in each pass. A ratio "agrees"
+if both passes fall on the same side of 1. No pass/fail reading (as-read decision).
+
+### M9-S36 (S-E2): energy along the v75 thread curve
+Llama 3.2 3B Q4_0, pinned. Arms, one pass, in this order: **N3, N1, N4, C** (the CPU lane), **N2** (`Nk` =
+`GGML_HEXAGON_NHVX=k`; 4 is this chip's maximum).
+
+**Reported:** J per call against k, beside the bit-identical share at the same k (`reports/nd/m9_threads_sm8650.md`:
+100 / 100, 85.8 / 83.8, 45.7 / 32.9, 0 / 0%), and each Nk/N4 and Nk/C. No pass/fail reading.
+
+**Time (estimate):** 11 arms × (start, 2 warm-up calls, 60 calls of 3–6 s, 1 min idle) + cooling ≈ **3–3.5 h**.
+
+## Amendment M9-37: is it the HMX switch? Micro-batch 4 against 5 (fixed 2026-11-15 about 18:59, BEFORE any run)
+Under the standing OK. Queued after tonight's chain (`results/nd/run_chain_1115.sh`).
+- **Seen before:** M9-33 UB1_a 100% (0 of 20 prompts varying) and UB8_a 0.0% with 16 "@" failed calls; the rest of
+  M9-33 is running. **Code reading (pinned `ggml-hexagon.cpp`):** a multiply goes to HMX only when it has more than
+  `HTP_MM_HMX_MIN_NROWS` = 4 rows; at 4 rows or fewer it runs on HVX alone. So UB1 never used HMX.
+- **Question:** with nothing else changed, does the variation appear exactly where HMX switches on?
+
+**Arms** (SM8750, Llama 3.2 3B Q4_0, pinned 99b95488c, 6 HVX threads, 20 prompts × 5; cooling 36.0 °C and ≥ 10 min),
+in this order: **UB4_a** (`-ub 4`), **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**. No arm starts after 2026-11-16 12:00.
+
+**Validity:** the lane log's `n_ubatch` equals the setting.
+
+**Measures:** as M9-17 (primary bit-identical share, first 2 calls set aside); failed ("@") calls; median call.
+
+**Reading:**
+1. **"The HMX switch":** both UB4 ≥ 0.99 and both UB5 < 0.95.
+2. **"Not the switch":** both UB4 < 0.95, or both UB5 ≥ 0.99.
+3. **"Partial":** anything else.
+
+**Expected (a guess):** 1.
+- **Addition to M9-37, 2026-11-15 about 20:45, BEFORE any M9-37 call:** M9-33 found a one-time shift late in a hot
+  session (UB1_b, from call 82; as M9-22's Wf_a). The registered reading is unchanged. **Also reported for every M9-37
+  arm, as a secondary measure fixed now:** the per-call listing of differences and the share over passes 1–4 alone, so a
+  late shift is shown apart from per-call variation.
+
+## Amendment M9-S6c3: do the SM8650's single-multiply differences repeat? 500 runs per case (fixed 2026-11-15 by commit, BEFORE any run)
+Shubham's side, after M9-S6c2 (`reports/nd/m9_opaudit2_sm8650.md`).
+- **Seen before:** M9-S6c2's three nondeterministic cases, each 1 of 10 runs in one D arm only:
+  - q4_K and q5_K, n = 8, in D_a;
+  - q2_K, n = 5, in D_b.
+
+  Every other case at these shapes was identical in all four arms, Q4_0 included.
+
+**Cases:** MUL_MAT, m = 4096, k = 14336, the 8 cases {Q4_0, q2_K, q4_K, q5_K} × {n = 5, n = 8}. They are the three that
+varied, plus the format our models use (Q4_0) and the remaining grid at the same shapes.
+- **Selected with `-p 'type_a=(q4_0|q2_K|q4_K|q5_K),type_b=f32,m=4096,n=(5|8),k=14336,'`.**
+- **Validity probe before the arms:** one `-r 2` call at default threads. It must return exactly these 8 REPEAT lines.
+  Otherwise the run stops and nothing is read (a new amendment would be needed).
+
+**Arms:** D_a, T1_a, T1_b, D_b (D = default 4 HVX threads, T1 = `GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat
+-b HTP0 -r 250` each, so 500 runs per case per thread setting.
+- Package `/data/local/tmp/llm/nd_m3/pin-6afix`, checked by sha256 (binary and `libggml-htp-v75.so`) against the laptop
+  copy.
+- Cooling ≤ 35.1 °C and ≥ 10 min between arms.
+- Runs right after the SM8650 energy queue, **before** the gate stage 1 (Shubham ~21:30: "queue this new thing to top"; changed before any run). Driver `results/nd/run_6c3_sm8650.sh`. No arm starts after 2026-11-17 12:00.
+
+**Measure, per case:**
+- **odd runs** = min(k, runs − k), where k is the harness's `differing_runs`. The harness counts runs differing from run
+  1, so if run 1 is the odd one every other run is counted.
+- Summed over the two D arms and over the two T1 arms.
+- One-sided Fisher exact p for "more odd runs at D than at T1".
+
+**Reading, per case (`bench.nd_opaudit rates`; tests 7 pass; mutations caught 4 of 4):**
+
+| reading | rule |
+|---|---|
+| **varies at 1 thread too** | T1 odd runs ≥ 3 |
+| **reproducible at default threads** | T1 odd runs = 0 and p < 0.01 (at 500 runs a side, 7 or more odd runs at D) |
+| **very rare** | D odd runs ≤ 2 |
+| **undetermined** | anything else |
+
+**Primary:** whether any case reads "reproducible at default threads". If one does, it is a single-operation test of the
+race that others can run.
+
+**Expected (a guess):** the three K-quant cases near 1 in 20 at D (about 25 of 500, "reproducible"); Q4_0 "very rare".
+Low confidence.
+
+**Limits:**
+- The harness pauses between runs. A fault that needs back-to-back work may show less here.
+- K-quants are not what our models use; Q4_0 is the control.
+
+## Amendment M9-S38: does the bit-identical share change with prompt length (50 to 2,500 tokens)? (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side ("yes", 2026-11-16 ~00:50).
+- **Why:** in #3 part 2 (SM8750, 75–215 tokens), prompt length tracked the bit-identical share (τ +0.36 / +0.45) better
+  than the shape predictor did. That was seen after the fact, in a test not designed for it.
+- **Seen before:** that observation; M9-25 (long FaultExplainer prompts give "@" garbage on the SM8750 at the pinned
+  build); the four thread curves. **No call at these lengths and this setting.**
+
+**Design:**
+- **Board:** SM8650 `ab8f6592`, pinned 99b95488c, Llama 3.2 3B Q4_0.
+  - NPU lane at `GGML_HEXAGON_NHVX=3`, where agent prompts are partly repeatable (45.7 / 32.9%, `m9_threads_sm8650`).
+  - Validity: the lane log reads `hwinfo: threads 3`.
+- **Prompts:**
+  - The first 6 FaultExplainer TEP prompts (`eval_noleak`, about 2,600 tokens; `reports/data/nd_length_sources.json`),
+    each wrapped by the server's chat template and tokenized by the server.
+  - `prepare` refuses a source shorter than 2,500 tokens.
+  - Each source is cut to its first T tokens.
+- **Lengths T:** 50, 75, 110, 160, 230, 330, 480, 700, 1000, 1400, 1900, 2500.
+  - Pass LA order: 700, 50, 1400, 160, 2500, 330, 75, 1000, 230, 1900, 110, 480. Pass LB: the reverse.
+  - Each pass has its own server start.
+- **Calls:** `/completion` with the token ids; temperature 0, no prompt cache, 16 answer tokens, top-20
+  log-probabilities. 6 sources × 5 reps per length per pass = 360 calls per pass.
+- **Cooling:** ≤ 35.1 °C and ≥ 10 min before each pass.
+- **Order:** runs after the gate stage 1 drivers. No pass starts after 2026-11-17 12:00.
+- **Tools:** `bench/nd_length_sweep.py` (tests `tests/test_nd_length_sweep.py`: 6 pass; mutations caught 6 of 6).
+  Driver `results/nd/run_length_sm8650.sh`.
+
+**Measure:** per pass and length, `bench.nd_probs`'s bit-identical share, pooled over the 6 sources. The session's
+first 2 calls are set aside.
+
+**Reading:** Kendall τ-b between length and share over the 12 lengths, per pass.
+
+| reading | rule |
+|---|---|
+| **longer prompts are more repeatable** | τ ≥ +0.40 in both passes |
+| **longer prompts are less repeatable** | τ ≤ −0.40 in both passes |
+| **no length trend** | \|τ\| < 0.20 in both passes |
+| **undetermined** | anything else |
+
+Also reported:
+- the share by length (a non-monotone shape is described, not tested);
+- answers that are "@" garbage;
+- failed calls.
+
+**Expected (a guess):** "undetermined" or "longer prompts are more repeatable" up to a few hundred tokens. Low confidence.
+
+**Limits:** one chip, one model, one thread count. Prompts cut mid-text. The FaultExplainer prompt family only.
+
+## Amendments M9-S39 and M9-39: the tuner with a longer check, 300 identical calls to accept (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham (2026-11-16 ~02:50): "yeah do it", on registering a longer tuner check after M9-35's Qwen3 "partial".
+- **Seen before:** M9-35's result (`reports/nd/m9_tuner_sm8750.md`): Llama chose 3, 500 / 500 identical ("works");
+  Qwen3 chose 4, one odd call of 500 (call 438), share 0.978 ("partial"). The four thread curves (M9-8, M9-11, M9-12,
+  M9-15). **No call with `--need 300`.**
+- **Why:** with 100 calls, zero differences only bounds the per-call difference rate below about 3% (rule of three).
+  300 calls bound it below about 1%. A 0.2% rate (one call in 500) is still caught only about 45% of the time
+  (1 − 0.998^300); this amendment does not claim to catch it.
+- **What changes from M9-35:** only `--need 300` (tuner code `bench/nd_tune.py` unchanged; `need` was already a
+  parameter). **The reading rule is unchanged** (no rule that tolerates an odd call is added, because it would be fixed
+  after seeing M9-35's odd call). M9-35's result is not re-read.
+
+**Design (both boards):**
+1. **Tune:** `bench.nd_tune run --need 300`, 2 warm-up calls per start, prompts `reports/data/nd_m9_first20.json` in
+   rotation; candidates from the board's default thread count down to 1. Record the chosen count and the wall time.
+2. **Validate:** a fresh server at the chosen count, `nd_m9_first20.json` × 25 = 500 calls.
+3. **Reference:** a fresh server at the default, `nd_m9_first20.json` × 5 = 100 calls.
+Cooling before each step (the board's rule, ≥ 10 min). Pinned build 99b95488c. Driver `results/nd/run_tune300.sh BOARD`.
+
+| | M9-S39 (Shubham's side) | M9-39 (Gagan's side, request) |
+|---|---|---|
+| board | SM8650 `ab8f6592` (v75) | SM8750 `1d9c8f40` (v79) |
+| candidates | 4, 3, 2, 1 | 6, 5, 4, 3, 2, 1 |
+| model order | Qwen3 1.7B, then Llama 3.2 3B (both Q4_0) | Qwen3 1.7B, then Llama 3.2 3B |
+| cooling | ≤ 35.1 °C | ≤ 36.0 °C |
+| when | after M9-S38 on the SM8650; no step starts after 2026-11-17 12:00 | after M9-37, when Gagan chooses; no step starts after 2026-11-18 12:00 |
+
+**Measures (as M9-35):** the validation's bit-identical share (M9-17 primary, first 2 calls set aside), failed ("@")
+calls, median call against the reference's median. **Also reported, not gating (fixed now):** odd calls in the
+validation, i.e. calls whose full token record differs from the most common record of the same prompt.
+
+**Reading, per model (M9-35's, unchanged):**
+1. **"The tuner works":** chosen count ≥ 2, validation share ≥ 0.99, and 0 failed calls in the validation.
+2. **"The tuner's choice is unsafe":** validation share < 0.95.
+3. **"Partial":** anything else (including a choice of 1, or none).
+
+**Expected (guesses, from the thread curves):**
+- SM8650: **Qwen3 chooses 3** (M9-12: 3 threads 100% / 100%, 4 threads 89 / 77%), reading 1. **Llama chooses 1**
+  (M9-11: 2 threads 85.8 / 83.8%), so reading 3 "partial" by rule (a choice of 1), with a validation share near 1.
+- SM8750: Qwen3 chooses 4 or 3; Llama 3. Whether Qwen3's validation has an odd call again: no guess.
+
+**Limits:** one session per model per board; arm order fixed (no counterbalancing); 300 calls still cannot rule out a
+rate near 0.2%.
+- **Addition, 2026-11-16 ~03:05, before any M9-S39 or M9-39 call:** Shubham chose to run the 300-call tuner **on the
+  SM8750 only** (M9-39, Gagan's board). **M9-S39 (SM8650) is withdrawn**; its driver was stopped while waiting, before
+  any call. M9-39 is unchanged. **M9-S38** now starts from `fe-baseline`'s `results/gate/run_after_tep_sm8650.sh` (gate
+  stage 1 amendment 5): after the gate's A/C arms, before A2 and B/D. Its design and cutoff (2026-11-17 12:00) are
+  unchanged.
+
+## Amendment M9-S38b: the prompt-length sweep on the SM8750, at 5 HVX threads (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, run on Gagan's board in its idle time after M9-37 (Shubham ~03:45: "yes do it"; the SM8650 is booked
+with the gate until about 18:00).
+- **Why the SM8750:** #3 part 2 saw the length trend there (τ(length, share) +0.36 / +0.45, 75–215 tokens, 5 threads);
+  this tests it over 50–2,500 tokens on the same chip and setting, beside M9-S38 on the SM8650.
+- **Why 5 threads:** on v79 the share is partial only at 5 threads (M9-8: 57–67%; M9-36 N5: 0.917); 1–4 threads are
+  repeatable and 6 threads gives "@" garbage on long prompts (M9-25). #3 part 2 ran at 5 threads with 0 failed calls.
+- **Seen before:** #3 part 2's per-length shares (75–215 tokens, SM8750, 5 threads); M9-8, M9-25, M9-36. **No call at
+  50 or above 215 tokens at this setting.** M9-S38 has not run.
+
+**Design: M9-S38's, unchanged, except:**
+- **Board:** SM8750 `1d9c8f40`, pinned 99b95488c, Llama 3.2 3B Q4_0, NPU lane at `GGML_HEXAGON_NHVX=5`. Validity: the
+  lane log reads `hwinfo: threads 5`.
+- **Cooling:** ≤ 36.0 °C and ≥ 10 min before each pass (the SM8750 rule).
+- **Order:** after M9-37, then M9-39 (chain `results/nd/run_s_chain_sm8750.sh`). No pass starts after 2026-11-17 12:00.
+- **Driver:** `results/nd/run_length_sm8750.sh` (M9-S38's driver with the board, thread count, cooling and output
+  folder changed). Same sources, lengths, pass orders, calls, measure and reading table as M9-S38.
+
+**Reading:** M9-S38's table (τ ≥ +0.40 in both passes: longer prompts more repeatable; ≤ −0.40: less; |τ| < 0.20 in
+both: no trend; else undetermined), per board. **Both boards reported side by side; no pooled reading.**
+
+**Expected (a guess):** "longer prompts are more repeatable" or "undetermined". Low confidence.
+
+**Limits:** as M9-S38; one thread count per chip, and the two chips at different thread counts, so a difference
+between the chips is not attributed to the chip.
+
+## Amendment M9-40: one multiply alone, either side of the HMX switch, 500 runs per case on the SM8750 (fixed 2026-11-16 about 09:54, BEFORE any run)
+Under the standing OK; Gagan 2026-11-16 ~09:55: "do both" (this and M9-41).
+- **Seen before:** M9-37 (model level, 6 threads: `-ub 4` 1.000 / 1.000, `-ub 5` 0.004 / 0.000); M9-30 (single ops on
+  this chip, 10 runs per case: 0 nondeterministic of 5,250, the perf MUL_MAT cases included); M9-S6c3 (SM8650: no case
+  reproducible at 500 runs; pooled 11 / 4,000 at default against 0 / 4,000 at 1 thread). **No 500-run test on the SM8750.**
+- **Question:** does a single Q4_0 multiply vary when it is large enough to use HMX (more than 4 rows) and not when it
+  is not, with nothing else running?
+
+**Cases:** `test-backend-ops` perf MUL_MAT, type_a Q4_0, type_b f32, m = 4096, k = 14336, **n = 3, 4, 5, 8** (n = rows;
+HMX is used for n > 4, `HTP_MM_HMX_MIN_NROWS`). Selected with
+`-p 'type_a=q4_0,type_b=f32,m=4096,n=(3|4|5|8),k=14336,'`.
+- **Validity probe before the arms:** one `-r 2` call at default threads; it must return exactly 4 `REPEAT MUL_MAT`
+  lines. Otherwise the run stops and nothing is read.
+
+**Arms:** D_a, T1_a, T1_b, D_b (D = default 6 HVX threads, T1 = `GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat
+-b HTP0 -r 250` each, so 500 runs per case per setting.
+- Package `/data/local/tmp/llm/nd_m3/pin-6afix` (the fixed #6a harness, `63ec5dac9`, pushed in M9-30), checked by
+  sha256 (`bin/test-backend-ops`, `lib/libggml-htp-v79.so`, `lib/libggml-hexagon.so`) against
+  `~/nd-m3-build/pin-repeatfix/pkg/llama.cpp` before the first arm.
+- Cooling ≤ 36.0 °C and ≥ 10 min between arms. Driver `results/nd/run_m9_40.sh`. No arm starts after 2026-11-17 12:00.
+
+**Measure and per-case reading:** M9-S6c3's, unchanged (`bench.nd_opaudit rates`): odd runs = min(k, runs − k), summed
+over the two D and the two T1 arms; one-sided Fisher p; readings "varies at 1 thread too" (T1 ≥ 3), "reproducible at
+default threads" (T1 = 0 and p < 0.01), "very rare" (D ≤ 2), "undetermined".
+
+**Primary reading:**
+1. **"The switch, in one op":** both n = 5 and n = 8 read "reproducible at default threads", and both n = 3 and n = 4
+   read "very rare".
+2. **"Not in one op":** all four cases read "very rare".
+3. **"Other":** anything else (described, not interpreted further).
+
+**Expected (a guess):** 2 (single ops have not varied on this chip at 10 runs). Low confidence.
+
+**Limits:** a perf shape (4096 × 14336), not a Llama 3B shape; the harness pauses between runs.
+
+## Amendment M9-41: GSM8K with the fix (3 HVX threads) against the default, on the SM8750 (fixed 2026-11-16 about 09:54, BEFORE any run)
+- **Seen before:** M8b (SM8650, default 4 threads, 2026-11-10/11): 533 / 4,500 text-differing pairs on the NPU, 9
+  questions whose final number changes, accuracy per pass 0.69–0.73. M9-35 / M9-39 / M9-36: 3 threads bit-identical
+  on agent prompts on the SM8750 (500 / 500 calls, both models). **No GSM8K call on the SM8750.**
+- **Question:** does the fix remove the run-to-run variation on long free-form maths replies, and with it the accuracy
+  spread?
+
+**Design:** M8b's, on the SM8750. Llama 3.2 3B Q4_0 (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`), pinned 99b95488c,
+NPU lane, `reports/data/nd_gsm8k100_requests.json` (the same 100 questions, zero-shot, `#### <number>`, no grammar,
+temperature 0, seed 0, no prompt cache, cap 256 tokens), `bench.nd_repeat run`, 5 passes per session.
+- **Sessions, in this order:** **D_s1** (default 6 threads), **F_s1** (`GGML_HEXAGON_NHVX=3`), **F_s2**, **D_s2**. A
+  fresh server per session (`bench/nd_queue.sh`, cooling ≤ 36.0 °C and ≥ 10 min).
+- **Validity:** each lane log's `hwinfo: threads` equals 6 (D) or 3 (F).
+- Driver `results/nd/run_m9_41.sh`; runs after M9-40. No session starts after 2026-11-17 12:00.
+
+**Measures (M8b's scorer, `bench.nd_gsm8k score`, run separately on the two D files and the two F files):** pairs with
+different text (within s1, within s2, all 45 pairs per question); questions with more than one reply; pairs with a
+different final number; questions both right and wrong; accuracy per pass (10 passes per setting).
+
+**Primary reading (within-session text-differing pairs):**
+1. **"The fix makes GSM8K repeatable":** F has 0 within-session text-differing pairs in both sessions, and D has more
+   than 0 in at least one session.
+2. **"The fix is not enough":** F has more than 0 within-session text-differing pairs in both sessions.
+3. **"Partial":** anything else (including D with 0 in both sessions: nothing to remove).
+
+**Also reported (not gating):** cross-session F pairs (s1 against s2; a fresh server each); the accuracy range over the
+10 passes per setting; replies cut at the cap; "@" garbage; failed calls; median call per setting.
+
+**Expected (a guess):** 1, with F accuracy one value over all 10 passes.
+
+**Limits:** one chip, one model, 100 questions; arm order D, F, F, D (counterbalanced once).
+- **Addition, 2026-11-16 ~14:00: M9-S39 reinstated on the SM8650, design unchanged** (Shubham: "we choose 300 calls and
+  add it in the 8650 queue"). Same tuner (`--need 300`), candidates 4, 3, 2, 1, Qwen3 then Llama, validation 500,
+  reference 100, cooling ≤ 35.1 °C, reading rule and expectations as registered above; no step starts after
+  2026-11-17 12:00. Starts after the gate's B/D (driver `results/nd/run_tune300.sh sm8650`, unchanged). **Seen
+  before:** M9-39's SM8750 result (both models "works", 3 threads). No SM8650 tuner call has been made (the earlier
+  start was stopped before any call). **Human decision recorded:** the 300-call tuner is the design the paper presents;
+  M9-35 (100 calls) is reported as the reason.
+
+## Amendment M9-42: the wait sweep between 30 and 100 µs on the SM8750 (written 2026-11-16 about 14:05, committed 16:12, BEFORE any run)
+Gagan 2026-11-16 ~14:00: "yes" (queue the 30–100 µs sweep after GSM8K); ~16:12 "yes start running" (driver as proposed, deleting only our own sweep folders).
+- **Seen before:** M9-21 (SM8750, same prompts): pinned 7.3 / 10.5%; 1 µs 5.2 / 0.35%; 5 µs 5.5 / 6.2%; 10 µs 0.55 /
+  0.50%; **30 µs 15.4 / 12.4%** (17 / 18 prompts varying); **100 µs 100 / 93.5%** (0 / 1 prompts varying; the one was a
+  single call). M9-22, M9-34: 100 µs repeatable. **No wait between 30 and 100 µs has been run.**
+- **Question:** between 30 and 100 µs, does repeatability switch on at one wait (a threshold), or rise gradually?
+
+**Builds:** each is M9-21's patch (one busy-wait before the multithreaded HVX copy of HMX output, `matmul-ops.c`,
+`transfer_output_chunk_threaded`) on top of 99b95488c, with only the wait changed:
+W40 `c37f665a5`, W50 `9a8ee2dc4`, W60 `2cdd57685`, W80 `77c7f07ee`; controls W30 `a0ed4b466` and W100 `f7a381369`
+(M9-21's builds). Built by `bench/nd_build_m3.sh` (same image, preset and flags as the pinned package).
+- Each push is checked by sha256 against the laptop package and by `llama-server --version` (the build's commit).
+- At most one sweep build (W30–W80) on the board at a time: our own sweep folders `nd_m3/pin-swait<w>` are deleted
+  after use (standing rule: only our own finished build folders). `pin-swait` (W100) stays.
+
+**Arms** (Llama 3.2 3B Q4_0, NPU lane, default 6 HVX threads, `reports/data/nd_m9_first20.json` × 5, `bench.nd_probs`;
+cooling ≤ 36.0 °C and ≥ 10 min), palindromic:
+pass A **W30, W40, W50, W60, W80, W100**; pass B **W100, W80, W60, W50, W40, W30**. Driver `results/nd/run_m9_42.sh`,
+after M9-41. No arm starts after 2026-11-17 12:00.
+
+**Measures:** per arm, prompts varying (of 20, by full token record), the bit-identical share (M9-17 primary, first 2
+calls set aside), failed ("@") calls, median call.
+- An arm is **repeatable** if at most 1 of 20 prompts varies (M9-21's W100 B showed that one odd call can vary one
+  prompt), and **not repeatable** if 10 or more vary.
+
+**Reading:**
+1. **"A sharp threshold at w\*":** in both passes, every arm below w\* is not repeatable and every arm at or above w\*
+   is repeatable, with the same w\* in both passes.
+2. **"A threshold that moves":** both passes split this way, at different waits.
+3. **"Gradual or other":** anything else (an arm with 2–9 prompts varying in either pass, or no clean split). The shape
+   is described, not interpreted further.
+
+**Expected (a guess):** 1, with w\* at 50 or 60. Low confidence.
+
+**What a threshold would and would not show:** it bounds how long, after the kernel decides HMX is done, its output
+keeps changing (between the last non-repeatable and the first repeatable wait). It does not name the mechanism.
+
+**Limits:** one chip, one model, 20 prompts per arm; the busy-wait also delays every copy, so the timing shifts the
+whole graph, not only the copy.
+
+## Amendment M9-43: what the wrong values are, a tile-level probe on the SM8750 (fixed 2026-11-16 about 16:20, BEFORE any run)
+Gagan 2026-11-16 ~16:00: "can we find the mechanism as well?", then "yes start running … make full use of all the devices".
+- **Seen before:** the variation needs HMX (M9-37: 4 rows 1.000, 5 rows ≈ 0), more than a few HVX threads (M9-8,
+  M9-36), and a full graph (M9-40: one multiply alone 0 of 4,000). A 100 µs wait before the threaded copy of HMX
+  output removes it (M9-21/22/25); read-back (M9-23), polling (M9-24) and no overlap (M9-27) each remove only part.
+  **No test has looked at the wrong values themselves.**
+- **Question:** when the output varies, does the threaded HVX copy write values that differ from what VTCM holds once it
+  has returned, and if so, are they the buffer's old contents ("stale") or something else?
+
+**Build `pin-probe` (`5b0004f4b`, on 99b95488c, no wait; `1a5096602` did not compile, fixed by dropping one `#include`, before any run):** `transfer_output_chunk_threaded` runs the unchanged copy,
+then, on the calling thread, converts the same VTCM chunk again with the same kernel
+(`transfer_output_chunk_fp16_to_fp32`, one thread) and compares it bit for bit with what the copy wrote. Each
+differing element is classed **stale** (equal to what the same VTCM buffer gave at the end of its previous copy, same
+geometry, through the same kernel), **other** (a shadow exists and it is not equal), or **no shadow**. Also recorded:
+the HVX thread whose slice held it (mask). Counters per op go back in the op's profile slots; the host logs
+`nd-probe` lines (ops with differences) and a cumulative `nd-probe-total` line per batch. The probe adds work after each
+copy (single-threaded re-conversion and a copy of the chunk), so it changes the timing.
+**Positive control build `pin-probectl` (`797fa6e27`, on `5b0004f4b`; `9a7afe556` was mistakenly made on the uncompilable `1a5096602` and failed to build, before any run):** the same, plus one flipped low bit in each chunk's first
+copied element; the probe must count every chunk.
+
+**Arms** (Llama 3.2 3B Q4_0, NPU lane, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 36.0 °C and
+≥ 10 min, pushed by sha256 and `--version`, no board deletions), in this order:
+1. **CTL**: `pin-probectl`, 6 threads, 20 prompts × 1.
+2. **P6_a**: `pin-probe`, 6 threads (default), 20 × 5.
+3. **P3**: `pin-probe`, `GGML_HEXAGON_NHVX=3`, 20 × 5 (negative control).
+4. **P6_b**: `pin-probe`, 6 threads, 20 × 5.
+Driver `results/nd/run_m9_43.sh`, after M9-42. No arm starts after 2026-11-17 12:00.
+
+**Validity:** each arm's lane log has an `nd-probe-total` line with checked > 0, and `hwinfo` shows the arm's thread
+count. **CTL passes** if its differing chunks equal its checked chunks. If CTL fails, the probe is broken and no P arm is
+read.
+
+**Measures:** per arm, from the last `nd-probe-total`: chunks checked, chunks differing, elements differing, stale /
+other / no shadow, thread mask; and the bit-identical share (M9-17 primary, first 2 calls set aside), prompts varying,
+failed ("@") calls, median call.
+
+**Reading (P6_a and P6_b; "classified" = stale + other):**
+1. **"The copy reads stale data":** elements differ in both arms, and stale ≥ 80% of classified in both.
+2. **"Something else is written":** elements differ in both arms, and other ≥ 80% of classified in both.
+3. **"The copy is faithful":** 0 differing elements in both arms while the share is < 0.95 in both: the variation is
+   already in VTCM when it is copied (HMX's inputs or HMX itself), not made by the copy.
+4. **"The probe hides it":** share ≥ 0.99 in both arms (the probe's own timing removes the variation; undetermined).
+5. **"Mixed":** anything else.
+P3 is expected to show 0 differing elements and share ≥ 0.99; if it does not, that is reported first.
+
+**Expected (a guess):** 1 or 4. Low confidence.
+
+**Limits:** one chip, one model; the probe compares against VTCM **after** the copy has returned, so a value that is
+still changing later is not seen; "stale" needs the same buffer and geometry on its previous use; only this one copy
+function is probed (not the scattered or other output paths).
+
+## Amendment M9-S42: the 30–100 µs wait sweep on the SM8650 (v75), the twin of M9-42 (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, at Gagan's request (TASKS 16:14, "if you have a gap on the SM8650, the 30–100 µs sweep on v75 would be
+the twin"); Shubham 2026-11-16 ~17:30: "move them in project folder and start working".
+- **Seen before:** M9-42's design and its first two SM8750 arms, raw (A_W30 share 0.293 on 58 calls, 14 / 20 prompts
+  varying; A_W40 0.165, 17 / 20); M9-22 on this board (W100: 100% / 99.85%, pinned 0.0–0.18%); M9-21 (SM8750, 1–30 µs
+  no effect). **No wait between 30 and 100 µs has been run on the SM8650.**
+- **Builds:** Gagan's five v75 packages (`share_m9_42`, received 17:30): W30 `a0ed4b466`, W40 `c37f665a5`, W50
+  `9a8ee2dc4`, W60 `2cdd57685`, W80 `77c7f07ee`; W100 = `pin-swait` (`f7a381369`), already on the board. Checked on the
+  laptop before any push: every tarball against the zip's `SHA256SUMS` (5 / 5 OK); every unpacked file against the
+  build's `MANIFEST.sha256` (134 / 134 per build); the commit string inside each build; `libggml-htp-v75.so` present.
+  (The abbreviated W40 and W80 hashes in Gagan's 16:47 TASKS line differ from the files by a character or two; the full
+  `SHA256SUMS` matches. Recorded for Gagan to confirm.) Local copies: `device/nd_pkgs/m9_42/` (not committed).
+- **Design: M9-42's, unchanged, except:** SM8650 `ab8f6592`; default **4** HVX threads; cooling ≤ **35.1 °C** and
+  ≥ 10 min; arms palindromic A: W30 W40 W50 W60 W80 W100, B: W100 W80 W60 W50 W40 W30; Llama 3.2 3B Q4_0, 20 prompts
+  × 5 (`reports/data/nd_m9_first20.json`); each push checked by sha256 against the laptop package and by `--version`.
+- **Board space:** 264 MB free, each build ~180 MB. One sweep build on the board at a time; before the next push the
+  driver deletes **only the sweep folder it pushed itself** (`nd_m3/pin-swait<w>`, a verified copy stays on the
+  laptop). Nothing that was on the board before this run is touched; `pin-swait` (W100) stays. Push only if ≥ 230 MB free.
+- **Order:** after M9-S39 (driver `results/nd/run_m9_s42.sh`, waits for `run_tune300.sh`). No arm starts after
+  2026-11-17 12:00.
+
+**Measures and reading: M9-42's, unchanged** (repeatable: ≤ 1 of 20 prompts varying; not repeatable: ≥ 10; readings
+"a sharp threshold at w\*" / "a threshold that moves" / "gradual or other"). **Both boards are reported side by side; no
+pooled reading.** The two chips run at their own default thread counts (4 and 6), so a different w\* is not attributed
+to the chip alone.
+
+**Expected (a guess):** W100 repeatable (as M9-22). Where the threshold falls on v75: no guess.
+
+## Amendment M9-S44 (#29): `-ub 4` as a fix, repeatability, time and energy per answer, both chips (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham 2026-11-16 ~18:15 (queue plan §2c: "#29 chained tonight after M9-S42 and M9-43"), ~18:20 "check with his plan
+and do accordingly". Driver `results/nd/run_m9_s44.sh BOARD` (S runs the SM8650 part, G the SM8750 part).
+- **Seen before:** M9-37 (SM8750, 6 threads): `-ub 4` 1.000 / 1.000 with 16.8 s per call, `-ub 5` 0.004 / 0.000 with
+  10.8 s; M9-36 (SM8750 thread curve, 60-call arms, fuel gauge): default 2.19 s, 3 threads 1.10×; M9-S39 (SM8650):
+  1 thread 1.9×; M9-22 / M9-S34 (SM8650): the 100 µs wait +14–18%. **No `-ub 4` call on the SM8650.**
+- **Question:** is a micro-batch of 4 rows (HMX never used in prompt processing) a cheaper repeatable setting than the
+  thread fix or the wait, per answer, in time and in fuel-gauge energy?
+
+**Arms (per board; Llama 3.2 3B Q4_0, pinned 99b95488c except W):**
+| arm | setting | SM8650 | SM8750 |
+|---|---|---|---|
+| D | default | 4 threads | 6 threads |
+| U4 | `-ub 4`, default threads | `ND_LANE_ARGS="-ub 4"` | same |
+| T | the tuner's safe thread count (M9-S39 / M9-39) | `GGML_HEXAGON_NHVX=1` | `GGML_HEXAGON_NHVX=3` |
+| W | the 100 µs wait build `pin-swait` (f7a381369), default threads | yes | yes |
+Order, palindromic: **D, U4, T, W, W, T, U4, D** (suffix _a / _b).
+
+**Calls and energy: M9-S34 / M9-36's method, unchanged** (`reports/nd/energy_fuelgauge_prereg.md`): 2 warm-up calls kept
+apart, 30 s idle, `reports/data/nd_m9_first20.json` × 3 = 60 calls, 30 s idle; fuel-gauge logger through `su 0`; clock
+sync at both ends; analysis `results/nd/energy_fuelgauge_sm8750/analysis.py --arms`. Cooling: SM8650 ≤ 35.1 °C, SM8750
+≤ 36.0 °C, ≥ 10 min before each arm. **Energy figures are fuel-gauge readings, reported as read** (TA's method).
+**Validity:** each lane log shows the arm's thread count; U4's shows `n_ubatch = 4`; W's server prints commit f7a381369.
+
+**Measures per arm:** bit-identical share (M9-17 primary, first 2 calls set aside), prompts varying (of 20, by full token
+record), failed ("@") calls, median call, gross J per call (as read).
+
+**Reading, per board (U4 against T and W, both passes):**
+1. **"`-ub 4` is a cheaper fix":** U4 share ≥ 0.99 with 0 failed calls in both passes, and U4's median call is below
+   both T's and W's in both passes.
+2. **"`-ub 4` fixes it, at a higher cost":** U4 share ≥ 0.99 with 0 failed in both passes, not reading 1.
+3. **"`-ub 4` does not fix it":** U4 share < 0.95 in both passes.
+4. **"Partial":** anything else.
+Energy is reported beside the reading, as read; it does not decide it.
+
+**Expected (a guess):** reading 2 on both chips (M9-37's 16.8 s per call at `-ub 4` on the SM8750). Low confidence on
+the SM8650.
+
+**Order and cutoff:** SM8650 after M9-S42; SM8750 after M9-43. No arm starts after 2026-11-18 12:00.
+**Limits:** one model, 60 calls per arm, one pass pair; energy below the gauge's resolution in earlier arms (as read).
+
+## Amendment M9-S45 (#25): is the length effect the chip or the thread count? (fixed 2026-11-16 by commit, BEFORE any run)
+Same request as M9-S44. Follows M9-S38 (SM8650, 3 threads: "longer prompts are less repeatable", τ −0.87 / −0.89) and
+M9-S38b (SM8750, 5 threads: "no length trend", τ −0.18 / 0.00), which differ in chip **and** thread count.
+- **Design decision (recorded):** no single thread count is partly repeatable on both chips (SM8650 has at most 4
+  threads; the SM8750 is repeatable at 1–3 threads on agent prompts), so "one shared thread count" alone cannot separate
+  the two. Two runs instead, each changing one thing:
+  - **M9-S45a, chip at equal threads:** the SM8750 at **3 threads**, the count of M9-S38 (G runs; long prompts may vary
+    there even though agent prompts do not).
+  - **M9-S45b, thread count on the same chip:** the SM8650 at **2 threads** (S runs).
+- **Seen before:** M9-S38, M9-S38b, the thread curves (M9-8, M9-11). **No length-sweep call at these settings.**
+- **Design: M9-S38's, unchanged** (12 lengths 50–2,500 tokens, 6 FaultExplainer sources, 5 reps, passes LA and LB in
+  reversed order, first 2 calls of a session set aside), except the board and thread count. Validity: the lane log reads
+  `hwinfo: threads 3` (S45a) or `threads 2` (S45b). Cooling as M9-S44. Driver `results/nd/run_m9_s45.sh BOARD NHVX`.
+- **Reading, per run: M9-S38's table** (τ ≥ +0.40 both passes: more repeatable; ≤ −0.40: less; |τ| < 0.20: no trend;
+  else undetermined). **Comparison (descriptive, fixed now):** if S45a reads "less repeatable" like M9-S38, the length
+  effect follows the **thread count**, not the chip; if S45a reads "no trend" like M9-S38b, it follows the **chip**. S45b
+  shows whether the SM8650's effect holds at 2 threads. Anything else is described, not interpreted.
+- **Expected (a guess):** none. **Order:** SM8650 after M9-S44; SM8750 when G chooses. No pass after 2026-11-18 12:00.
+
+## Amendment M9-S46 (#27): the model sweep, how widespread is it? Six more models, default vs safe threads, both chips (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham 2026-11-16 ~18:25: "yes do it and all the scripts or anything needed to build take it and start building".
+- **Seen before:** m1b (SM8650: Qwen3 varies, Gemma 3 1B and Qwen2.5 0.5B 0 pairs), M9-7 (SM8750: Gemma varies at 6
+  threads, Qwen2.5 0.5B does not), the thread curves and tuners for Llama 3B and Qwen3 (M9-8/11/12/15, M9-39, M9-S39).
+  **No call with any of the six models below.**
+- **Models (common, open on Hugging Face, ≤ 3B so they fit the boards; revision pinned):** Qwen3-0.6B (`c1899de289a0`),
+  Llama-3.2-1B-Instruct (unsloth mirror, `5a8abab4a5d6`), Qwen2.5-1.5B-Instruct (`989aa7980e4c`), SmolLM2-1.7B-Instruct
+  (`31b70e2e869a`), gemma-2-2b-it (unsloth mirror, `457f2e15bf55`), Qwen2.5-3B-Instruct (`aa8e72537993`). Built by
+  `bench/build_sweep_models.sh` with the Phase 0b recipe (every matrix Q4_0, token embedding and output Q8_0, from the
+  16-bit weights, host llama.cpp 99b95488c); each file's size, sha256 and type counts in
+  `results/nd/m9_sweep_models/<name>.json`. A model whose build fails, or which does not load fully on the NPU, is
+  reported as such and not replaced.
+- **Arms per model and board:** **D** (default threads: 4 on the SM8650, 6 on the SM8750) and **T** (the tuner's safe count:
+  1 on the SM8650, 3 on the SM8750), pinned 99b95488c, NPU lane, `reports/data/nd_m9_first20.json` × 5 = 100 calls, the
+  server's own chat template. Order D, T for models 1, 3, 5 and T, D for 2, 4, 6. Cooling as M9-S44.
+- **Validity:** each lane log shows the arm's thread count and all layers offloaded; the board file's sha256 equals the
+  build's. The six names are added to `bench.board.CANDIDATES` with the builds' sha256 (mechanical; no other change).
+- **Board space:** one sweep model on a board at a time; the driver deletes only the model file it pushed itself after its
+  two arms. **The SM8650 has 0.26 GB free and the largest model is about 1.9 GB: its part waits for Shubham's OK on what
+  may be removed from the board** (rule 5). The SM8750 part runs when G has space.
+
+**Measures per arm:** prompts varying (of 20, by full token record), bit-identical share (M9-17 primary, first 2 calls set
+aside), failed ("@") calls, median call. Classes (M9-42's): **repeatable** ≤ 1 prompt varying; **not repeatable** ≥ 10;
+**partial** 2–9.
+
+**Readings, per board:**
+- **A, how widespread:** k = number of the six models that are not repeatable or partial at **D**. "Widespread" if k ≥ 3;
+  "limited" if k is 1 or 2; "none" if k = 0.
+- **B, does the safe setting generalise:** "the safe thread count fixes every model" if all six are repeatable at **T**;
+  "fixes most" if 4–5; "does not generalise" if ≤ 3.
+Both boards reported side by side; no pooled reading.
+
+**Expected (a guess):** A "widespread" on both chips; B "fixes every model". Low confidence.
+**Order and cutoff:** SM8650 after M9-S45 and after space is freed; SM8750 when G chooses. No arm after 2026-11-19 12:00.
+**Limits:** one prompt set, 100 calls per arm, models ≤ 3B, Q4_0 only.
+
+## Amendment M9-S48 (#28): is it the HMX switch on the SM8650 too? Micro-batch 4 against 5, twin of M9-37 (fixed 2026-11-16 by commit, BEFORE any run)
+Shubham's side, queue plan §2c ("#28 4 vs 5 rows" on the SM8650); chained after M9-S46 so the board does not idle.
+- **Seen before:** M9-37 (SM8750, 6 threads): `-ub 4` 1.000 / 1.000, `-ub 5` 0.004 / 0.000. M9-S44 on this board, arm
+  U4_a (60 calls): `-ub 4` 1.000, 0 of 20 prompts varying, 23.3 s per call. **No `-ub 5` call on the SM8650.**
+- **Design: M9-37's, unchanged, except the board:** SM8650 `ab8f6592`, pinned 99b95488c, default **4** HVX threads,
+  Llama 3.2 3B Q4_0, `reports/data/nd_m9_first20.json` × 5 = 100 calls per arm, arms in this order **UB4_a** (`-ub 4`),
+  **UB5_a** (`-ub 5`), **UB5_b**, **UB4_b**; cooling ≤ 35.1 °C and ≥ 10 min. Validity: each lane log's `n_ubatch` equals
+  the arm's setting and `hwinfo` shows 4 threads. Driver `results/nd/run_m9_s48.sh` (Gagan's `run_m9_37.sh` with the
+  SM8650's serial, cooling and wait list). No arm starts after 2026-11-18 12:00.
+- **Measures and reading: M9-37's, unchanged** (primary bit-identical share, first 2 calls set aside; per-call listing
+  and passes 1–4 share as secondaries): **1 "the HMX switch"** both UB4 ≥ 0.99 and both UB5 < 0.95; **2 "not the
+  switch"** both UB4 < 0.95, or both UB5 ≥ 0.99; **3 "partial"** anything else. Both chips reported side by side.
+- **Expected (a guess):** 1, as on the SM8750. Low-to-medium confidence (M9-S44's U4 arm is already 1.000 here).
+
+## Amendment M9-44: how often the 100 µs wait still varies on the SM8750 (fixed 2026-11-17 about 01:04, committed in 28b3b33, BEFORE any run)
+G's side (TASKS #35), started without a question under Gagan's standing rule (2026-11-16 22:40, "keep running
+something … don't keep the board idle"); the SM8750 has no other registered item after M9-S46.
+- **Seen before:** on v79 the 100 µs wait (`pin-swait`, `f7a381369`) gave 1 prompt varying in M9-21 W100 B, 0 / 3 in
+  M9-42 (A / B, 3 odd calls of 98 in B_W100), 0 "@" of 108 long prompts in M9-25. 3 threads: 0 differences in 800+ calls
+  per model (M9-39, M9-41). **The rate at 100 µs is not known**; M9-42's report leaves the paper wording ("lowers the
+  rate, not removes it") open for G + S. This run measures the rate on more calls; it does not change any setting.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, 20 prompts × **15** = 300
+  calls per arm, cooling ≤ 36.0 °C and ≥ 10 min, no pushes, no board deletions), in this order:
+  1. **W100_a**: `pin-swait` (`f7a381369`, already on the board), 6 threads.
+  2. **T3**: pinned 99b95488c, `GGML_HEXAGON_NHVX=3` (control, expected 0 odd calls).
+  3. **W100_b**: as W100_a.
+  Driver `results/nd/run_m9_44.sh`, after M9-S46 on the SM8750. No arm starts after 2026-11-18 12:00.
+- **Validity:** each lane log shows `hwinfo` with the arm's thread count (6, 3, 6) and W arms the commit `f7a381369`.
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 calls set aside) per arm, pooled over W100_a and
+  W100_b (596 calls). Also: prompts varying, bit-identical share (M9-17), failed and "@" calls, median call, chip °C.
+- **Reading (pooled W100 odd calls):**
+  1. **"Repeatable at this depth":** 0 in both W arms (rate < 0.5 %, 95 %, rule of three on 596 calls).
+  2. **"Low but nonzero rate":** 1–30 pooled (up to about 5 %).
+  3. **"Not a fix on this chip":** more than 30 pooled.
+  If T3 has any odd call, that is reported first and the reading is given with that caveat.
+- **Expected (a guess):** 2. Low-to-medium confidence (M9-42 B_W100 3 / 98).
+- **Limits:** one chip, one model, the 20 agent prompts (~700 tokens); 15 repeats of the same 20 prompts, so calls of a
+  prompt are not independent; one session per arm.
+
+## Amendment M9-S49 (#24): does a short chain of multiplies reproduce it? MUL_MAT_CHAIN, 500 runs per case, both chips (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, idea and code (TASKS #24; Shubham: "claim it as our idea and code"); G supplies only the repeat-mode
+patch (`paper_nd/patches/6a_repeat/`) and the board build `pin-s24chain` (our patch applied as `e5b5ecbc0`).
+- **Seen before:**
+  - one multiply alone does not reproduce it: M9-S6c3 (SM8650, 4096 × 14336, 500 runs per case: no case reproducible;
+    pooled 11 / 4,000 odd runs at default against 0 / 4,000 at 1 thread) and M9-40 (SM8750, n = 3, 4, 5, 8: 0 odd runs of
+    4,000, "not in one op");
+  - the whole model does (M9-17 onward), and only above 4 rows (M9-37, M9-S48 pending on the SM8650);
+  - the patch's Metal check on S's Mac (20 / 20 pass against CPU; repeat mode 20 / 20 identical at `-r 3`). **No chain
+    case has run on either board.**
+- **Question:** is the smallest graph that varies bigger than one multiply but much smaller than the model? Two or three
+  Q4_0 multiplies back to back at Llama 3.2 3B layer sizes is the next step up.
+
+**Cases:** the patch's 20 eval cases, op `MUL_MAT_CHAIN` (selected with `-o MUL_MAT_CHAIN`, no `-p` filter): Q4_0,
+k0 = 3072, m1 = 8192, m2 = 3072; dep ∈ {1 (each output feeds the next, like ffn_up → ffn_down), 0 (multiplies share the
+input, outputs added)} × depth ∈ {2, 3} × n ∈ {4, 5, 8, 64, 512}. n = 4 is the HVX-only control (below the HMX switch).
+- **Validity probe before the arms:** one `-r 2` call at default threads. It must return exactly 20 `REPEAT
+  MUL_MAT_CHAIN` lines, none "not supported" or failed, and `GROUP_END rc=0`. Otherwise the run stops and nothing is
+  read (a new amendment would be needed).
+
+**Arms, per board:** D_a, T1_a, T1_b, D_b (D = default threads: 4 on the SM8650, 6 on the SM8750; T1 =
+`GGML_HEXAGON_NHVX=1`), `test-backend-ops repeat -b HTP0 -r 250 -o MUL_MAT_CHAIN` each, so 500 runs per case per thread
+setting per board.
+- Package `/data/local/tmp/llm/nd_m3/pin-s24chain` (G's build of `e5b5ecbc0`), checked by sha256 before any arm
+  (`bin/test-backend-ops`, `lib/libggml-hexagon.so` and the board's `libggml-htp-v75.so` / `-v79.so`) against
+  `results/nd/pin-s24chain.sha256`, which G commits with the build.
+- Cooling between arms: ≤ 35.1 °C (SM8650) / ≤ 36.0 °C (SM8750) and ≥ 10 min.
+- Each arm has a 5,400 s time limit. An arm that does not end with `GROUP_END rc=0` is incomplete; that board's reading is
+  then "incomplete" and the completed cases are described only.
+- Order: SM8650 after M9-S48; SM8750 after M9-44. Driver `results/nd/run_m9_s49.sh sm8650|sm8750`. No arm starts after
+  2026-11-20 12:00.
+
+**Measure and per-case reading:** M9-S6c3's, unchanged (`bench.nd_opaudit rates`): odd runs = min(k, runs − k), summed
+over the two D arms and over the two T1 arms; one-sided Fisher exact p for "more odd runs at D"; per case "varies at
+1 thread too" (T1 ≥ 3), "reproducible at default threads" (T1 = 0 and p < 0.01, i.e. 7 or more odd runs at D),
+"very rare" (D ≤ 2), "undetermined" otherwise.
+
+**Reading, per board (primary):**
+
+| reading | rule |
+|---|---|
+| **1 "a short chain reproduces it"** | at least one case with n ≥ 5 reads "reproducible at default threads" |
+| **2 "not in a short chain"** | 0 odd runs at default over all 20 cases (both D arms) |
+| **3 "rare in a short chain"** | anything else |
+
+Computed by `bench.nd_opaudit chain` (`chain_reading`; tests `tests/test_nd_opaudit.py`, 12 pass, the 5 new ones caught 5 of 5
+mutations). Checked on a Metal dry run of the same 20 cases (`-r 3`): 20 cases, 16 HMX, reading 2.
+
+- Reported first, before the reading, if they occur: any case "varies at 1 thread too"; any odd run in an n = 4 case
+  (the HVX-only control, expected 0).
+- Secondary: pooled odd runs D vs T1 over the 16 HMX cases with the one-sided Fisher p; dep = 1 against dep = 0 and
+  depth 2 against 3, described only.
+- The two chips are reported side by side; no reading is drawn from a difference between them (different thread counts).
+
+**Expected (a guess):** 2 on the SM8750 (M9-40's 0 / 4,000), 3 on the SM8650 (M9-S6c3's 11 / 4,000). Low confidence:
+a chain is still far smaller than the 28-layer graph that varies.
+
+**Limits:**
+- The repeat mode re-writes every input and weight tensor before each run (patch 0001, `ggml_backend_tensor_set` in the
+  run loop), so runs are not back-to-back graph calls as in the model; a fault that needs back-to-back token steps, the
+  KV cache or attention would not show here. Reading 2 says only that these chains do not reproduce it.
+- Q4_0 only, one weight layout; random inputs, not model activations.
+
+## Amendment M9-S50 (#32): does the wait hold on long prompts on v75? 80 and 100 µs, prompts up to 2,500 tokens, SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #32; Shubham 2026-11-17 ~03:30: "ok start writing the code").
+- **Seen before:** M9-S42 (SM8650, ~700-token agent prompts): 80 and 100 µs repeatable in both passes, every wait below
+  80 µs not ("a sharp threshold at 80 µs"); M9-22 (100 µs fixes v75 on agent prompts). M9-S38 / M9-S45b (SM8650, pinned,
+  3 and 2 threads): prompts of 700 tokens or more vary in almost every source (28 / 26 of 30 long cells at 2 threads).
+  **No call with a wait build on a prompt longer than ~700 tokens on this chip.**
+- **Question:** the wait is v75's cheapest fix, but it was tested only on ~700-token prompts, and long prompts are where
+  this chip varies most. Does it still give identical answers on prompts up to 2,500 tokens?
+- **Design decision (recorded):** TASKS #32 named M9-25's design (FaultExplainer replies, "@" garbage). The question is
+  repeatability, and M9-S38's length sweep is the test where v75's long-prompt variation was measured, so its design is
+  used instead, unchanged except the build. Garbage is not measured (16-token answers).
+
+**Design: M9-S38's** (`bench/nd_length_sweep.py`; the same 6 FaultExplainer TEP sources cut to the 12 lengths 50–2,500
+tokens, 5 reps, 16 answer tokens, temperature 0, no prompt cache; first 2 calls of a session set aside), on the SM8650
+`ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, **default 4 HVX threads in every arm**. One pass = 360 calls, a fresh server.
+- **Settings:** **D** pinned 99b95488c; **W80** `77c7f07ee` (`pin-swait80`, Gagan's v75 build from M9-S42, unpacked from
+  the zip and checked against its manifest, pushed by the driver, sha256 and `--version` checked); **W100** `f7a381369`
+  (`pin-swait`, on the board, `--version` checked).
+- **Passes, in this order:** D_LA, W80_LA, W100_LA (length order A), then W100_LB, W80_LB, D_LB (order B, reversed).
+  Cooling ≤ 35.1 °C and ≥ 10 min before each.
+- **Validity:** each lane log `hwinfo: threads 4` and 29/29 layers offloaded; each build's `--version` commit as above.
+- Driver `results/nd/run_m9_s50.sh`, after M9-S49 on the SM8650. The driver deletes only the W80 folder it pushed. No pass
+  starts after 2026-11-20 12:00.
+
+**Primary measure:** varying long cells per pass: cells (length ≥ 700 tokens, source), 5 lengths × 6 sources = 30 per
+pass, whose kept calls have more than one full token record (`bench.nd_length_sweep waitlong`, function `varying_cells`).
+
+**Reading, per wait setting (W80 and W100 separately; `wait_long_reading`):**
+
+| reading | rule |
+|---|---|
+| **"the wait holds on long prompts"** | 0 varying long cells in both of its passes |
+| **"the wait does not hold on long prompts"** | ≥ 5 varying long cells (one sixth) in both of its passes |
+| **"partial"** | anything else |
+| **"uninformative"** | D has fewer than 5 varying long cells in both passes (nothing to fix); reported first |
+
+Tests `tests/test_nd_length_sweep.py` (10 pass; the 4 new ones caught 6 of 6 mutations); on M9-S45b's data the
+function gives 28 / 26, equal to that report's independent recount.
+
+**Also reported (not gating):** share by length per pass (`analyse`); varying cells below 700 tokens; failed calls;
+median call per setting; chip °C.
+
+**Expected (a guess):** W100 and W80 "hold on long prompts". Low-to-medium confidence (the wait was tested only on
+~700-token prompts; M9-S42's threshold was sharp).
+
+**Limits:** one model, one prompt family (6 sources), 16 answer tokens; one session per pass.
+- **Added 2026-11-17 before any M9-S50 call (found while preparing M9-S52):** the 6 sources share their first 2,196
+  tokens (the TEP process description; they differ only in the fault data at the end). So every cell at 50–1,900 tokens
+  is **one prompt per length** asked in 6 interleaved groups of 5; only the 2,500-token cells are 6 different prompts.
+  The long cells are therefore 4 prompts × 6 groups + 6 prompts. Design and reading unchanged (they stay comparable with
+  M9-S38 / S45b, which have the same property); the report states it.
+
+## Amendment M9-S51 (#33): GSM8K with the wait on v75, twin of M9-41 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #33; same request as M9-S50).
+- **Seen before:** M8b (SM8650, pinned, default 4 threads, 10–11 Nov): within-session pairs with different text 125 and
+  120 / 1,000, accuracy 0.69–0.73 per pass. M9-41 (SM8750): 3 threads 0 / 4,500 pairs differ, 72% on every pass; the
+  default 13–63%. M9-22, M9-S42: 100 µs repeatable on v75 agent prompts. **No GSM8K call with a wait build.**
+- **Question:** on v75, does the wait (the chip's cheapest fix) remove the run-to-run variation on long free-form maths
+  replies, and the accuracy spread with it?
+- **Design decision (recorded):** the fix arm uses **100 µs** (`f7a381369`), the setting with the most evidence on v75
+  (M9-22 and M9-S42), not the threshold value 80 µs.
+
+**Design: M9-41's, unchanged except the board and the fix:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, default 4 HVX
+threads in every session, `reports/data/nd_gsm8k100_requests.json` (the same 100 questions, zero-shot, `#### <number>`,
+no grammar, temperature 0, seed 0, no prompt cache, cap 256 tokens), `bench.nd_repeat run`, 5 passes per session.
+- **Sessions, in this order:** **D_s1** (pinned 99b95488c), **W_s1** (`pin-swait`, `f7a381369`), **W_s2**, **D_s2**. A fresh
+  server per session (`bench/nd_queue.sh`, cooling ≤ 35.1 °C and ≥ 10 min).
+- **Validity:** each lane log `hwinfo: threads 4`; W sessions' build `f7a381369` (`--version` checked before D_s1).
+- Driver `results/nd/run_m9_s51.sh`, after M9-S50 on the SM8650. No session starts after 2026-11-20 12:00.
+
+**Measures (M8b's scorer `bench.nd_gsm8k score`, run separately on the two D files and the two W files), primary reading
+M9-41's with F replaced by W:**
+1. **"The wait makes GSM8K repeatable":** W has 0 within-session text-differing pairs in both sessions, and D has more
+   than 0 in at least one session.
+2. **"The wait is not enough":** W has more than 0 within-session text-differing pairs in both sessions.
+3. **"Partial":** anything else (including D with 0 in both sessions: nothing to remove).
+
+**Also reported (not gating):** cross-session W pairs; accuracy range over the 10 passes per setting; replies cut at the
+cap; "@" garbage; failed calls; median call per setting (the wait's time cost on long replies).
+
+**Expected (a guess):** 1, with W accuracy one value over all 10 passes.
+
+**Limits:** one chip, one model, 100 questions; session order D, W, W, D (counterbalanced once).
+
+## Amendment M9-S52 (#26, length part): does Qualcomm's Genie vary on long prompts? Prompts up to 1,900 tokens, SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (TASKS #26; Shubham 2026-11-17: "Up to ~1,900 tokens" for the Genie length test).
+- **Seen before:** M9-S8 (SM8650, the same Genie bundle, the 20 agent prompts of ~700 tokens): 0 of 396 reply pairs
+  differ. M9-S38 / M9-S45b (llama.cpp on this chip, pinned, 3 and 2 threads): prompts of 700 tokens or more vary.
+  **No Genie call on a prompt longer than ~700 tokens.**
+- **Question:** is Qualcomm's own runtime repeatable on the long prompts where llama.cpp's NPU backend varies most? If
+  yes, the variation is specific to llama.cpp's backend, not a property of the NPU.
+- **Why not 2,500 tokens:** the bundle's context is 2,048 tokens (`genie_config_nd_cap60.json`, `context.size`), and
+  answers are capped at 60 tokens, so 1,900 is the longest M9-S38 length that fits.
+
+**Design:**
+- **Runtime:** the M9-S8 bundle (`/data/local/tmp/genie_bundle`, Llama 3.2 3B Instruct, AI Hub v75 export), config
+  `genie_config_nd_cap60.json` (greedy, top-k 1, 60-token cap; sha256 `351760d6…`, recorded per row and checked by the
+  driver), one `genie-t2t-run` process per call, prompt pushed as a file and checked by sha256 (`bench/nd_genie.py`).
+- **Prompts:** M9-S38's token ids (the S45b `ids.json`: the 6 FaultExplainer TEP sources wrapped by the server's chat
+  template, tokenized by the pinned build) cut to **11 lengths: 50, 75, 110, 160, 230, 330, 480, 700, 1000, 1400, 1900**
+  and turned back into text by the pinned build's own server on the laptop (same model file); every cut is refused unless
+  tokenizing the text gives back exactly the same ids (66 / 66 exact; `reports/data/nd_genie_length_requests.json`,
+  sha256 `99b3e144…`). Each text is sent unchanged (no second template).
+- **Same-prompt property (recorded):** the 6 sources share their first 2,196 tokens, so at every length here the 6 sources
+  are **the same prompt**: 11 distinct prompts, each asked 30 times per pass in 6 interleaved groups of 5.
+- **Passes:** **GA** (length order 700, 50, 1400, 160, 330, 75, 1000, 230, 1900, 110, 480) and **GB** (reversed), each 11 ×
+  6 × 5 = 330 calls (rep-major). Cooling ≤ 35.1 °C and ≥ 10 min before each. No llama-server or test-backend-ops runs
+  meanwhile (the driver waits).
+- Driver `results/nd/run_m9_s52.sh`, after M9-S51 on the SM8650. No pass starts after 2026-11-20 12:00.
+
+**Measure (`bench.nd_genie analyse-lengths`):** a cell (length, source) varies when its ok calls in a pass return more
+than one reply text (Genie gives no log-probabilities). Per pass: varying cells over all 66 and over the 24 long cells
+(≥ 700 tokens); failed calls; the largest gap between Genie's own prompt-token count and the cell's length.
+
+**Reading (`genie_long_reading`; tests `tests/test_nd_genie.py`, 9 pass, the 5 new ones caught 7 of 7 mutations):**
+
+| reading | rule |
+|---|---|
+| **"Genie is repeatable up to 1,900 tokens"** | 0 varying cells (all lengths) in both passes |
+| **"Genie varies on long prompts"** | ≥ 4 varying long cells (one sixth of 24) in both passes |
+| **"partial"** | anything else |
+
+**Also reported:** failed calls, median call per length, the prompt-token gap (expected 0), chip °C. Compared descriptively
+with llama.cpp's cells at the same lengths on this chip (M9-S38, S45b, and M9-S50's default arm).
+
+**Expected (a guess):** "Genie is repeatable up to 1,900 tokens". Medium confidence (M9-S8: 0 / 396 at ~700 tokens).
+
+**Limits:** one chip, one bundle, 11 distinct prompts from one prompt family; reply text only (60 tokens), so a
+difference below the text cannot be seen; Genie reloads the model on every call (llama.cpp's server does not).
+- **Order changed 2026-11-17 ~03:45, before any M9-S50, M9-S51 or M9-S52 call (Shubham: "yeah do it", to get the Genie
+  result sooner):** on the SM8650 the order is now M9-S49 → **M9-S52** → M9-S50 → M9-S51 (was M9-S49 → S50 → S51 →
+  S52). Designs, measures and readings unchanged; only the drivers' wait lists changed.
+
+## Amendment M9-S54 (#37): how rare are odd calls with the 3-thread fix? A 2,000-call session, SM8750 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, for G's board (Shubham 2026-11-17: "add things in gagan's queue why is it empty after 7-8").
+- **Seen before:** 3 threads on the SM8750: 0 odd calls in M9-39's 500-call validation (both models), 0 prompts varying in
+  every M9-S46 T arm (6 models × 100), 0 of 4,500 GSM8K pairs (M9-41). M9-44's first 100 µs arm: 30 odd calls of 298,
+  all after call 125 (a late start, not explained). **No 3-thread session longer than 500 calls.**
+- **Question:** the paper's fix for this chip is 3 threads. Over a long session, does it stay at zero odd calls, and how
+  small a rate can we state?
+
+**Design:** SM8750 `1d9c8f40`, Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane, `GGML_HEXAGON_NHVX=3`,
+`reports/data/nd_m9_first20.json` × 100 = **2,000 calls in one session** (`bench.nd_probs run`, `bench/nd_queue.sh`, a
+fresh server, cooling ≤ 36.0 °C and ≥ 10 min before). Validity: lane log `hwinfo: threads 3` and all layers offloaded.
+Driver `results/nd/run_m9_s54.sh` (G runs), after M9-S49 on the SM8750. No start after 2026-11-20 12:00.
+
+**Primary measure:** odd calls (`bench.nd_tune odd_calls`, first 2 calls set aside: calls whose full token record differs
+from the most common record of the same prompt).
+
+**Reading:**
+1. **"No odd call in 1,998"**: 0 odd calls (rate below 0.15 %, 95 %, rule of three).
+2. **"Rare"**: 1–5 odd calls.
+3. **"Not clean at this depth"**: more than 5.
+
+**Also reported:** prompts varying; odd calls in the first and second 1,000 calls (descriptive, after M9-44's late start);
+failed calls; "@" replies; median call; chip °C before and after.
+
+**Expected (a guess):** 1. Medium confidence.
+
+**Limits:** one model, the 20 agent prompts repeated 100 times (calls of a prompt are not independent), one session.
+
+## Amendment M9-S53 (#36): does the 3-thread fix hold on long prompts for the six sweep models? SM8750 (fixed 2026-11-17 by commit, BEFORE any run)
+Same request as M9-S54.
+- **Seen before:** M9-S46 (SM8750): all six models repeatable at 3 threads on the ~700-token agent prompts, 5 of 6 vary
+  at the default. M9-S45a: Llama 3.2 3B at 3 threads identical at every length up to 2,500 tokens. **No sweep model on
+  prompts longer than ~700 tokens.** M9-S46's report lists this as not verified.
+- **Question:** does the fix that works for every model on agent prompts also hold on long prompts for those models?
+
+**Design: M9-S45a's (M9-S38's length sweep) per model**, at `GGML_HEXAGON_NHVX=3`, on the SM8750: the six M9-S46 models
+(Qwen3-0.6B, Llama-3.2-1B-Instruct, Qwen2.5-1.5B-Instruct, SmolLM2-1.7B-Instruct, gemma-2-2b-it, Qwen2.5-3B-Instruct;
+the same files, sha256 checked against `results/nd/m9_sweep_models/<name>.json`). Per model: push the file, `prepare`
+the 6 sources with that model's server (its own template and tokenizer; a model whose sources are shorter than 2,500
+tokens is reported as not run), passes **LA** (order A) and **LB** (order B), a fresh server each, 360 calls per pass;
+then delete only the file this driver pushed. Cooling ≤ 36.0 °C and ≥ 10 min before each pass.
+- **Validity:** each lane log `hwinfo: threads 3` and all layers offloaded.
+- **Same-prompt property (recorded):** as in M9-S38, the 6 sources share their first ~2,200 tokens, so up to 1,900
+  tokens each length is one prompt per model; only the 2,500-token cells are 6 different prompts.
+- **Board space:** each model needs its size + 300 MB free; the driver stops if not (G frees `nd_m3/pin-s24chain`, G's
+  push, after M9-S49).
+- Driver `results/nd/run_m9_s53.sh` (G runs), after M9-S54. No pass starts after 2026-11-20 12:00.
+
+**Measure (`bench.nd_length_sweep fixlong`):** per pass, varying cells over all 72 (12 lengths × 6 sources) and over the
+30 long cells (≥ 700 tokens), first 2 calls of a pass set aside, a cell varying when its calls have more than one full
+token record.
+
+**Reading per model (`fix_long_reading`; tests `tests/test_nd_length_sweep.py`, 12 pass, the 2 new ones caught 4 of 4
+mutations; on M9-S45a's data it reads "holds", on M9-S45b's "does not hold" with 28 / 26 long cells):**
+
+| reading | rule |
+|---|---|
+| **"the safe thread count holds on long prompts"** | 0 varying cells (all 72) in both passes |
+| **"the safe thread count does not hold on long prompts"** | ≥ 5 varying long cells in both passes |
+| **"partial"** | anything else |
+
+**Overall:** the number of models (of 6) that read "holds", reported with each model's reading. No pooled rule.
+
+**Expected (a guess):** "holds" for all 6. Medium confidence (M9-S45a holds for Llama 3B at 3 threads).
+
+**Limits:** one prompt family (11 distinct prompts per model up to 1,900 tokens); 16 answer tokens; one chip.
+
+## Amendment M9-S55 (#38): how often the 100 µs wait still varies on the SM8650, twin of M9-44 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes", after M9-44's reading 3 on the SM8750).
+- **Seen before:** M9-44 (SM8750): the 100 µs wait 71 / 596 odd calls (reading 3, "not a fix on this chip"), every odd
+  call after call 100 of the session (post hoc); 3 threads 0 / 298. On the SM8650 the wait was tested only in sessions of
+  at most 100 calls: M9-22 (20 × 5 per arm), M9-S42 (100 per arm: 80 and 100 µs repeatable in both passes), M9-S44 (60 per
+  arm: 0 prompts varying). 1 thread: 0 odd in M9-S39's 500-call validation. **No wait session longer than 100 calls on v75.**
+- **Question:** is the wait v75's fix over a long session, or does it fail late as on v79?
+
+**Design: M9-44's, unchanged except the board and the control:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane,
+`reports/data/nd_m9_first20.json` × 15 = 300 calls per arm, first 2 calls set aside, arms in this order:
+1. **W100_a**: `pin-swait` (`f7a381369`, on the board, `--version` checked), default **4** threads.
+2. **T1**: pinned 99b95488c, `GGML_HEXAGON_NHVX=1` (the SM8650's safe count; control, expected 0 odd calls).
+3. **W100_b**: as W100_a.
+Cooling ≤ 35.1 °C and ≥ 10 min; a fresh server per arm. Validity: each lane log's `hwinfo` threads (4, 1, 4) and build
+(`f7a381369`, `99b95488c`, `f7a381369`). Driver `results/nd/run_m9_s55.sh`, right after M9-S49 on the SM8650 (before
+M9-S52). No arm starts after 2026-11-20 12:00.
+
+**Primary measure and reading: M9-44's, unchanged** (pooled W100 odd calls over 596, `bench.nd_tune.odd_calls`):
+1. **"Repeatable at this depth"**: 0 in both W arms (rate < 0.5 %, 95 %, rule of three).
+2. **"Low but nonzero rate"**: 1–30 pooled.
+3. **"Not a fix on this chip"**: more than 30 pooled.
+If T1 has any odd call, that is reported first and the reading is given with that caveat.
+
+**Also reported:** prompts varying; bit-identical share; **odd calls in calls 1–100 against 101–300 per W arm**
+(registered here as a secondary, after M9-44's post-hoc finding); failed and "@" calls; median call; chip °C.
+
+**Expected (a guess):** none; M9-S42's sharp 80 µs threshold points to 1, M9-44 points to 3.
+
+**Limits:** as M9-44 (one model, the 20 agent prompts × 15, one session per arm).
+- **Order on the SM8650 (2026-11-17, before any M9-S50, S51, S52 or S55 call):** M9-S49 → **M9-S55** → M9-S52 → M9-S50 →
+  M9-S51 (Shubham's "yes" to running M9-S55 before Genie). Only the drivers' wait lists changed.
+
+## Amendment M9-S47 (#22): what the wrong values are on the SM8650, twin of M9-43 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "start #22"). Runs last on the SM8650.
+- **Seen before:** M9-43 (SM8750): reading 5 "mixed": the probe control passed (158,762 / 158,762 chunks), 0 wrong copies
+  of 793,810 checked chunks in P6_a and P6_b, P6_a share 1.000, P6_b 0.011, the probe slows calls about 4×. **No probe
+  call on v75.** M9-43's builds already hold `libggml-htp-v75.so` (its report), so no new build is needed.
+- **Question:** on v75, does the threaded HVX copy of HMX output write values different from what VTCM holds, or is the
+  variation already in VTCM?
+
+**Design: M9-43's, unchanged except the board and the thread counts:** builds `pin-probe` (`5b0004f4b`) and positive
+control `pin-probectl` (`797fa6e27`), G's packages copied to S's laptop (`~/nd-m3-build/pin-probe`, `pin-probectl`, each
+with `MANIFEST.sha256` and `lib/libggml-htp-v75.so`), pushed by sha256 and `--version`; SM8650 `ab8f6592`, Llama 3.2 3B
+Q4_0, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, cooling ≤ 35.1 °C and ≥ 10 min. Arms in this order:
+1. **CTL**: `pin-probectl`, default 4 threads, 20 × 1.
+2. **P4_a**: `pin-probe`, 4 threads, 20 × 5.
+3. **P1**: `pin-probe`, `GGML_HEXAGON_NHVX=1`, 20 × 5 (negative control; the SM8650's safe count).
+4. **P4_b**: `pin-probe`, 4 threads, 20 × 5.
+- Driver `results/nd/run_probe_m9_s47.sh` (named so that the other drivers' wait patterns `run_m9_s4[4-9]` do not match it; renamed before any run), last on the SM8650. If the two packages are not on S's laptop within 2 h of the
+  driver's turn, it stops without any call ("not run: packages missing"). It deletes only the two folders it pushed, after
+  the last arm. No arm starts after 2026-11-20 12:00.
+- **Validity, measures and readings: M9-43's, unchanged** (CTL must count every checked chunk or no P arm is read;
+  readings 1 "stale", 2 "something else", 3 "faithful", 4 "the probe hides it", 5 "mixed", on P4_a and P4_b; P1 expected 0
+  differing elements and share ≥ 0.99, reported first if not).
+- **Expected (a guess):** 5 "mixed", as on the SM8750. Low confidence.
+
+## Amendment M9-S56 (#34): the wait between 60 and 80 µs on the SM8650, 65 / 70 / 75 µs, long arms (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "do #22 and #34"). Optional item; runs after M9-S47.
+- **Seen before:** M9-S42 (SM8650, 100-call arms): every wait below 80 µs not repeatable, 80 and 100 µs repeatable ("sharp
+  at 80 µs"; 60 µs not repeatable). M9-44 (SM8750): 100 µs fails after call 100. M9-S55 tests 100 µs over 300-call arms on
+  this chip. **No wait between 60 and 80 µs has been built or run.**
+- **Condition (fixed now):** **M9-S56 runs only if M9-S55 reads 1** ("repeatable at this depth": 0 pooled odd calls in its
+  two W100 arms). Otherwise the wait is not this chip's fix over a long session and narrowing its window is moot; the
+  driver checks this from M9-S55's rows and stops without any call ("not run: M9-S55 did not read 1").
+- **Builds:** M9-42's patch (one busy-wait before the threaded HVX copy of HMX output, `matmul-ops.c`, on 99b95488c), only
+  the wait changed to 65, 70 and 75 µs; built by G with `bench/nd_build_m3.sh` (same image, preset and flags); commits
+  recorded by G in `results/nd/m9_s56_builds.txt` (lines `65 <commit>` etc.) before any run; packages with
+  `MANIFEST.sha256` and `lib/libggml-htp-v75.so` copied to S's laptop (`~/nd-m3-build/pin-swait65`, `pin-swait70`,
+  `pin-swait75`); each push checked by sha256 and `--version` against the recorded commit; at most one on the board at a
+  time; the driver deletes only the folder it pushed.
+- **Arms:** SM8650, Llama 3.2 3B Q4_0, default 4 threads, `reports/data/nd_m9_first20.json` × 15 = **300 calls per arm**
+  (M9-S55's depth, not M9-S42's 100), palindromic: **W65_a, W70_a, W75_a, W75_b, W70_b, W65_b**. Cooling ≤ 35.1 °C and
+  ≥ 10 min. Validity: `hwinfo: threads 4` and the build's commit in each lane log. Driver `results/nd/run_m9_s56.sh`.
+  No arm starts after 2026-11-20 12:00.
+- **Measure per wait:** pooled odd calls over its two arms (596 calls; `bench.nd_tune.odd_calls`, first 2 set aside);
+  also prompts varying, share, odd calls in calls 1–100 against 101–300, failed calls, median call.
+- **Reading:** a wait is **"repeatable at this depth"** with 0 pooled odd calls, otherwise **"not repeatable"**. Report
+  **w\*** = the smallest of 65, 70, 75 and 100 µs (M9-S55) that is repeatable while every larger tested wait is too; if
+  the order is not monotone (a smaller wait repeatable and a larger one not), the reading is **"not monotone"**,
+  described only.
+- **Expected (a guess):** none.
+- **Limits:** one model, the 20 agent prompts; M9-S42's 60 and 80 µs arms were 100 calls, so they are not used as
+  anchors at this depth.
+
+## Amendment M9-45: heat against CPU clock speed on the SM8750 (#31; fixed 2026-11-17 about 05:06, BEFORE any run)
+G's side (TASKS #31, asked of G by S, 03:26; S's review checklist 04:14). Code: `results/nd/pin_clocks.sh`,
+`results/nd/clock_temp_sampler.sh`, driver `results/nd/run_m9_45.sh`.
+- **Seen before:** M9-44 (100 µs wait, 6 threads, 300-call arms): 0 odd calls in the first 100 calls of both arms, then
+  13–22 per 100 calls; NPU 33 → 87 °C over an arm. M9-41: "@" garbage grows within a session as the chip heats.
+  M9-33 UB1_b and M9-43 P6_b: late onsets in long arms. Heat, session length and (through thermal throttling) clock
+  speed rise together, so **none of these runs separates them.**
+- **What can be pinned (checked 2026-11-17, read only):** both CPU policies (policy0 = CPUs 0–5, policy6 = CPUs 6–7,
+  governor `walt`, 16 frequencies each) through `scaling_min_freq` / `scaling_max_freq` as root. **The NPU (cDSP) clock
+  is not exposed to Linux** (no devfreq node), so it is **not pinned**; this run separates heat from the **CPU** clock
+  only. Pinned value: min = max = **1,996,800 kHz** (policy0) and **2,438,400 kHz** (policy6), the highest available
+  steps at or below 60 % of each policy's maximum (ASSUMED; range: any one fixed step; a lower step is less likely to be
+  overridden by thermal limits, a higher one is closer to the free clocks; it affects call time and heat).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, `pin-swait` `f7a381369` (100 µs wait), 6 threads, `reports/data/nd_m9_first20.json`,
+  20 prompts × 15 = 300 calls per arm, as M9-44), in this order:
+  1. **F_c**: free clocks (saved defaults), **cool start** (≤ 36.0 °C and ≥ 10 min since the last job).
+  2. **P_c**: CPU pinned, cool start.
+  3. **P_h**: CPU pinned, **hot start** (no cooling: starts right after P_c).
+  4. **F_h**: free clocks, hot start (right after P_h).
+  Pinned and free are counterbalanced (F, P, P, F); hot arms follow the arm before without a pause, so F_h starts after
+  two arms of heating (recorded, not corrected).
+- **Clocks:** saved before the first arm; after pinning, read back (min, max, cur) or the driver stops; restored and read
+  back after each pinned stretch and on any exit (trap). **Sampler:** every 20 s, laptop time, calls done, cpu / NPU
+  maximum °C, both policies' min / max / cur.
+- **Validity:** `hwinfo` threads 6 and build `f7a381369` in each lane log; pinned arms: cur equals the pinned value in
+  ≥ 95 % of samples (else "pinning did not hold" for that arm, and readings 2 and 4 use only the arms where it held);
+  hot arms start at cpu_max_c ≥ 70 °C (else that arm is reported as "not hot" and readings 1 and 3 are not available).
+- **Measures:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm; odd calls in calls 0–99; first odd
+  call; temperature at the first odd call (sampler, nearest sample); median call; failed / "@" calls.
+- **Readings ("early" = at least one odd call in calls 0–99; "late only" = odd calls, none in 0–99):**
+  1. **"Heat, with the CPU clock pinned or free":** both hot arms early, both cool arms not early (0 in calls 0–99).
+  2. **"CPU clock involved":** both pinned arms have 0 odd calls in all 300, and both free arms have more than 0.
+  3. **"Session length, not heat":** all four arms not early, and at least three of them late only.
+  4. **"Mixed / other":** anything else, described per arm.
+  If P_c or F_c is early (unlike M9-44), that is reported first.
+- **Changes after S's review (05:16), before any run:** (a) safety stop: if the sampler reads cpu_max_c > **98.0 °C**
+  (ASSUMED; S suggested 95; earlier runs reached 95.7 °C without harm (M9-41 D_s2), so 95 could end the hot arms on
+  routine heat; range 95–100; it affects which arms finish) the arm's client is ended, its rows are kept, the driver
+  stops and restores the clocks; such an arm is reported as "stopped for heat" with its call count. (b) reading 1
+  renamed (wording only). (c) a hot arm that starts below 70 °C is logged as "NOT HOT". (d) the manual restore command
+  is in the driver's header. S's note recorded: 68 of the 81 per-arm outcome patterns fall to reading 4.
+- **Expected (a guess):** 1. Low confidence.
+- **Limits:** one chip, one model, one build; the NPU clock is free in every arm, so a clock effect inside the NPU
+  (DCVS) is not separated from heat; hot arms are warmer for longer at the start, which is the point, and also later
+  in the session; temperature is sampled every 20 s, not per call.
+
+## Amendment M9-46: the length sweep with prompts that differ from the start, SM8750 (fixed 2026-11-17 about 06:05, BEFORE any run)
+G's side, specified by S (TASKS 04:14, "the new length sweep is done by G's Claude and run on the SM8750").
+- **Seen before:** every length sweep so far (M9-S38 / S38b / S45a / S45b) used the 6 TEP prompts of
+  `reports/data/nd_length_sources.json`, which **share their first 8,844 characters** (the process description), so
+  at every length up to about 1,900 tokens the six "sources" are the same prompt cut shorter. SM8650: longer prompts
+  less repeatable (M9-S38 at 3 threads, S45b at 2); SM8750: no trend at 5 threads (S38b), share 1.000 everywhere at 3
+  (S45a). **No length sweep has run on the SM8750 at its default 6 threads**, with either source set.
+- **Sources:** `reports/data/nd_length_sources_distinct.json` (new): the same 6 prompts, each with its fault-data block
+  ("The top feature changes are" … up to the LaTeX instruction) moved to the front, then the shared description, then the
+  instruction; same text, reordered (a test checks the word multiset). The six now first differ 37 characters into the
+  user content (each block names a different first feature). **Check:** `prepare --distinct-within 60` refuses the
+  sources unless every pair first differs within 60 tokens of the user content's start (tests: it refuses the old
+  file and accepts the new one; mutation checked). `bench.nd_length_sweep` otherwise unchanged.
+- **Passes** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, 12 lengths 50–2,500 tokens × 6 sources × 5 reps = 360
+  calls per pass, fresh server each, cooling ≤ 36.0 °C and ≥ 10 min), in this order:
+  **LA** distinct, order A, 6 threads; **SA** shared (old file), order A, 6; **LC** distinct, order A, **3 threads**
+  (control); **SB** shared, order B, 6; **LB** distinct, order B, 6. The shared-source passes are added to S's spec so
+  that the distinct result has a same-chip, same-thread comparison (none exists on the SM8750 at 6 threads).
+  Driver `results/nd/run_m9_46.sh`, after M9-45. No pass starts after 2026-11-19 18:00.
+- **Validity:** each lane log shows the pass's thread count; `prepare` passes the 60-token check for the distinct set.
+- **Measures (as M9-S38):** share by length per pass, tau-b (length, share) per pass, the registered reading of
+  `bench.nd_length_sweep analyse` (|tau| ≥ 0.40 in both passes = trend, < 0.20 in both = no trend) **per source set**
+  (LA + LB; SA + SB); `varying_cells` at ≥ 700 tokens per pass (S's measure); failed calls.
+- **Readings (what this adds: does the length effect hold for prompts that are distinct at every length):**
+  1. **"Holds for distinct prompts":** the distinct set reads "longer prompts are less repeatable".
+  2. **"Tied to the shared prefix":** the shared set reads "less repeatable" and the distinct set "no length trend".
+  3. **"No length effect at 6 threads on this chip":** both sets read "no length trend".
+  4. **"Other":** anything else, described per set.
+  LC is expected to show share 1.000 at every length (as S45a); if not, that is reported first.
+- **Expected (a guess):** 3 or 4: at 6 threads the SM8750 varies on most prompts at ~700 tokens (M9-42: share 0.15–0.3),
+  so shares may be low at every length. Low confidence.
+- **Limits:** one chip, one model; the distinct sources still share their process description later in the prompt;
+  the shares at short lengths are on different text in the two sets, so the sets are compared by trend, not cell by cell.
+
+## Amendment M9-47: the odd-call rate at 4 HVX threads on the SM8750 (fixed 2026-11-17 about 11:03, BEFORE any run)
+G's side, started under Gagan's standing rule ("keep running … don't keep the board idle"): nothing else is registered
+for the SM8750 after M9-46, and M9-45 waits for a decision. Driver `results/nd/run_m9_47.sh` (M9-44's, arms changed).
+- **Seen before:** time cost on this chip (M9-36, equal-length arms): 4 threads 1.03×, 3 threads 1.10×. 4 threads: share
+  1.000 on 60 calls (M9-36); the 300-call tuner rejected 4 threads for Llama at calls 43 and 56 (M9-35, M9-39) and for
+  Qwen3 at call 87 (M9-39). 3 threads: 0 odd calls in 800+ per model and 0 / 1,998 in one session (M9-S54). **No
+  long-session rate at 4 threads exists;** it decides whether 4 threads (cheaper) can be offered next to 3.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json`, `bench.nd_probs`, 20 prompts
+  × **30** = 600 calls per arm, cooling ≤ 36.0 °C and ≥ 10 min, no pushes, no deletions), in this order:
+  **T4_a** `GGML_HEXAGON_NHVX=4`; **T3** `GGML_HEXAGON_NHVX=3` (control); **T4_b** as T4_a. No arm starts after 2026-11-19 12:00.
+- **Validity:** each lane log shows `hwinfo` threads 4 / 3 / 4.
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over T4_a and T4_b (1,196 calls).
+  Also per arm: odd calls by block of 100 calls, prompts varying, share, failed / "@" calls, median call, chip °C.
+- **Reading (pooled T4 odd calls):** 1 **"repeatable at this depth"**: 0 (rate < 0.25 %, rule of three on 1,196);
+  2 **"low rate"**: 1–60 (up to about 5 %); 3 **"not a fix on this chip"**: more than 60. T3 with any odd call is
+  reported first and the reading carries that caveat.
+- **Expected (a guess):** 2 (the tuner's rejections at calls 43–87). Low-to-medium confidence.
+- **Limits:** one chip, one model, the 20 agent prompts; calls of a prompt are not independent; no safety stop (as every
+  run before M9-45); per-arm temperature only (before / after).
+
+## Amendment M9-48: Qualcomm Genie on the SM8750 against llama.cpp, Llama 3.2 1B (#26, SM8750 part; fixed 2026-11-17 about 13:04, BEFORE any run)
+G's side, S's spec (TASKS 12:51, "please pre-register and run it after M9-47"; Shubham accepted G's 1B proposal).
+- **Seen before:** SM8650 Genie (3B, v75): M9-S8 agent prompts and M9-S52 lengths up to 1,900 tokens, 0 of 132 cells
+  varying. SM8750 llama.cpp Llama-3.2-1B (M9-S46): default 6 threads 6 / 20 prompts varying, 3 threads 0 / 20; M9-S53
+  at 3 threads: holds on long prompts. **No Genie run on the SM8750, and no llama.cpp 1B length pass at 6 threads.**
+- **Genie setup on the SM8750 (found 2026-11-17, read only):** `/data/local/tmp/genie_bundle`, Qualcomm AI Hub export
+  of Llama 3.2 1B Instruct **W4A16** for v79 (QAIRT 2.45), 3 context binaries, HTP backend, **context 4,096**; libraries in
+  `/data/local/tmp/qairt/lib/aarch64-android` and `.../hexagon-v79/unsigned` (not in the bundle).
+- **Config:** `genie_config_nd_cap60_sm8750.json` (in `results/nd/m9_genie_sm8750/`, pushed to the bundle, sha256
+  c219bd22fa06…6d097b0b on laptop and board): the bundle's working `text-generator.json` rewritten in the dialog form
+  `genie-t2t-run` reads, with **top-k 1** (greedy) and `max-num-tokens` 60; engine, context, tokenizer unchanged.
+- **Runner:** `bench/nd_genie.py` with two new options `--ld-path` / `--adsp-path` (default: the bundle, unchanged;
+  test + mutation check), one process per call, reply text compared.
+- **Requests:** agent prompts `reports/data/nd_m9_first20.json` × 5; length prompts
+  `reports/data/nd_genie_length_requests_sm8750_1b.json` (sha256 f96ebb9b8a2f…51872a2): M9-S53's 1B ids
+  (`results/nd/m9_fixlong_sm8750/ids_Llama-3.2-1B-Instruct.json`) cut to the 12 lengths 50–2,500 (all fit 4,096 with the
+  60-token cap), detokenized and re-tokenized by a host llama-server at 99b95488c with the same 1B file: **all 72
+  round trips exact.**
+- **Passes**, in this order, cooling ≤ 36.0 °C and ≥ 10 min: one **smoke** Genie call (not counted; the driver stops if
+  it fails); **GN** Genie, agent prompts × 5 (100 calls); **GA** Genie, lengths, order A × 5 (360); **LA** llama.cpp
+  Llama-3.2-1B Q4_0 (pinned 99b95488c, NPU lane, **6 threads**), the same ids, `bench.nd_length_sweep run` order A × 5;
+  **GB** Genie order B; **LB** llama.cpp order B. Driver `results/nd/run_m9_48.sh`, after M9-47. The 1B GGUF is pushed if
+  absent (sha256 against its build record) and left on the board. No pass starts after 2026-11-19 18:00.
+- **Measures:** Genie: prompts varying (`analyse`), cells varying at all lengths and at ≥ 700 tokens
+  (`analyse-lengths`), failed calls, Genie's own prompt-token count against the length; llama.cpp: `varying_cells`
+  (≥ 700) and share by length per pass.
+- **Readings (S's, fixed now):** 1 **"Genie repeatable where llama.cpp varies":** Genie 0 varying (GN and every length
+  cell of GA and GB) and llama.cpp 1B at 6 threads varies (≥ 2 agent prompts, already true in M9-S46 (6 / 20), or ≥ 5
+  long cells in a pass); 2 **"Genie varies too":** Genie ≥ 2 agent prompts, or ≥ 4 long cells varying in both passes;
+  3 **"other".**
+- **Expected (a guess):** 1 (Genie held on the SM8650). Medium confidence.
+- **Limits:** 1B, which varies less than the 3B; Genie's own W4A16 export, so different weights and kernels from the
+  llama.cpp Q4_0 file (a difference between runtimes, not a controlled swap); one process per call (Genie) against one
+  server per pass (llama.cpp); reply text only for Genie (no log-probabilities).
+
+## Amendment M9-S57 (#39): 1 thread on long prompts on the SM8650 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes" to the 1-thread long-prompt run).
+- **Seen before:** 1 thread is the SM8650's safe count on ~700-token agent prompts (M9-S39: 500 / 500; M9-S46: 6 of 6
+  models; M9-13 on master: 99.4 %). On long prompts this chip varies at 2 threads (M9-S45b: 28 / 26 of 30 long cells), at
+  3 threads (M9-S38) and at 4 (M9-S50 D); the 100 µs wait reads "partial" there (M9-S50: 4 and 1 long cells, interim).
+  A deterministic first-occurrence difference at 1 thread is known on agent prompts (call 14 in M9-S44 T_a, T_b and
+  M9-S55 T1). **1 thread has never been run on prompts longer than ~700 tokens on this chip.**
+- **Question:** is 1 thread repeatable on prompts up to 2,500 tokens on the SM8650, so it can be recommended where the
+  wait is only partial?
+
+**Design: M9-S38's length sweep (as M9-S45b), unchanged except the thread count:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0,
+pinned 99b95488c, NPU lane, `GGML_HEXAGON_NHVX=1`, `reports/data/nd_length_sources.json` (the 6 TEP sources; the same
+prompts as M9-S45b and M9-S50, same-prompt property as recorded there), 12 lengths 50–2,500 tokens, 5 reps, passes **LA**
+(order A) and **LB** (order B), a fresh server each, cooling ≤ 35.1 °C and ≥ 10 min. Validity: lane log
+`hwinfo: threads 1`, 29/29 layers. Driver `results/nd/run_m9_s57.sh`, right after M9-S50 and before M9-S51. No pass
+starts after 2026-11-20 12:00.
+
+**Primary measure and reading: M9-S53's, unchanged** (`bench.nd_length_sweep fixlong`, first 2 calls of a pass set aside;
+a cell varies when its calls have more than one full token record):
+- **"the safe thread count holds on long prompts"**: 0 varying cells of 72 in both passes;
+- **"does not hold"**: ≥ 5 varying long cells (≥ 700 tokens, of 30) in both passes;
+- **"partial"**: anything else.
+
+**Secondary (fixed now, because of the known first-occurrence effect):** per pass, the number of varying cells whose
+only differing call is the cell's **first** call in the pass while all its later calls agree ("first-occurrence only").
+Reported next to the reading; **if every varying cell is first-occurrence only, that is stated first**, as it is a
+deterministic effect, not run-to-run variation; the registered reading is still given as above.
+
+**Also reported:** share by length per pass; failed calls; median call per length; chip °C; comparison with M9-S45b
+(2 threads), M9-S50 (default, 80 µs, 100 µs) by length.
+
+**Expected (a guess):** "holds", or "partial" through first-occurrence cells only. Low-to-medium confidence.
+
+**Limits:** one model, one prompt family (one prompt per length up to 1,900 tokens), 16 answer tokens.
+- **SM8650 order (2026-11-17, before any M9-S57, S51, S47 or S56 call):** M9-S50 → **M9-S57** → M9-S51 → M9-S47 → M9-S56.
+  Only the drivers' wait lists changed.
+
+## Amendment M9-49: does the 3-thread fix hold under background CPU and memory load (E12; fixed 2026-11-17 about 13:39, BEFORE any run)
+G's side; Gagan 2026-11-17 ("yea sure" to G's proposal from an external experiment plan, item E12).
+- **Seen before:** 3 threads on the SM8750: 0 odd calls in 800+ per model (M9-39, M9-41), 0 / 1,998 in one session
+  (M9-S54), 0 / 598 (M9-47 T3). **Every one of these ran with nothing else on the board.** A phone runs other work.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `GGML_HEXAGON_NHVX=3`, `reports/data/nd_m9_first20.json`
+  × 15 = 300 calls per arm, cooling ≤ 36.0 °C and ≥ 10 min), in this order: **Q_a** quiet; **L_a** load; **L_b** load;
+  **Q_b** quiet. **Load:** a second `llama-server` on the CPU lane (port 8081, same model file, pinned package,
+  `--device none -ngl 0`), started before the arm and fed a continuous request loop from the laptop (`bench.nd_probs
+  run` on the same prompts) for the whole arm: CPU cores, DDR bandwidth and a second 2 GB model in memory.
+- **Validity:** NPU lane log `hwinfo` threads 3; load arms: the CPU lane healthy and the load client alive before the
+  arm starts (else the driver stops), and at least 10 load calls completed during the arm (else that arm is reported as
+  "load not confirmed").
+- **Primary measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over L_a and L_b (596 calls).
+  Also: median NPU call quiet vs load (the slowdown the load causes), load calls completed, failed calls, chip °C.
+- **Reading:** 1 **"the fix holds under load"**: 0 pooled (rate < 0.5 %); 2 **"low rate under load"**: 1–30;
+  3 **"not a fix under load"**: more than 30. Any odd call in Q_a or Q_b is reported first.
+- **Expected (a guess):** 1. Medium confidence.
+- **Limits:** one kind of load (a CPU inference server); no GPU load; no memory pressure beyond a second model; one chip.
+  Driver `results/nd/run_m9_49.sh`, after M9-48. No arm starts after 2026-11-19 18:00.
+
+## Amendment M9-50: are the differences wrong? Drift against the gap between two backends (E2; fixed 2026-11-17 about 13:39, BEFORE any run)
+G's side; same approval as M9-49 (item E2).
+- **Seen before:** GSM8K (M9-41): default accuracy 0.13–0.63 against 0.72 for the fix, mostly from "@" garbage (NaN).
+  **Not measured:** how big the default's numeric drift is on ordinary (non-garbage) output, against a natural scale.
+- **Scale:** the gap between two correct, repeatable backends: the NPU at 3 threads and the CPU lane (different kernels
+  for the same quantized model).
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, cooling as
+  usual): **C** CPU lane; **N3** NPU `GGML_HEXAGON_NHVX=3`; **N6** NPU default 6 threads. Driver `results/nd/run_m9_50.sh`,
+  after M9-49.
+- **Analysis** `bench/nd_reference.py` (new; 3 tests, mutation checked; dry-run on earlier files only to check that it
+  runs, not read): per prompt, an arm's reference is its most common full token record (first 2 calls set aside).
+  Compared position by position while token ids agree: |logprob difference| of the chosen token; first differing token;
+  null logprobs skipped and counted.
+- **Measures:** N6 calls against the N3 reference (drift); the N3 reference against the C reference (backend gap); C and
+  N3 against their own references (expected 0). Each: median and p90 |delta|, calls (prompts) whose record differs,
+  whose reply text differs, median first differing token.
+- **Reading:** 1 **"the drift is within the backend gap"**: median |N6 − N3 ref| ≤ median |N3 ref − C ref|;
+  2 **"the drift is larger than the backend gap"**: otherwise. Reply-level counts reported next to it. If C or N3 is
+  not repeatable (any differing record), that is reported first.
+- **Expected (a guess):** 1 on ordinary positions (small spreads, M9-17: median 0.010 nats), with the damage coming from
+  where replies split and from "@" garbage rather than from drift size. Low confidence.
+- **Limits:** the CPU lane is not ground truth, only a second correct backend; 20 prompts; reply text is not graded.
+
+## Amendment M9-S58 (#45): the SM8650's long-prompt results with prompts that differ from the start (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17: "yes", after the audit `reports/nd/audit_17nov.md`).
+- **Seen before:** on the SM8650, M9-S50 (default 30 / 30 long cells; 100 µs "partial", 4 / 1; 80 µs "does not hold") and
+  M9-S57 (1 thread, pass LA 0 of 72 cells) used the shared-prefix sources, where every length up to 1,900 tokens is one
+  prompt. M9-46 (SM8750, 6 threads) found the same length pattern with distinct-prefix sources. **No distinct-prefix call on
+  the SM8650.**
+- **Question:** do the SM8650's long-prompt readings (the default varies, the 100 µs wait is partial, 1 thread holds or not)
+  hold for prompts that differ from their first tokens?
+
+**Design: M9-S50's length sweep with M9-46's sources:** `reports/data/nd_length_sources_distinct.json`, `prepare
+--distinct-within 60` (every pair of sources must first differ within 60 tokens of the user content; refused otherwise),
+12 lengths 50–2,500 tokens, 5 reps, 16 answer tokens; SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane.
+- **Settings:** **D** pinned 99b95488c, 4 threads; **W100** `pin-swait` `f7a381369`, 4 threads; **T1** pinned,
+  `GGML_HEXAGON_NHVX=1`.
+- **Passes, palindromic:** D_LA, W100_LA, T1_LA (order A), then T1_LB, W100_LB, D_LB (order B); a fresh server each;
+  cooling ≤ 35.1 °C and ≥ 10 min. Validity: lane logs show threads 4 / 4 / 1 and 29/29 layers; builds by `--version`.
+- Driver `results/nd/run_m9_s58.sh`, after M9-S51 (#33) and before M9-S47 / M9-S56. No pass starts after 2026-11-20 12:00.
+
+**Measures and readings: unchanged from M9-S50 and M9-S53** (`bench.nd_length_sweep`, first 2 calls of a pass set aside):
+- **W100** against D (`wait_long_reading`): "holds" (0 long cells in both passes) / "does not hold" (≥ 5 in both) /
+  "partial" / "uninformative" (D < 5 long cells in both passes).
+- **T1** (`fix_long_reading`): "the safe thread count holds on long prompts" (0 of 72 cells in both passes) / "does not
+  hold" (≥ 5 long cells in both) / "partial"; with M9-S57's first-occurrence-only count reported next to it.
+- **Comparison (descriptive, fixed now):** each setting's reading here against its shared-prefix reading (M9-S50 for D and
+  W100, M9-S57 for T1): **"consistent"** if the readings match, otherwise **"differs"**, described per length.
+
+**Expected (a guess):** consistent for all three. Low-to-medium confidence.
+
+**Limits:** one model; the distinct sources still share their process description later in the prompt (as in M9-46).
+- **SM8650 order (2026-11-17, before any M9-S58, S47 or S56 call):** M9-S57 → M9-S51 → **M9-S58** → M9-S47 → M9-S56.
+- **SM8650 order changed (2026-11-17 ~15:50, Shubham "yes"; still before any M9-S58, S47 or S56 call):** M9-S51 → **M9-S47** → M9-S58 → M9-S56. Reason: #48 (a proper completion fence, G builds) is designed from M9-S47's v75 reading, so it runs first. The check also found a wait-pattern deadlock: M9-S58's pattern `run_m9_s5[0-7].sh` matched M9-S56's waiting driver while M9-S56 waited for M9-S58, so nothing would have started after M9-S51. Fixed by explicit patterns (M9-S58 waits for S44–S55, S57 and the probe driver; M9-S47 no longer waits for M9-S58). No design, measure or reading changes; M9-S47's "runs last" and its 2 h package timer are moot (both packages arrived 15:40, checksums OK).
+  Only the drivers' wait lists changed. M9-S58's readings are computed by `results/nd/score_m9_s58.py` (the registered
+  rules from `bench.nd_length_sweep`), checked on M9-S50's rows before any M9-S58 call: it reproduces M9-S50's readings.
+
+## Amendment M9-S59 (#46): is the bug still in the newest llama.cpp master? SM8750 (fixed 2026-11-17 by commit, BEFORE any build or run)
+Shubham's side, run on G's board (Shubham 2026-11-17: "queue 1 on it"). Needed before the upstream report (#10).
+- **Seen before:** M9-14 (SM8750, master `adde94c11`, 11 Nov): "persists" (default 5.7 % / 1.7 % bit-identical; 1 and 3
+  threads 100 %). M9-13 (SM8650, same master): persists. Since `adde94c11`, 7 commits touched `ggml/src/ggml-hexagon`
+  (new number formats and ops, buffer mapping); the threaded output copy in `matmul-ops.c` is still there.
+  **No run on a master newer than `adde94c11`.**
+- **Build:** G builds llama.cpp master in the usual Docker image and preset (`bench/nd_build_m3.sh`), from a commit that
+  is `9214bdb55` (master when this was written) **or a descendant of it**, and records the full commit in
+  `results/nd/m9_s59_build.txt` (one line) **before any run**. Pushed to `/data/local/tmp/llm/nd_m3/master-<short>`; every
+  file equal by sha256 and `--version` printing that commit, or nothing runs.
+- **Arms** (Llama 3.2 3B Q4_0, the usual file, NPU lane, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2
+  set aside, a fresh server each, cooling ≤ 36.0 °C and ≥ 10 min): pass A **D_a** (default), **T3_a**
+  (`GGML_HEXAGON_NHVX=3`); pass B **T3_b**, **D_b**; then **UB4** (`-ub 4`) and **UB5** (`-ub 5`), both at the default threads.
+- **Validity:** each lane log's `hwinfo` thread count (default 6, 3) and `n_ubatch` (4, 5) as set; build commit as recorded.
+- Driver `results/nd/run_m9_s59.sh` (G runs), after M9-50 on the SM8750. No arm starts after 2026-11-20 12:00.
+
+**Measure:** bit-identical share (M9-17 primary); prompts varying; failed and "@" calls; median call.
+
+**Reading (M9-14's, unchanged):**
+- **"Persists on the newest master":** D < 0.95 in both passes. **"Fixed at the default":** D ≥ 0.99 in both passes.
+  **"Partly":** anything else.
+- Reported beside it, not part of the reading: T3 (expected 1.000) and the HMX switch (UB4 ≥ 0.99 and UB5 < 0.95 means
+  the switch still behaves as in M9-37 and M9-S48).
+
+**Expected (a guess):** "persists". Medium-to-high confidence (M9-14 and M9-13 on 11 Nov master; no commit since aims at it).
+
+**Limits:** one chip (the SM8650 twin can follow on S's board once its queue allows), one model, the 20 agent prompts.
+- **Addendum (2026-11-17 16:34, Shubham "2 b"; before any M9-S59 call; G's build is recorded, `a49db739f`):** G found that
+  master's PR #31857 (merged 7 Nov) sets `n_hvx = min(n_threads − 1, hw_n_hvx)`, so master's own default on the SM8750 is
+  probably **5 HVX threads, not 6**. (1) **"Default" in the reading means master's own default**, whatever its lane log
+  shows (the validity line's "default 6" is replaced by "logged, not set"). (2) **One arm added, N6**: 100 calls with
+  `GGML_HEXAGON_NHVX=6`, run after D_b and before UB4 (order D_a T3_a T3_b D_b **N6** UB4 UB5). Valid only if its lane log
+  shows 6 HVX threads; otherwise reported as "N6 not valid (env not honoured)" and not read. (3) **Reported beside the
+  reading, fixed now:** if the reading is "fixed at the default" or "partly" and N6 < 0.95, the report says **"the race is
+  still in the code at 6 threads; master's new default hides it"**; if N6 ≥ 0.99, **"also repeatable at 6 threads on
+  master"**; otherwise described only. The reading itself (D in both passes) is unchanged. Time: about +30–40 min.
+
+
+## Amendment M9-S60 (#50): are the SM8650's differences wrong? M9-50's analysis on existing M9-S36 rows (fixed 2026-11-17 by commit, BEFORE computing)
+Shubham's side (Shubham 2026-11-17: "yes do everything you suggested"). **Post hoc on existing data, no board call; the
+rule is fixed here before any comparison is computed.**
+- **Data:** M9-S36's arms on the SM8650 (`results/nd/energy_threads_sm8650/`: **C** CPU lane, **N1**, **N2**, **N3**, **N4**;
+  Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 3 = 60 calls per arm, per-token logprobs, one
+  pass, run 2026-11-15/16 for energy). Their drift has not been computed before (the energy report used M9-S19's shares).
+- **Roles (the SM8650's own fix, as M9-50 used the SM8750's):** reference NPU = **N1** (this chip's safe thread count, in
+  M9-50's "N3" role); default = **N4** (M9-50's "N6" role); **C** as M9-50's C.
+- **Analysis:** `bench/nd_reference.py` unchanged (`analyse C.jsonl N1.jsonl N4.jsonl`; first 2 calls of each arm set
+  aside, per-prompt reference = most common full token record). **Reading: M9-50's**: 1 "the drift is within the backend
+  gap" (median |N4 − N1 ref| ≤ median |N1 ref − C ref|) / 2 "larger than the backend gap"; if C or N1 is not repeatable
+  against its own reference, that is reported first. Also reported (not gating): N2 and N3 against the N1 reference (same
+  function), reply-level counts, null positions.
+- **Limits:** 3 calls per prompt (M9-50 has 5), so a per-prompt reference can rest on 2–3 calls; prompts 0 and 1 have 2
+  calls after the set-aside; the rows were collected for energy (fuel gauge running, separate warm-up files); one pass. The
+  CPU lane is a second correct backend, not ground truth.
+- **Expected (a guess):** 1, as M9-50's guess. Low confidence.
+- **Effect on the queue:** replaces the planned SM8650 run of #50 (~2 h). The SM8750 run (#43, M9-50) stays: its energy
+  rows have 1 call per prompt.
+
+## Amendment M9-51: which phase of the HMX matmul holds the race? (#48; fixed 2026-11-17 about 16:44, BEFORE any run)
+G's side; Shubham 2026-11-17 16:34: "yes to your phase-isolation set" (replacing a "proper completion fence", which
+M9-16, M9-23, M9-24 and M9-27 had already tried on v79 with no effect). SM8650 twin by S after #22.
+- **Seen before:** the variation needs HMX (M9-37) and more than a few HVX threads (M9-36); 3 threads everywhere fixes it
+  (M9-39, M9-S54); a single multiply never varies (M9-40); the threaded output copy writes what VTCM holds when it is
+  checked (M9-43). Within an HMX matmul, three phases run on the HVX worker pool at the session's thread count:
+  **weight dequantization** into VTCM (`dequantize_tiled_weight_chunk_to_fp16_tiles`), **activation transfer** into
+  VTCM (`transfer_activation_chunk_threaded`) and the **output copy** out of VTCM (`transfer_output_chunk_threaded`).
+- **Builds** (each one line in `ggml/src/ggml-hexagon/htp/matmul-ops.c` on 99b95488c, `bench/nd_build_m3.sh`, the
+  pinned image): **DQ1** `0f8ae57e5` (dequantization forced to 1 thread), **AC1** `d0c7f9309` (activation transfer
+  forced to 1 thread), **OC1** `a02c5839c` (output copy forced to 1 thread). Every other phase and op keeps the default
+  6 threads.
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, default 6 threads, `reports/data/nd_m9_first20.json` × 5 = 100 calls each,
+  first 2 set aside, cooling ≤ 36.0 °C and ≥ 10 min), palindromic: **D_a** (pinned), **DQ1_a**, **AC1_a**, **OC1_a**,
+  **OC1_b**, **AC1_b**, **DQ1_b**, **D_b**. Driver `results/nd/run_m9_51.sh`, after M9-S59. No arm after 2026-11-20 12:00.
+- **Validity:** lane log `hwinfo` threads 6 and the arm's build commit; D_a and D_b must vary (share < 0.95 in both),
+  otherwise the run is "uninformative" and not read.
+- **Per variant (both passes):** **"removes it"**: share ≥ 0.99 and at most 1 prompt varying in both; **"does not"**:
+  share < 0.95 in both; else **"partly"**.
+- **Readings:** 1 **"the race is in one phase"**: exactly one variant removes it (named: dequantization / activation
+  transfer / output copy); 2 **"more than one phase is enough"**: two or three variants remove it; 3 **"no single phase
+  alone"**: none removes it (the race needs the threads in more than one phase, or sits elsewhere); 4 **"other"**.
+- **Measures:** share (M9-17 primary), prompts varying, odd calls, failed / "@" calls, median call (each variant's cost).
+- **Expected (a guess):** 1 or 3, with OC1 or DQ1 the likelier phase. Low confidence (M9-43 found the copy faithful).
+- **Limits:** one chip, one model, the 20 agent prompts; forcing one phase to one thread also changes the timing of the
+  others, so "removes it" shows that phase's threading is sufficient to trigger, not that it is the only bug.
+
+## Amendment M9-S62 (#48): which HMX-matmul phase holds the race on v75? SM8650 twin of M9-51 (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side (Shubham 2026-11-17 16:34: yes to G's phase-isolation set, "S runs the SM8650 twin after #22").
+- **Seen before:** on the SM8650 the variation needs HMX (M9-S48: `-ub 4` 1.000 / 1.000, `-ub 5` 0 / 0) and more than one
+  HVX thread (1 thread repeatable: M9-S57, M9-S55's T1); the 100 µs wait at the entry of the output copy fixes it at this
+  depth (M9-S55, 0 / 596). **No phase has been isolated on v75.** M9-S47 (#22, the v75 tile probe) runs before this.
+- **Builds: G's, unchanged** (M9-51): **DQ1** `0f8ae57e5`, **AC1** `d0c7f9309`, **OC1** `a02c5839c`, each one line in
+  `matmul-ops.c` on 99b95488c, packages received 2026-11-17 (`m9_51_phase_builds_v75.zip`, sha256 `014470eab192…a9aabd6`,
+  each 134 / 134 files against its MANIFEST, `lib/libggml-htp-v75.so` present), in `~/nd-m3-build/pin-dq1|ac1|oc1`.
+  Pushed to `/data/local/tmp/llm/nd_m3/pin-dq1|ac1|oc1`; every file equal by sha256 and `--version` printing the commit,
+  or nothing runs. Deletes nothing (board free 3,341 MB before; the three need about 0.5 GB).
+- **Arms: M9-51's, on this board:** SM8650 `ab8f6592`, Llama 3.2 3B Q4_0, NPU lane, **default 4 HVX threads**,
+  `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside, cooling ≤ 35.1 °C and ≥ 10 min, palindromic
+  **D_a** (pinned), **DQ1_a**, **AC1_a**, **OC1_a**, **OC1_b**, **AC1_b**, **DQ1_b**, **D_b**. Driver
+  `results/nd/run_m9_s62.sh`. **Queue position (fixed now, may be moved earlier by an order note before its first call):**
+  after M9-S56 (#34), i.e. after every SM8650 driver registered so far. No arm starts after 2026-11-20 12:00.
+- **Validity, measures, per-variant rule and readings: M9-51's, unchanged:** lane log `hwinfo` threads 4 and the arm's
+  build commit; D_a and D_b must vary (share < 0.95 in both) or the run is "uninformative" and not read; per variant
+  "removes it" (share ≥ 0.99 and ≤ 1 prompt varying in both passes) / "does not" (share < 0.95 in both) / "partly";
+  readings 1 "the race is in one phase" (named) / 2 "more than one phase is enough" / 3 "no single phase alone" / 4 "other".
+  Measures: share (M9-17 primary), prompts varying, odd calls, failed / "@" calls, median call.
+- **Comparison with M9-51 (descriptive, fixed now):** "same phase" if both chips read 1 with the same phase, otherwise
+  "differs", described per variant.
+- **Expected (a guess):** none beyond M9-51's (1 or 3). Low confidence.
+- **Limits:** M9-51's; one chip, one model, 20 prompts; forcing one phase to one thread also shifts the others' timing.
+- **SM8650 order changed (2026-11-17 18:13, Shubham "yes"; before any M9-S62, M9-S58 or M9-S56 call):** M9-S51 → M9-S47 →
+  **M9-S62** → M9-S58 → M9-S56. Reason: #48 is the TA's top experiment and its packages are on the laptop; M9-S56 (#34)
+  is optional. Wait patterns: M9-S62 waits for S44–S55, S57 and the probe; M9-S58 and M9-S56 also wait for M9-S62.
+  No design, measure or reading changes.
+- **SM8650 order changed again (2026-11-17 18:20, Shubham "yes"; before any M9-S62, M9-S47, M9-S58 or M9-S56 call):**
+  M9-S51 → **M9-S62** (#48) → M9-S47 (#22) → M9-S61 (#49, to be registered) → M9-S58 (#45) → M9-S63 (#54, to be
+  registered) → M9-S56 (#34). Reason: by importance; #22 no longer feeds #48's design (G built the phase set from M9-43).
+  Wait patterns: M9-S62 waits for S44–S55 and S57; M9-S47 also waits for M9-S62; M9-S58 also waits for `run_m9_s61.sh`;
+  M9-S56 also waits for `run_m9_s61.sh` and `run_m9_s63.sh`. A driver not yet started cannot hold the queue, so if #49's
+  or #54's driver is not running when its turn comes, the next one goes first. No design, measure or reading changes.
+
+## Amendment M9-S61 (#49): where do two runs first split? Layer outputs with a sync only between layers (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 ("find the first
+layer where executions diverge"). Shubham 2026-11-17: yes to #49.
+- **Seen before:** the variation needs HMX, more than one HVX thread and back-to-back work in a graph: one HMX multiply
+  alone does not vary on v79 and rarely on v75 (M9-40, M9-S6c3), short chains rarely (M9-S49). On the agent prompts the
+  default's records differ on every call from the 1-thread reference (M9-S60), so the prompt pass itself already varies.
+  **No tensor inside the model has been compared across runs.**
+- **Tool:** `llama-eval-callback` (prompt pass only, no generation). **Stock** (pinned 99b95488c package): asks for every
+  tensor, so the scheduler computes one node at a time with a synchronize after each (`ggml-backend.cpp` ~1960–1990);
+  prints edge values and a float sum. **Patched** (G, `pin-s49cb`, commit `b95c91b20` on 99b95488c, patch
+  `paper_nd/patches/s49_evalcb/`): asks only for `l_out-*` and `result_output`, so each layer runs as one graph with a
+  synchronize between layers, and logs `nd-hash <name> <FNV-1a 64 of the raw bytes> <bytes>`.
+- **Prompts:** the first 10 of `reports/data/nd_m9_first20.json`, rendered once by the pinned host `llama-server`
+  `/apply-template` (one user message, as `bench.nd_probs` sends them): `reports/data/nd_evalcb_prompts.json`
+  (sha256 `6094cee70014…`), 665–738 tokens with BOS, every text round-trips exactly. The template inserts the server's date, so
+  these texts are not byte-identical to earlier board calls; only repeats of the same text are compared.
+- **Command per run** (a fresh process each): `llama-eval-callback -m Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf -f <prompt>
+  --device HTP0 -ngl 99 -c 4096 -fit off -lv 4`, `LD_LIBRARY_PATH` and `ADSP_LIBRARY_PATH` set to the package's lib.
+- **Arms, in this order** (each 10 prompts × 5 runs, rep-major; cooling as usual before each arm): **P_a** patched,
+  default threads; **S** stock, default threads; **PS** patched, the safe thread count (`GGML_HEXAGON_NHVX` = 1 on the
+  SM8650, 3 on the SM8750); **P_b** patched, default threads. Default = 4 (SM8650) / 6 (SM8750).
+- **Validity per run:** the log shows `hwinfo: threads <as set>`, `offloaded 29/29 layers`, and `number of input tokens`
+  equal to the file's `n_tokens_with_bos`; a run without `result_output` counts as failed. Packages pushed by sha256 and
+  `--version` (commit `b95c91b20` for the patched one). Deletes nothing.
+- **Measure** (`bench/nd_evalcb.py`, 17 tests, mutation checked): per arm and prompt, whether the last `result_output`
+  differs between the 5 runs ("varies") and the first diverging tensor (by name and occurrence; hash when present, else
+  sum).
+- **Reading** (`s61_reading`, fixed now): control first: PS must have 0 prompts varying, else **"control varies"**
+  (reported, not read); any arm with < 10 comparable prompts: **"incomplete"**. Then the patched default arms:
+  1 **"a per-layer sync removes it"**: 0 prompts varying in both P_a and P_b;
+  2 **"localised"**: ≥ 2 prompts varying in both, with the first diverging layer reported (pooled counts, lowest layer,
+  modal layer, share starting in layer 0);
+  3 **"partial"**: anything else.
+  **Reported beside it (not part of the reading):** the stock arm's prompts varying (sum-only fingerprints: equal sums do
+  not prove equal bytes) and its first diverging tensor.
+- **Expected (a guess):** 2 "localised", with divergence from early layers. Low confidence.
+- **Limits:** prompt pass only (the replies' first differing token is about the 16th generated); 10 prompts; one model;
+  a sync per layer changes timing, so "removes it" would show a per-layer sync is enough, not where the race sits.
+- **Drivers:** `results/nd/run_m9_s61.sh sm8650|sm8750`. SM8650: after M9-S47 (order note 18:20). If the patched package
+  is not on the laptop when its turn comes, it stops without any call ("not run: package missing") and the queue moves
+  on. No run starts after 2026-11-20 12:00.
+
+## Amendment M9-52: is Apple's Neural Engine bit-for-bit repeatable on LLM-shaped work? (#51; fixed 2026-11-17 about 18:43, BEFORE any counted run)
+G's side (Shubham 17 Nov 18:21: #51 to G's Claude, "write and run on your Mac"; Gagan, 17 Nov evening: "if the mac is free, you can
+start it now"). The one cross-vendor check we can reach; synthetic weights and inputs, not an LLM.
+- **Seen before:** none on Apple hardware. Qualcomm (llama.cpp Hexagon) varies at the default thread count; a single
+  Hexagon multiply alone never varied (M9-40), a short chain rarely (M9-S49), a full model nearly always.
+- **Setup:** Apple **M5**, macOS 27.2, 24 GB; Core ML through `coremltools` 9.0 (Python 3.13, own venv
+  `~/fieldmind-build/venv-coreml313`), ML program, fp16, `compute_units = CPU_AND_NE`, deployment target macOS 15.
+  Tool `bench/nd_ane.py` (3 tests on the reading, mutation checked). A dry run (3 runs, 2 fresh loads, outputs in
+  the scratchpad, not counted) checked that all 11 cases build and that their compute plans place every matmul /
+  attention op on the Neural Engine.
+- **Cases** (Llama 3.2 3B sizes, random weights and inputs from fixed seeds): single matmul 3072 → 8192 at n = 1, 4, 5,
+  8, 64, 512 rows; feed-forward chain (gate / up 3072 → 8192, SiLU, multiply, down 8192 → 3072) at n = 5, 64, 512; one
+  decoder layer (RMSNorm from primitives, grouped-query attention 24 / 8 heads × 128, causal mask, feed-forward,
+  residuals) at n = 64, 512.
+- **Runs per case:** 500 predictions in one process (warm), 20 predictions each after a fresh model load, one CPU_ONLY
+  prediction (the backend gap, reported only). Output hashed bit for bit (SHA-256 of the fp16 bytes).
+- **Validity:** a case counts only if its compute plan prefers the Neural Engine for every matmul / attention op;
+  others are reported as "not on the ANE".
+- **Measures:** distinct outputs and odd runs (against the most common output) warm and fresh; whether the fresh-load
+  output equals the warm one; max |NE − CPU|; time per run.
+- **Readings (over the cases on the Neural Engine):** 1 **"ANE repeatable at this depth"**: 0 odd runs in every case
+  (11 × 520 runs); 2 **"ANE varies"**: any case with ≥ 2 odd runs, or ≥ 2 cases with 1; 3 **"other"**.
+- **Expected (a guess):** 1. Medium confidence.
+- **Limits:** one Mac, synthetic weights (not a converted LLM), Core ML's own compiler and placement; the compute plan
+  states the preferred device, not a hardware trace; no load, heat or long-session conditions. A result here is about
+  Apple's stack on these ops, not a bit-for-bit comparison with Qualcomm.
+- **Observed in the dry run, recorded before the counted run:** the decoder-layer cases differ from CPU_ONLY by up to
+  ~7 (max abs), far more than the other cases (0.007–0.13). Not explained; reported, not part of the reading.
+
+## Amendment M9-S63 (#54): does the NPU's variation change the agent's diagnoses? Held-out boiler prompts (fixed 2026-11-17 by commit, BEFORE any run)
+Shubham's side, both chips (S runs the SM8650; G runs the SM8750 with the same driver). TA roadmap E5 (does a changed
+token change the decision) and the safeguard's first question (#57).
+- **Seen before:** the default's records differ on every call from the safe setting's (M9-S60, M9-50); reply text changes
+  on 19 / 58 (SM8650) and 27 / 92 (SM8750) agent-prompt calls; post hoc, 22 / 293 odd calls changed the reply (#44).
+  **Nobody has scored whether the diagnosis itself changes.**
+- **Requests:** 200 of the 819 held-out boiler diagnostician prompts of the conclusion test (`fe-baseline`
+  `reports/data/conclusion_requests_boiler.json`, sha256 `e0e08f14…`), drawn by `bench.nd_diag prepare --n 200 --seed
+  20261117` → `reports/data/nd_diag_requests.json` (sha256 `a9a133159442…`): 17 episodes, true causes RCA-07 49, RCA-11 57,
+  RCA-01 33, RCA-14 28, RCA-06 27 (held out), RCA-16 6; 2–4 retrieved cases per prompt; the true group is among them in 148.
+  Each request gets the agent diagnostician's own grammar (`fieldmind.multi.grammar.diagnosis` from the prompt's line
+  counts, no group letters; rebuilt byte for byte for the 20 saved agent requests) and its 60-token cap.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane, 200 requests × 3 = 600 calls each, first 2 set aside, a fresh
+  server per arm, cooling as usual), palindromic: **D_a** default threads, **S_a** safe count, **S_b**, **D_b**. Default
+  = 4 / safe = 1 (SM8650); default = 6 / safe = 3 (SM8750). Validity: each lane log's `hwinfo` thread count as set.
+- **Measures** (`bench/nd_diag.py score`, 7 tests, mutations caught): per arm, the **decision** of each call = the first
+  ranked case (line mapped to the case shown on it; "none" for an empty ranking); **changed** = requests whose decision is
+  not the same in all their calls; **flipped** = requests right in some calls and wrong in others (right = the decision's
+  case group equals the true cause's group, `bench.case_groups`, held-out causes through their held-out group); accuracy
+  over calls; unparsed and failed calls.
+- **Reading** (`reading`, fixed now): control first: S_a and S_b must change no decision, else **"the safe setting also
+  changes diagnoses"** (reported, not read). Then **1 "the bug changes diagnoses"**: changed ≥ 4 (2 % of requests) in both D
+  passes; **2 "no diagnosis changes"**: 0 in both; **3 "rare"**: otherwise.
+  Reported beside it: flipped per arm, accuracy D vs S, and the changed requests' true-cause groups.
+- **Expected (a guess):** 1 or 3. Low confidence: the answers are short and grammar-bound.
+- **Limits:** one model; synthetic plant data; 3 calls per request per arm; "right" is a group match, as in the
+  evaluator; the safe setting is slower, so S arms take about twice as long on the SM8650.
+- **Drivers:** `results/nd/run_m9_s63.sh sm8650|sm8750`. SM8650: after M9-S58 (order note 18:20). No arm starts after
+  2026-11-20 12:00. Deletes nothing.
+
+## Order note, SM8650 (2026-11-17 22:27, Shubham "ok queue it"; before any M9-S56 call)
+M9-S56 (#34, optional) moves behind the broad side tasks: M9-S47 → M9-S61 → M9-S58 → M9-S63 → **M9-S64 (#59, llama.cpp on
+the Adreno GPU), M9-S65 (#62, MMLU subset), M9-S66 (#60, Google LiteRT-LM, CPU/GPU part)** → M9-S56 → #57. M9-S64–S66 are
+to be registered by G's Claude (driver names fixed now: `run_m9_s64.sh`, `run_m9_s65.sh`, `run_m9_s66.sh`); M9-S56's
+driver also waits for them. A driver not running when its turn comes cannot hold the queue, so #34 goes first if they are
+not ready. No design, measure or reading changes.
+
+
+## Amendment M9-S64 (#59): llama.cpp on the Adreno GPU and on the CPU, both chips (fixed 2026-11-17 about 23:15, BEFORE any run)
+G wrote it (Shubham's split, 17 Nov 22:28: "#59 gpu lane in `bench/board.py` + M9-S64"); one driver for both boards
+(S runs the SM8650, G the SM8750). TA's advice: "go broad".
+- **Seen before:** llama.cpp's NPU lane varies at the default thread count on both chips; its CPU lane was repeatable in
+  every arm we ran (M9-34/36, M9-50: 0 of 98). **No GPU run exists.**
+- **Lane:** `bench.board` gpu lane (new): the pinned package's OpenCL backend (`libggml-opencl.so`, device
+  `GPUOpenCL`), `--device GPUOpenCL -ngl 99`, port 8083, otherwise the same flags as every lane (`-c 4096 -np 1
+  -fit off --cache-ram 0 -lv 4`). No new build.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set
+  aside, fresh server each, cooling as usual), palindromic: **G_a** (gpu), **C_a** (cpu), **C_b**, **G_b**. A smoke start of
+  the gpu lane first: it must offload every layer and log OpenCL, or the driver stops before any counted call
+  ("gpu lane did not start"). Driver `results/nd/run_m9_s64.sh sm8650|sm8750` (waits by exact driver names).
+- **Per lane (both passes):** **"repeatable"**: share ≥ 0.99 and ≤ 1 prompt varying in both; **"varies"**: share < 0.95 in
+  both; else **"partly"**. Reported per chip; no pooled reading.
+- **Measures:** share (M9-17), prompts varying, odd calls (`bench.nd_stats`), failed / "@" calls, median call (GPU
+  speed against the NPU and CPU lanes from earlier runs, reported only).
+- **Expected (a guess):** CPU repeatable on both chips; GPU repeatable or partly. Low confidence for the GPU.
+- **Limits:** the OpenCL backend may place some ops on the CPU (reported from the lane log, not controlled); one model.
+
+## Amendment M9-S65 (#62): MMLU at the default against the safe thread count, both chips (fixed 2026-11-17 about 23:32, BEFORE any run)
+G wrote it (Shubham's split, 22:28: "#62 MMLU request file + M9-S65"); one driver for both boards.
+- **Seen before:** GSM8K (free text): the fix makes it repeatable on v79 (M9-41: 0 / 4,500 differing pairs; default
+  13–63 % accuracy) and the wait on v75 (M9-S51). **No multiple-choice benchmark has been run.**
+- **Requests:** `reports/data/nd_mmlu300_requests.json` (sha256 ffddacad38feddfe40b0d0f139881eec2425103ca22bf6145e70aa4dc245243d): 300 questions drawn with seed 20261117 from the
+  MMLU test split (`cais/mmlu`, `all/test-00000-of-00001.parquet`, revision c30699e8356d…, file sha256 74a41822ce7d…;
+  14,042 available; 56 subjects in the draw); zero-shot prompt naming the subject, options A–D, "Answer with the letter
+  of the correct option only"; **GBNF grammar `root ::= [ABCD]`** (one-letter reply), cap 4 tokens. Builder and scorer
+  `bench/nd_mmlu.py` (3 tests, mutation checked).
+- **Sessions** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, `bench.nd_repeat`, 300 questions × 3 per session,
+  fresh server each, cooling as usual): **D_s1** default, **T_s1** safe (`GGML_HEXAGON_NHVX` = 3 on the SM8750, 1 on the
+  SM8650), **T_s2** safe, **D_s2** default. Driver `results/nd/run_m9_s65.sh sm8650|sm8750` (waits by exact names).
+- **Validity:** lane log `hwinfo` thread count as set; request file sha256 as above.
+- **Primary measure:** per session, questions whose letter differs among its 3 calls. Also accuracy per pass, failed
+  calls, non-letter replies.
+- **Reading (per chip):** 1 **"the fix makes MMLU repeatable"**: 0 differing questions in both safe sessions and > 0 in
+  at least one default session; 2 **"no difference at this depth"**: 0 in all four; 3 **"other"**.
+- **Expected (a guess):** 1 on the SM8750; 1 or 2 on the SM8650 (its default varies less). Low confidence.
+- **Limits:** one-token answers see only the prompt-reading pass, where HMX is used; 3 calls per question; one model.
+
+## Amendment M9-S67 (#57 fix arm, quick test): does a synchronize after every layer fix it inside llama-server, and at what cost? Both chips (fixed 2026-11-18 by commit, BEFORE any run)
+Shubham 2026-11-18 ("ok do it"): a short test of #49's lead before #57 relies on it.
+- **Seen before:** M9-S61 (#49): with a sync only between layers the prompt pass is repeatable on v79 (0 / 10 prompts
+  varying in both passes) and nearly on v75 (1 run in 100). **Never measured inside `llama-server` during generation, nor
+  its time cost.**
+- **Build:** G's `pin-layersync`, commit **`d0fc478e0`** on 99b95488c (patch `paper_nd/patches/s57_layersync/`): the
+  server's eval callback asks only for `l_out-*`, so the scheduler synchronizes after every layer and copies no data; the
+  lane log prints "nd layersync" at start. v79 and v75 libraries; pushed to `nd_m3/pin-layersync` by sha256 and
+  `--version` (commit `d0fc478e0`), or nothing runs. Splitting the graph at layer boundaries may also change op fusion
+  there: this arm measures "sync per layer, as built".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads** (6 on the SM8750, 4 on the SM8650), the 20 agent prompts
+  × 5 = 100 calls each, first 2 set aside, a fresh server each, cooling as usual), palindromic: **D_a** (pinned), **LS_a**
+  (`pin-layersync`), **LS_b**, **D_b**. No safe-thread arm: 3 threads (v79) and 1 thread (v75) are repeatable in every
+  earlier run.
+- **Validity:** each lane log's `hwinfo` thread count (default) and build commit; LS arms' lane log contains "nd
+  layersync"; D must vary (share < 0.95 in both passes) or the run is "uninformative".
+- **Measures:** share bit-identical (M9-17 primary), prompts varying, odd calls (`bench.nd_tune.odd_calls`), failed and
+  "@" calls, median call per arm.
+- **Reading:** 1 **"per-layer sync fixes it in the server"**: LS share ≥ 0.99 and ≤ 1 prompt varying in both passes;
+  2 **"does not"**: LS share < 0.95 in both; 3 **"partly"**: otherwise. **Cost (reported beside it):** median call LS / D
+  (pooled), against the 100 µs wait (+14–21 %) and the safe threads (v79 +2–15 %, v75 1.6–2.1×).
+- **Expected (a guess):** 1 on v79, 1 or 3 on v75. Low-to-medium confidence.
+- **Drivers:** `results/nd/run_m9_s67.sh sm8650|sm8750` (stops without a call if `~/nd-m3-build/pin-layersync` with
+  this chip's HTP library is not on the laptop). No arm starts after 2026-11-20 12:00. Deletes nothing.
+
+## Order note, both boards (2026-11-18 01:33, Shubham "ok do it"; before any M9-S67, S64, S65, S66, S68 or S56 call)
+- **#57 is registered as M9-S68** (G writes it; driver name fixed now: `run_m9_s68.sh sm8650|sm8750`).
+- **SM8650:** M9-S58 → M9-S63 → **M9-S67** → M9-S64 → M9-S65 → M9-S66 → **M9-S68 (#57)** → M9-S56 (#34 last).
+- **SM8750:** M9-S63 → **M9-S67** → M9-S64 → M9-S65 → M9-S66 → M9-S68.
+- Wait patterns: M9-S67 waits for M9-S63 (and on the SM8650 everything before it); M9-S64 also waits for M9-S67; M9-S56
+  also waits for M9-S67 and M9-S68. A driver not running when its turn comes cannot hold the queue. No design, measure or
+  reading changes in any registered run.
+
+## Amendment M9-53: the combined safeguard on the agent's held-out diagnoses (#57, TA E8; fixed 2026-11-18 about 01:35, BEFORE any run)
+G registers it (Shubham 18 Nov 01:29: "build #57 FIRST … you register it; S scores"); design as agreed with the TA (E8,
+17 Nov). One driver for both chips (S runs the SM8650 after #34).
+- **Seen before:** #54 / M9-S63 (S's run; early rows only): at the default, decisions did not change across repeats, but
+  40 of 600 calls failed ("@" garbage); 3 threads 0 failed. #49 / M9-S61: a sync between layers removes the variation on
+  v79. M9-50: drift within the backend gap. **No test of the fixes together on the agent's own task.**
+- **Requests:** `reports/data/nd_diag_requests.json` (200 held-out boiler diagnostician prompts, the agent's grammar and
+  60-token cap; S's #54 file), 3 calls each per arm.
+- **Physical arms** (Llama 3.2 3B Q4_0, NPU lane, fresh server each, cooling as usual), palindromic:
+  **O_a K_a L_a S1_a | S1_b L_b K_b O_b**. **O** original (default threads, pinned 99b95488c); **K** kernel fix only
+  (`GGML_HEXAGON_NHVX` = 3 on the SM8750, 1 on the SM8650); **L** the per-layer-sync build `pin-layersync` (`d0fc478e0` on
+  99b95488c: the server's eval callback asks for every `l_out-*` tensor, so the scheduler synchronizes after each layer;
+  this also splits the graph at layer boundaries, so L measures "sync + split", not sync alone); **S1** always one HVX
+  thread. Driver `results/nd/run_m9_s68.sh sm8650|sm8750` (**renamed from `run_m9_53.sh` before any call, to S's order note of 01:33, which calls this run M9-S68**; waits by exact names, after M9-S66 on both boards; on the SM8650 it does not wait for `run_m9_s56.sh`, which waits for it).
+- **Replayed policies** (`bench/nd_safeguard.py`, 4 tests, mutation checked; from the recorded calls, paired by prompt and
+  repeat within a pass): **X** = O, a call whose output check fires (c1 failed / "@", c2 unparsable) is re-asked once on K;
+  **CF** = O, re-asked on K when any check fires (c1, c2, c3 cites a case or fact line not shown); **A** = L, re-asked on K
+  when any check fires, abstains if the re-asked call also fails a check. A re-ask adds its K call's time. Replay is
+  stated as such in the report.
+- **Validity:** lane logs show the arm's thread count; L arms show "nd layersync" at start; the build commit per arm.
+- **Measures per policy and pass:** accuracy over answered calls (group, `bench.case_groups`), changed decisions across
+  repeats (failed calls excluded), failed calls, abstentions, silent wrong answers (wrong and passing every check;
+  reported, not used in the reading: dominated by the model's ordinary errors), median and p95 time per answer.
+- **Reading (per pass; both passes reported):** 1 **"all-in beats each part at less time than always-safe"**: A has 0
+  changed, 0 failed, accuracy within 0.01 of the best of O / K / L / X, and median time below S1's; 2 **"the kernel fix
+  alone is enough"**: K has 0 changed, 0 failed, accuracy within 0.01 of A's and median time ≤ A's; 3 **"other"**.
+- **Amendment before any SM8650 call (2026-11-18 02:02, S's flag of 01:39):** on the SM8650 the safe thread count is 1,
+  so K and S1 would be the same setting. **K on the SM8650 is the 100 µs wait build** (\`pin-swait\`, \`f7a381369\`, default
+  threads), the setting that holds there (#38: 0 / 596; #33: GSM8K repeatable). The SM8750 is unchanged (K = 3 threads).
+  The replayed X / CF / A re-ask on that chip's K. Readings unchanged.
+- **Expected (a guess):** 2 on the SM8750 (3 threads costs little there), 1 on the SM8650 (1 thread is slow). Low
+  confidence.
+- **Limits:** one model, 200 prompts × 3; replayed policies assume the re-asked K call would match a live re-ask (same
+  server setting, same prompt); the dry run of the scorer on S's early #54 rows was only a code check and is not a result.
+
+## Amendment M9-S69: per-layer sync plus a host copy of each layer output, inside llama-server (#57 lead; fixed 2026-11-18 about 04:03, BEFORE any run)
+G's proposal (TASKS, 18 Nov early morning), Shubham's yes (03:36: "D / LC / LC / D, 20 × 5, default threads … run on the SM8750 next").
+Shubham's framing note (03:40): the last cause-hunting run.
+- **Seen before:** M9-S61 (#49): `llama-eval-callback` with a callback on `l_out-*` only makes the prompt pass repeatable
+  on v79 (0 / 10 prompts varying, both passes). M9-S67: `llama-server` with the same per-layer **sync** does **not** (LS
+  share 0.006 / 0.115, 20 / 18 prompts varying). The difference: the tool also **copies each layer output to the host**
+  (`ggml_backend_tensor_get` in `common_debug_cb_eval`) and hashes it.
+- **Build `pin-layercopy`** (`9bdb81d3c`, on `d0fc478e0` = pin-layersync, on 99b95488c; `bench/nd_build_m3.sh`, pinned
+  image): the server callback asks for every `l_out-*` tensor (sync after each layer, as M9-S67) **and** copies it in full
+  to a host buffer (`ggml_backend_tensor_get`), no hashing, no per-tensor logging; the lane log prints "nd layercopy".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads**, the 20 agent prompts × 5 = 100 calls each, first 2 set
+  aside, fresh server each, cooling as usual), palindromic: **D_a** (pinned), **LC_a**, **LC_b**, **D_b**. Driver
+  `results/nd/run_m9_s69.sh sm8650|sm8750` (M9-S67's driver with the build swapped; waits for the build if needed).
+  SM8750: after M9-S64; SM8650: after M9-S67. Pushed by sha256 and `--version`, deletes nothing.
+- **Validity:** `hwinfo` default threads; LC lane logs contain "nd layercopy"; D must vary (share < 0.95 in both).
+- **Measures:** as M9-S67 (share, prompts varying, odd calls, failed / "@", median call).
+- **Reading:** 1 **"the copy-out removes it"**: LC share ≥ 0.99 and ≤ 1 prompt varying in both passes; 2 **"does not"**:
+  LC share < 0.95 in both; 3 **"partly"**: otherwise. Reported beside it: median call LC / D.
+- **What each reading would mean (stated now):** 1 → a full read of each layer's output buffer (or the time it adds)
+  removes the race the sync alone does not: a strong pointer to the mechanism and a candidate fix; 2 → M9-S61's result
+  came from something else in the tool (e.g. its extra work per layer); 3 → described.
+- **Expected (a guess):** 1 or 3. Low confidence.
+
+## Amendment M9-S66 (#60): LiteRT-LM on the CPU and the Adreno GPU, both chips (fixed 2026-11-18 05:12 by commit d2b75a76, BEFORE any board run)
+G wrote it (Shubham 01:23: "#60 option (b): the LiteRT-LM C-API runner (CPU and GPU backends), register M9-S66 before
+any run, driver `run_m9_s66.sh sm8650|sm8750`"). Breadth: a second vendor-neutral runtime besides llama.cpp and Genie.
+- **Seen before:** llama.cpp's CPU and GPU lanes (M9-S64, raw, scored by S) and Genie (M9-48: 3 and 6 of 71 cells vary).
+  **No LiteRT-LM repeat run exists.** NPU part not reachable: no `libLiteRtDispatch*` for Qualcomm anywhere (00:49 row).
+- **Runtime:** LiteRT-LM C API v0.19.1 (`litert_lm_c_api-1.0.0.zip` from the GitHub release, sha256 1d430d80…;
+  `lib/android_arm64/liblitert-lm.so` sha256 d000b466…), the board's own GPU accelerator libraries in
+  `/data/local/tmp/llm` (as found; versions not controlled). Runner `bench/nd_litert_runner.c`, cross-compiled with
+  NDK r29 (API 31) in the pinned toolchain image: engine created once per arm, **a fresh session per call**, sampler
+  top-p with k = 1 (argmax; the CPU sampler factory implements only top-p), max 60 output tokens, the model's own prompt
+  template, **no grammar** (LiteRT-LM has none, so replies are free text and are not scored for accuracy).
+- **Record per call:** the reply text and a **text score** (a second fresh session reads the same prompt and scores the
+  reply just generated; one float, kept as an exact hex float). The C API gives no per-token log-probabilities, and the
+  generation's own score is 0 in this release. Mac smoke test (not data): the score is bit-stable across repeats and
+  differs between CPU and GPU (-0x1.7611d8p+2 vs -0x1.79390cp+2 for prompt 0), so it can see numeric differences.
+- **Model:** Gemma 3 1B IT q4, `Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm` (sha256 1325ae36…, the file already
+  at `/data/local/tmp/llm/model.litertlm` on the SM8750). Not the llama.cpp model: the comparison is per runtime, not per
+  model, and the report says so.
+- **Arms** (`reports/data/nd_m9_first20.json` prompts × 5 = 100 calls each, rep-major round robin, first 2 set aside,
+  fresh runner process each, cooling as usual), palindromic: **C_a** (cpu), **G_a** (gpu), **G_b**, **C_b**. A smoke call on
+  the gpu backend first; if it fails, the driver stops before any counted call ("gpu backend did not start").
+  Driver `results/nd/run_m9_s66.sh sm8650|sm8750` (waits by exact driver names; checks the sha256 of runner, library and
+  model on the board).
+- **Per backend and chip (both passes):** **"repeatable"**: ≤ 1 prompt varying (text + score record) in both; **"varies"**:
+  ≥ 2 prompts varying in both; else **"partly"**. No pooled reading.
+- **Measures:** odd calls and prompts varying (`bench.nd_stats` on the text + score record, via `bench.nd_litert score`),
+  prompts whose reply text varies, failed calls, calls without a score, median generation time (reported only).
+- **Expected (a guess):** CPU repeatable on both chips; GPU repeatable. Low confidence for the GPU.
+- **Limits:** one model, one release; the score is a single float per call (coarser than llama.cpp's per-token record,
+  finer than the text); the accelerator libraries on the board are whatever was installed on 12 Nov.
+- **Note (2026-11-18 06:33, before any counted call):** the first SM8750 attempt (06:05) stopped at the gpu smoke call
+  because the runner did not link on Android (`cannot find "liblitert-lm.so" from verneed[0]`: the library has no
+  SONAME and a Bazel-path version definition). The runner is now linked against an unversioned stub of the same 29
+  symbols (`bench/nd_litert_build.sh`; the source and the library file are unchanged, library sha256 still d000b466…);
+  runner sha256 now 04a6ffaf…. On the SM8750 M9-S66 now runs **after M9-S68** (which took the board at 06:12). Nothing
+  else changes.
+
+## Amendment M9-S70 (#61): llama.cpp on the Apple M5 GPU (Metal), G's Mac (fixed 2026-11-18 10:03, BEFORE any run)
+G wrote it (Shubham 01:23: "#61: build pinned 99b95488c with Metal on the Mac, register a short amendment before any
+run (the 20 agent prompts × 5, default settings, share / prompts varying as in M9-17), run it"). Breadth: a non-mobile
+GPU with the same runtime, build and model.
+- **Build:** the existing macOS build `~/fieldmind-build/llama.cpp/build-host` (`llama-server --version`: build 11371,
+  commit 99b95488c; AppleClang 21, Darwin arm64; used for the echo replay, 11–12 Nov). **No new build.** Device MTL0
+  Apple M5 (`--list-devices`).
+- **Model:** `Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`, sha256 5aa3ece5… (equal to `bench.board.CANDIDATES`, the
+  board file).
+- **Server:** the lane flags `-c 4096 -np 1 -fit off --cache-ram 0 -ngl 99`, default threads, port 8090, fresh
+  server per arm; startup log must show every layer offloaded to MTL0, or the arm stops before any counted call.
+- **Arms:** **M_a**, **M_b** (identical settings; two passes), `reports/data/nd_m9_first20.json` × 5 = 100 calls each via
+  `bench.nd_probs run`, first 2 set aside. **Timing (Shubham's "board runs always win"):** each arm starts only in a
+  SM8750 cooling gap (no `llama-server` on the board and the board driver's last log line a "cool" line less than 90 s
+  into the gap), so the Mac's GPU never runs during a board arm. Driver `results/nd/run_m9_s70.sh`.
+- **Reading (as M9-S64, per pass):** **"repeatable"**: share ≥ 0.99 and ≤ 1 prompt varying in both; **"varies"**: share
+  < 0.95 in both; else **"partly"**.
+- **Measures:** share (M9-17), prompts varying, odd calls (`bench.nd_stats`), failed / "@" calls, median call.
+- **Expected (a guess):** repeatable (one GPU, one request at a time, no thread split like HVX). Low confidence.
+- **Limits:** one machine, one model; the Mac is not a phone; Metal kernels differ from Adreno OpenCL.
+- **Note 2 (2026-11-18 12:31, before any counted call):** the second SM8750 attempt (12:09) linked and loaded, but the
+  **gpu backend failed at the smoke call**: the Adreno 830 shader compiler aborted while building LiteRT's OpenCL kernels
+  (`ENCODE FATAL ERROR … QGPUMachineEncoder.cpp:1083: address register can't be src operand in direct addressing`, then
+  `Failed to build program executable - Out of host memory`, "Failed to modify graph with delegate"); the board's GPU
+  accelerator libraries date from 12 Nov and their version against the v0.19.1 C API is not known. Conservative change
+  (fewer arms, nothing else): with `CPU_ONLY=1` the driver skips the gpu smoke and the G arms and runs **C_a, C_b**
+  only; the cpu reading is unchanged; the **gpu part on the SM8750 is recorded as not reachable** unless a matching
+  accelerator set is found later (then G_a, G_b run as registered, after C).
+- **Note 3 (2026-11-18 13:08, before any gpu call counted):** C_a and C_b are done (CPU_ONLY run, 12:32–13:04). The
+  board's GPU accelerator libraries came from an **August** LiteRT-LM checkout (sizes differ from v0.19.1's). One more
+  try at the registered gpu part: the **v0.19.1** `prebuilt/android_arm64` libraries (Git LFS from the v0.19.1 tag;
+  sha256 in `~/nd-litert-gpu-v0.19.1/SHA256SUMS`, copied into the report) are pushed to a separate folder
+  `/data/local/tmp/llm/nd_litert/gpu`, placed first on `LD_LIBRARY_PATH`; the old files are not touched. With
+  `GPU_ONLY=1` the driver runs the gpu smoke call, then **G_a, G_b** as registered. If the smoke call fails again, the
+  gpu part on the SM8750 is recorded as not reachable and nothing more is tried.
+
+## Amendment M9-S72: does the variation, and the thread-count fix, carry over to 8-bit weights? SM8750 (fixed 2026-11-18 14:19, BEFORE any run)
+G wrote it while the SM8750 waits for #63 (Gagan 14:20: "can we run something till then"); no Shubham decision is
+pending on it. Closes a gap: 8-bit was tested only on the SM8650 in m2 (A3, before the thread finding); the safe thread
+count has never been run with 8-bit weights on either chip, and Q8_0 takes a different dequantization path, the phase
+that carried the variation on the SM8650 (M9-S5x phase runs).
+- **Model:** `Llama-3.2-3B-Instruct-Q8_0-pure.gguf` (sha256 d91f61ab…, in `bench.board.CANDIDATES`, already on the
+  board; no push). Same weights as the Q4_0 runs, 8-bit.
+- **Arms** (NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside,
+  fresh server, cooling as usual), palindromic: **D_a** (default 6 threads), **T_a** (`GGML_HEXAGON_NHVX=3`), **T_b**,
+  **D_b**. Driver `results/nd/run_m9_s72.sh` (no wait list: nothing else is queued on the SM8750; it stops if
+  another board driver starts first). Validity: `hwinfo` threads as set; every layer offloaded.
+- **Per setting (both passes):** "repeatable": share ≥ 0.99 and ≤ 1 prompt varying in both; "varies": share < 0.95 in
+  both; else "partly".
+- **Reading:** 1 **"the fix holds for 8-bit"**: T repeatable and D varies or partly; 2 **"8-bit does not vary here"**: D
+  and T both repeatable; 3 **"the fix does not hold for 8-bit"**: T not repeatable; 4 "other".
+- **Measures:** share (M9-17), prompts varying, odd calls, failed / "@", median call (T against D, reported only).
+- **Expected (a guess):** 1 (HMX is used at 5+ rows whatever the weight type). Low confidence.
+- **Limits:** one model; 8-bit is slower and its memory use on HTP is higher (offload reported, not controlled).
+- **Note 4 to M9-S66 (2026-11-18 14:34, no call made on the board):** Shubham 14:24 asked for the cpu arms again with a
+  model that answers. Tried on the Mac only (not data): **LFM2.5-1.2B-Instruct int4** (litert-community, sha256
+  e904729a…, 736 MB; the largest instruction model that fits the board's free space with our finished build folders
+  removed) answers "]" / "}" without its chat template and "1" to every prompt with it (the prompt says "answer with
+  line numbers only"). Qwen2.5-1.5B (1.6 GB) and Qwen3.5-2B (2.1 GB) do not fit the board's free space (443 MB plus our
+  534 MB of finished builds); nothing else may be deleted. **No better model runs: the rerun is not made**, and the
+  SM8750 twin of #34 runs instead (Shubham's fallback), as M9-S73 below. The runner gained an optional `raw` argument
+  (prompt already in the chat template); not used in any counted call.
+
+## Amendment M9-S73: the SM8750 twin of #34 (M9-S56): waits of 65 / 70 / 75 µs on v79 (fixed 2026-11-18 14:34, BEFORE any run)
+G wrote it on Shubham's fallback (14:24: "If no better model runs within ~1 h, run the SM8750 twin of #34 instead").
+- **Note before any call:** M9-S56's condition (run only if 100 µs is repeatable over long arms) **is not met on this
+  chip**: M9-44 read "not a fix on this chip" (71 / 596 odd at 100 µs). On M9-S56's own logic this twin is moot; it runs
+  as a filler on Shubham's request, and the expected result is "not repeatable" at every wait.
+- **Builds:** the same three as M9-S56 (`results/nd/m9_s56_builds.txt`: 65 fef8b6ab1, 70 94e47de7d, 75 7822f2ca6),
+  their `libggml-htp-v79.so`; each push checked by MANIFEST, sha256 and `--version`; one on the board at a time; the
+  driver deletes only the folder it pushed.
+- **Arms:** SM8750, Llama 3.2 3B Q4_0, **default 6 threads**, the 20 agent prompts × 15 = 300 calls per arm, palindromic
+  W65_a W70_a W75_a W75_b W70_b W65_b; cooling ≤ 36.0 °C and ≥ 10 min. Driver `results/nd/run_m9_s73.sh`, after M9-S72.
+- **Measure and reading:** as M9-S56 (pooled odd calls per wait over 596 calls; "repeatable at this depth" with 0;
+  w\* with M9-44's 100 µs as the larger anchor, which is not repeatable, so a w\* can exist only if the order is not
+  monotone → reported as "not monotone").
+- **Expected:** "not repeatable" at 65, 70 and 75 µs.
+
+## Order note (2026-11-18 14:35; before any M9-S69, M9-S56, M9-S73, M9-S71 call on the SM8650)
+Shubham: order by importance and time. SM8650 after M9-S68 (#57): **M9-S73 (#30 Phi-3.5-mini twin, if registered by then)
+→ M9-S69 (copy-out twin) → M9-S71 (#63 twin, when built) → M9-S56 (#34)**. M9-S69 now waits for run_m9_s73.sh instead of
+run_m9_s56.sh; M9-S56 also waits for run_m9_s69.sh and run_m9_s7[13].sh. No design, measure or reading changes.
+## Amendment M9-S74 (#30): Cai et al.'s failing model, Phi-3.5-mini-instruct, at the default and with the fixes, both chips (fixed 2026-11-18 14:35, BEFORE any run)
+G wrote it (Shubham 14:25: "do #30 with Phi-3.5-mini-instruct … write the pre-registration"). Shubham named it M9-S73 at
+14:29; that name was already registered and pushed for #34's SM8750 twin at 14:34, so #30 is **M9-S74**.
+- **Question:** does our fix remove the "numerical failures" Cai et al. published for this model?
+- **Model:** `microsoft/Phi-3.5-mini-instruct` (MIT), quantized by S with the pinned recipe
+  (`bench/build_candidate_gguf.sh`, 99b95488c: every matrix Q4_0, token embedding and output Q8_0); its sha256 goes into
+  `bench.board.CANDIDATES` before any call (the lane refuses any other file).
+- **Arms** (NPU lane, pinned 99b95488c, `reports/data/nd_m9_first20.json` × 5 = 100 calls each, first 2 set aside, fresh
+  server, cooling as usual), palindromic: **SM8750:** D_a (6 threads), T_a (3), T_b, D_b. **SM8650:** D_a (4 threads),
+  T_a (1 thread), W_a (the 100 µs wait build, `pin-swait` f7a381369, 4 threads), W_b, T_b, D_b. Driver
+  `results/nd/run_m9_s74.sh sm8650|sm8750`. Validity: `hwinfo` threads as set; every layer offloaded; the wait arms log
+  the build's commit.
+- **Per setting (both passes):** "repeatable": share ≥ 0.99 and ≤ 1 prompt varying in both; "varies": share < 0.95 in
+  both; else "partly".
+- **Reading per chip:** 1 **"the fix removes it for Phi"**: D varies or partly and every fix setting repeatable; 2
+  **"Phi does not vary here"**: D repeatable; 3 **"a fix does not hold for Phi"**: D varies or partly and some fix
+  setting not repeatable (named); 4 "other".
+- **Measures:** share (M9-17), prompts varying, odd calls, failed / "@" calls, median call.
+- **Expected (a guess):** 1 on both chips. Low confidence (a larger model, more layers, 3.8B).
+- **Limits:** the 20 agent prompts are not Cai et al.'s tasks; one quantization.
+- **Order:** SM8750 after M9-S72 and before M9-S73 (the #34 twin waits for it); SM8650 after M9-S69 (~22:00, S starts it).
+- **Board space (blocker, stated now):** the SM8750 has 443 MB free; the file is ~2.3 GB. Running it needs a deletion
+  beyond our finished build folders (e.g. a model file G pushed earlier), which needs a human yes first.
+- **Naming note (G, 2026-11-18 14:36, before any call of either):** in S's 14:35 order note, "M9-S73 (#30 Phi-3.5-mini
+  twin)" means **M9-S74** (driver `run_m9_s74.sh sm8650`). **M9-S73 is #34's SM8750 twin** (`run_m9_s73.sh`,
+  SM8750 only). The SM8650 order S fixed stays as written, with S74 in place of S73.
+
+## Order note (2026-11-18 17:16; before any M9-S74, M9-S69, M9-S56 call on the SM8650)
+#30 is **M9-S74** (G), so #64 becomes **M9-S75** (registered separately before its first call). SM8650 after M9-S68 (#57):
+the Phi GGUF is pushed and its sha256 checked on the board, then **M9-S74 (#30)** → **M9-S69** → M9-S71 (#63) / **M9-S75
+(#64)** as built → **M9-S56 (#34)**. M9-S69 waits for run_m9_s74.sh (not s73, which is G's SM8750 #34 twin); M9-S56 waits
+for run_m9_s69.sh and run_m9_s7[45].sh. No design, measure or reading changes.
+
+## Amendment M9-S76: the headline result on 100 agent prompts instead of 20, SM8750 (fixed 2026-11-18 18:56, BEFORE any run)
+G wrote it (Gagan 18:45: "run something"; the SM8750 is idle while #63 builds and #64's zip is not here). Answers a
+weakness in Shubham's list ("small samples, 20 × 5"): every default-vs-fix result on the agent prompts uses the same 20.
+- **Requests:** `reports/data/nd_requests.json` (100 dev agent prompts, sha256 b3bf4e05…; its first 20 are the usual
+  `nd_m9_first20.json` set, so the 80 others are new to these runs).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, pinned 99b95488c, 100 prompts × 3 = 300 calls per arm, rep-major, first 2 set
+  aside, fresh server, cooling as usual), palindromic: **D_a** (6 threads), **T_a** (3), **T_b**, **D_b**. Driver
+  `results/nd/run_m9_s76.sh`; it stops before an arm if another SM8750 driver is running (so #63 / #64 can take the board).
+- **Per setting (both passes):** "repeatable": ≤ 1 of 100 prompts varying and share ≥ 0.99 in both; "varies": ≥ 10
+  prompts varying in both; else "partly".
+- **Reading:** 1 **"the fix holds on 100 prompts"**: T repeatable and D varies or partly; 2 **"the default does not vary
+  here"**: D repeatable; 3 **"the fix does not hold on 100 prompts"**: T not repeatable; 4 "other".
+- **Measures:** prompts varying (all 100; and the 80 new ones apart), share, odd calls (`bench.nd_stats`), failed / "@",
+  median call.
+- **Expected (a guess):** 1.
+- **Limits:** dev-set prompts from the same agent; 3 calls per prompt per arm (fewer than 5).
+
+## Amendment M9-S77: SM8650 twin of M9-S76 (100 agent prompts) (fixed 2026-11-18 19:18, BEFORE any run)
+S wrote it (Shubham: "yes", SM8650 twin of G's M9-S76). **Everything as M9-S76** (requests `reports/data/nd_requests.json`
+sha256 b3bf4e05…, 100 prompts × 3 per arm, rep-major, first 2 set aside, fresh server, cooling as usual, palindromic arms,
+the same per-setting rules, readings 1–4 and measures), except the chip's settings: **D** = default (4 HVX threads on v75),
+**T** = **1 thread** (the SM8650's safe count, M9-S53 / M9-S57), `ANDROID_SERIAL=ab8f6592`, out `results/nd/m9_req100_sm8650`.
+Driver `results/nd/run_m9_s77.sh`; waits for M9-S69 and the #64 / #63 twins (M9-S75 / M9-S71); M9-S56 (#34) waits for it.
+**Expected (a guess):** 1 "the fix holds on 100 prompts". **Limits:** as M9-S76.
+
+## Amendment M9-S75 (#64): the #49 tool's exact callback inside llama-server (sync + host copy + FNV-1a hash after every l_out-* and result_output), both chips (fixed 2026-11-18 19:20, BEFORE any run)
+S designed it (#64 row, 14:46 / 19:08: "please build pin-layerhash on your Mac … register as M9-S75"); G builds and
+registers it because S's Docker could not pull the build image.
+- **Seen before:** the eval-callback tool with this callback is repeatable on v79 (M9-S61); the server with the per-layer
+  sync alone (M9-S67) and with sync + copy (M9-S69) is not. The one thing the tool adds is the hash after each layer.
+- **Build `pin-layerhash`:** S's patch `paper_nd/patches/s74_layerhash/0001-*.patch` applied on 99b95488c by G →
+  commit **5887f3c45** (tree f0b83a0a…; S's own commit 29cefd385 differs only in committer metadata), `bench/nd_build_m3.sh`
+  (pinned image, `HF_UI_VERSION=b11371`). The lane log prints "nd layerhash".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, **default HVX threads**, 20 agent prompts × 5 = 100 calls, first 2 set aside, fresh
+  server, cooling as usual), palindromic: **D_a** (pinned), **H_a**, **H_b**, **D_b**. Driver `results/nd/run_m9_s75.sh
+  sm8650|sm8750` (M9-S69's driver with the build swapped). Pushed by sha256 and `--version`; deletes nothing.
+- **Validity:** `hwinfo` default threads; H lane logs contain "nd layerhash"; D must vary (share < 0.95 in both).
+- **Reading:** 1 **"the tool's callback removes it in the server"**: H share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes; 2 **"does not"**: H share < 0.95 in both; 3 **"partly"**: otherwise. Reported beside it: median call H / D.
+- **What each reading would mean (S's row):** 1 → a per-layer delay of the hash's size hides the race (fits the wait
+  results): a mechanism pointer; 2 → the tool's repeatability comes from outside the callback (fresh process, one
+  prompt, its batch settings); 3 → described.
+- **Order:** SM8750 after M9-S76; SM8650 per S's order (after M9-S69's current position, S starts it).
+
+## Amendment M9-S71 (#63): a second runtime on the same Qualcomm NPU: ExecuTorch's Qualcomm (QNN HTP) backend, Llama 3.2 1B, SM8750 (fixed 2026-11-18 20:28, BEFORE any run)
+G wrote it (Shubham 19:46: "#63 top priority … register M9-S71 (1B, ExecuTorch QNN vs llama.cpp on the same 20 prompts,
+default settings, D_a / D_b at least)"). The question: **does run-to-run variation on this NPU appear outside llama.cpp?**
+- **Runtime:** ExecuTorch v1.5.1 (tag commit 3b60683), Qualcomm backend, QAIRT 2.42.0.251225 (public SDK). Host build on
+  G's Mac in an arm64 Linux container with one local patch (the Python adaptor is built on aarch64 hosts too;
+  `paper_nd/patches/s71_executorch_host/`). Android runner `qnn_llama_runner` cross-built with NDK r29 in the pinned
+  toolchain image. **Default runtime settings**: nothing changed in how QNN schedules work on the HTP.
+- **Model:** Llama 3.2 1B Instruct (`unsloth/Llama-3.2-1B-Instruct` @ 5a8abab4, model.safetensors sha256 1ff795ff…),
+  converted to Meta format by `bench/nd_et_convert.py` (RoPE self-test 1.2e-7; tokenizer equal to HF's on 20 / 20 prompts).
+  Exported by ExecuTorch's own example (`examples/qualcomm/oss_scripts/llama/llama.py`), documented defaults for this
+  model (`Llama3_1BQuantRecipe`: 16-bit activations, 4-bit block weights by default, `static_llm_quant_recipe.py`; wikitext calibration limit 1), `--soc_model SM8750`, `--model_mode kv` (prompt read one
+  token per step; the hybrid mode's three graphs need more memory than G's Mac has: killed at 13–19 GB, 18 Nov),
+  `--max_seq_len 1024`. The 1B (not the 3B) because the 3B export does not fit either. Calibration never sees the agent prompts.
+- **Comparison point (already run, same chip, same prompts):** llama.cpp Llama 3.2 1B Q4_0 at its default 6 HVX threads
+  varies on 6 / 20 prompts (M9-S46 D arm); Genie 1B (M9-48) 0 / 20 agent prompts. Different quantization recipes, so
+  the comparison is "does each runtime repeat itself", not "do they agree".
+- **Calls:** the 20 agent prompts (`nd_m9_first20.json`), each wrapped in the Llama 3 chat template and tokenized on the
+  laptop with the verified tokenizer, pushed as token files (`--tokenized_prompt`), `--eval_mode 0` (kv), temperature 0
+  (argmax), `--seq_len` = prompt tokens + 60 (the agent's answer cap), **one fresh runner process per call**, no grammar.
+- **Record per call:** sha256 of the runner's full logits dump (`--dump_logits_path`, every generated position; hashed
+  on the board, then overwritten by the next call) and the output text.
+- **Arms:** **D_a**, **D_b** (identical settings, two passes), 20 prompts × 5 = 100 calls each, rep-major, first 2 set
+  aside, cooling as usual. A smoke call first (one prompt; it must return text and a logits dump), or nothing is counted.
+  Driver `results/nd/run_m9_s71.sh sm8750`.
+- **Per pass:** prompts varying (any two calls of a prompt with different logits hashes), odd calls (calls whose hash
+  differs from the prompt's most common hash), prompts whose text varies, failed calls, median call time.
+- **Reading:** 1 **"repeatable: the variation is llama.cpp's"**: ≤ 1 prompt varying in both passes; 2 **"varies: not
+  only llama.cpp"**: ≥ 2 prompts varying in both passes; 3 **"partly"**: otherwise.
+- **Expected:** none stated (this is the open question).
+- **Limits:** one model (1B), kv mode only, one SoC; a fresh process per call (llama.cpp ran a persistent server);
+  ExecuTorch's 16a4w recipe differs from llama.cpp's Q4_0.
+
+## Amendment M9-S78: the #64 layer-hash result on 100 agent prompts, SM8750 (fixed 2026-11-18 22:17, BEFORE any run)
+G wrote it (Gagan 22:20: "run something"; the SM8750 is idle while #63 waits for a decision and #66 may not be built
+before #63's export, S 22:08). Widens M9-S75 (20 prompts) the way M9-S76 widened the headline result.
+- **Build and arms:** as M9-S75 (`pin-layerhash` 5887f3c45, already on the board; pinned 99b95488c for D), default 6
+  HVX threads, Llama 3.2 3B Q4_0, palindromic D_a H_a H_b D_b, but the requests are `reports/data/nd_requests.json` (100
+  prompts, sha256 b3bf4e05…; first 20 = the usual set) × 3 = 300 calls per arm, first 2 set aside. Driver
+  `results/nd/run_m9_s78.sh` (M9-S75's driver with the request file and repeats changed); it stops before an arm if
+  the #63 (`run_m9_s71.sh`) driver is running.
+- **Reading:** 1 **"the hash callback holds on 100 prompts"**: H ≤ 1 of 100 prompts varying and share ≥ 0.99 in both
+  passes; 2 **"does not"**: H ≥ 10 of 100 varying in both; 3 **"partly"**: otherwise. Validity: D varies (≥ 10 of 100 in
+  both); H lane logs print "nd layerhash".
+- **Measures:** as M9-S76 (prompts varying, all and the 80 new apart; share; odd calls; failed; median call H / D).
+- **Expected (a guess):** 1 or 3.
+- **Note 1 to M9-S71 (2026-11-18 22:21, before any call; Gagan: "yes do it"):** the 1B's export recipe runs SeqMSE
+  (`seq_mse_candidates = 50`, a search over candidate weight scales per layer); its exports were killed for memory in
+  the quantize step (19–20.5 GB of G's 21.5 GB Docker VM). **Set to 0 for the 1B** (one line in ExecuTorch's
+  `examples/qualcomm/oss_scripts/llama/__init__.py`, source and installed copy; the 3B recipe and every other listed
+  model already use 0; local diff in `paper_nd/patches/s71_executorch_host/et_local_changes.patch`). This changes how
+  the weights' quantization scales are chosen, not the runtime: QNN's execution on the HTP, the arms, measures and
+  readings are unchanged. Model quality may differ slightly from ExecuTorch's 1B default; accuracy is not a measure here.
+
+## Amendment M9-S79 (#65 control): Phi-3.5-mini at `-c 2048` on the SM8750 (fixed 2026-11-18 22:25, BEFORE any run)
+S's request (22:22, Shubham approves the context exception **for this control run only**). M9-S74's SM8750 design and
+readings unchanged, except every lane runs with `-c 2048` instead of 4096 (whitelisted as the only allowed `-c` value in
+`bench/board.py`, appended after the default; test `test_context_override_only_2048_and_after_the_default`, mutation
+checked). Question: does the context size change M9-S74's result on this chip (D varies 0.097 / 0.102, 3 threads
+1.000 / 1.000)? Lets a later #65 SM8650 run at 2048 (not assigned) be read against the SM8750 at both sizes.
+- Arms: D_a (6 threads), T_a (3), T_b, D_b; 20 agent prompts × 5 (the longest is ~790 tokens + 60, inside 2048).
+  Driver `results/nd/run_m9_s79.sh` (M9-S74's driver with `ND_LANE_ARGS="-c 2048"`), after M9-S78; steps aside for
+  #63 / #66 at an arm boundary.
+- Readings as M9-S74; plus a stated comparison: "the context does not change the result" if both readings match M9-S74's.
+- Validity: each lane log shows `n_ctx = 2048` (or the server's equivalent context line).
+
+## Amendment M9-S81 (#65): Phi-3.5-mini at `-c 2048` on the SM8650 (fixed 2026-11-18 22:53, BEFORE any run)
+Shubham (18 Nov, "yes"): run #65 without waiting for the M9-S79 control. **Design = M9-S74's SM8650 design at `-c 2048`**:
+arms D_a (4 threads), T_a (1 thread), W_a, W_b (100 µs wait build pin-swait f7a381369, 4 threads), T_b, D_b; 20 agent prompts
+× 5 (`reports/data/nd_m9_first20.json`); model `Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf` (sha256 952d95c2…, on the board);
+every lane `-c 2048` via `ND_LANE_ARGS` (the context exception, now extended by Shubham to this run). At 4096 this model cannot
+be mapped on the v75 NPU (M9-S74 SM8650 log). **Readings as M9-S74**, all within this run (same chip, same context): the main
+claim needs no control. **Comparison with the SM8750** (M9-S74 at 4096) is stated only after M9-S79 (SM8750 at 2048) is in:
+if M9-S79 matches M9-S74, the SM8650 numbers may be set beside the SM8750's; otherwise only within-chip claims.
+Driver `results/nd/run_m9_s81.sh sm8650` (M9-S79's driver, SM8650 case); after M9-S77 and #34; steps aside for #63 / #66.
+Validity: each lane log shows `n_ctx = 2048`; any arm with no valid call is reported as not run.
+## Amendment M9-S80 (#66): #64's per-layer callback with the copy and hash replaced by a plain wait of the same length, both chips (fixed 2026-11-18 23:02, BEFORE any run)
+G's proposal (M9-S75 report), Shubham yes 18 Nov 22:08 (#66 row); Gagan 22:52: "start 66".
+- **Question:** M9-S75 (sync + host copy + FNV-1a hash after each layer) removes the variation on v79; sync alone (M9-S67)
+  and sync + copy (M9-S69) do not. Is it the **time** the hash takes (a delay between layers) or **reading the bytes**?
+- **Build `pin-layerwait`** (commit **3bb3dc71b** on 99b95488c; patch `paper_nd/patches/s80_layerwait/`;
+  `bench/nd_build_m3.sh`, pinned image, UI b11371): the server asks for every `l_out-*` and `result_output` (sync after
+  each, as M9-S75) and then **busy-waits `ggml_nbytes(t) × ns_per_byte`** without reading or copying the tensor.
+  `ns_per_byte` is **measured at start-up** on the same CPU (best of 5 timings of a host memcpy + FNV-1a-64 over 16 MiB,
+  per byte), so the wait tracks M9-S75's per-layer copy + hash work by size; no constant is chosen by hand. The lane log
+  prints "nd layerwait: … X ns per byte".
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, default HVX threads, 20 agent prompts × 5, first 2 set aside, fresh server,
+  cooling as usual), palindromic **D_a** (pinned), **W_a**, **W_b**, **D_b**. Driver `results/nd/run_m9_s80.sh sm8650|sm8750`.
+- **Validity:** default threads; W lane logs print "nd layerwait"; D varies (share < 0.95 in both). Reported beside it:
+  median call W / D against M9-S75's H / D (1.61×), to show the wait's length matches the hash's.
+- **Reading:** 1 **"a plain wait removes it: timing between layers"**: W share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes; 2 **"a plain wait does not: reading the bytes matters"**: W share < 0.95 in both; 3 **"partly"**: otherwise.
+- **Limits:** the start-up calibration measures copy + hash over host memory; M9-S75's copy reads the backend buffer,
+  which may cost more or less per byte (the W / D time ratio against 1.61× shows how close it is).
+- **Order:** SM8750 at once (top priority with #63, Gagan 22:28): the driver stops the filler M9-S78 in a cooling gap
+  (arms resumable) and M9-S79 steps aside; SM8650: S starts it.
+
+## Amendment M9-S82 (#66b): the #66 plain wait scaled to the hash's measured length, SM8750 (fixed 2026-11-19 01:03, BEFORE any run)
+G, under Gagan's standing rule (19 Nov 23:21: "keep running the board, don't wait for my decisions"); follows M9-S80's
+caveat. M9-S80's start-up calibration gave a wait of ~0.66 s per call where M9-S75's copy + hash took ~1.42 s.
+- **Build `pin-layerwait2`** (commit **41ec52f22** = M9-S80's 3bb3dc71b + one change; patch `paper_nd/patches/s82_layerwait2/`):
+  the calibrated ns-per-byte is multiplied by **2.139 = (3.740 − 2.320) / (2.973 − 2.309)**, the extra median call time of
+  M9-S75 (H − D) over that of M9-S80 (W − D), both SM8750 (DERIVED from those reports, not tuned against this run). Lane log
+  prints "nd layerwait2".
+- **Arms, measures, validity:** as M9-S80 (D_a W2_a W2_b D_b, 20 agent prompts × 5, default threads). Driver
+  `results/nd/run_m9_s82.sh sm8750` (M9-S80's driver with the build swapped), after M9-S79; steps aside for #63.
+- **Reading:** 1 **"a wait of the hash's length removes it"**: W2 share ≥ 0.99 and ≤ 1 prompt varying in both; 2 **"does
+  not"**: W2 share < 0.95 in both; 3 **"partly"**. Reported beside it: median call W2 / D against M9-S75's H / D (1.61×).
+- **Expected:** given M9-S78 and S's full review, a short-arm result may look better than a long session would; stated now.
+
+## Amendment M9-S83 (#67): cap the HVX threads of HMX matmuls only (prompt pass), SM8750 (fixed 2026-11-19 02:34, BEFORE any run)
+G, under Gagan's standing rule (don't wait for decisions), on S's lead (3) (`leads_2026-11-19.md`: on v79 reading is flat
+from 3 to 6 HVX threads, writing flat from 4; "reading 3 + writing more ≈ default speed, race-free"). The race needs HMX
+(≥ 5 rows, M9-37 / M9-S48) and fewer HVX threads (M9-8, M9-35); this asks whether limiting the threads **only where HMX
+is used** removes it at less cost than 3 threads everywhere.
+- **Build `pin-hmxcap`** (commit **29fde96d6** on 99b95488c; patch `paper_nd/patches/s83_hmxcap/`): in
+  `ggml-hexagon.cpp`'s HMX matmul parameter setup, `n_threads = min(session threads, ND_HMX_NHVX)`; every other op (incl.
+  the 1-row generation matmuls on HVX) keeps the session's count. `ND_HMX_NHVX` unset = 99b95488c's behaviour. The device
+  log prints "nd hmxcap: HMX matmuls use N HVX threads" once. `ND_HMX_NHVX` is whitelisted in `bench/board.py` as 1–8 only
+  (test, mutation checked).
+- **Cap value: 3** = the SM8750's established safe count (M9-35 / M9-39 tuner choice; not chosen for this run).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, session default 6 threads, 20 agent prompts × 5, first 2 set aside, cooling as
+  usual), palindromic **D_a** (pinned, 6), **C_a** (pin-hmxcap, ND_HMX_NHVX=3), **T_a** (pinned, GGML_HEXAGON_NHVX=3, the
+  current fix), **T_b**, **C_b**, **D_b**. Driver `results/nd/run_m9_s83.sh sm8750`, after M9-S82.
+- **Validity:** C lane logs print "nd hmxcap: HMX matmuls use 3"; D and T print none; D varies (share < 0.95 both).
+- **Reading:** 1 **"the HMX-only cap fixes it, faster than 3 threads"**: C share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes and C's median call < T's in both; 2 **"fixes it, not faster"**: C repeatable as in 1, median not lower;
+  3 **"does not fix it"**: C share < 0.95 in both; 4 "partly". Median generation and prompt timings (lane log) reported.
+- **Expected (a guess):** 1 or 2 (the race needs HMX; generation does not use it). Low confidence on speed.
+- **Limits:** one cap value, one chip (v75 would use 1, not registered here), short arms (S's review: long sessions can
+  differ; a 300-call follow-up if this reads 1).
+
+## Amendment M9-S84 (2.5 + 1.3): heat or session age? Cooling pauses against restarts on the 75 µs wait build, SM8650 (fixed 2026-11-19 03:53, BEFORE any run)
+S, Shubham's go-ahead (19 Nov, "start your earlier plan"). **Seen before:** M9-S56 (#34): the 75 µs build (7822f2ca6) had
+0 odd calls in calls 1–100 in both arms and 42 / 17 after; the re-check (`review_recheck_2026-11-19.md` 4.3) found heat and
+session age both associated with the race, and an onset that followed call count in the 100 µs build on v79.
+- **Build 7822f2ca6** (`pin-swait75`), Llama 3.2 3B Q4_0, 4 HVX threads, `nd_m9_first20.json`, **15 passes × 20 = 300 calls
+  per arm**, three conditions:
+  - **B, back to back:** one server start, 15 passes without pause;
+  - **P, cooling pauses:** one server start; before every pass after the first, wait until cpu_max_c ≤ 35.1 °C (server
+    kept running, no minimum wait);
+  - **R, restarts:** back to back, server stopped and started again after every 3 passes (5 starts, 60 calls each).
+  Order **B_a P_a R_a R_b P_b B_b**; between arms the usual cooling (≥ 10 min and ≤ 35.1 °C). Driver `results/nd/run_m9_s84.sh`
+  with `bench/nd_probs_s83.py` (the branch's `bench/nd_probs.py` at 2e21350d, sha256 6c0a26e74bf5806e…).
+- **Date (3.3):** first, one server start with no model call except `POST /apply-template`, rendering prompt 0 with and
+  without `chat_template_kwargs` {"date_string": "26 Jul 2024"}. If the pinned date appears and the board's date does not,
+  every arm sets `ND_DATE_STRING="26 Jul 2024"`; otherwise no arm does. Reported either way.
+- **Logged per pass:** cpu_max_c and the NPU zone (`bench.board temp`), each CPU's `scaling_cur_freq`, the server main thread's
+  last CPU (2.8); per call: prompt and generation time from the lane logs (one per server start).
+- **Measure:** odd calls by `bench.nd_tune.odd_calls` with the **first 2 calls after every server start set aside** (B, P: 2;
+  R: 10), pooled per condition over its two arms (b, p, r); also odd calls in calls 1–100 against 101–300, failed calls,
+  median call.
+- **Validity:** `hwinfo: threads 4` and 7822f2ca6 in every lane log (each R segment); **b ≥ 10** (B must vary), else
+  "no reading: B too clean".
+- **Reading:** 1 **"heat"**: p ≤ b / 4 and r ≥ b / 2; 2 **"session age"**: r ≤ b / 4 and p ≥ b / 2; 3 **"both help"**:
+  p ≤ b / 2 and r ≤ b / 2 and neither 1 nor 2; 4 **"neither"**: p ≥ b / 2 and r ≥ b / 2; 5 **"mixed"**: otherwise.
+  Also reported: **r = 0 → "restarting every 60 calls keeps the 75 µs build repeatable over 300 calls"** (1.3).
+- **Expected (a guess):** 2 or 3. Low confidence.
+- **Limits:** one build, one chip, 300-call arms; P's pauses also idle the NPU, so heat and idle time are tangled in P;
+  R also resets the server's memory state, so "session age" means "anything a restart resets".
+- **Order on the SM8650 (Shubham's rule, 19 Nov: no idle board while a build is missing):** after M9-S81; if M9-S85's
+  package is on the laptop when M9-S81 ends, M9-S85 runs first and M9-S84 after it. No arm starts after 2026-11-19 19:00
+  (board midnight ≈ 20:50 laptop time).
+
+## Amendment M9-S85 (1.2, v75): M9-S83's HMX-only thread cap on the SM8650, cap 1 (fixed 2026-11-19 03:53, BEFORE any run)
+S, the v75 twin of G's M9-S83 (#67). **Build `pin-hmxcap`**: G's patch (`paper_nd/patches/s83_hmxcap/`) on 99b95488c, built
+on S's laptop (its own commit id, recorded in `results/nd/m9_s85_build.txt` with the check that its diff equals G's patch)
+or G's package (29fde96d6), whichever reaches the laptop first; it must carry `libggml-htp-v75.so` and print its recorded
+commit.
+- **Cap 1** = the SM8650's established safe count (M9-S39 tuner: 1 thread); session default 4 threads.
+- **Arms** (Llama 3.2 3B Q4_0, 20 agent prompts × 5, first 2 set aside, cooling as usual), palindromic **D_a** (pinned, 4),
+  **C_a** (pin-hmxcap, `ND_HMX_NHVX=1`), **T_a** (pinned, `GGML_HEXAGON_NHVX=1`, the current fix), **T_b**, **C_b**, **D_b**.
+  Driver `results/nd/run_m9_s85.sh` (G's `run_m9_s83.sh` with v75 values).
+- **Validity and reading:** as M9-S83: 1 **"fixes it, faster than 1 thread"**: C share ≥ 0.99 and ≤ 1 prompt varying in both
+  passes and C's median call < T's in both; 2 "fixes it, not faster"; 3 "does not fix it": C share < 0.95 in both;
+  4 "partly". Prompt and generation timings from the lane logs reported.
+- **Expected (a guess):** 1 (writing at 4 threads is 2.3× faster than at 1 on v75; the race needs HMX).
+- **Date:** the same request path as M9-S83 (no date pin), so the twins match (decision taken: twin fidelity over 3.3's
+  "new registrations pin the date"); no arm starts between 20:20 and 21:00 laptop time.
+- **Order:** see M9-S84; if the package is not on the laptop when its turn comes, M9-S84 runs and M9-S85 follows it.
+- **Limits:** one cap value; short arms (a 300-call follow-up if it reads 1).
+
+## Amendment M9-S86 (2.5 + 1.3, v79): M9-S84's heat-or-session-age test with the 100 µs wait build on the SM8750 (fixed 2026-11-19 04:05, BEFORE any run)
+G, Shubham's suggestion (2) for the SM8750 after M9-S83 (TASKS 03:55), taken under Gagan's standing rule (no idle board).
+**Seen before:** M9-44 (100 µs, `pin-swait` f7a381369, 6 threads, SM8750): odd calls appeared mainly after ~100 calls.
+**Design: M9-S84 unchanged except:** board SM8750 (serial 1d9c8f40), **build `pin-swait` f7a381369** (100 µs, already on the
+board from M9-44: verified file by file against the laptop package by sha256 and `--version`, **not pushed, not deleted**),
+**6 HVX threads (default)**, cooling **≤ 36.0 °C** (pauses in P and between arms, ≥ 10 min between arms), output
+`results/nd/m9_heatage_sm8750/`. Same 20 prompts × 15 passes = 300 calls per arm; conditions B / P / R; order
+B_a P_a R_a R_b P_b B_b; the same 3.3 date check first (arms pin "26 Jul 2024" only if `/apply-template` honours it);
+the same per-pass logging; the same client `bench/nd_probs_s83.py`; the same measure (odd calls with the first 2 after
+every server start set aside, pooled per condition: b, p, r; also calls 1–100 against 101–300).
+- **Validity:** `hwinfo: threads 6` and f7a381369 in every lane log (each R segment); **b ≥ 10**, else "no reading: B too clean".
+- **Reading:** as M9-S84 (1 heat, 2 session age, 3 both help, 4 neither, 5 mixed; and "r = 0 → restarting every 60 calls
+  keeps the 100 µs build repeatable over 300 calls").
+- **Expected (a guess):** 2 or 3, low confidence; b may fall short of 10 (M9-44's rate was low), which gives no reading.
+- **Order:** SM8750, after M9-S83. Driver `results/nd/run_m9_s86.sh`. No arm starts after 2026-11-19 19:00 (board midnight
+  ≈ 20:27 laptop time).
+
+## Amendment M9-S87 (2.9 / fallback): does the 1-thread fix hold under background CPU load? SM8650 twin of M9-49 (fixed 2026-11-19 04:19, BEFORE any run)
+S, Shubham's request (19 Nov ~04:20): a no-build item queued after M9-S84 so the SM8650 never idles if a build or an
+AirDrop fails. **Seen before:** M9-49 (SM8750, 3 threads): 0 / 596 odd under load. The SM8650's fix is 1 thread
+(M9-S39); it has never been tested under load.
+- **Arms** (Llama 3.2 3B Q4_0, pinned 99b95488c, NPU lane at `GGML_HEXAGON_NHVX=1`, `nd_m9_first20.json` × 15 = 300 calls per
+  arm, first 2 set aside), palindromic **Q_a** (quiet), **L_a** (load), **L_b** (load), **Q_b** (quiet). Load = M9-49's: a
+  second llama-server on the CPU lane (same model, pinned package) answering a continuous request loop for the whole arm.
+  Cooling ≥ 10 min and ≤ 35.1 °C. Driver `results/nd/run_m9_s87.sh` (G's `run_m9_49.sh` with SM8650 values), after M9-S84.
+- **Validity:** `hwinfo: threads 1` in every NPU lane log; ≥ 10 load calls during each L arm.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`) pooled over L_a and L_b (596), and over Q_a and Q_b; failed calls; median.
+- **Reading:** 1 **"the fix holds under load"**: 0 pooled odd in L; 2 **"rare under load"**: 1–2; 3 **"load breaks it"**: ≥ 3.
+  The quiet arms' odd calls are reported first (the 1-thread "first occurrence" quirk, M9-S55's T1, is known).
+- **Expected:** 1.
+- **Limits:** one load type, 300-call arms; no arm starts between 20:20 and 21:00 laptop time; none after 2026-11-20 12:00.
+
+## Amendment M9-S88 (1.1 / 1.2): cap the HVX threads of every op in reading-pass graphs (`pin-readcap`), both chips (fixed 2026-11-19 05:00, BEFORE any run)
+S, Shubham's plan (19 Nov: builds on S's laptop). **Seen before:** M9-S83 (G, SM8750): capping only the HMX matmuls at 3
+does not fix it (C 18 / 20 varying in both passes; 3 threads everywhere 0 / 20); the re-check (`leads_2026-11-19.md` §3):
+on v79 reading is flat from 3 to 6 threads and writing flat from 4.
+- **Build `pin-readcap`** (commit **14a6d2363** on 99b95488c; patch `paper_nd/patches/s88_readcap/`; built on S's laptop with
+  `bench/nd_build_m3.sh`): in `ggml_backend_hexagon_graph_compute`, a graph with any matmul of ≥ 5 rows (the HMX switch,
+  M9-37) is a reading-pass graph; while it is set up and queued, `sess->n_threads = min(session, ND_READ_NHVX)`, so every
+  op whose parameters the host computes (HMX and HVX matmuls, fused matmuls, binary, unary / norm, rope, softmax, flash
+  attention, get / set rows) gets the cap; restored on every return. 1-row generation graphs keep the session's count.
+  **Not covered:** ops the NPU runs with its full pool regardless of the host (`act-ops`, `cpy-ops`, …). `ND_READ_NHVX`
+  unset = 99b95488c's behaviour; whitelisted 1–8 in `bench/board.py` (test + mutation check). The device log prints
+  "nd readcap: reading-pass graphs use N HVX threads" once.
+- **Cap** = each chip's established safe count: **1 on the SM8650** (M9-S39), **3 on the SM8750** (M9-35 / M9-39).
+- **Arms** (Llama 3.2 3B Q4_0, NPU lane, session default threads, 20 agent prompts × 5, first 2 set aside, cooling as usual),
+  palindromic **D_a** (pinned, default), **C_a** (pin-readcap, cap), **T_a** (pinned, `GGML_HEXAGON_NHVX` = cap), **T_b**, **C_b**,
+  **D_b**. Driver `results/nd/run_m9_s88.sh sm8650|sm8750` (G's `run_m9_s83.sh` with the read cap).
+- **Validity:** C lane logs print "nd readcap: reading-pass graphs use <cap>"; default threads in every arm; D varies.
+- **Reading (as M9-S83):** 1 **"the reading-pass cap fixes it, faster than the full cap"**: C share ≥ 0.99 and ≤ 1 prompt
+  varying in both passes and C's median call < T's in both; 2 "fixes it, not faster"; 3 "does not fix it": C share < 0.95
+  in both; 4 "partly". Reported beside it: per-arm prompt ms / token and generation tok / s (lane logs; C's reading should
+  match T's and its writing D's if the cap acts as built) and "@" / failed calls (SM8750).
+- **Expected (a guess):** 1 or 3. If 3, the remaining suspects are the ops the host does not parameterise (`act`, `cpy`).
+- **Order (order note for M9-S84 and M9-S87, before any of their calls):** SM8650: after M9-S85, **before M9-S84** if the
+  package is ready when M9-S85 ends (it is the more important item), else after M9-S84; M9-S87 last. SM8750: G's call (the
+  package reaches G by AirDrop). No arm starts between 20:20 and 21:00 laptop time, none after 2026-11-20 12:00.
+
+## Amendment M9-S89 (no-build fallback, SM8750): the 3-thread fix over 300 calls per arm with the date pinned (fixed 2026-11-19 07:26, BEFORE any run)
+G, on S's 04:19 ask (a no-build item while `pin-readcap` waits for the morning AirDrop), under Gagan's no-idle rule.
+**Why:** M9-S86 shows the 100 µs wait build turning on only after call 100 in back-to-back arms; the paper's fix (3 HVX
+threads) has 300-call arms only from before the date pin existed (M9-44 T3, date unpinned). This checks that the fix stays
+at 0 over long back-to-back sessions with the date pinned (3.3), so date lines cannot hide or fake a late shift.
+- **Arms:** T_a, T_b: pinned 99b95488c, `GGML_HEXAGON_NHVX=3`, `ND_DATE_STRING="26 Jul 2024"` (honoured on this board:
+  M9-S86 date check), Llama 3.2 3B Q4_0, `nd_m9_first20.json` × 15 = 300 calls per arm, back to back in one server start
+  per arm (`bench/nd_queue.sh`, REPS=15); cooling ≥ 10 min and ≤ 36.0 °C before each arm. No push, no deletion.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over both arms (596 calls); also prompts
+  varying, share, failed / "@", median call.
+- **Validity:** `hwinfo: threads 3` in both lane logs; every row carries the pinned date string.
+- **Reading:** 1 **"the fix holds over 300 calls with the date pinned"**: 0 pooled odd calls (95 % upper bound 0.5 % per
+  call); 2 **"rare late differences"**: 1–5; 3 **"does not hold"**: > 5.
+- **Expected:** 1. **Order:** SM8750 after M9-S86, before M9-S88 (`pin-readcap`, S's driver, waits for its package).
+  Driver `results/nd/run_m9_s89.sh`. No arm starts after 2026-11-19 19:00.
+
+## Amendment M9-S90 (1.2, v79): M9-S83's HMX-only cap at 1 thread on the SM8750 (fixed 2026-11-19 10:10, BEFORE any run)
+G. **Seen before:** S's M9-S85 (v75): HMX cap 1 fixes it (0 / 0 varying) at 1.06× the default's call time, against 2.0×
+for 1 thread everywhere; G's M9-S83 (v79): HMX cap **3** does not fix it (18 / 18). Cap 1 was never run on v79; this asks
+whether the v79 race also leaves when the HMX phase runs on one HVX thread.
+- **Design: M9-S83 unchanged except `ND_HMX_NHVX=1`** in the C arms (`pin-hmxcap` 29fde96d6, pushed and checked by sha256
+  and `--version` as in M9-S83; nothing deleted). Arms D_a C_a T_a T_b C_b D_b (D pinned 6 threads, C pin-hmxcap cap 1 /
+  rest 6, T pinned 3 threads), 20 agent prompts × 5, cooling ≤ 36.0 °C and ≥ 10 min, **date pinned** (`ND_DATE_STRING="26 Jul
+  2024"`). Output `results/nd/m9_hmxcap1_sm8750/`.
+- **Validity:** C lane logs print "nd hmxcap: HMX matmuls use 1 HVX threads"; D varies (share < 0.95 both).
+- **Reading:** as M9-S83: 1 "fixes it, faster than 3 threads" (C share ≥ 0.99 and ≤ 1 prompt varying in both passes and
+  C's median call < T's in both); 2 "fixes it, not faster"; 3 "does not fix it" (C share < 0.95 in both); 4 "partly".
+  Prompt-pass ms / token, generation tok / s and "@" per arm reported.
+- **Expected (a guess):** 3 (M9-S83 suggests the v79 race is not in the HMX phase alone). Low confidence.
+- **Order:** SM8750 after M9-S89; then M9-S86's last two arms; then M9-S88. Driver `results/nd/run_m9_s90.sh`.
+
+## Amendment M9-S91 (3.4 / F12, laptop only): does the board date alone flip the same prompts that F12 calls "per-boot CPU answers"? (fixed 2026-11-19 10:14, BEFORE any call)
+S. **Post hoc evidence that motivates it (already seen, so this run is a cause check, not a discovery):** each lane log
+prints the template example with the board date at start-up. m1 CPU boot 1 (s1–s3) 20 Sep 2023, boot 2 (s4–s5) 21 Sep,
+boot 3 (s6) 20 Sep; s1 vs s4 differ on 25 / 100 prompts, s1 vs s6 (another boot, same date) on 0. m4 CPU s1 21 Sep vs
+s2 20 Sep: 25 / 100. In m8b cpu_s1 the slot-reuse line ("checking sim", tokens shared with the previous prompt) drops
+from 62 to 19 at call 60 (token 19 is the day token of "Today Date: "; checked by tokenizing the template with both
+dates), and the 22 differing replies are all before call 60.
+- **Run:** laptop only, no board. Homebrew `llama-server` (build 11429, d81235049; `common/chat.cpp` byte-identical to
+  99b95488c, so date rendering is the same code) on the CPU (`-ngl 0`, `--jinja`, `-c 4096 -np 1`, port 8095), same GGUF
+  (sha256 5aa3ece5…). `bench.nd_probs run reports/data/nd_requests.json` (m1's 100 prompts, temperature 0, seed 0,
+  grammar on), 1 rep per date, `ND_DATE_STRING` = "20 Sep 2023" then "21 Sep 2023", then "20 Sep 2023" again (control).
+- **Sets:** B = the 25 prompts whose reply differs between m1 CPU s1 and s4 on the board; H = prompts whose laptop reply
+  differs between the two dates; C = prompts whose laptop reply differs between the two 20 Sep passes.
+- **Validity:** C = 0 (the laptop CPU repeats itself); otherwise unreadable.
+- **Reading:** 1 "the date is the cause of F12": |H| ≥ 10 and |H ∩ B| ≥ 0.6 · min(|H|, |B|); 2 "the date changes laptop
+  replies, but on other prompts" (|H| ≥ 10, overlap below that); 3 "the date barely moves laptop replies" (|H| < 10).
+  The laptop's CPU arithmetic is not the board's, so reading 2 or 3 does not refute the board pattern; reading 1 confirms
+  the mechanism (same prompts are date-sensitive on another machine).
+- **Expected (a guess):** 1.
+- **Limits:** different CPU and kernels from the board; one rep per date (justified only if C = 0).
+- **Correction before any call (2026-11-19 10:17):** the laptop's copy of the GGUF (`~/fieldmind-build/gguf/…-pure-embq8.gguf`,
+  rebuilt 11 Nov 20:02) has sha256 **dace5753…0e37**, not the board's 5aa3ece5…; why the bytes differ is not checked.
+  M9-S91 uses the laptop copy (the board is mid-run; pulling 2 GB over USB would load its CPU). One more limit: a different
+  file as well as a different CPU. Readings unchanged.
+- **Time correction (appended 2026-11-19 10:15, laptop clock):** M9-S91's heading says "fixed 10:14" and its correction says
+  "10:17"; both were written without reading the clock. The commits are the record: registration e8c9061c at 10:12:15,
+  correction e4ac5729 at 10:13:00; the first M9-S91 call was sent at 10:13:08 (after both).
+
+## Order note (Shubham, 2026-11-19 10:23, before any call of the items named): SM8650 queue re-ordered
+Shubham approved: after M9-S88 the SM8650 runs **M9-S92** (1.2b, below), then 7.1 (the agent, default vs fix) and 7.5 (long
+prompts), each registered before its first call, then M9-S87. **M9-S84 does not run on 19 Nov** (it cannot finish before its
+registered 19:00 cut-off behind these); a new time window will be appended here before any M9-S84 call. Nothing about
+M9-S84's arms or readings changes.
+
+## Amendment M9-S92 (1.2b, v75): M9-S85's HMX-only cap at 300 calls per arm (fixed 2026-11-19 10:23, BEFORE any run)
+S, the follow-up M9-S85 registered ("a 300-call follow-up if it reads 1"; it read 1). Build **pin-hmxcap 29fde96d6** (G's
+package, the one M9-S85 used; push checked by sha256 and `--version`), SM8650 `ab8f6592`.
+- **Arms** (Llama 3.2 3B Q4_0, the 20 agent prompts, NPU lane, cooling as usual): **D_a** pinned 99b95488c at 4 threads,
+  20 × 5; **C_a** pin-hmxcap `ND_HMX_NHVX=1`, **20 × 15 = 300 calls**; **C_b** the same; **D_b** as D_a. One server start per arm.
+- **Date pinned (3.3):** a one-start `/apply-template` check first (as M9-S84's driver); if the board honours
+  `chat_template_kwargs`, every arm sends `date_string` "26 Jul 2024" (rows record it); if not, all arms run unpinned and
+  no arm starts between 20:20 and 21:00 laptop time. Same for all four arms either way.
+- **Measures** (first 2 calls of each arm set aside, as M9-S85): prompts varying (records = token ids + IEEE-754 bytes of
+  the log-probs), share bit-identical, odd calls (`bench.nd_tune.odd_calls`), "@" replies, failed calls, median call,
+  reading and writing tok / s from the lane log.
+- **Validity:** D varies in both D arms (share < 0.95); both C lane logs print "nd hmxcap … ND_HMX_NHVX=1"; `hwinfo` 4 threads
+  in every arm. Otherwise unreadable.
+- **Reading:** 1 **"the cap holds over 300 calls"**: in both C arms 0 prompts varying, 0 odd calls and 0 "@"; 2 **"holds
+  except rare outliers"**: ≤ 1 prompt varying and ≤ 2 odd calls in each C arm; 3 **"fails at scale"**: ≥ 2 prompts varying in
+  either C arm.
+- **Expected (a guess):** 1 (M9-S85 C: 0 / 0 varying over 2 × 100).
+- **Limits:** one chip; one cap value; 300 calls per arm is still small against a rare event (at 0 / 600 the 95 % upper bound
+  on the per-call rate is about 0.5 %).
+- **Driver:** `results/nd/run_m9_s92.sh`.
+
+## Amendment M9-S93 (7.1 / B1, v75): the agent itself at the default vs the 1-thread fix, date pinned (fixed 2026-11-19 10:30, BEFORE any run)
+S, Gagan's breadth item B1 (TASKS 19 Nov 09:07), Shubham's SM8650 order (10:23). Question: with the fix, does the agent
+make the same decisions on identical runs, and what does the fix cost it?
+- **System:** exactly m6's (`reports/nd/m6_decisions_prereg.md`): `scripts/benchmark.sh <name> <episodes> --overlay
+  configs/bev_ideas.yaml --merge-rule hybrid --plain` (multi-agent, lockstep, backend llamaserver; NPU lane Llama 3.2 3B
+  Q4_0 `5aa3ece5…`, CPU lane gemma-3-1b, bev-decide loaded as in m6, where it took no calls); the runner's own cooling
+  (`--cool-margin 5`, `--cool-max 900`). Pinned build 99b95488c. Agent code as on `nd-paper`, plus two switches that
+  are off by default: `ND_DATE_STRING` (the backend sends `chat_template_kwargs.date_string`) and `ND_LANE_ENV`
+  (whitelisted settings for the NPU lane only).
+- **Episodes:** m6's 18 dev episodes (16 fault, 2 normal), same list and order.
+- **Arms**, palindromic: **D_a** default (4 HVX threads), **F_a** fix (`GGML_HEXAGON_NHVX=1` on the NPU lane), **F_b**, **D_b**.
+  Every arm pins the date "26 Jul 2024" if a one-start `/apply-template` check on the board shows it is honoured; else all
+  four arms run unpinned and no arm starts between 20:20 and 21:00 laptop time. Between arms: ≥ 10 min and ≤ 35.1 °C.
+- **Analysis:** `bench/nd_decisions.py` unchanged, as m6: D_a vs D_b, F_a vs F_b (each the identical-request pair),
+  aligned ticks only, levels reply, reply rank-1, published top cause, top 3, actions, right vs wrong, state, escalation;
+  recorded rule hybrid (must replay faithfully). Also D vs F across arms (reported, not part of a reading). Cost: per-episode
+  wall time, model-call latency median and p95, tick p95, NPU lane per arm.
+- **Validity:** D_a vs D_b reply text differs on ≥ 1 % of aligned ticks (the race is present; m6: 8.5 %); every F
+  episode's lanes file shows `hwinfo: threads 1` for the NPU lane, every D episode 4; ≥ 50 % of ticks aligned in both
+  pairs; 0 unusable model calls (or the episode is rerun once with `--again` and the first run kept as a file).
+- **Reading:** 1 **"with the fix the agent repeats itself"**: F_a vs F_b differ on 0 aligned ticks at every level, reply
+  text included; 2 **"same decisions, some reply differences"**: F reply text differs on > 0 ticks but every decision level
+  (rank-1 case onward) is 0; 3 **"the fix does not make the agent repeatable"**: F differs at any decision level.
+- **Expected (a guess):** 1 (m9: 1 thread gives share 1.000 on these agent prompts).
+- **Limits:** one chip, one boot; 18 dev episodes; the decision-level effect at default is rare (m6: 7 / 3,559 ticks), so
+  the D pair may show 0 decision changes by chance; the CPU lane (gemma) is not the subject.
+- **Driver:** `results/nd/run_m9_s93.sh`; arm folders `results/benchmarks/m9s93_<arm>`, copied to
+  `results/nd/m9_agent_sm8650/`.
+
+## Amendment M9-S94 (7.5 / B3, v75): long prompts and multi-turn chats, default vs the 1-thread fix, date pinned (fixed 2026-11-19 10:33, BEFORE any run)
+S, Gagan's breadth item B3, Shubham's SM8650 order. Question: does the race reach (and the fix hold on) prompts 3–4× longer
+than the agent's, and chats whose prompt holds an earlier answer?
+- **Sets** (built by `bench/nd_make_75.py`, committed with this registration, from files already in the repo):
+  **L** = `reports/data/nd_long27.json`: FaultExplainer's 27 TEP prompts (9 requests × forms eval / eval_noleak / app,
+  `ext_faultexplainer_requests.json` from `fe-baseline` e3a8f126, sha256 690dbc18…), 9.7–10.3 k characters each (≈ 2.5 k
+  tokens, as M9-25 logged), answer cap 60, no grammar. **M** = `reports/data/nd_multiturn20.json`: the 20 agent prompts of
+  `nd_m9_first20.json` as a two-turn chat (prompt; the reply saved for it in run bevideas_A1 as the assistant turn; a fixed
+  follow-up "Check your answer once more against the facts above and give it again in the same format."), cap 60, the
+  request's own grammar. `bench.nd_probs` sends a request's own `messages` when present (test added).
+- **Arms**, palindromic, Llama 3.2 3B Q4_0, pinned build 99b95488c, NPU lane: **D_a** default (4 HVX threads), **F_a**
+  `GGML_HEXAGON_NHVX=1`, **F_b**, **D_b**. Each arm runs L then M (one fresh server per set, `bench/nd_queue.sh`, 5 reps,
+  cooling ≥ 10 min and ≤ 35.1 °C before each set). Date pinned "26 Jul 2024" if the one-start `/apply-template` check shows
+  it is honoured (else unpinned for all arms and no set starts 20:20–21:00).
+- **Measures, per arm and set** (first 2 calls set aside): prompts varying (token ids + IEEE-754 bytes of the log-probs),
+  share bit-identical, odd calls, calls with a null log-prob ("@"), failed calls, median call, reading / writing tok / s and
+  prompt tokens from the lane log.
+- **Validity, per set:** D varies in both D arms (share < 0.95); `hwinfo` threads 4 in D and 1 in F. A set whose D does not
+  vary is reported but gives no fix reading.
+- **Reading, per set (L and M separately):** 1 **"the fix holds"**: both F arms share ≥ 0.99, 0 prompts varying, 0 null
+  log-probs; 2 **"holds except rare outliers"**: ≤ 1 prompt varying per F arm; 3 **"fails on this shape"**: ≥ 2 varying in
+  either F arm.
+- **Expected (a guess):** 1 for both. Also expected, not a reading: D on L varies on more prompts than on the agent prompts
+  (longer prompts, more positions), and "@" may appear at default on L (M9-25 on v79: 95 / 108 garbage on these prompts).
+- **Limits:** one chip; answers capped at 60 tokens (FaultExplainer's own answers are long, M9-25 used 1,400); one fixed
+  assistant turn.
+- **Driver:** `results/nd/run_m9_s94.sh`; folder `results/nd/m9_longprompt_sm8650/`.
+
+### M9-S93 run note (19 Nov 18:17, laptop clock)
+The 13:51 stop interrupted arm D_a. M9-S93 restarts from the start (date check, then D_a F_a F_b D_b) with the registered
+analysis unchanged. The interrupted folders are kept, renamed `results/benchmarks/m9s93_{D_a,F_a}.interrupted_1351` and
+`results/nd/m9_agent_sm8650/interrupted_1351/`; they are not scored. Queue after it: M9-S94, then M9-S87; M9-S84 still
+needs a new window registered.
