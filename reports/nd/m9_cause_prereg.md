@@ -3456,3 +3456,9 @@ with v79 (M9-S46: the 1B was "partial" at the default on the SM8750)?
 - **Order:** phone after M9-S96 (`run_m9_s97.sh sm8550`); SM8750 after M9-S95 (`run_m9_s97.sh sm8750`). **SM8650: asked of S**
   (same design, his order). **Genie on the phone:** needs an AI Hub export for the 8 Gen 2; open.
 - **Limits:** one model (1B), 20 prompts; the phone is a consumer device with background services.
+
+### M9-S93 run note (19 Nov 18:17, laptop clock)
+The 13:51 stop interrupted arm D_a. M9-S93 restarts from the start (date check, then D_a F_a F_b D_b) with the registered
+analysis unchanged. The interrupted folders are kept, renamed `results/benchmarks/m9s93_{D_a,F_a}.interrupted_1351` and
+`results/nd/m9_agent_sm8650/interrupted_1351/`; they are not scored. Queue after it: M9-S94, then M9-S87; M9-S84 still
+needs a new window registered.
