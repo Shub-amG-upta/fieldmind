@@ -3259,3 +3259,18 @@ at 0 over long back-to-back sessions with the date pinned (3.3), so date lines c
   call); 2 **"rare late differences"**: 1–5; 3 **"does not hold"**: > 5.
 - **Expected:** 1. **Order:** SM8750 after M9-S86, before M9-S88 (`pin-readcap`, S's driver, waits for its package).
   Driver `results/nd/run_m9_s89.sh`. No arm starts after 2026-11-19 19:00.
+
+## Amendment M9-S90 (1.2, v79): M9-S83's HMX-only cap at 1 thread on the SM8750 (fixed 2026-11-19 10:10, BEFORE any run)
+G. **Seen before:** S's M9-S85 (v75): HMX cap 1 fixes it (0 / 0 varying) at 1.06× the default's call time, against 2.0×
+for 1 thread everywhere; G's M9-S83 (v79): HMX cap **3** does not fix it (18 / 18). Cap 1 was never run on v79; this asks
+whether the v79 race also leaves when the HMX phase runs on one HVX thread.
+- **Design: M9-S83 unchanged except `ND_HMX_NHVX=1`** in the C arms (`pin-hmxcap` 29fde96d6, pushed and checked by sha256
+  and `--version` as in M9-S83; nothing deleted). Arms D_a C_a T_a T_b C_b D_b (D pinned 6 threads, C pin-hmxcap cap 1 /
+  rest 6, T pinned 3 threads), 20 agent prompts × 5, cooling ≤ 36.0 °C and ≥ 10 min, **date pinned** (`ND_DATE_STRING="26 Jul
+  2024"`). Output `results/nd/m9_hmxcap1_sm8750/`.
+- **Validity:** C lane logs print "nd hmxcap: HMX matmuls use 1 HVX threads"; D varies (share < 0.95 both).
+- **Reading:** as M9-S83: 1 "fixes it, faster than 3 threads" (C share ≥ 0.99 and ≤ 1 prompt varying in both passes and
+  C's median call < T's in both); 2 "fixes it, not faster"; 3 "does not fix it" (C share < 0.95 in both); 4 "partly".
+  Prompt-pass ms / token, generation tok / s and "@" per arm reported.
+- **Expected (a guess):** 3 (M9-S83 suggests the v79 race is not in the HMX phase alone). Low confidence.
+- **Order:** SM8750 after M9-S89; then M9-S86's last two arms; then M9-S88. Driver `results/nd/run_m9_s90.sh`.
