@@ -3540,3 +3540,42 @@ kept it). Arms D, C, T were analysed with it. Re-scored with LATE = 100 after de
 (D varies, C holds, T holds); D odd_after_100 201 -> 200. The old files are kept as `*.analysis.late99.json`. Also added:
 chip temperature every 12 calls in `bench.nd_genie.run` (future Genie arms), and a 60 s background temperature log for the
 whole SM8650 queue (`results/nd/templog_sm8650.sh` -> `results/nd/temps_sm8650.jsonl`), started 23:10 during arm G.
+
+## Amendment ST-2 (TASKS 8.2 / 8.3, Shubham 20 Nov ~01:00: "stress test Genie to a more severe level"): does Genie vary more under harsher stress? SM8650 (fixed 2026-11-20 before any ST-2 call)
+
+**Why.** ST-1's Genie arm (v75, Llama 3.2 3B bundle, 1,400 / 1,900-token prompts, 300 calls) gave 1 odd call (call 251, chip
+~95 °C) and 1 silent crash (segfault, call 13). One odd call in 300 cannot say whether Genie's variation is a rare event or one
+that grows with stress. ST-2 pushes each lever that grew llama.cpp's variation, one per arm.
+
+**Fixed:** board SM8650 `ab8f6592`; Genie bundle `/data/local/tmp/genie_bundle` (unchanged); prompts = ST-1's Genie set
+`reports/data/nd_stress_genie.json` (sha256 a8297448c8e91335; 12 prompts, 1,400 / 1,900 tokens); `bench.nd_genie run`
+(rep-major, chip temperature every 12 calls); cooling between arms as every run (≥ 10 min and cpu_max_c ≤ 35.1 °C). Config
+variants made on the board 20 Nov ~01:00 as new files, each differing from `genie_config_nd_cap60.json` (sha256
+351760d607dcc999) in one field only:
+- `genie_config_nd_cap200.json` (50db12eb5c0cf3f2): `max-num-tokens` 60 → 200;
+- `genie_config_nd_cap60_t8.json` (46193b9dca952b6b): engine `n-threads` 3 → 8.
+
+**Arms (in this order):**
+| arm | lever | config | calls |
+|---|---|---|---|
+| A | longer answers (more positions where a near-tie can flip) | cap200 | 25 reps × 12 = 300 |
+| T | more host threads | cap60_t8 | 300 |
+| B | heat and contention: a pinned llama-server CPU lane (Llama 3.2 3B) answers the ST-1 token-id prompts back to back for the whole arm | cap60 | 300 |
+| L | long session: no cooling inside the arm | cap60 | 75 reps × 12 = 900 |
+
+**Measure and readings** (`bench.nd_stress analyse`, rows keyed by reply text, first 2 calls set aside; as ST-1):
+per arm **holds** (0 varying, 0 failed), **late failures** (odd calls only from call 100), else **varies**; reported beside it:
+odd calls, failed calls (crashes, empty replies), first odd call, odd calls by cpu_max_c at the nearest 12-call reading.
+**Study reading:** (1) **"Genie varies under stress"** if any arm has ≥ 3 odd calls; (2) **"rare"** if every arm has ≤ 2 odd
+calls (ST-1's rate, 1 / 300, is within reach of chance there); failures are reported separately and never counted as odd.
+Arm B is valid only if the CPU-lane load made ≥ 50 calls during the arm; arm A only if its median reply is longer than ST-1 arm G's
+(otherwise the 200-token cap did not bind; both medians reported).
+
+**Expected (a guess):** "rare" overall; if anything varies, arm L or B (heat). Low confidence.
+
+**Order on the SM8650 (Shubham: 8.x first):** M9-S93 is paused at its next arm boundary (after F_a; no call lost), ST-2 runs,
+then M9-S93 resumes F_b and D_b (`run_m9_s93_resume2.sh`: identical to `run_m9_s93_resume.sh` except the no-start cutoff,
+20 Nov 12:00 → 20 Nov 20:00, so that D_b can still start). Driver `results/nd/run_st2.sh`.
+
+**Limits:** one chip, one Genie bundle, one model; the B arm's load also heats the chip, so heat and contention are not
+separated; n-threads is Genie's host-side setting, not the HTP's internal threading.
