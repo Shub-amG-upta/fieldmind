@@ -8,6 +8,12 @@
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s84.sh > results/nd/m9_s84.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
+# Deferral switch (Shubham's re-order, 19 Nov 10:23, prereg order note): while this file exists M9-S84 does not run and
+# chain_sm8650_b.sh (M9-S92, 7.1, 7.5) runs in its slot. M9-S84's own steps below are unchanged.
+if [ -e results/nd/m9_heatage_sm8650.DEFERRED ]; then
+  echo "$(date '+%F %T') M9-S84 deferred (re-order); running chain_sm8650_b.sh in its slot" | tee -a results/nd/chain_sm8650.log
+  zsh results/nd/chain_sm8650_b.sh; exit 0
+fi
 export ANDROID_SERIAL=ab8f6592 COOL_C=35.1 ALLOW_ERRORS=1
 OUT=results/nd/m9_heatage_sm8650; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
