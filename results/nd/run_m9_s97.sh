@@ -7,7 +7,7 @@ cd "${0:A:h}/../.."
 CHIP=${1:-}
 case $CHIP in
   sm8550) export ANDROID_SERIAL=8b898790 ND_HOST_PORT_OFFSET=10; COOL_C=45.0; URL=http://localhost:8090; DEF=4; WAIT_FOR="run_m9_s96.sh" ;;
-  sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; URL=http://localhost:8080; DEF=6; WAIT_FOR="run_m9_s86.sh|run_m9_s95.sh|chain_s95.sh" ;;
+  sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; URL=http://localhost:8080; DEF=6; WAIT_FOR="run_m9_s86.sh|run_m9_s95.sh|chain_s95.sh|run_st1_sm8750.sh" ;;
   sm8650) export ANDROID_SERIAL=ab8f6592; COOL_C=35.1; URL=http://localhost:8080; DEF=4; WAIT_FOR="run_m9_s93.sh|run_st1.sh" ;;   # S's cell (M9-S97 SM8650 note)
   *) echo "usage: run_m9_s97.sh sm8550|sm8650|sm8750"; exit 2 ;;
 esac

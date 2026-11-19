@@ -3516,3 +3516,11 @@ compares within each half as well as overall. Readings and scoring are unchanged
 was stopped mid-F_a at 20:48 (4 of 18 episodes done); the partial folder is `m9s93_F_a.interrupted_2048`, not scored. ST-1
 started 20:48. M9-S93 then resumes with F_a rerun in full, F_b, D_b (`run_m9_s93_resume.sh`). The gap now sits between D_a
 and F_a; D_a is compared with D_b and with the resumed F_a, and the report states the gap.
+- **ST-1 note G1 (G, SM8750; fixed 2026-11-19 20:54, before any SM8750 ST-1 call):** S's ST-1 design unchanged on the SM8750
+  (serial 1d9c8f40, COOL 36.0 °C), driver `results/nd/run_st1_sm8750.sh` (S's driver with board / arms changed). Arms in order:
+  **D** pinned, default 6 HVX threads (300 calls); **C** pin-hmxcap `ND_HMX_NHVX=1` (300; the cap that fixes v79, M9-S90);
+  **T** pinned, **3** HVX threads (300; the v79 safe count, in place of S's 1); **CPU** (96); **GPU** OpenCL (96). Validity
+  `hwinfo` 6 / – / 3. Same prompts (`nd_stress_ids.json` a3fc2c53…), client, analysis and readings. **Genie 1B and LiteRT CPU
+  arms follow as a second SM8750 note** (the board's Genie 1B bundle needs its own path in `bench.nd_genie`). Starts after
+  M9-S95; M9-S97 (SM8750 cell) moves after it (S's "8.x before anything not yet started"). **Phone (SM8550) ST-1 cell:**
+  after M9-S95 too (one adb device during the agent run); its note before its first call.
