@@ -17,7 +17,7 @@ cool() { local c; while true; do c=$(temp); [[ $c != None ]] && [ $(( $(date +%s
 say "ST-2 G4 driver start (SM8750)"; GEN=(--serial $ANDROID_SERIAL --ld-path /data/local/tmp/qairt/lib/aarch64-android --adsp-path /data/local/tmp/qairt/lib/hexagon-v79/unsigned); G1400=reports/data/nd_stress_genie_1400.json
 grep -q 'ST-2 note G4' reports/nd/m9_cause_prereg.md || { say "note G4 not in the pre-registration; stop"; exit 1; }
 [ "$(shasum -a 256 $G1400 | cut -c1-16)" = 53128df5dbe61353 ] || { say "1,400 set differs; stop"; exit 1; }
-while pgrep -f "run_m9_s95.sh|chain_s95.sh|run_st1g_sm8750.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s95.sh|chain_s95.sh|run_st1g_sm8750.sh|run_m9_s98.sh" > /dev/null; do sleep 60; done   # S 04:57: after M9-S98
 [ "$(shasum -a 256 $GREQ | cut -c1-16)" = a8297448c8e91335 ] && [ "$(shasum -a 256 $IDS | cut -c1-16)" = a3fc2c5309dcc5a5 ] || { say "prompt files differ from the registered sha256; stop"; exit 1; }
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "board not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "board is $soc; stop"; exit 1; }
@@ -29,7 +29,7 @@ done
 while [[ -n "$(adb shell pidof llama-server genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 
 last=$(( $(date +%s) - 600 ))
-for spec in "T genie_config_nd_cap60_t8_sm8750.json 25 -" "B genie_config_nd_cap60_sm8750.json 25 load" "L genie_config_nd_cap60_sm8750.json 75 -" "A2 genie_config_nd_cap200_sm8750.json 50 a1400"; do
+for spec in "A2 genie_config_nd_cap200_sm8750.json 50 a1400" "T genie_config_nd_cap60_t8_sm8750.json 25 -" "L genie_config_nd_cap60_sm8750.json 75 -"; do
   parts=(${=spec}); arm=$parts[1]; cfg=$parts[2]; reps=$parts[3]; extra=$parts[4]
   [ -s $OUT/$arm.analysis.json ] && { say "arm $arm: done before, skipped"; continue; }
   cool $last

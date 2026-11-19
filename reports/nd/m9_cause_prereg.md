@@ -3634,3 +3634,7 @@ its 6 arms** (every arm started cool); registered reading 3 "both help", because
   3 **"heat, but not from a fresh start"**: h ≥ b / 2 and h100 < 5; 4 other.
 - **Expected (a guess):** 1. **Limits:** the heater heats the CPU cluster; the NPU's own temperature is logged, not set; one build.
 - **Order:** SM8750 after ST-2 G4. Driver `results/nd/run_m9_s98.sh`. No arm starts after 2026-11-20 19:00.
+- **M9-S98 note 1 / ST-2 G4 note 2 (G, 04:57, before any call; S's order and caution of 04:57):** M9-S98 runs **first** after
+  M9-S95, ST-2 G4 after it. M9-S98's heater polls the temperature every ~2 s (was 5) and the driver stops the arm if the chip
+  is above 95.0 °C at any pass start (on the SM8650 a CPU load took the chip to 98.8 °C in 30 s and the board rebooted).
+  **ST-2 G4 arm B (CPU-lane load) is dropped** on S's caution; G4's order is A2, T, L. Nothing else changes.

@@ -15,7 +15,7 @@ say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S98 driver start"
 grep -q '^## Amendment M9-S98' reports/nd/m9_cause_prereg.md || { say "M9-S98 not in the pre-registration; stop"; exit 1; }
 [ -s bench/nd_probs_s83.py ] || { say "bench/nd_probs_s83.py missing; stop"; exit 1; }
-while pgrep -f "run_m9_s95.sh|chain_s95.sh|run_st1g_sm8750.sh|run_st2_sm8750.sh" > /dev/null; do sleep 60; done
+while pgrep -f "run_m9_s95.sh|chain_s95.sh|run_st1g_sm8750.sh" > /dev/null; do sleep 60; done   # S 04:57: first after M9-S95
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 bs=$(adb shell "cd $P && find . -type f | sort | xargs sha256sum" < /dev/null | tr -d '\r' | tr -s ' ')
@@ -29,7 +29,7 @@ heater_on() { adb shell 'for i in 1 2 3 4 5 6 7 8; do nohup yes > /dev/null 2>&1
 heater_off() { adb shell 'pkill -x yes' < /dev/null; }
 heat_to() {   # heat until cpu_max_c >= HOT_C or 15 min; returns the reached temperature
   local t0=$(date +%s) c; heater_on
-  while true; do c=$(temp | cut -d' ' -f1); [[ $c != None ]] && awk "BEGIN{exit !($c >= $HOT_C)}" && break; [ $(( $(date +%s) - t0 )) -ge 900 ] && break; sleep 5; done
+  while true; do c=$(temp | cut -d' ' -f1); [[ $c != None ]] && awk "BEGIN{exit !($c >= $HOT_C)}" && break; [ $(( $(date +%s) - t0 )) -ge 900 ] && break; sleep 2; done
   heater_off; echo "$c $(( $(date +%s) - t0 ))"
 }
 cool_between_arms() { local t0=$1; while true; do local c=$(temp | cut -d' ' -f1); [[ $c != None ]] && [ $(( $(date +%s) - t0 )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && return; sleep 30; done; }
@@ -45,6 +45,7 @@ for arm in HP_a B_a B_b HP_b; do
   start $OUT/$arm.start.txt; say "arm $arm start (condition $cond)"
   for k in {0..14}; do
     h="-"; [[ $cond == HP ]] && h=$(heat_to)
+    c_now=$(temp | cut -d' ' -f1); [[ $c_now != None ]] && awk "BEGIN{exit !($c_now > 95.0)}" && { heater_off; stop_; say "arm $arm: chip at $c_now C (> 95.0, safety stop, note 1); stop"; exit 1; }
     print "$k\t$(date '+%T')\t$(temp)\t$h" >> $OUT/$arm.passes.tsv
     "${PY[@]}" -m bench.nd_probs_s83 run $REQ --url http://localhost:8080 --lane npu --model $MODEL --build $LC \
         --session $arm --reps 1 --out $OUT/$arm.pass$k.jsonl > $OUT/$arm.pass$k.client.txt 2>&1 < /dev/null
