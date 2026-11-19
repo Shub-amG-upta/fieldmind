@@ -3295,3 +3295,7 @@ dates), and the 22 differing replies are all before call 60.
   the mechanism (same prompts are date-sensitive on another machine).
 - **Expected (a guess):** 1.
 - **Limits:** different CPU and kernels from the board; one rep per date (justified only if C = 0).
+- **Correction before any call (2026-11-19 10:17):** the laptop's copy of the GGUF (`~/fieldmind-build/gguf/…-pure-embq8.gguf`,
+  rebuilt 11 Nov 20:02) has sha256 **dace5753…0e37**, not the board's 5aa3ece5…; why the bytes differ is not checked.
+  M9-S91 uses the laptop copy (the board is mid-run; pulling 2 GB over USB would load its CPU). One more limit: a different
+  file as well as a different CPU. Readings unchanged.
