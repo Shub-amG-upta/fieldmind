@@ -3302,3 +3302,30 @@ dates), and the 22 differing replies are all before call 60.
 - **Time correction (appended 2026-11-19 10:15, laptop clock):** M9-S91's heading says "fixed 10:14" and its correction says
   "10:17"; both were written without reading the clock. The commits are the record: registration e8c9061c at 10:12:15,
   correction e4ac5729 at 10:13:00; the first M9-S91 call was sent at 10:13:08 (after both).
+
+## Order note (Shubham, 2026-11-19 10:23, before any call of the items named): SM8650 queue re-ordered
+Shubham approved: after M9-S88 the SM8650 runs **M9-S92** (1.2b, below), then 7.1 (the agent, default vs fix) and 7.5 (long
+prompts), each registered before its first call, then M9-S87. **M9-S84 does not run on 19 Nov** (it cannot finish before its
+registered 19:00 cut-off behind these); a new time window will be appended here before any M9-S84 call. Nothing about
+M9-S84's arms or readings changes.
+
+## Amendment M9-S92 (1.2b, v75): M9-S85's HMX-only cap at 300 calls per arm (fixed 2026-11-19 10:23, BEFORE any run)
+S, the follow-up M9-S85 registered ("a 300-call follow-up if it reads 1"; it read 1). Build **pin-hmxcap 29fde96d6** (G's
+package, the one M9-S85 used; push checked by sha256 and `--version`), SM8650 `ab8f6592`.
+- **Arms** (Llama 3.2 3B Q4_0, the 20 agent prompts, NPU lane, cooling as usual): **D_a** pinned 99b95488c at 4 threads,
+  20 × 5; **C_a** pin-hmxcap `ND_HMX_NHVX=1`, **20 × 15 = 300 calls**; **C_b** the same; **D_b** as D_a. One server start per arm.
+- **Date pinned (3.3):** a one-start `/apply-template` check first (as M9-S84's driver); if the board honours
+  `chat_template_kwargs`, every arm sends `date_string` "26 Jul 2024" (rows record it); if not, all arms run unpinned and
+  no arm starts between 20:20 and 21:00 laptop time. Same for all four arms either way.
+- **Measures** (first 2 calls of each arm set aside, as M9-S85): prompts varying (records = token ids + IEEE-754 bytes of
+  the log-probs), share bit-identical, odd calls (`bench.nd_tune.odd_calls`), "@" replies, failed calls, median call,
+  reading and writing tok / s from the lane log.
+- **Validity:** D varies in both D arms (share < 0.95); both C lane logs print "nd hmxcap … ND_HMX_NHVX=1"; `hwinfo` 4 threads
+  in every arm. Otherwise unreadable.
+- **Reading:** 1 **"the cap holds over 300 calls"**: in both C arms 0 prompts varying, 0 odd calls and 0 "@"; 2 **"holds
+  except rare outliers"**: ≤ 1 prompt varying and ≤ 2 odd calls in each C arm; 3 **"fails at scale"**: ≥ 2 prompts varying in
+  either C arm.
+- **Expected (a guess):** 1 (M9-S85 C: 0 / 0 varying over 2 × 100).
+- **Limits:** one chip; one cap value; 300 calls per arm is still small against a rare event (at 0 / 600 the 95 % upper bound
+  on the per-call rate is about 0.5 %).
+- **Driver:** `results/nd/run_m9_s92.sh`.
