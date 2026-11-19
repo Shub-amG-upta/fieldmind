@@ -3462,3 +3462,46 @@ The 13:51 stop interrupted arm D_a. M9-S93 restarts from the start (date check, 
 analysis unchanged. The interrupted folders are kept, renamed `results/benchmarks/m9s93_{D_a,F_a}.interrupted_1351` and
 `results/nd/m9_agent_sm8650/interrupted_1351/`; they are not scored. Queue after it: M9-S94, then M9-S87; M9-S84 still
 needs a new window registered.
+
+## Amendment ST-1 (TASKS 8.1-8.3, stress across engines; registered 19 Nov 18:41 laptop clock, before any call)
+**Question.** Does each engine give the same answer to the same long prompt over a long session (the TA's message: "NPU
+inference is not reliably repeatable under stress, across runtimes")? Design from `reports/nd/longrun_comparison_2026-11-19.md`.
+
+**Prompts (fixed now).** `reports/data/nd_stress_ids.json` (sha256 a3fc2c53…): M9-S38's 6 FaultExplainer TEP sources as
+saved token ids (template applied once, so the date is fixed by construction), cut at 1,400 and 2,500 tokens = 12
+prompts. Genie: `reports/data/nd_stress_genie.json` (sha256 a8297448…), M9-S52's raw text at 1,400 and 1,900 tokens; the
+v75 Genie bundle's context is 2,048, so **8.3's 2,500-token Genie cell cannot be run on v75** (recorded as the 8.3 answer
+for v75, not a run). Text only; TEP is simulated.
+
+**Calls.** llama.cpp: `bench.nd_shape_run.call` (temperature 0, seed 0, no prompt cache, 16 answer tokens, top-20
+log-probabilities), rep-major over the 12 prompts, one server start per arm, `-c 4096 -np 1 --cache-ram 0` (board
+rules). Genie: `bench.nd_genie run` with the bundle's cap-60 greedy config (Genie's own answer cap; measure = reply text).
+Chip temperature every 12 calls (llama.cpp arms) and before / after every arm (8.5).
+
+**Arms, SM8650 (`results/nd/run_st1.sh sm8650`), in this order:** D pinned default 4 HVX threads, 300 calls; C
+pin-hmxcap `ND_HMX_NHVX=1`, 300; T pinned `GGML_HEXAGON_NHVX=1`, 300; G Genie 3B, 300; CPU pinned CPU lane, 96; GPU
+pinned OpenCL lane, 96. Cooling rule as every run. No arm starts after 20 Nov 14:00. Other chips copy the driver with
+their own arms (SM8750: D 6 threads, 3 threads, HMX cap 1, Genie 1B, CPU, GPU, LiteRT CPU; phone: 1B arms; Mac: Metal,
+CPU), registered as ST-1 notes before their first call.
+
+**Measures, per arm (`bench.nd_stress analyse`; first 2 calls set aside as every run):** prompts varying (more than one
+full token record, or reply text for Genie); odd calls (record differs from the prompt's most common) and their call
+index; failed calls; garbage calls ("@@@" or a missing / non-finite log-probability); median call time.
+
+**Readings, per arm (fixed now):**
+1. **holds**: 0 prompts varying and 0 failed calls.
+2. **late failures**: odd calls only at call index >= 100, and 0 failed calls.
+3. **varies**: anything else.
+
+**Expectations, written before the result:** D varies (M9-S50, M9-S38); T holds (M9-S57); C unknown at this length;
+Genie holds at 1,400 / 1,900 on v75 (M9-S52, short session) but unknown over 300 calls; CPU and GPU unknown on long
+prompts.
+
+**Limits.** One session per arm (no second pass), one model (3B) on v75; CPU and GPU arms are 96 calls (slow paths),
+so "long running" there means 96; Genie answers 60 tokens against llama.cpp's 16.
+
+### M9-S97 SM8650 cell (S, 19 Nov 18:41 laptop clock, before any SM8650 call)
+Shubham's yes to G's ask. Same design, arms and readings as the amendment; SM8650 settings: default 4 HVX threads, COOL
+35.1 °C (as every SM8650 run), URL 8080. The 1B (e98128a5…) is pushed by the driver from
+`device/nd_pkgs/m9_s46_models_backup/` when the board is free and checked by sha256 before the arms. Order on the SM8650:
+after M9-S93 and ST-1 (`chain_sm8650_d.sh`), before M9-S94.

@@ -8,7 +8,8 @@ CHIP=${1:-}
 case $CHIP in
   sm8550) export ANDROID_SERIAL=8b898790 ND_HOST_PORT_OFFSET=10; COOL_C=45.0; URL=http://localhost:8090; DEF=4; WAIT_FOR="run_m9_s96.sh" ;;
   sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; URL=http://localhost:8080; DEF=6; WAIT_FOR="run_m9_s86.sh|run_m9_s95.sh|chain_s95.sh" ;;
-  *) echo "usage: run_m9_s97.sh sm8550|sm8750"; exit 2 ;;
+  sm8650) export ANDROID_SERIAL=ab8f6592; COOL_C=35.1; URL=http://localhost:8080; DEF=4; WAIT_FOR="run_m9_s93.sh|run_st1.sh" ;;   # S's cell (M9-S97 SM8650 note)
+  *) echo "usage: run_m9_s97.sh sm8550|sm8650|sm8750"; exit 2 ;;
 esac
 export ND_DATE_STRING="26 Jul 2024" ALLOW_ERRORS=1
 OUT=results/nd/m9_1blong_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
@@ -20,6 +21,10 @@ say "M9-S97 driver start ($CHIP); waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S97' reports/nd/m9_cause_prereg.md || { say "M9-S97 not in the pre-registration; stop"; exit 1; }
 while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == ${(U)CHIP}* ]] || { say "device is $soc; stop"; exit 1; }
+if [[ $CHIP == sm8650 ]] && ! adb shell ls /data/local/tmp/llm/$MODEL < /dev/null > /dev/null 2>&1; then   # S: the 1B is not on the SM8650 yet
+  free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}'); [ "$free" -gt 1500 ] || { say "board free ${free} MB < 1500; stop"; exit 1; }
+  adb push device/nd_pkgs/m9_s46_models_backup/$MODEL /data/local/tmp/llm/ < /dev/null | tail -1 >> $LOG; say "1B pushed (board free before ${free} MB)"
+fi
 [[ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-16)" == e98128a58563d115 ]] || { say "model sha differs; stop"; exit 1; }
 for d in $PKG $HC; do adb shell "LD_LIBRARY_PATH=$d/lib ADSP_LIBRARY_PATH=$d/lib $d/bin/llama-server --version 2>&1" < /dev/null | grep -q 'commit 99b95488c\|commit 29fde96d6' || { say "$d: no build; stop"; exit 1; }; done
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
