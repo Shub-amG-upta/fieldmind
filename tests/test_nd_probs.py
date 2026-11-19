@@ -129,9 +129,6 @@ def test_date_pin_is_off_by_default_and_on_when_set(monkeypatch, tmp_path):
     nd_probs.run({"requests": [req]}, "u", "npu", "m", "b", "s1", 1, str(out2),
                  caller=lambda url, r: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0})
     assert _json.loads(out2.read_text())["date_string"] == "26 Jul 2024"
-    assert abs(j["share_bit_identical"] - 0.3333) < 1e-9  # only position 2
-    assert abs(j["spread_median_when_nonzero"] - (12.97 + 0.0005) / 2) < 1e-9
-    assert s["far_off_calls"] == [(0, "s1", 2, -13.0)]   # only the call 13 nats from the median
 
 
 def test_multi_turn_messages_are_sent_as_given_and_single_turn_unchanged():
