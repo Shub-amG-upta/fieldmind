@@ -3461,3 +3461,8 @@ boundary after F_a (no call lost), ST-1 runs next, then M9-S93 resumes F_b and D
 except the no-start cutoff 20 Nov 08:00 -> 12:00). Consequence for M9-S93: its palindrome D_a F_a | F_b D_b now has a
 multi-hour gap (with ST-1's load) in the middle; D_a vs F_a and F_b vs D_b remain back-to-back pairs, and the report
 compares within each half as well as overall. Readings and scoring are unchanged.
+
+**Correction to the order note above (19 Nov 20:48, laptop clock; Shubham: pause M9-S93 now, 8.1-8.3 further up).** M9-S93
+was stopped mid-F_a at 20:48 (4 of 18 episodes done); the partial folder is `m9s93_F_a.interrupted_2048`, not scored. ST-1
+started 20:48. M9-S93 then resumes with F_a rerun in full, F_b, D_b (`run_m9_s93_resume.sh`). The gap now sits between D_a
+and F_a; D_a is compared with D_b and with the resumed F_a, and the report states the gap.
