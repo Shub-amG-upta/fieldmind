@@ -3243,3 +3243,19 @@ on v79 reading is flat from 3 to 6 threads and writing flat from 4.
 - **Order (order note for M9-S84 and M9-S87, before any of their calls):** SM8650: after M9-S85, **before M9-S84** if the
   package is ready when M9-S85 ends (it is the more important item), else after M9-S84; M9-S87 last. SM8750: G's call (the
   package reaches G by AirDrop). No arm starts between 20:20 and 21:00 laptop time, none after 2026-11-20 12:00.
+
+## Amendment M9-S89 (no-build fallback, SM8750): the 3-thread fix over 300 calls per arm with the date pinned (fixed 2026-11-19 07:35, BEFORE any run)
+G, on S's 04:19 ask (a no-build item while `pin-readcap` waits for the morning AirDrop), under Gagan's no-idle rule.
+**Why:** M9-S86 shows the 100 µs wait build turning on only after call 100 in back-to-back arms; the paper's fix (3 HVX
+threads) has 300-call arms only from before the date pin existed (M9-44 T3, date unpinned). This checks that the fix stays
+at 0 over long back-to-back sessions with the date pinned (3.3), so date lines cannot hide or fake a late shift.
+- **Arms:** T_a, T_b: pinned 99b95488c, `GGML_HEXAGON_NHVX=3`, `ND_DATE_STRING="26 Jul 2024"` (honoured on this board:
+  M9-S86 date check), Llama 3.2 3B Q4_0, `nd_m9_first20.json` × 15 = 300 calls per arm, back to back in one server start
+  per arm (`bench/nd_queue.sh`, REPS=15); cooling ≥ 10 min and ≤ 36.0 °C before each arm. No push, no deletion.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside), pooled over both arms (596 calls); also prompts
+  varying, share, failed / "@", median call.
+- **Validity:** `hwinfo: threads 3` in both lane logs; every row carries the pinned date string.
+- **Reading:** 1 **"the fix holds over 300 calls with the date pinned"**: 0 pooled odd calls (95 % upper bound 0.5 % per
+  call); 2 **"rare late differences"**: 1–5; 3 **"does not hold"**: > 5.
+- **Expected:** 1. **Order:** SM8750 after M9-S86, before M9-S88 (`pin-readcap`, S's driver, waits for its package).
+  Driver `results/nd/run_m9_s89.sh`. No arm starts after 2026-11-19 19:00.
