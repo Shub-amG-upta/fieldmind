@@ -3401,3 +3401,8 @@ D_b, same date check and pin, same analysis (`bench/nd_decisions.py`), validity 
 6 in D), readings (1 "with the fix the agent repeats itself", 2 "same decisions, some reply differences", 3 "the fix does
 not make the agent repeatable") and limits. Both lanes' model files are on the board (Llama 3.2 3B, gemma-3-1b).
 - **Expected (a guess):** 1. **Order:** SM8750 after M9-S88; M9-S86's last two arms after it. Driver `results/nd/run_m9_s95.sh`.
+- **Run note (appended 2026-11-19 11:32, laptop clock):** rerun 1 (with `--cache-ram 0`, started 10:58) was stopped at ~11:30 when
+  S's Claude session restarted (it ran as a session job): pass a 100 / 100 ok, pass b 13 calls; kept as `rerun1_a.jsonl`,
+  `rerun1_b.jsonl`. A leftover `c.jsonl` from the first stopped run (100 connection errors at 10:40, server already down) is kept
+  as `stopped_c_errors.jsonl`. Rerun 2 started 11:32 detached (nohup), same command, all three passes from a fresh server.
+  Not scored before it ends.
