@@ -3881,3 +3881,17 @@ after M9-S87. **Limit:** a twin across chips also changes the fix's thread count
 **Note on the M9-S101 driver names (20 Nov 21:01).** Both M9-S101 amendments named `results/nd/run_m9_s101.sh`; G's 7.3 driver
 replaced S's LiteRT driver at that path in 8bf3473a. S's LiteRT driver (bd3fc389, unchanged) is kept as
 `results/nd/run_m9_s101_litert.sh`; G's 7.3 driver keeps the original path.
+
+## Amendment M9-S107 (8.2, Mac Metal across workload shapes): does llama.cpp on the Mac GPU repeat itself on every prompt set the boards were tested with? (fixed 2026-11-20 22:07 laptop clock, BEFORE any call)
+G (Gagan 22:0x: "run this"). ST-1 G6 / G7 showed Metal holds on ST-1's long token-id prompts. This covers the board prompt sets
+through the same chat-template path the boards use: agent prompts (`nd_m9_first20.json` 872e3f80…, ~720 tokens), long prompts
+(`nd_long27.json` 5613cedb…, ~2,640) and multi-turn chats (`nd_multiturn20.json` a64a0f08…, ~780).
+- Host build of the pinned commit (`~/fieldmind-build/llama.cpp/build-host`, as G6), Llama 3.2 3B Q4_0 (board file 5aa3ece5…),
+  `-c 4096 -np 1 -fit off --cache-ram 0 -ngl 99 -lv 4`, laptop port 8095, date pinned (`ND_DATE_STRING="26 Jul 2024"`).
+- **Two passes, a and b, each a fresh server**, 10 min apart; in each pass the three sets in order A, L, M, 5 reps each
+  (`bench.nd_probs run`), 335 calls per pass.
+- **Measure (per pass and set):** prompts varying (first 2 calls set aside), share bit-identical, null log-probs, failed; also,
+  per prompt, whether pass a's modal reply equals pass b's (reported, not a reading).
+- **Reading:** 1 **"Metal holds on every set"**: 0 prompts varying in all six (pass, set) cells; 2 **"varies"**: ≥ 1 prompt varying in
+  any cell (cells named). **Validity:** every row carries the pinned date; ≥ 95 % of calls ok.
+- **Expected (a guess):** 1. **Limits:** one Mac, one model; Mac temperature not read. Driver `results/nd/run_m9_s107_mac.sh`.
