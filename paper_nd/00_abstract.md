@@ -1,25 +1,26 @@
-# Abstract DRAFT v2 (S, 2026-11-21, proposal for Gagan and Shubham; not agreed yet; v0 kept below)
+# Abstract DRAFT v2.1 (S, 2026-11-21; v2 corrected by the audit: "answers" vs numbers, fix cost by prompt length; proposal for Gagan and Shubham; not agreed yet; v0 kept below)
 
 **Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
 
 Small language models now run on phone NPUs, and agents built on them assume that greedy decoding at temperature 0 repeats
 itself. We test this on three Qualcomm Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) under stress: long prompts,
 long sessions, sustained load. It does not hold, and nothing reports an error. In llama.cpp's Hexagon backend at default
-settings, 90–94 of 100 agent prompts give more than one answer, identical GSM8K runs score between 13 % and 63 %, and long
-prompts turn into garbage tokens. Qualcomm's own runtime, Genie, also changes answers once the chip passes about 85 °C. Every
+settings, the model's numbers change on 90–94 of 100 agent prompts and the reply text on 17–18 of them; the longer the
+answer, the more it changes: identical GSM8K runs score between 13 % and 63 %, and long prompts turn into garbage tokens. Qualcomm's own runtime, Genie, also changes answers once the chip passes about 85 °C. Every
 non-Qualcomm path we tested repeats exactly: the boards' CPU and GPU, Apple's GPU and Neural Engine, Google's LiteRT on CPU,
 and Intel's Meteor Lake NPU. The trigger is heat, not session age: restarting the server does not help, a fresh session on
 a hot chip varies as much as an old one, and cooling pauses cut the variation by two thirds to all of it. Averaged metrics
 hide it: perplexity is identical to four decimals across runs whose per-chunk values differ. We trace llama.cpp's variation
 to a race in the threaded hand-off around the HMX matrix unit. Fewer threads remove it; the cheapest variant, HMX matrix
-multiplies on one thread, costs 6–10 % on all three chips. With these fixes a full monitoring agent repeats every decision
+multiplies on one thread, costs 6–10 % on short prompts on all three chips (about 20 % on 2,500-token prompts on a cool chip,
+about nothing once it is hot). With these fixes a full monitoring agent repeats every decision
 (0 of 3,560 ticks), also under CPU load and with seeded sampling; no fix covers two requests served at once. We release the
 stress protocol and tools.
 
 **Numbers and sources (v2):**
 | claim | source |
 |---|---|
-| 90–94 of 100 prompts | M9-S76 |
+| 90–94 of 100 prompts (record: token + log-probability); 17–18 by reply text | M9-S76; text recount `audit_2026-11-21.md` §1 |
 | GSM8K 13–63 % | M9-41 |
 | garbage on long prompts | M9-25, ST-1 |
 | Genie above ~85 °C | ST-1 G3, ST-2 G4 / G5; temperature split post hoc (`review_2026-11-21.md` B) |
@@ -27,7 +28,7 @@ stress protocol and tools.
 | restarts do not help; fresh hot session | M9-S84, M9-S103 (registered); position split post hoc (`review_2026-11-21.md` A) |
 | cooling ⅔ to all | M9-S103 (stock v79, −65 %), M9-S84 (v75, 75 µs build, 0 / 600), M9-S86 |
 | perplexity identical, chunks differ | M9-S108 (SM8650 Phi-3.5, phone 1B) |
-| HMX on one thread 6–10 % | M9-S85 (v75 1.06×), M9-S90 (v79 1.06×), M9-S96 (v73 1.10×), M9-S99 (300 calls ~2 %) |
+| HMX on one thread 6–10 % (short prompts); ~20 % cool / ~0 % hot on 2,500 tokens | M9-S85 (v75 1.06×), M9-S90 (v79 1.06×), M9-S96 (v73 1.10×), M9-S99 (300 calls ~2 %); ST-1 by temperature band (`audit_2026-11-21.md` §4) |
 | agent 0 of 3,560 | M9-S93 (v75, 1 thread), M9-S95 (v79, 3 threads) |
 | CPU load, seeded sampling | M9-49, M9-S87; M9-S100 |
 | two requests at once | M9-S101g (v79); M9-S106 (v75) running |
