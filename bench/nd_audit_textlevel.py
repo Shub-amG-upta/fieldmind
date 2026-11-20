@@ -117,6 +117,39 @@ def genie_crossing(prefix, hot=85.0):
             "odd_before_crossing": sum(c < cross for c in oddc) if cross is not None else None, "odd": len(oddc)}
 
 
+def same_text_changes(path, near=0.01):
+    """Calls whose reply text equals the prompt's modal reply but whose token record differs from the modal record:
+    how large the probability changes were (max over the reply's tokens)."""
+    import math
+    rows = [json.loads(line) for line in open(path)][SKIP:]
+    ok = [r for r in rows if r.get("status") == "ok" and r.get("tokens")]
+    by = collections.defaultdict(list)
+    for r in ok:
+        by[r["id"]].append(r)
+    dpp, runner, near_n = [], 0, 0
+    for rs in by.values():
+        mode = collections.Counter(record_hash(r["tokens"]) for r in rs).most_common(1)[0][0]
+        ref = next(r for r in rs if record_hash(r["tokens"]) == mode)
+        for r in rs:
+            if record_hash(r["tokens"]) == mode or r["reply"] != ref["reply"]:
+                continue
+            d, ru, nr = 0.0, False, False
+            for a, b in zip(ref["tokens"], r["tokens"]):
+                d = max(d, abs(math.exp(a["logprob"]) - math.exp(b["logprob"])) * 100)
+                ra = sorted(a["top"], key=lambda k: -a["top"][k])[:2]
+                rb = sorted(b["top"], key=lambda k: -b["top"][k])[:2]
+                ru = ru or ra != rb
+                v = sorted(b["top"].values(), reverse=True)
+                nr = nr or (len(v) > 1 and v[0] - v[1] < near)
+            dpp.append(d)
+            runner += ru
+            near_n += nr
+    q = lambda p: sorted(dpp)[min(len(dpp) - 1, int(p * len(dpp)))] if dpp else None  # noqa: E731
+    return {"n": len(dpp), "chosen_prob_change_pp_median": round(statistics.median(dpp), 2) if dpp else None,
+            "p90": round(q(0.9), 2) if dpp else None, "max": round(max(dpp), 1) if dpp else None,
+            "ge_5pp": sum(x >= 5 for x in dpp), "runner_up_changed": runner, "within_0.01_nats_of_flip": near_n}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root-local", default=".")
@@ -141,6 +174,9 @@ def main(argv=None) -> int:
                          "v79 M9-S103 (stock)": heat_text(G("m9_heatdef_sm8750"), (60, 80))},
            "cost_2500_by_band": {"v75 C vs D": cost_by_band(L("st1_sm8650"), "C"),
                                  "v79 C vs D": cost_by_band(G("st1_sm8750"), "C")},
+           "same_text_changes": {k: same_text_changes(p) for k, p in runs.items()
+                                 if k in ("ST-1 v75 D default", "ST-1 v79 D default", "M9-S76 v79 D_a", "M9-S76 v79 D_b",
+                                          "M9-S103 v79 B_a", "M9-S84 v75 B_a (75us)", "M9-S85 v75 D_a") and os.path.exists(p)},
            "genie_v79_85C": {n: genie_crossing(G("st" + n)) for n in
                              ("1_sm8750/G", "2_sm8750/A2", "2_sm8750/T", "2_sm8750/L", "2_sm8750/N1")}}
     print(json.dumps(out, indent=1))

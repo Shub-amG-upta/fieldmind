@@ -17,7 +17,7 @@
 \subtitle{Two-page draft, 19 Nov 2026}
 \author{}
 \begin{abstract}
-Agents built on small language models running on phone NPUs assume that the same prompt at temperature 0 returns the same answer. On two Qualcomm Hexagon generations with llama.cpp, it does not, and nothing reports an error: 90--94 of 100 agent prompts vary across three repeats, GSM8K scores range from 13\% to 63\% over identical runs, and long prompts produce up to 88\% NaN garbage. We trace the fault to the multithreaded hand-off of HMX matrix-unit results in the prompt pass and fix it per chip at 6--11\% extra time instead of the 2$\times$ of one thread. We also find two non-kernel silent faults (the board's clock date inside every prompt; a grammar that biases a 4-bit verifier) and show that inside the agent the model mostly repeats the code's first guess.
+Agents built on small language models running on phone NPUs assume that the same prompt at temperature 0 returns the same answer. On two Qualcomm Hexagon generations with llama.cpp, it does not, and nothing reports an error: 17--18 of 100 agent prompts change their reply text across three repeats (90--94 change their output probabilities), GSM8K scores range from 13\% to 63\% over identical runs, and long prompts produce up to 88\% NaN garbage. We trace the fault to the multithreaded hand-off of HMX matrix-unit results in the prompt pass and fix it per chip at 6--11\% extra time instead of the 2$\times$ of one thread. We also find two non-kernel silent faults (the board's clock date inside every prompt; a grammar that biases a 4-bit verifier) and show that inside the agent the model mostly repeats the code's first guess.
 \end{abstract}
 \maketitle
 
@@ -31,7 +31,7 @@ An on-device agent calls the same model thousands of times and acts on short, st
 \toprule
 workload & default threads & fix \\
 \midrule
-100 agent prompts $\times$3 (v79) & 94 / 90 varying & 0 / 0 \\
+100 agent prompts $\times$3 (v79) & 94 / 90 vary (probabilities), 17 / 18 (text) & 0 / 0 \\
 GSM8K $\times$10 passes (v79) & accuracy 0.13--0.63 & 0.72 each pass \\
 2{,}500-token prompts (v79) & 95 / 108 garbage & wait: 0 / 108 \\
 6 further models & 5/6 (v79), 3/6 (v75) vary & 6/6 fixed \\

@@ -66,7 +66,8 @@
 
 ## Reproduce
 Send the same chat request (prompt about 700 tokens) 5 times. Compare the returned token log-probabilities bit for bit.
-- **Default HVX threads:** most prompts give more than one sequence.
+- **Default HVX threads:** most prompts give more than one sequence of log-probabilities (90–94 of 100 agent prompts);
+  about 1 in 6 also change the reply text (17–18 of 100).
 - **`GGML_HEXAGON_NHVX=1`:** all identical.
 - **`-ub 4` against `-ub 5`** (6 threads, v79): identical against not identical.
 

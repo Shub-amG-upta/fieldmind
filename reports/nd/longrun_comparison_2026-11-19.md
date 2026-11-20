@@ -1,5 +1,8 @@
 # Long-context and long-running behaviour across runtimes and chips: what we have, and the gaps (post hoc)
 
+**Audit note (S, 21 Nov):** llama.cpp "varies" counts below are at the token-record level (log-probabilities included);
+reply-text counts are 3–25× smaller (`audit_2026-11-21.md` §1). Genie rows are reply text.
+
 ## Status
 PARTIAL. This is a descriptive, post hoc collation of existing registered runs; it makes no new registered reading.
 Shubham asked (19 Nov 12:00) for a comparative analysis of long-context, long-running runs across all runtimes and chips.

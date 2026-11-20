@@ -25,7 +25,7 @@
 \author{}
 
 \begin{abstract}
-Small language models now run entirely on phone NPUs, and the agents built on them assume that the same prompt at temperature~0 returns the same answer. We test that assumption on two generations of Qualcomm Hexagon NPUs (Snapdragon 8~Gen~3 and 8~Elite) with llama.cpp, inside an industrial fault-monitoring agent and on public benchmarks. It does not hold, and nothing reports an error. At default settings, 90--94 of 100 agent prompts give different answers across three repeats; identical GSM8K runs score between 13\% and 63\%; on 2{,}500-token prompts up to 88\% of replies are garbage produced by NaN logits. The board's CPU, Apple's GPU and Qualcomm's own runtime are repeatable on the same prompts. Through a series of pre-registered isolation experiments we locate the fault in the multithreaded hand-off of the HMX matrix unit's results during the prompt pass: it appears only when HMX is used, needs a full model graph, grows over a session and with chip temperature, shrinks with any pause between layers, and disappears with fewer HVX threads. We give a fix per chip with its measured cost---3 HVX threads on the 8~Elite (1.08--1.11$\times$ time, 0 deviating calls in 1{,}998), and on the 8~Gen~3 a thread cap on the HMX phase only (1.06$\times$, against 2.0$\times$ for one thread). We also report two silent faults outside the kernel: the chat template writes the board's clock date into every prompt, which alone changes about one reply in five and had masqueraded as ``CPU answers change after a reboot''; and a case-sensitive grammar that pushes a 4-bit verifier to answer ``yes''. Finally, inside the agent the model mostly repeats the code's first guess; calling it only when the code is unsure keeps accuracy with a third fewer model calls.
+Small language models now run entirely on phone NPUs, and the agents built on them assume that the same prompt at temperature~0 returns the same answer. We test that assumption on two generations of Qualcomm Hexagon NPUs (Snapdragon 8~Gen~3 and 8~Elite) with llama.cpp, inside an industrial fault-monitoring agent and on public benchmarks. It does not hold, and nothing reports an error. At default settings, the output probabilities change on 90--94 of 100 agent prompts across three repeats and the reply text on 17--18 of them, and 10--21\% of calls fail; identical GSM8K runs score between 13\% and 63\%; on 2{,}500-token prompts up to 88\% of replies are garbage produced by NaN logits. The board's CPU, Apple's GPU and Qualcomm's own runtime are repeatable on the same prompts. Through a series of pre-registered isolation experiments we locate the fault in the multithreaded hand-off of the HMX matrix unit's results during the prompt pass: it appears only when HMX is used, needs a full model graph, grows over a session and with chip temperature, shrinks with any pause between layers, and disappears with fewer HVX threads. We give a fix per chip with its measured cost---3 HVX threads on the 8~Elite (1.08--1.11$\times$ time, 0 deviating calls in 1{,}998), and on the 8~Gen~3 a thread cap on the HMX phase only (1.06$\times$, against 2.0$\times$ for one thread). We also report two silent faults outside the kernel: the chat template writes the board's clock date into every prompt, which alone changes about one reply in five and had masqueraded as ``CPU answers change after a reboot''; and a case-sensitive grammar that pushes a 4-bit verifier to answer ``yes''. Finally, inside the agent the model mostly repeats the code's first guess; calling it only when the code is unsure keeps accuracy with a third fewer model calls.
 \end{abstract}
 
 \keywords{on-device LLM, mobile NPU, nondeterminism, reproducibility, LLM agents, Hexagon, llama.cpp}
@@ -180,7 +180,7 @@ The first two calls after each server start are set aside. We call an arm \emph{
 \toprule
 workload & default & fix \\
 \midrule
-100 agent prompts $\times$3 (v79) & 94 / 90 varying; 92 / 600 garbage & 0 / 0; 0 odd of 596 \\
+100 agent prompts $\times$3 (v79) & 94 / 90 varying (probabilities), 17 / 18 (reply text); 92 / 600 garbage & 0 / 0; 0 odd of 596 \\
 agent prompts, 2$\times$500 calls (v75) & 18\% of reply pairs differ; 47 / 100 prompts & board CPU: 0\% \\
 GSM8K $\times$10 passes (v79) & accuracy 0.13--0.63; 514 / 1{,}000 garbage & 0.72 every pass \\
 GSM8K (v75) & 15--20 / 100 answers change & wait: 0.66 every pass \\
@@ -353,7 +353,7 @@ A targeted wait before the copy of HMX results behaves differently on the two ch
 \toprule
 chip & question & reading & result \\
 \midrule
-v79 & does the fix hold on 100 agent prompts? & holds & default 94 / 90 of 100 varying, 92 / 600 garbage; 3 threads 0 / 0, 0 odd of 596 (bound 0.5\%), 1.11$\times$ \\
+v79 & does the fix hold on 100 agent prompts? & holds & default 94 / 90 of 100 varying in probabilities, 17 / 18 in reply text, 92 / 600 garbage; 3 threads 0 / 0, 0 odd of 596 (bound 0.5\%), 1.11$\times$ \\
 v79 & does it hold over one long session? & holds & 3 threads: 0 odd of 1{,}998 calls while the chip heats 31$\rightarrow$85\,$^\circ$C \\
 v79 & does it hold under CPU load? & holds & a second server on the CPU: 0 / 596 odd at 108\,$^\circ$C, calls 1.5$\times$ slower \\
 both & do other models vary, and does the fix carry? & widespread; fixes all & 5 of 6 (v79), 3 of 6 (v75) vary; the safe count fixes 6 of 6 on both \\

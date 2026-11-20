@@ -1,7 +1,9 @@
 # Engine × stress table (TASKS 8.6) — S, 2026-11-20 14:35 (laptop clock)
 
-Odd calls = calls whose reply text differs from the prompt's most common reply (`bench.nd_stress analyse`, first 2 calls set
-aside, as ST-1). Every cell is from a finished run; "–" = not run. Each M9 / ST run was registered before its first call
+Odd calls = calls that differ from the prompt's most common reply (`bench.nd_stress analyse`, first 2 calls set aside, as ST-1).
+**Audit 21 Nov (`audit_2026-11-21.md` §1):** for llama.cpp rows "differ" means the **token record** (token ids + top-20
+log-probabilities); Genie, LiteRT and Intel rows are reply text / token ids. Reply-text counts for llama.cpp are given in
+brackets as **[text: …]**; compare runtimes on those. Every cell is from a finished run; "–" = not run. Each M9 / ST run was registered before its first call
 (`reports/nd/m9_cause_prereg.md`). Chips: **v75** = SM8650 (8 Gen 3, ours), **v79** = SM8750 (8 Elite, G's QIDK), **v73** =
 SM8550 (8 Gen 2, OnePlus Open). Llama 3.2 3B unless marked 1B; Gemma 3 1B for LiteRT. Synthetic / public prompts only.
 
@@ -9,7 +11,7 @@ SM8550 (8 Gen 2, OnePlus Open). Llama 3.2 3B unless marked 1B; Gemma 3 1B for Li
 
 | engine, setting | v75 | v79 | v73 (1B) |
 |---|---|---|---|
-| llama.cpp NPU, default threads | **varies**: 12 / 12 prompts, 285 odd | **varies**: 12 / 12, 265 odd, 45 garbage | **varies**: 4 / 12, 5 odd (chip ≤ 65 °C) |
+| llama.cpp NPU, default threads | **varies**: 12 / 12 prompts, 285 odd [text: 11 / 12, 42] | **varies**: 12 / 12, 265 odd, 45 garbage [text: 12 / 12, 91] | **varies**: 4 / 12, 5 odd (chip ≤ 65 °C) [text: 1 / 12, 1] |
 | llama.cpp NPU, HMX-only cap 1 (the fix) | holds, 0 | holds, 0 | holds, 0 |
 | llama.cpp NPU, fewest threads (v75 1, v79 3) | holds, 0 | holds, 0 | holds, 0 |
 | llama.cpp board CPU | holds, 0 / 96 (22.9 s) | holds, 0 / 96 (20.9 s) | holds, 0 / 96 (15.4 s, rerun G2b) |
@@ -35,10 +37,10 @@ Model size differs between the two columns (3B vs 1B), so chip and model are not
 
 | run | default | the fix |
 |---|---|---|
-| M9-S99 v79 3B, agent prompts, 300 calls back to back × 2 | 214 / 217 odd | HMX cap 1: 0 / 0 (cost ~2 %) |
-| M9-S97 v79 1B, 300 × 2 | 90 / 77 odd (3 in calls 1–100) | HMX cap 1: 0 / 0 |
-| M9-S94 v75 long prompts (27 FaultExplainer prompts, ~2,640 tokens, × 5 × 2) | 27 / 27 prompts vary, 106 / 106 odd of 135 (D_a / D_b) | 1 thread: 0 / 0 (cost 2.0×) |
-| M9-S94 v75 multi-turn chats (20 × 5 × 2) | 20 / 20 vary, 72 / 66 odd of 100 (D_a / D_b) | 1 thread: 0 / 0 |
+| M9-S99 v79 3B, agent prompts, 300 calls back to back × 2 | 214 / 217 odd [text: 25 / 18] | HMX cap 1: 0 / 0 (cost ~2 %) |
+| M9-S97 v79 1B, 300 × 2 | 90 / 77 odd (3 in calls 1–100) [text: 10 / 4] | HMX cap 1: 0 / 0 |
+| M9-S94 v75 long prompts (27 FaultExplainer prompts, ~2,640 tokens, × 5 × 2) | 27 / 27 prompts vary, 106 / 106 odd of 135 (D_a / D_b) [text: 13 / 16 prompts, 28 / 29] | 1 thread: 0 / 0 (cost 2.0×) |
+| M9-S94 v75 multi-turn chats (20 × 5 × 2) | 20 / 20 vary, 72 / 66 odd of 100 (D_a / D_b) [text: 6 / 3 prompts, 6 / 3] | 1 thread: 0 / 0 |
 | M9-S93 v75 the agent, 18 episodes, 3,560 ticks × 2 | replies differ 86, published top cause 4, actions 4, state / escalation 0 | 1 thread: 0 / 3,560 |
 | M9-S95 v79 the agent | replies differ 73 / 3,555, top cause 0, top 3 5 | 0 / 3,560 |
 

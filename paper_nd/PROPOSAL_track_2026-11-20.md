@@ -14,7 +14,7 @@ This keeps the TA's core ("NPU inference is not reliably repeatable under stress
 
 | # | section | data we have | still needed |
 |---|---|---|---|
-| 1 | The problem: same prompt, different answer on phone NPUs | default varies on 90–94 / 100 agent prompts (M9-S76); ~10 models (M9-S46); v73 / v75 / v79 (M9-S96, ST-1); MMLU, GSM8K | – |
+| 1 | The problem: same prompt, different answer on phone NPUs | default varies on 90–94 / 100 agent prompts by token record, 17–18 by reply text (M9-S76; S audit 21 Nov); ~10 models (M9-S46); v73 / v75 / v79 (M9-S96, ST-1); MMLU, GSM8K | – |
 | 2 | **Stress makes it worse (idea 1: heat)** | M9-S86 (100 µs build): odd calls by °C at pass start, < 75 °C 0 / 864, > 85 °C 89 / 480; cooling pauses 0 / 596; the "fragile" delay fixes (M9-S78, M9-S82) clean only in the cooler pass; long prompts / long sessions (ST-1) | **two short heat tests** (below); the same dose-response at the plain default (post hoc on ST-1 / M9-S97 temperatures) |
 | 3 | Across runtimes | llama.cpp NPU varies almost always; Genie rarely, long prompts only on v79 (M9-48), 0 on v75 (M9-S52); CPU, GPU, LiteRT CPU, Mac Metal repeatable | Genie under heat / long sessions (ST-1 8.2–8.3) |
 | 4 | What it costs | GSM8K 13–63 % at the default vs 72 % every pass with the fix (M9-41); MMLU repeatable with the fix (#62); agent decision changes (m6; M9-S93 / M9-S95 running) | a CPU baseline for the same GSM8K questions (~1 h) |
