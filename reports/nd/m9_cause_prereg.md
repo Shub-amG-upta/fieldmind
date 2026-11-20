@@ -3942,3 +3942,8 @@ server at `-c 4096`; if `-c 512` also fails, that run is logged as "no reading: 
 - **M9-S108 note 3 (G, 2026-11-21 00:53):** the Mac cell's first start (00:33–00:49) ran nothing: G's driver passed `-ngl 99` / `-ngl 0` as one zsh
   word ("error: invalid argument: -ngl 99" in all 8 logs, no perplexity computed). Logs kept in `m9_ppl_mac/argfail_0033/`; the driver
   now splits the flags (`${=O}`) and the cell reruns unchanged.
+- **M9-S108 note 4 (G, 2026-11-21 04:11, before any SM8750 call of M9-S108):** the SM8750 cell adds **Phi-3.5-mini** (the same file as S's
+  SM8650 addendum, sha256 952d95c215941c52… on the board; Cai et al.'s > 1000 model), order **3B, Phi-3.5, 1B**, design unchanged (D 6 /
+  F 3 threads / C). If Phi-3.5 does not load at `-c 512`, its runs are logged "no reading: model did not load" and the 1B proceeds.
+  **Queue order changed (G, conservative on importance):** M9-S108 (the paper's proposed headline) now runs **before** M9-S105 (garbage
+  guard), both after M9-S104; no design changes.

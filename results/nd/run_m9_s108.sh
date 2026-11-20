@@ -6,7 +6,7 @@ set -u
 cd "${0:A:h}/../.."
 CHIP=${1:-}
 case $CHIP in
-  sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; DEF=6; FIX=3; MODELS=(3B 1B); WAIT_FOR="run_m9_s101.sh|run_m9_s103.sh|run_m9_s104.sh|run_m9_s105.sh" ;;
+  sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; DEF=6; FIX=3; MODELS=(3B Phi 1B); WAIT_FOR="run_m9_s101.sh|run_m9_s103.sh|run_m9_s104.sh|run_m9_s105.sh" ;;
   sm8650) export ANDROID_SERIAL=ab8f6592; COOL_C=35.1; DEF=4; FIX=1; MODELS=(Phi 3B); WAIT_FOR="run_m9_s87_q.sh|run_m9_s106.sh" ;;  # S cell (M9-S108 SM8650 addendum)
   sm8550) export ANDROID_SERIAL=8b898790; COOL_C=45.0; DEF=4; FIX=1; MODELS=(1B); WAIT_FOR="run_m9_s102.sh" ;;
   *) echo "usage: run_m9_s108.sh sm8750|sm8550|sm8650"; exit 2 ;;
