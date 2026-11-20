@@ -1,0 +1,108 @@
+"""ST-1 on an Intel Core Ultra 7 (Meteor Lake) laptop with an RTX 3050 (Amendment ST-1i, reports/nd/m9_cause_prereg.md).
+
+Does a second maker's NPU give the same answer to the same long prompt over a long session? Same 12 prompts as ST-1
+(reports/data/nd_stress_ids.json, saved token ids, so the template date is fixed by construction), same greedy calls,
+same scorer (bench.nd_stress analyse). Runs on the laptop itself, Windows or Linux; no adb, no board.
+
+    python -m bench.nd_intel run-ov  --model-dir <ov_model_dir> --device NPU --session OV_NPU --reps 25 --out X.jsonl
+    python -m bench.nd_intel run-llama --url http://127.0.0.1:8090 --session CUDA --reps 25 --out X.jsonl
+    python -m bench.nd_stress analyse X.jsonl
+
+OpenVINO arms send the token ids as TokenizedInputs (no tokenizer, no template), greedy, 16 new tokens; the fingerprint is
+the generated token ids. llama.cpp arms reuse bench.nd_shape_run.call unchanged (temperature 0, seed 0, no prompt cache,
+16 tokens, top-20 log-probabilities), as on the board.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from bench import nd_stress as S  # noqa: E402
+
+N_NEW = 16             # as ST-1 (bench.nd_shape_run.body n_predict)
+MAX_PROMPT_LEN = 2560  # DESIGN: NPU static prompt shape must hold the 2,500-token prompts; next multiple of 256
+
+
+def laptop_temps() -> dict:
+    """GPU temperature from nvidia-smi when present; CPU temperature is not readable without admin tools on Windows,
+    so it is logged as null rather than guessed."""
+    out = {"cpu_max_c": None, "npu_max_c": None, "gpu_c": None}
+    if shutil.which("nvidia-smi"):
+        try:
+            r = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                               capture_output=True, text=True, timeout=10)
+            out["gpu_c"] = float(r.stdout.strip().splitlines()[0])
+        except Exception:
+            pass
+    try:
+        import psutil  # optional; Linux exposes coretemp
+        t = psutil.sensors_temperatures() if hasattr(psutil, "sensors_temperatures") else {}
+        vals = [x.current for v in t.values() for x in v if x.current]
+        if vals:
+            out["cpu_max_c"] = max(vals)
+    except Exception:
+        pass
+    return out
+
+
+def ov_caller(pipe, ov):
+    """A caller(url, ids) for bench.nd_stress.run around an openvino_genai.LLMPipeline."""
+    import openvino_genai as og
+    cfg = og.GenerationConfig()
+    cfg.max_new_tokens = N_NEW
+    cfg.min_new_tokens = N_NEW   # fixed answer length, as llama.cpp's n_predict without an early stop counts
+    cfg.do_sample = False
+
+    def call(_url, ids):
+        t0 = time.perf_counter()
+        try:
+            inp = og.TokenizedInputs(ov.Tensor([ids]), ov.Tensor([[1] * len(ids)]))
+            res = pipe.generate(inp, cfg)
+            toks = [int(t) for t in res.tokens[0]]
+        except Exception as e:
+            return {"status": "error", "error": str(e)[:300], "tokens": [], "runtime": "openvino",
+                    "latency_ms": (time.perf_counter() - t0) * 1000}
+        return {"status": "ok", "runtime": "openvino", "gen_ids": toks, "reply": json.dumps(toks), "tokens": [],
+                "prompt_n": len(ids), "latency_ms": (time.perf_counter() - t0) * 1000}
+    return call
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("run-ov", "run-llama"):
+        p = sub.add_parser(name)
+        p.add_argument("--prompts", default="reports/data/nd_stress_ids.json")
+        p.add_argument("--session", required=True)
+        p.add_argument("--reps", type=int, required=True)
+        p.add_argument("--out", required=True)
+        p.add_argument("--temp-every", type=int, default=12)
+        if name == "run-ov":
+            p.add_argument("--model-dir", required=True)
+            p.add_argument("--device", required=True, choices=["NPU", "GPU", "CPU"])
+        else:
+            p.add_argument("--url", required=True)
+    a = ap.parse_args(argv)
+    doc = json.load(open(a.prompts))
+    if a.cmd == "run-ov":
+        import openvino as ov
+        import openvino_genai as og
+        props = {"MAX_PROMPT_LEN": MAX_PROMPT_LEN, "MIN_RESPONSE_LEN": N_NEW} if a.device == "NPU" else {}
+        pipe = og.LLMPipeline(a.model_dir, a.device, **props)
+        caller, lane = ov_caller(pipe, ov), "ov_" + a.device.lower()
+        url = a.model_dir
+    else:
+        caller, lane, url = S.R.call, "llama", a.url
+    counts = S.run(doc, url, a.session, a.reps, a.out, lane, a.temp_every, caller=caller, temp=laptop_temps)
+    print(json.dumps(counts))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

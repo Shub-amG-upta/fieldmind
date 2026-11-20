@@ -3512,3 +3512,84 @@ then M9-S93 resumes F_b and D_b (`run_m9_s93_resume2.sh`: identical to `run_m9_s
 
 **Limits:** one chip, one Genie bundle, one model; the B arm's load also heats the chip, so heat and contention are not
 separated; n-threads is Genie's host-side setting, not the HTP's internal threading.
+
+## Amendment ST-2a (Shubham 20 Nov 03:20: "add them in the queue"): arm A rerun, 1,400-token prompts only. SM8650 (fixed 2026-11-20 03:22 before any ST-2a call)
+
+**Why.** ST-2 arm A (cap200) is void. (1) Every 1,900-token prompt failed ("Failed to query", 50 / 50, from the first call): 1,900
+prompt + 200 answer tokens exceed the bundle's 2,048-token context, a design error in ST-2 (S's), not a Genie result. (2) The QIDK
+was unplugged at ~02:45 (call 101, rc 255; client stopped on adb push). Its 51 ok 1,400-token calls (0 varying, chip up to ~95 °C)
+are kept as `A.jsonl`, reported as partial, not scored as the arm.
+
+**Fixed:** as ST-2 arm A (config `genie_config_nd_cap200.json` 50db12eb5c0cf3f2, same bundle, same tool, cooling rule), except
+prompts = the 6 1,400-token prompts of the ST-2 set, unchanged and in order: `reports/data/nd_stress_genie_1400.json` (sha256
+53128df5dbe61353); 50 reps × 6 = **300 calls**; arm name **A2**, output `results/nd/st2_sm8650/A2.*`. Runs after ST-2 arm L.
+**Valid** if A2's median generated tokens exceed ST-1 G's (i.e. the cap really lengthened replies). **Readings** as ST-2 (holds /
+late failures / varies, first 2 calls set aside); A2 counts as arm A in the ST-2 study reading.
+
+**GSM8K CPU baseline (Gagan's proposal run 3):** not rerun. M8b (`reports/nd/m8b_gsm8k.md`) already has it on the SM8650: same
+100 questions (`nd_gsm8k100_requests.json` bab2f8d3…), same model and build, CPU lane 100 × 5 × 2 = 1,000 calls (0.69 on 9 / 10
+passes; one transient window in s1). An SM8750 CPU twin is Gagan's call.
+
+## Amendment M9-S101 (8.2 / 7.7, LiteRT on the NPU, SM8650): does Google's LiteRT-LM vary on Qualcomm's NPU under a long session? (fixed 2026-11-20 15:28 laptop clock, BEFORE any call, including the smoke call)
+
+**Why.** Two NPU engines vary under stress (llama.cpp on all three chips; Genie on v79). LiteRT-LM is a third NPU engine
+with no code shared with either; until now it ran only on the CPU (M9-S66: holds). Shubham 20 Nov: "download and build
+them here".
+**Files (all on the laptop at `~/nd-litert-npu`, pushed to the new board folder `/data/local/tmp/llm/nd_litert_npu`, each
+checked by sha256 after the push; nothing else on the board is touched):**
+- model `Gemma3-1B-IT_q4_ekv1280_sm8650.litertlm` (litert-community/Gemma3-1B-IT, Gemma licence accepted by Shubham;
+  sha256 85d2ea5199802f91… = the Hub's LFS oid), compiled for **SM8650 with QAIRT v2.34.0** (string in the file), KV 1,280;
+- QNN runtime **2.34.0** from Maven Central `com.qualcomm.qti:qnn-runtime` (aar sha1 bae16abb… = Maven's): libQnnHtp,
+  libQnnSystem, libQnnHtpPrepare, libQnnHtpV75Stub, libQnnHtpV75Skel (sha256 3e5592d4…, 3bf3cf08…, b178fcb2…, 8101b3b8…,
+  4140ec71…), so the runtime equals the compile version (the board's own QAIRT is 2.33.2);
+- `libLiteRtDispatch_Qualcomm.so` from Google Maven `com.google.ai.edge.litert:litert-npu-runtime-qualcomm:2.3.2`
+  (sha256 22e2d581…);
+- LiteRT-LM C API v0.19.1 `liblitert-lm.so` (d000b466…, = G's M9-S66); runner `bench/nd_litert_runner.c` = G's plus one
+  optional line (env `ND_LITERT_DISPATCH_DIR` → `litert_lm_engine_settings_set_litert_dispatch_lib_dir`; unset = old
+  behaviour), built by `bench/nd_litert_build.sh` in `ghcr.io/snapdragon-toolchain/arm64-android:v0.7` (NDK r29, amd64):
+  runner sha256 **37f0a9f8ef0fa914…** (G's image gave 04a6ffaf; different image, not the same binary).
+**Smoke (not counted):** one call of prompt 0 on backend `npu`. If it does not return status ok, or the runner log shows the
+NPU accelerator was not registered / a CPU fallback, the run **stops before any counted call** and reports why.
+**Arms:** N_a, N_b, each **300 calls back to back** (the 20 agent prompts `nd_m9_first20.json` sha256 872e3f80…, 15 reps,
+rep-major, as M9-S66 but 15 not 5 reps), answer cap 60, a fresh session per call, greedy, the model's own template (not
+raw); usual cooling between arms (≥ 10 min, cpu_max_c ≤ 35.1 °C). Chip temperature before / after each arm and every
+60 s from the queue logger.
+**Measure** (`bench.nd_litert score`, as M9-S66, first 2 calls set aside): odd calls and prompts varying on the (reply +
+re-read score) record; prompts whose reply text varies; failed calls. **Readings per arm:** **holds** (0 prompts varying,
+0 failed), **late failures** (odd calls only after call 100), else **varies**. Study reading: **"LiteRT NPU varies"** if
+either arm varies or has late failures; **"LiteRT NPU holds"** if both hold.
+**Validity:** the runner log of each arm says `backend=npu`; ≥ 290 rows per arm.
+**Limits:** one chip, one model (Gemma 3 1B; M9-S66 found Gemma copies the example answer, so the score carries the
+signal), short prompts (≤ ~900 tokens; KV 1,280), no comparison with the same file on the CPU (the file is NPU-only).
+**After the run** the driver removes only the model file it pushed (copy on the laptop) so M9-S97 keeps its 1.5 GB
+free-space check; nothing else is removed.
+**Order:** after M9-S84, before M9-S97 (Shubham's importance order: NPU breadth first). Driver `results/nd/run_m9_s101.sh`,
+folder `results/nd/m9_litert_npu_sm8650/`.
+
+## Amendment ST-1i (TASKS 7.8 / 8.2, Shubham 20 Nov: "we have meteor lake npu, rtx 3050 6gb laptop gpu, core ultra 7"): does a second maker's NPU vary? Intel Core Ultra 7 laptop (fixed 2026-11-20 16:54 laptop clock, BEFORE any call)
+
+**Question.** Every NPU result so far is Qualcomm Hexagon. Does Intel's Meteor Lake NPU (OpenVINO GenAI) give the same
+answer to the same long prompt over a long session? Same machine adds CUDA (RTX 3050 6 GB), Arc iGPU and CPU arms.
+
+**Prompts.** ST-1's 12 (reports/data/nd_stress_ids.json, sha256 a3fc2c5309dcc5a5): saved token ids, 1,400 and 2,500
+tokens, date fixed by construction. OpenVINO arms get the ids directly (TokenizedInputs, no tokenizer, no template).
+
+**Models.** llama.cpp arms: Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf (sha256 5aa3ece50ab33d09, as every board run),
+llama.cpp commit 99b95488c built for that laptop with CUDA and Vulkan. OpenVINO arms: Llama-3.2-3B-Instruct exported by
+`optimum-cli export openvino --weight-format int4 --sym --group-size -1 --ratio 1.0` (Intel's NPU recipe); its file
+sha256s are logged before the first call. The OpenVINO quantisation differs from the GGUF, so OpenVINO arms are compared
+with themselves (repeatability), never answer-for-answer with llama.cpp.
+
+**Calls.** Greedy, 16 new tokens. llama.cpp: bench.nd_shape_run.call unchanged, server `-c 4096 -np 1 --cache-ram 0
+-fit off -lv 4`. NPU: MAX_PROMPT_LEN 2560, MIN_RESPONSE_LEN 16.
+
+**Arms (order fixed).** OV_NPU_a 300, CUDA 300, OV_GPU 96, VK (Vulkan, iGPU) 96, CPU 96, OV_NPU_b 300. 10-minute gap
+between arms. GPU temperature from nvidia-smi; CPU temperature logged only where readable (null otherwise, never guessed).
+Driver results/nd/run_st1_intel.py; resumable; deletes nothing.
+
+**Scoring (as ST-1).** bench.nd_stress analyse, first 2 calls set aside; an OpenVINO call's fingerprint is its generated
+token ids. Reading per arm: holds / varies / late failures, exactly ST-1's rule.
+
+**Predictions (recorded, not gating).** CUDA, CPU hold (as every GPU/CPU so far). Intel NPU: no prediction.
+
+**What it cannot say.** One laptop, one model size; an Intel NPU result does not separate maker from model or runtime.
