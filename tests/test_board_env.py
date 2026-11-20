@@ -177,3 +177,15 @@ def test_host_port_offset_moves_only_the_laptop_side(monkeypatch):
     import pytest
     with pytest.raises(SystemExit):
         board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+
+
+def test_parallel_slots_only_2_and_after_the_default():
+    """7.3: -np 2 is the one allowed override (Shubham's exception), placed after the default -np 1 so it wins."""
+    from bench import board
+    import pytest
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["-np", "2"])
+    assert cmd.index("-np 1") < cmd.index("-np 2")
+    for bad in ("1", "3", "4"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["-np", bad])
+    assert "-np 2" not in board.lane_command("npu", "x.gguf")

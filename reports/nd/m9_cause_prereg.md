@@ -3791,3 +3791,18 @@ ST-1i call).** Two arms appended after OV_NPU_b, the ST-2 levers that carry over
 OV_NPU_L (900 calls, 75 reps × 12, no cooling inside the arm; as ST-2 L) and OV_NPU_A2 (the 6 1,400-token prompts,
 200-token answers, 50 reps = 300 calls; as ST-2a). Not carried over: T (OpenVINO exposes no NPU thread count) and B (CPU
 load alongside; it rebooted the SM8650, dropped for safety as on v79). Scoring and readings as ST-1i.
+
+## Amendment M9-S101 (7.3 / B2b, v79): two parallel slots (`-np 2`) with the 3-thread fix — does serving two requests at once change answers? (fixed 2026-11-20 17:20, BEFORE any run)
+G, Shubham's exception (TASKS 20 Nov 20:59: `-np 2` for 7.3 only; `--cache-ram 0` stays; whitelisted as the only `-np` value,
+test `test_parallel_slots_only_2_and_after_the_default`, mutation-checked). Server-GPU work blames batch composition for
+temperature-0 nondeterminism (Thinking Machines 2025); here the NPU race is switched off (`GGML_HEXAGON_NHVX=3`), so any
+variation comes from serving two requests together. **Arms** (pinned 99b95488c, Llama 3.2 3B, 20 agent prompts × 5 per client,
+date pinned, one server start per arm, cooling ≤ 36.0 °C and ≥ 10 min): **S1_a** `-np 1`, one client; **S2_a** `-np 2`, two clients
+at once (client A in the usual order, client B with the prompt list rotated by 10, so the pairs in flight differ); **S2_b**; **S1_b**.
+- **Measure:** prompts varying within each client (first 2 calls set aside), pooled per condition; also, for S2, the same prompt
+  compared between clients A and B; failed; median call; calls that overlapped in time (client timestamps).
+- **Reading:** 1 **"serving two at once changes answers even with the fix"**: S2 ≥ 2 prompts varying in either pass while S1 ≤ 1
+  in both; 2 **"no effect of a second slot"**: S1 and S2 ≤ 1 in both passes; 3 **"the fix itself varies"**: S1 > 1; 4 other.
+- **Expected (a guess):** 2 (decode batches of 2 rows stay off HMX; prompt passes do not batch across slots in llama-server
+  unless they overlap). Low confidence. **Limits:** one board, the 3B only, the grammar-constrained agent prompts.
+- Driver `results/nd/run_m9_s101.sh`, output `results/nd/m9_np2_sm8750/`. No arm starts after 2026-11-21 12:00.

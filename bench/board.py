@@ -196,7 +196,8 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^ND_READ_NHVX=[1-8]$")
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
 # the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
-_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",)}
+# "-np": only 2, for 7.3 (Shubham 20 Nov 20:59: two parallel slots as an exception to the -np 1 rule, for 7.3 only).
+_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",), "-np": ("2",)}
 
 
 def nd_knobs(env: str = "", args: str = "") -> tuple[list[str], list[str]]:
