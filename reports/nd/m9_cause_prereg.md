@@ -3691,3 +3691,8 @@ G. M9-S97's design with the **3B** (Llama 3.2 3B Q4_0 5aa3ece5…): B_a (pinned,
 B_b (pinned), each one server start, 15 passes × the 20 agent prompts = 300 calls, date pinned, per-pass temperatures; cooling
 ≥ 10 min and ≤ 36.0 °C between arms. Measure and readings as M9-S97 (1 "the default varies long / hot; the cap removes it":
 b ≥ 5 and c = 0; 2 "no race"; 3 "the cap does not remove it": c > 0; 4 other). Expected: 1. Driver `results/nd/run_m9_s99.sh`.
+- **ST-2 note G5 (G, SM8750; fixed 2026-11-20 12:54, before any call):** one more lever, the other direction: **N1**, Genie
+  `n-threads` 3 → **1** (`genie_config_nd_cap60_t1_sm8750.json` d9d86698…, made on the board as a new file, one value off
+  cap60), ST-1's long texts `nd_stress_genie.json` × 25 = 300 calls, readings as ST-2. Compared (reported, not a reading) with
+  G3's G (3 threads: 3 odd / 300) and G4's T (8 threads: 13 odd / 300): does Genie's only thread setting work as a fix?
+  Driver `results/nd/run_st2n1_sm8750.sh` (`run_st2_sm8750.sh` with this one arm), after M9-S99.
