@@ -3947,3 +3947,7 @@ server at `-c 4096`; if `-c 512` also fails, that run is logged as "no reading: 
   F 3 threads / C). If Phi-3.5 does not load at `-c 512`, its runs are logged "no reading: model did not load" and the 1B proceeds.
   **Queue order changed (G, conservative on importance):** M9-S108 (the paper's proposed headline) now runs **before** M9-S105 (garbage
   guard), both after M9-S104; no design changes.
+- **M9-S108 note 5 (G, 2026-11-21 04:36, before any SM8750 call of M9-S108; Gagan: "ok do them"):** two more SM8750 cells, **Qwen3-1.7B**
+  (4a4ebf10…) and **Gemma 3 1B QAT** (3a229fec…), both already on the board (sha256 equal to `bench.board` CANDIDATES and the laptop
+  copies). Same design, readings per cell. They run **after M9-S105** (whose registered no-start time is 2026-11-21 12:00), from the same
+  driver with `ND_PPL_MODELS="Qwen3 Gemma"` (the driver's model list becomes overridable; default unchanged).
