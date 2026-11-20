@@ -22,16 +22,19 @@ ls_=$(cd $L && { find ./lib -type f; echo ./bin/llama-server; } | sort | xargs s
 temp() { "${PY[@]}" -m bench.board temp 2>/dev/null | "${PY[@]}" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("cpu_max_c"), d.get("npu_max_c"))'; }
 stop_() { "${PY[@]}" -m bench.board stop > /dev/null 2>&1; }
 startw() { "${PY[@]}" -m bench.board start npu $MODEL ${2:-} > $1 2>&1 && ! grep -q '"ready_after_s": null' $1; }
-heat() {   # heater server answers long ids until npu >= HOT_N (<= 15 min; cpu > 95 stops it)
-  local t0=$(date +%s) tt c n
-  startw $OUT/heater.start.txt || { say "heater start failed; stop"; exit 1; }
-  "${PY[@]}" -m bench.nd_stress run $IDS --url http://127.0.0.1:8080 --session heat --reps 20 --out $OUT/heater.jsonl --lane npu --temp-every 1000000 > /dev/null 2>&1 < /dev/null &
-  local hp=$!
-  while true; do tt=$(temp); c=${tt%% *}; n=${tt##* }
+heat() {   # note 1: heat in 60 s chunks; after each chunk pause the load 5 s and read the IDLE npu temperature; until idle npu >= HOT_N (<= 20 min)
+  local t0=$(date +%s) tt c n hp
+  startw $OUT/heater.start.txt || { echo "HEATFAIL"; return; }
+  while true; do
+    "${PY[@]}" -m bench.nd_stress run $IDS --url http://127.0.0.1:8080 --session heat --reps 20 --out $OUT/heater.jsonl --lane npu --temp-every 1000000 > /dev/null 2>&1 < /dev/null &
+    hp=$!; local t1=$(date +%s)
+    while [ $(( $(date +%s) - t1 )) -lt 60 ]; do tt=$(temp); c=${tt%% *}; [[ $c != None ]] && awk "BEGIN{exit !($c > 95.0)}" && break; sleep 3; done
+    kill $hp 2>/dev/null; wait $hp 2>/dev/null; sleep 5
+    tt=$(temp); n=${tt##* }
     [[ $n != None ]] && awk "BEGIN{exit !($n >= $HOT_N)}" && break
-    [[ $c != None ]] && awk "BEGIN{exit !($c > 95.0)}" && break
-    [ $(( $(date +%s) - t0 )) -ge 900 ] && break; sleep 2; done
-  kill $hp 2>/dev/null; wait $hp 2>/dev/null; stop_; echo "$(( $(date +%s) - t0 ))"
+    [ $(( $(date +%s) - t0 )) -ge 1200 ] && break
+  done
+  stop_; echo "$(( $(date +%s) - t0 ))"
 }
 cool_to() { local t0=$(date +%s) c; while true; do c=$(temp | cut -d' ' -f1); [[ $c != None ]] && [ $(( $(date +%s) - t0 )) -ge $1 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && return; sleep 15; done; }
 last=$(( $(date +%s) - 600 ))
@@ -44,7 +47,7 @@ for arm in HF_a CF_a CF_b HF_b; do
   print "pass\ttime\tcpu_c npu_c\tprep_s" > $OUT/$arm.passes.tsv
   say "arm $arm start (condition $cond)"
   for k in {0..9}; do
-    if [[ $cond == HF ]]; then prep=$(heat); else t0=$(date +%s); cool_to 60; prep=$(( $(date +%s) - t0 )); fi
+    if [[ $cond == HF ]]; then prep=$(heat); [[ $prep == HEATFAIL ]] && { say "heater start failed; stop"; exit 1; }; else t0=$(date +%s); cool_to 60; prep=$(( $(date +%s) - t0 )); fi
     startw $OUT/$arm.pass$k.start.txt $P || { say "measuring server start failed; stop"; exit 1; }
     print "$k\t$(date '+%T')\t$(temp)\t$prep" >> $OUT/$arm.passes.tsv
     "${PY[@]}" -m bench.nd_probs_s83 run $REQ --url http://localhost:8080 --lane npu --model $MODEL --build $LC \

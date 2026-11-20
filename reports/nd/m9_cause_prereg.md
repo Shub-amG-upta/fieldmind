@@ -3673,3 +3673,9 @@ pass of the 20 agent prompts (date pinned), and is stopped. **CF (cool, fresh):*
   and "recent NPU activity" are not separated (a CPU heater cannot do it safely here, note 2); one build; M9-S86 said the race
   is rare in a server's first 100 calls when the chip starts cool.
 - Driver `results/nd/run_m9_s98c.sh`, output `results/nd/m9_hotfresh_sm8750/`. No arm starts after 2026-11-20 19:00.
+- **M9-S98c note 1 (G, 10:34, before any further call):** the first start (10:31) ran 2 HF passes that were **not hot** (pass-start
+  npu 45 / 61 °C): the NPU zone read ≥ 80 °C within seconds of the heater's load starting and fell back within seconds of it
+  stopping (the same spike seen with the CPU heater). Those 2 passes (40 calls) are void, kept in `void_1032/`, not scored.
+  **Change (the measurement of the target only):** the heater runs in 60 s chunks; after each chunk its load is paused 5 s
+  and the **idle** npu_max_c is read; heating ends when that idle reading is ≥ 80.0 °C (or 20 min). Everything else,
+  validity (≥ 8 / 10 HF passes starting with npu_max_c ≥ 75.0 °C) included, as registered.
