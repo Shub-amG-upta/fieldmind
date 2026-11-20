@@ -129,3 +129,4 @@ One row per run. All plant data is synthetic. Status is `kept`, or `rejected` wi
 | 2026-11-20 | M9-S107 | `results/nd/m9_metal_shapes_mac/` | Mac Metal, 3B, agent / long / multi-turn sets, two passes | reading 1: holds on every set (0 varying in 6 / 6 cells) | kept |
 | 2026-11-21 | M9-S108 (phone cell) | `results/nd/m9_ppl_sm8550/` | perplexity, v73 1B: NPU default vs thread fix vs CPU | reading 2: no effect (all four NPU runs identical, 17.6165; CPU 17.6574) | kept |
 | 2026-11-21 | M9-S108 (Mac cell) | `results/nd/m9_ppl_mac/` | perplexity reference: Metal and Mac CPU, 3B and 1B, twice each | repeatable (each pair identical); 3B 11.838 / 11.839, 1B 17.627 / 17.651 | kept |
+| 2026-11-21 | M9-S103 | `results/nd/m9_heatdef_sm8750/` | heat vs session age at the plain default, v79 3B | reading 5 'mixed': b 420, p 147, r 398 — cooling cuts ~65 %, restarts nothing; post hoc 23 % (< 60 °C) → 82 % (> 85 °C) | kept |
