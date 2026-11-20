@@ -3696,3 +3696,8 @@ b ≥ 5 and c = 0; 2 "no race"; 3 "the cap does not remove it": c > 0; 4 other).
   cap60), ST-1's long texts `nd_stress_genie.json` × 25 = 300 calls, readings as ST-2. Compared (reported, not a reading) with
   G3's G (3 threads: 3 odd / 300) and G4's T (8 threads: 13 odd / 300): does Genie's only thread setting work as a fix?
   Driver `results/nd/run_st2n1_sm8750.sh` (`run_st2_sm8750.sh` with this one arm), after M9-S99.
+- **ST-1 note G2b (G, phone; fixed 2026-11-20 13:36, before any call):** the phone's CPU arm (19 Nov 23:29) is void: its
+  llama-server died 86 s into the first call ("remote end closed connection"; then "connection refused" for 95 calls; empty
+  lane log). Files moved to `st1_sm8550/cpu_fail_2329/`, not scored. **Rerun the CPU arm only**, as registered (96 calls),
+  with the phone's system log cleared before and saved after (`adb logcat -d`). If the server dies again, the result is
+  "the phone's OS stops a long CPU LLM job" with the log lines that show why (low-memory killer, thermal or background policy).
