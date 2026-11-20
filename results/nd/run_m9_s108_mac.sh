@@ -19,7 +19,7 @@ for m in 3B 1B; do
     f=$OUT/${m}_$run; [ -s $f.log ] && grep -q 'Final estimate' $f.log && { say "$m $run: done before, skipped"; continue; }
     case $run in MT_*) O="-ngl 99";; MC_*) O="-ngl 0";; esac
     sleep 120; say "$m $run start ($O)"
-    $BIN -m $MF -f $TXT -c 512 --chunks 100 $O -fit off -lv 4 > $f.log 2>&1 < /dev/null
+    $BIN -m $MF -f $TXT -c 512 --chunks 100 ${=O} -fit off -lv 4 > $f.log 2>&1 < /dev/null
     say "$m $run done: $(grep -o 'Final estimate: PPL = [0-9.naninf]* +/- [0-9.]*' $f.log)"
   done
   for b in MT MC; do

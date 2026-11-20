@@ -3939,3 +3939,6 @@ fix, M9-S87 / S93 / S94), C = board CPU `-t 6`; cooling ≤ 35.1 °C and ≥ 10 
 readings exactly as above. Runs after M9-S87 and M9-S106 (chain_o). **Qwen2.5-7B not run:** the SM8650 has 1.0 GB free (44 / 45 GB
 used) and the file is not on the board (~4.4 GB at Q4_0); recorded, not worked around. **Phi-3.5 risk:** it failed to map as a
 server at `-c 4096`; if `-c 512` also fails, that run is logged as "no reading: model did not load" and the 3B cell proceeds.
+- **M9-S108 note 3 (G, 2026-11-21 00:53):** the Mac cell's first start (00:33–00:49) ran nothing: G's driver passed `-ngl 99` / `-ngl 0` as one zsh
+  word ("error: invalid argument: -ngl 99" in all 8 logs, no perplexity computed). Logs kept in `m9_ppl_mac/argfail_0033/`; the driver
+  now splits the flags (`${=O}`) and the cell reruns unchanged.
