@@ -499,3 +499,182 @@ One line per event, laptop time. Written by `scripts/benchmark.sh`; never rewrit
 | 2026-11-12 17:55:46 | m6_new_r3 | episode_start | episode=dev_B03_tube_leak_slow; run=2; stem=dev_B03_tube_leak_slow_multi_r2; chip_c=41.8 |
 | 2026-11-12 18:01:31 | m6_new_r3 | episode_done | episode=dev_B03_tube_leak_slow; run=2; wall_s=337.1; group_top1=0.676; calls=111; unusable=0 |
 | 2026-11-12 18:01:33 | m6_new_r3 | batch_end | status=all episodes done |
+| 2026-11-19 13:38:10 | m9s95_D_a | batch_start | command=scripts/benchmark.sh m9s95_D_a dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "cfbf50af", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-19 13:38:26 | m9s95_D_a | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=38.4 |
+| 2026-11-19 13:40:45 | m9s95_D_a | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=133.8; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-19 13:43:21 | m9s95_D_a | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=42.3 |
+| 2026-11-19 13:45:22 | m9s95_D_a | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=115.6; calls=49; unusable=0 |
+| 2026-11-19 13:48:14 | m9s95_D_a | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=42.3 |
+| 2026-11-19 13:49:24 | m9s95_D_a | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=63.9; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-19 13:51:27 | m9s95_D_a | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=42.3 |
+| 2026-11-19 13:52:21 | m9s95_D_a | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=49.2; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-19 13:54:57 | m9s95_D_a | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=41.9 |
+| 2026-11-19 13:59:41 | m9s95_D_a | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=278.1; group_top1=0.676; calls=112; unusable=2 |
+| 2026-11-19 14:02:25 | m9s95_D_a | board_lost | episode=dev_B04_cbd_left_open |
+| 2026-11-19 14:23:26 | m9s95_D_a | board_back | episode=dev_B04_cbd_left_open; waited_s=620 |
+| 2026-11-19 14:24:19 | m9s95_D_a | batch_end | status=error; error=FileNotFoundError: [Errno 2] No such file or directory: '/Users/gaganreddy/projects/fieldmind/results/benchmarks/m9s95_D_a/dev_B04_cbd_left_open_multi.lanes.txt' |
+| 2026-11-19 14:24:57 | m9s95_D_a | batch_start | command=scripts/benchmark.sh m9s95_D_a dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "4ae5e91e", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-19 14:25:13 | m9s95_D_a | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=34.7 |
+| 2026-11-19 14:27:30 | m9s95_D_a | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=131.4; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-19 14:29:33 | m9s95_D_a | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=38.8 |
+| 2026-11-19 14:31:30 | m9s95_D_a | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=112.1; calls=49; unusable=0 |
+| 2026-11-19 14:33:17 | m9s95_D_a | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=39.6 |
+| 2026-11-19 14:34:26 | m9s95_D_a | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=63.5; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-19 14:35:56 | m9s95_D_a | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=39.9 |
+| 2026-11-19 14:36:50 | m9s95_D_a | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=48.3; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-19 14:38:21 | m9s95_D_a | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=39.6 |
+| 2026-11-19 14:42:49 | m9s95_D_a | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=263.3; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-19 14:45:09 | m9s95_D_a | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=39.2 |
+| 2026-11-19 14:46:24 | m9s95_D_a | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=70.0; calls=32; unusable=0 |
+| 2026-11-19 14:48:11 | m9s95_D_a | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=38.8 |
+| 2026-11-19 14:50:33 | m9s95_D_a | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=137.5; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-19 14:52:37 | m9s95_D_a | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=39.9 |
+| 2026-11-19 14:53:35 | m9s95_D_a | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=52.9; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-19 14:55:21 | m9s95_D_a | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=38.4 |
+| 2026-11-19 14:57:41 | m9s95_D_a | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=134.4; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-19 15:00:01 | m9s95_D_a | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=38.8 |
+| 2026-11-19 15:03:15 | m9s95_D_a | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=188.3; group_top1=0.194; calls=80; unusable=1 |
+| 2026-11-19 15:05:51 | m9s95_D_a | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=39.9 |
+| 2026-11-19 15:07:07 | m9s95_D_a | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=71.0; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-19 15:08:54 | m9s95_D_a | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=39.6 |
+| 2026-11-19 15:12:50 | m9s95_D_a | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=231.1; calls=85; unusable=0 |
+| 2026-11-19 15:15:10 | m9s95_D_a | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=39.2 |
+| 2026-11-19 15:15:55 | m9s95_D_a | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=39.8; calls=16; unusable=0 |
+| 2026-11-19 15:17:26 | m9s95_D_a | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=39.2 |
+| 2026-11-19 15:17:34 | m9s95_D_a | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=3.0; calls=0; unusable=0 |
+| 2026-11-19 15:17:59 | m9s95_D_a | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=38.8 |
+| 2026-11-19 15:18:07 | m9s95_D_a | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=3.0; calls=0; unusable=0 |
+| 2026-11-19 15:18:32 | m9s95_D_a | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=38.0 |
+| 2026-11-19 15:18:43 | m9s95_D_a | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=5.5; calls=1; unusable=0 |
+| 2026-11-19 15:19:08 | m9s95_D_a | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=38.0 |
+| 2026-11-19 15:19:15 | m9s95_D_a | episode_done | episode=dev_N03_normal; run=1; wall_s=2.5; calls=0; unusable=0 |
+| 2026-11-19 15:19:24 | m9s95_D_a | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=39.6 |
+| 2026-11-19 15:19:37 | m9s95_D_a | episode_done | episode=dev_N04_normal; run=1; wall_s=8.1; calls=2; unusable=0 |
+| 2026-11-19 15:19:39 | m9s95_D_a | batch_end | status=all episodes done |
+| 2026-11-19 15:29:46 | m9s95_F_a | batch_start | command=scripts/benchmark.sh m9s95_F_a dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "4ae5e91e", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-19 15:30:02 | m9s95_F_a | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=33.4 |
+| 2026-11-19 15:32:27 | m9s95_F_a | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=140.0; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-19 15:36:07 | m9s95_F_a | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=38.0 |
+| 2026-11-19 15:38:11 | m9s95_F_a | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=118.7; calls=49; unusable=0 |
+| 2026-11-19 15:41:02 | m9s95_F_a | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=37.3 |
+| 2026-11-19 15:42:13 | m9s95_F_a | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=65.5; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-19 15:45:04 | m9s95_F_a | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=37.3 |
+| 2026-11-19 15:46:00 | m9s95_F_a | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=50.4; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-19 15:47:31 | m9s95_F_a | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=37.6 |
+| 2026-11-19 15:52:16 | m9s95_F_a | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=280.0; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-19 15:54:52 | m9s95_F_a | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=37.6 |
+| 2026-11-19 15:56:11 | m9s95_F_a | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=74.0; calls=32; unusable=0 |
+| 2026-11-19 15:58:15 | m9s95_F_a | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=37.3 |
+| 2026-11-19 16:00:45 | m9s95_F_a | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=145.1; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-19 16:03:04 | m9s95_F_a | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=38.0 |
+| 2026-11-19 16:04:05 | m9s95_F_a | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=55.4; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-19 16:06:24 | m9s95_F_a | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=36.9 |
+| 2026-11-19 16:08:52 | m9s95_F_a | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=143.0; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-19 16:11:12 | m9s95_F_a | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=37.3 |
+| 2026-11-19 16:14:41 | m9s95_F_a | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=203.4; group_top1=0.194; calls=80; unusable=0 |
+| 2026-11-19 16:17:00 | m9s95_F_a | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=38.0 |
+| 2026-11-19 16:18:19 | m9s95_F_a | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=73.5; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-19 16:20:22 | m9s95_F_a | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=37.6 |
+| 2026-11-19 16:24:33 | m9s95_F_a | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=244.7; calls=85; unusable=0 |
+| 2026-11-19 16:27:25 | m9s95_F_a | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=37.6 |
+| 2026-11-19 16:28:12 | m9s95_F_a | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=41.8; calls=16; unusable=0 |
+| 2026-11-19 16:29:59 | m9s95_F_a | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=38.0 |
+| 2026-11-19 16:30:07 | m9s95_F_a | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=3.1; calls=0; unusable=0 |
+| 2026-11-19 16:30:32 | m9s95_F_a | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=36.9 |
+| 2026-11-19 16:30:40 | m9s95_F_a | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=3.0; calls=0; unusable=0 |
+| 2026-11-19 16:31:05 | m9s95_F_a | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=37.6 |
+| 2026-11-19 16:31:16 | m9s95_F_a | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=5.6; calls=1; unusable=0 |
+| 2026-11-19 16:31:41 | m9s95_F_a | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=37.3 |
+| 2026-11-19 16:31:49 | m9s95_F_a | episode_done | episode=dev_N03_normal; run=1; wall_s=2.5; calls=0; unusable=0 |
+| 2026-11-19 16:32:13 | m9s95_F_a | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=36.9 |
+| 2026-11-19 16:32:27 | m9s95_F_a | episode_done | episode=dev_N04_normal; run=1; wall_s=8.1; calls=2; unusable=0 |
+| 2026-11-19 16:32:29 | m9s95_F_a | batch_end | status=all episodes done |
+| 2026-11-19 20:12:02 | m9s95_F_b | batch_start | command=scripts/benchmark.sh m9s95_F_b dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "f3ad4af3", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-19 20:12:18 | m9s95_F_b | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=35.3 |
+| 2026-11-19 20:14:46 | m9s95_F_b | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=142.5; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-19 20:20:39 | m9s95_F_b | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=38.8 |
+| 2026-11-19 20:22:48 | m9s95_F_b | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=124.3; calls=49; unusable=0 |
+| 2026-11-19 20:31:10 | m9s95_F_b | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=38.4 |
+| 2026-11-19 20:32:22 | m9s95_F_b | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=67.0; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-19 20:38:32 | m9s95_F_b | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=38.8 |
+| 2026-11-19 20:39:28 | m9s95_F_b | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=51.2; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-19 20:43:26 | m9s95_F_b | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=38.8 |
+| 2026-11-19 20:48:37 | m9s95_F_b | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=305.1; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-19 20:58:36 | m9s95_F_b | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=38.8 |
+| 2026-11-19 20:59:57 | m9s95_F_b | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=75.5; calls=32; unusable=0 |
+| 2026-11-20 02:47:25 | m9s95_F_b | batch_start | command=scripts/benchmark.sh m9s95_F_b dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "fa2ff3e4", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-20 02:47:41 | m9s95_F_b | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=38.0 |
+| 2026-11-20 02:50:11 | m9s95_F_b | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=144.5; group_top1=0.452; calls=68; unusable=0 |
+| 2026-11-20 02:53:36 | m9s95_F_b | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=41.5 |
+| 2026-11-20 02:55:55 | m9s95_F_b | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=134.3; calls=49; unusable=0 |
+| 2026-11-20 02:58:48 | m9s95_F_b | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=41.5 |
+| 2026-11-20 03:00:01 | m9s95_F_b | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=67.4; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-20 03:02:37 | m9s95_F_b | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=41.5 |
+| 2026-11-20 03:03:34 | m9s95_F_b | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=51.7; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-20 03:06:10 | m9s95_F_b | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=39.9 |
+| 2026-11-20 03:11:16 | m9s95_F_b | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=300.6; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-20 03:15:31 | m9s95_F_b | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=40.7 |
+| 2026-11-20 03:16:53 | m9s95_F_b | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=76.5; calls=32; unusable=0 |
+| 2026-11-20 03:19:29 | m9s95_F_b | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=40.7 |
+| 2026-11-20 03:22:06 | m9s95_F_b | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=152.6; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-20 03:25:15 | m9s95_F_b | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=41.5 |
+| 2026-11-20 03:26:18 | m9s95_F_b | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=57.3; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-20 03:28:54 | m9s95_F_b | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=40.7 |
+| 2026-11-20 03:31:29 | m9s95_F_b | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=150.1; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-20 03:35:11 | m9s95_F_b | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=40.3 |
+| 2026-11-20 03:38:51 | m9s95_F_b | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=215.5; group_top1=0.194; calls=80; unusable=0 |
+| 2026-11-20 03:42:36 | m9s95_F_b | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=41.5 |
+| 2026-11-20 03:43:57 | m9s95_F_b | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=76.1; group_top1=0.302; calls=27; unusable=0 |
+| 2026-11-20 03:46:50 | m9s95_F_b | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=41.1 |
+| 2026-11-20 03:51:16 | m9s95_F_b | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=261.2; calls=85; unusable=0 |
+| 2026-11-20 03:55:47 | m9s95_F_b | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=41.1 |
+| 2026-11-20 03:56:35 | m9s95_F_b | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=42.1; calls=16; unusable=0 |
+| 2026-11-20 03:58:25 | m9s95_F_b | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=41.5 |
+| 2026-11-20 03:58:34 | m9s95_F_b | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=3.1; calls=0; unusable=0 |
+| 2026-11-20 03:59:15 | m9s95_F_b | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=39.9 |
+| 2026-11-20 03:59:23 | m9s95_F_b | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=3.0; calls=0; unusable=0 |
+| 2026-11-20 03:59:48 | m9s95_F_b | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=40.3 |
+| 2026-11-20 03:59:59 | m9s95_F_b | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=6.1; calls=1; unusable=0 |
+| 2026-11-20 04:00:41 | m9s95_F_b | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=40.7 |
+| 2026-11-20 04:00:48 | m9s95_F_b | episode_done | episode=dev_N03_normal; run=1; wall_s=2.5; calls=0; unusable=0 |
+| 2026-11-20 04:00:57 | m9s95_F_b | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=41.5 |
+| 2026-11-20 04:01:11 | m9s95_F_b | episode_done | episode=dev_N04_normal; run=1; wall_s=9.2; calls=2; unusable=0 |
+| 2026-11-20 04:01:13 | m9s95_F_b | batch_end | status=all episodes done |
+| 2026-11-20 04:11:20 | m9s95_D_b | batch_start | command=scripts/benchmark.sh m9s95_D_b dev_A03_bfp_suction dev_A04_strainer_choke dev_A05_fcv_caught dev_A06_fcv_seize_repeat dev_B03_tube_leak_slow dev_B04_cbd_left_open dev_B05_tube_leak_repeat dev_C03_wet_coal_mild dev_C04_feeder_trip_caught dev_C05_low_cv_coal dev_C06_wet_coal_repeat dev_D02_low_primary_air dev_D04_low_pa_caught dev_E01_fouling_drift dev_E02_fouling_drift dev_E03_fouling_drift dev_N03_normal dev_N04_normal --overlay configs/bev_ideas.yaml --merge-rule hybrid --plain; git={"commit": "fa2ff3e4", "branch": "nd-paper", "uncommitted_changes": false}; episodes=18; params={"arch": "multi", "mode": "lockstep", "tick_s": null, "overlay": "configs/bev_ideas.yaml", "overlay_sha256": "194387069d0771ef", "merge_rule": "hybrid", "backend": "llamaserver", "models": {"npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"}, "prompts_saved": true, "bev_device": "npu"} |
+| 2026-11-20 04:11:36 | m9s95_D_b | episode_start | episode=dev_A03_bfp_suction; run=1; stem=dev_A03_bfp_suction_multi; chip_c=33.0 |
+| 2026-11-20 04:13:57 | m9s95_D_b | episode_done | episode=dev_A03_bfp_suction; run=1; wall_s=135.4; group_top1=0.452; calls=69; unusable=1 |
+| 2026-11-20 04:19:17 | m9s95_D_b | episode_start | episode=dev_A04_strainer_choke; run=1; stem=dev_A04_strainer_choke_multi; chip_c=37.6 |
+| 2026-11-20 04:21:18 | m9s95_D_b | episode_done | episode=dev_A04_strainer_choke; run=1; wall_s=116.2; calls=49; unusable=0 |
+| 2026-11-20 04:26:38 | m9s95_D_b | episode_start | episode=dev_A05_fcv_caught; run=1; stem=dev_A05_fcv_caught_multi; chip_c=37.3 |
+| 2026-11-20 04:27:56 | m9s95_D_b | episode_done | episode=dev_A05_fcv_caught; run=1; wall_s=72.5; group_top1=0.0; calls=29; unusable=0 |
+| 2026-11-20 04:31:22 | m9s95_D_b | episode_start | episode=dev_A06_fcv_seize_repeat; run=1; stem=dev_A06_fcv_seize_repeat_multi; chip_c=37.6 |
+| 2026-11-20 04:32:16 | m9s95_D_b | episode_done | episode=dev_A06_fcv_seize_repeat; run=1; wall_s=48.7; group_top1=0.034; calls=23; unusable=0 |
+| 2026-11-20 04:35:57 | m9s95_D_b | episode_start | episode=dev_B03_tube_leak_slow; run=1; stem=dev_B03_tube_leak_slow_multi; chip_c=38.0 |
+| 2026-11-20 04:40:51 | m9s95_D_b | episode_done | episode=dev_B03_tube_leak_slow; run=1; wall_s=288.4; group_top1=0.676; calls=111; unusable=0 |
+| 2026-11-20 04:47:00 | m9s95_D_b | episode_start | episode=dev_B04_cbd_left_open; run=1; stem=dev_B04_cbd_left_open_multi; chip_c=37.3 |
+| 2026-11-20 04:48:17 | m9s95_D_b | episode_done | episode=dev_B04_cbd_left_open; run=1; wall_s=71.0; calls=32; unusable=0 |
+| 2026-11-20 04:51:42 | m9s95_D_b | episode_start | episode=dev_B05_tube_leak_repeat; run=1; stem=dev_B05_tube_leak_repeat_multi; chip_c=38.0 |
+| 2026-11-20 04:54:08 | m9s95_D_b | episode_done | episode=dev_B05_tube_leak_repeat; run=1; wall_s=141.0; group_top1=1.0; calls=62; unusable=0 |
+| 2026-11-20 04:58:39 | m9s95_D_b | episode_start | episode=dev_C03_wet_coal_mild; run=1; stem=dev_C03_wet_coal_mild_multi; chip_c=37.6 |
+| 2026-11-20 04:59:38 | m9s95_D_b | episode_done | episode=dev_C03_wet_coal_mild; run=1; wall_s=53.4; group_top1=0.867; calls=19; unusable=0 |
+| 2026-11-20 05:02:46 | m9s95_D_b | episode_start | episode=dev_C04_feeder_trip_caught; run=1; stem=dev_C04_feeder_trip_caught_multi; chip_c=38.0 |
+| 2026-11-20 05:05:08 | m9s95_D_b | episode_done | episode=dev_C04_feeder_trip_caught; run=1; wall_s=136.5; group_top1=0.767; calls=58; unusable=0 |
+| 2026-11-20 05:10:28 | m9s95_D_b | episode_start | episode=dev_C05_low_cv_coal; run=1; stem=dev_C05_low_cv_coal_multi; chip_c=37.6 |
+| 2026-11-20 05:13:49 | m9s95_D_b | episode_done | episode=dev_C05_low_cv_coal; run=1; wall_s=195.6; group_top1=0.194; calls=80; unusable=0 |
+| 2026-11-20 05:19:10 | m9s95_D_b | episode_start | episode=dev_C06_wet_coal_repeat; run=1; stem=dev_C06_wet_coal_repeat_multi; chip_c=37.3 |
+| 2026-11-20 05:20:27 | m9s95_D_b | episode_done | episode=dev_C06_wet_coal_repeat; run=1; wall_s=72.0; group_top1=0.302; calls=28; unusable=1 |
+| 2026-11-20 05:24:08 | m9s95_D_b | episode_start | episode=dev_D02_low_primary_air; run=1; stem=dev_D02_low_primary_air_multi; chip_c=38.0 |
+| 2026-11-20 05:28:13 | m9s95_D_b | episode_done | episode=dev_D02_low_primary_air; run=1; wall_s=238.8; calls=87; unusable=3 |
+| 2026-11-20 05:34:22 | m9s95_D_b | episode_start | episode=dev_D04_low_pa_caught; run=1; stem=dev_D04_low_pa_caught_multi; chip_c=37.6 |
+| 2026-11-20 05:35:08 | m9s95_D_b | episode_done | episode=dev_D04_low_pa_caught; run=1; wall_s=40.1; calls=17; unusable=1 |
+| 2026-11-20 05:38:17 | m9s95_D_b | episode_start | episode=dev_E01_fouling_drift; run=1; stem=dev_E01_fouling_drift_multi; chip_c=38.0 |
+| 2026-11-20 05:38:25 | m9s95_D_b | episode_done | episode=dev_E01_fouling_drift; run=1; wall_s=3.0; calls=0; unusable=0 |
+| 2026-11-20 05:39:06 | m9s95_D_b | episode_start | episode=dev_E02_fouling_drift; run=1; stem=dev_E02_fouling_drift_multi; chip_c=37.3 |
+| 2026-11-20 05:39:14 | m9s95_D_b | episode_done | episode=dev_E02_fouling_drift; run=1; wall_s=3.1; calls=0; unusable=0 |
+| 2026-11-20 05:39:39 | m9s95_D_b | episode_start | episode=dev_E03_fouling_drift; run=1; stem=dev_E03_fouling_drift_multi; chip_c=37.6 |
+| 2026-11-20 05:39:50 | m9s95_D_b | episode_done | episode=dev_E03_fouling_drift; run=1; wall_s=5.6; calls=1; unusable=0 |
+| 2026-11-20 05:40:31 | m9s95_D_b | episode_start | episode=dev_N03_normal; run=1; stem=dev_N03_normal_multi; chip_c=37.3 |
+| 2026-11-20 05:40:39 | m9s95_D_b | episode_done | episode=dev_N03_normal; run=1; wall_s=2.5; calls=0; unusable=0 |
+| 2026-11-20 05:41:04 | m9s95_D_b | episode_start | episode=dev_N04_normal; run=1; stem=dev_N04_normal_multi; chip_c=38.0 |
+| 2026-11-20 05:41:17 | m9s95_D_b | episode_done | episode=dev_N04_normal; run=1; wall_s=8.1; calls=2; unusable=0 |
+| 2026-11-20 05:41:20 | m9s95_D_b | batch_end | status=all episodes done |
