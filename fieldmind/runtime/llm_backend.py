@@ -778,6 +778,12 @@ class LlamaServerBackend(LLMBackend):
             # per call (multi.grammar): the server samples only what the GBNF
             # allows. Absent = the request is byte for byte what it was.
             body["grammar"] = grammar
+        # nd 3.3 (Shubham, 2026-11-19): the Llama 3 template writes "Today Date: <board date>" into every
+        # prompt and the board clocks roll over and reset on reboot. ND_DATE_STRING pins it through
+        # chat_template_kwargs. Unset (the default) = the request is byte for byte what it was.
+        ds = os.environ.get("ND_DATE_STRING", "").strip()
+        if ds:
+            body["chat_template_kwargs"] = {"date_string": ds}
         return body
 
     def generate(self, prompt, role="generic", max_tokens=512, mock_hint=None,

@@ -106,7 +106,7 @@ DEVICE_LOGS = "/data/local/tmp/llm/logs"
 CTX_SIZE = 4096
 N_PARALLEL = 1
 
-LANE_PORT = {"npu": 8080, "cpu": 8081}
+LANE_PORT = {"npu": 8080, "cpu": 8081, "gpu": 8083}   # gpu: #59 (Adreno via OpenCL, libggml-opencl.so); 8082 is bev
 
 # Log level for timed calls. RULE (human, fixed before the measurement): if
 # -lv 4 lowers prefill or decode tok/s by more than 5% (calls 2-3 of each
@@ -132,8 +132,26 @@ CANDIDATES = {
         "00d3bb3f9210f132ef246cc5db2a7d8c9f8b63785679a95aef3558875b50e341",
     # nondeterminism paper, module 2 (8-bit arm): the same 3B, every matrix Q8_0 (`llama-quantize --pure ... Q8_0` from
     # the 16-bit conversion at the pinned commit); identical sha256 on Gagan's and Shubham's Macs (echo-test M2)
+    # nondeterminism paper #30 (M9-S73): Cai et al.'s model, microsoft/Phi-3.5-mini-instruct, the Phase 0b recipe
+    # (bench/build_candidate_gguf.sh at 99b95488c; every matrix Q4_0, embedding + output Q8_0; gguf_types OK), 18 Nov
+    "Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf":
+        "952d95c215941c5248c4234666961ed7375952df451d166c8e058fa75fd0c081",
     "Llama-3.2-3B-Instruct-Q8_0-pure.gguf":
         "d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2",
+    # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
+    # sha256 from results/nd/m9_sweep_models/<name>.json (re-checked by bench/fix_sweep_records.py)
+    "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf":
+        "e98128a58563d115801200e1a4d2099fb72beb5c7151357d4b9b96cddb92bbe5",
+    "Qwen2.5-1.5B-Instruct-Q4_0-pure-embq8.gguf":
+        "db159d3980c65f0dd31f489158d059fd2c5efd1dc5520ceb48d52209840e5ebd",
+    "Qwen3-0.6B-Q4_0-pure-embq8.gguf":
+        "77da93aa8cadd37adcb93d8b4bcf215138cb8993bc6a53015b3d16e93ee49fcd",
+    "SmolLM2-1.7B-Instruct-Q4_0-pure-embq8.gguf":
+        "a07eb227eeb2e20c0096a759be6934db05776bb77f080962d532d3436b3b1150",
+    "gemma-2-2b-it-Q4_0-pure-embq8.gguf":
+        "d8ac329d3e5bbbb5f9d226800ad61b7c01a8d56724584f0c5909d168ccff598c",
+    "Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf":
+        "85ba08bd4424db8968ef9b17de8409c72f9da16f3adcac58cc84077a26cb9038",
 }
 
 
@@ -165,8 +183,14 @@ def check_model(model_file: str, serial: str = "") -> str:
 # injected into the board shell. Unset (the default) = the standard lane command, unchanged.
 _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|OPBATCH|OPQUEUE|HOSTBUF)=[0-9]{1,4}$"
                          # M9-19 hash probe only: trace mode (3) and its buffer size; other profile modes stay refused
-                         r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$")
-_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None}
+                         r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$"
+                         # M9-S83 (#67, pin-hmxcap only): cap the HVX threads of HMX matmuls
+                         r"|^ND_HMX_NHVX=[1-8]$"
+                         # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
+                         r"|^ND_READ_NHVX=[1-8]$")
+# "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
+# the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
+_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",)}
 
 
 def nd_knobs(env: str = "", args: str = "") -> tuple[list[str], list[str]]:
@@ -210,6 +234,10 @@ def lane_command(lane: str, model_file: str, threads: int = 6,
         offload = "--device HTP0 -ngl 99"
     elif lane == "cpu":
         offload = f"--device none -ngl 0 -t {threads}"
+    elif lane == "gpu":
+        # #59 (Shubham 17 Nov): the Adreno GPU through the package's OpenCL backend (device name "GPUOpenCL" in
+        # libggml-opencl.so), every layer offloaded; same server, flags and model files as the other lanes
+        offload = "--device GPUOpenCL -ngl 99"
     else:
         raise ValueError(f"unknown lane {lane!r}")
     check_pkg(pkg)

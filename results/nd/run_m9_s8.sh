@@ -23,7 +23,7 @@ grep -q '^## Amendment M9-S8' reports/nd/m9_cause_prereg.md || { say "M9-S8 not 
 while pgrep -f "run_m9_22.sh|run_m9_13_resume.sh" > /dev/null; do sleep 60; done
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a llama-server is running; waiting"; sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
-for f in llama_v3_2_3b_instruct_part_1_of_3.bin llama_v3_2_3b_instruct_part_2_of_3.bin llama_v3_2_3b_instruct_part_3_of_3.bin genie-t2t-run libGenie.so genie_config_fieldmind.json; do
+for f in llama_v3_2_3b_instruct_part_1_of_3.bin llama_v3_2_3b_instruct_part_2_of_3.bin llama_v3_2_3b_instruct_part_3_of_3.bin genie-t2t-run libGenie.so genie_config_fieldmind.json genie_config_nd_cap60.json; do
   say "sha256 $f $(adb shell sha256sum /data/local/tmp/genie_bundle/$f < /dev/null | cut -d' ' -f1)"
 done
 last=$(( $(date +%s) - 600 ))

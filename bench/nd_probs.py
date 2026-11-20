@@ -48,13 +48,30 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOP_K = 20
 THRESHOLDS = (0.01, 0.1, 1.0)   # DESIGN: report bands, nothing is tuned on them
 
+# 3.3 (Shubham, 2026-11-19): the Llama 3 chat template writes "Today Date: <server date>" into every
+# prompt, and the boards' clocks roll over and reset on reboot (reports/nd/review_recheck_2026-11-19.md,
+# section 2). Set ND_DATE_STRING (e.g. "26 Jul 2024", the template's own fallback) to pin the date through
+# the request's chat_template_kwargs. Off when unset, so older runs and running drivers are unchanged.
+# Whether the pinned build honours it must be checked on the board before a registration relies on it.
+DATE_ENV = "ND_DATE_STRING"
+
+
+def date_string() -> str | None:
+    v = os.environ.get(DATE_ENV, "").strip()
+    return v or None
+
 
 def body(req: dict, top_k: int = TOP_K) -> dict:
-    b = {"messages": [{"role": "user", "content": req["prompt"]}], "max_tokens": req["max_tokens"],
+    # 7.5 (M9-S94): a request may carry its own "messages" (a multi-turn chat); otherwise one user message, as before
+    msgs = req.get("messages") or [{"role": "user", "content": req["prompt"]}]
+    b = {"messages": msgs, "max_tokens": req["max_tokens"],
          "temperature": 0.0, "seed": 0, "cache_prompt": False, "stream": False,
          "logprobs": True, "top_logprobs": top_k}
     if req.get("grammar") is not None:
         b["grammar"] = req["grammar"]
+    ds = date_string()
+    if ds:
+        b["chat_template_kwargs"] = {"date_string": ds}
     return b
 
 
@@ -90,8 +107,11 @@ def run(doc: dict, url: str, lane: str, model: str, build: str, session: str, re
             for req in doc["requests"]:
                 res = caller(url, req)
                 counts[res["status"]] += 1
-                f.write(json.dumps({"id": req["id"], "lane": lane, "model": model, "build": build,
-                                    "session": session, "rep": rep} | res) + "\n")
+                row = {"id": req["id"], "lane": lane, "model": model, "build": build,
+                       "session": session, "rep": rep}
+                if date_string():
+                    row["date_string"] = date_string()
+                f.write(json.dumps(row | res) + "\n")
                 f.flush()
     return dict(counts)
 
@@ -127,6 +147,7 @@ def jitter(by: dict) -> dict:
     """Per request, the positions where every call has produced the same tokens so far: spread
     (max - min) of the chosen token's logprob across the calls. Bit-identical numerics give 0."""
     spreads = []
+    null_positions = 0
     for runs in by.values():
         seqs = [r["tokens"] for r in runs]
         if len(seqs) < 2:
@@ -135,9 +156,14 @@ def jitter(by: dict) -> dict:
             if len({s[k]["id"] for s in seqs}) > 1:
                 break
             lps = [s[k]["logprob"] for s in seqs]
+            if any(lp is None for lp in lps):
+                # M9-46: the server writes a NaN logprob as null ("@" garbage, token 31); such a position has no
+                # measurable spread, so it is skipped and counted (no earlier run reached this line: it raised)
+                null_positions += 1
+                continue
             spreads.append(max(lps) - min(lps))
     nz = sorted(x for x in spreads if x > 0)
-    return {"identical_prefix_positions": len(spreads),
+    return {"identical_prefix_positions": len(spreads), "null_logprob_positions_skipped": null_positions,
             "share_bit_identical": round(sum(x == 0 for x in spreads) / len(spreads), 4) if spreads else None,
             "spread_median_when_nonzero": statistics.median(nz) if nz else None,
             "spread_p90_when_nonzero": nz[int(0.9 * len(nz))] if nz else None}

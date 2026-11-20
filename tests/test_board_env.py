@@ -110,3 +110,40 @@ def test_every_lane_and_model_has_the_host_prompt_cache_off():
         for model in board.CANDIDATES:
             for lv in (4, None):
                 assert " --cache-ram 0" in board.lane_command(lane, model, log_level=lv)
+
+
+def test_gpu_lane_offloads_to_opencl_on_its_own_port():
+    """#59: the Adreno GPU lane, same flags as the others, OpenCL device, port 8083 (8082 is bev)."""
+    gpu = board.lane_command("gpu", "m.gguf")
+    assert "--device GPUOpenCL -ngl 99" in gpu and "--port 8083" in gpu
+    assert " -c 4096 -np 1 " in gpu and gpu.endswith("-fit off --cache-ram 0 -lv 4")
+    assert "HTP0" not in gpu and board.LANE_PORT["gpu"] not in (board.LANE_PORT["npu"], board.LANE_PORT["cpu"], 8082)
+
+
+def test_context_override_only_2048_and_after_the_default():
+    from bench import board
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["-c", "2048"])
+    assert cmd.index("-c 4096") < cmd.index("-c 2048")          # the last -c wins in llama-server
+    import pytest
+    for bad in ("4096", "1024", "8192"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["-c", bad])
+    assert "-c 2048" not in board.lane_command("npu", "x.gguf")  # the default stays 4096
+
+
+def test_hmx_cap_env_allowed_only_as_a_small_integer():
+    from bench import board
+    import pytest
+    assert "ND_HMX_NHVX=3 " in board.lane_command("npu", "x.gguf", nd_env=["ND_HMX_NHVX=3"])
+    for bad in ("ND_HMX_NHVX=0", "ND_HMX_NHVX=12", "ND_HMX_NHVX=3;rm", "ND_HMX=3"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_read_cap_env_allowed_only_as_a_small_integer():
+    from bench import board
+    import pytest
+    assert "ND_READ_NHVX=1 " in board.lane_command("npu", "x.gguf", nd_env=["ND_READ_NHVX=1"])
+    for bad in ("ND_READ_NHVX=0", "ND_READ_NHVX=9", "ND_READ_NHVX=1;rm", "ND_READ=1"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
