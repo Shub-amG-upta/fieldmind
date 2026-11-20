@@ -51,12 +51,12 @@ def laptop_temps() -> dict:
     return out
 
 
-def ov_caller(pipe, ov):
+def ov_caller(pipe, ov, n_new=N_NEW):
     """A caller(url, ids) for bench.nd_stress.run around an openvino_genai.LLMPipeline."""
     import openvino_genai as og
     cfg = og.GenerationConfig()
-    cfg.max_new_tokens = N_NEW
-    cfg.min_new_tokens = N_NEW   # fixed answer length, as llama.cpp's n_predict without an early stop counts
+    cfg.max_new_tokens = n_new
+    cfg.min_new_tokens = n_new   # fixed answer length, as llama.cpp's n_predict without an early stop counts
     cfg.do_sample = False
 
     def call(_url, ids):
@@ -83,6 +83,8 @@ def main(argv=None) -> int:
         p.add_argument("--reps", type=int, required=True)
         p.add_argument("--out", required=True)
         p.add_argument("--temp-every", type=int, default=12)
+        p.add_argument("--lengths", default=None, help="ST-2i: keep only these prompt lengths, e.g. 1400")
+        p.add_argument("--n-new", type=int, default=N_NEW, help="ST-2i A2: 200")
         if name == "run-ov":
             p.add_argument("--model-dir", required=True)
             p.add_argument("--device", required=True, choices=["NPU", "GPU", "CPU"])
@@ -90,14 +92,19 @@ def main(argv=None) -> int:
             p.add_argument("--url", required=True)
     a = ap.parse_args(argv)
     doc = json.load(open(a.prompts))
+    if a.lengths:
+        keep = {int(x) for x in a.lengths.split(",")}
+        doc = {**doc, "requests": [r for r in doc["requests"] if int(r["length"]) in keep]}
     if a.cmd == "run-ov":
         import openvino as ov
         import openvino_genai as og
-        props = {"MAX_PROMPT_LEN": MAX_PROMPT_LEN, "MIN_RESPONSE_LEN": N_NEW} if a.device == "NPU" else {}
+        props = {"MAX_PROMPT_LEN": MAX_PROMPT_LEN, "MIN_RESPONSE_LEN": a.n_new} if a.device == "NPU" else {}
         pipe = og.LLMPipeline(a.model_dir, a.device, **props)
-        caller, lane = ov_caller(pipe, ov), "ov_" + a.device.lower()
+        caller, lane = ov_caller(pipe, ov, a.n_new), "ov_" + a.device.lower()
         url = a.model_dir
     else:
+        if a.n_new != N_NEW:
+            raise SystemExit("--n-new applies to OpenVINO arms only")
         caller, lane, url = S.R.call, "llama", a.url
     counts = S.run(doc, url, a.session, a.reps, a.out, lane, a.temp_every, caller=caller, temp=laptop_temps)
     print(json.dumps(counts))
