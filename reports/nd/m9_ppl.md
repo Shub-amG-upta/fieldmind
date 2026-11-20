@@ -15,7 +15,17 @@ to the SM8750 stock package).
 | F_b | 1 | 17.6165 | 77744e05 | 0 | 47.9 |
 | D_b | 4 | 17.6165 | 77744e05 | 0 | 48.3 |
 
-## SM8750 cell (3B, 1B) — queued after M9-S105. SM8650 cell (Phi-3.5, 3B) — S's addendum. Mac cell — running (note 2, 3).
+## Mac cell (M5, host build 99b95488c) — DONE 21 Nov 00:53–01:25 (note 2; note 3: first start ran nothing, flag bug)
+**Reading "repeatable"**: each pair (a, b) prints the same per-chunk sequence (hashes below, recomputed from the raw logs).
+
+| model | Metal PPL | Mac CPU PPL | Metal a = b | CPU a = b |
+|---|---|---|---|---|
+| 3B | 11.8378 | 11.8389 | yes (83a0ce74) | yes (d03cba93) |
+| 1B | 17.6267 | 17.6505 | yes (15d9cbff) | yes (efa9ab7c) |
+
+1B reference values: Mac Metal 17.6267, Mac CPU 17.6505, phone NPU 17.6165, phone CPU 17.6574 (all within 0.23 %).
+
+## SM8750 cell (3B, 1B) — queued after M9-S105. SM8650 cell (Phi-3.5, 3B) — S's addendum.
 
 ## Verification (phone cell)
 | step | result |
