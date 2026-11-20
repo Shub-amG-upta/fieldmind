@@ -3920,3 +3920,13 @@ threads. Our race plants NaN in the prompt pass (`leads_2026-11-19.md`), which p
 - **Expected (a guess):** SM8750 3B: 1; phone 1B: 2. Low confidence.
 - **Limits:** our build is not Cai et al.'s; Phi-3.5 / Qwen2.5-7B cells are not on G's boards; 100 chunks (51,200 tokens), not the full
   text. Driver `results/nd/run_m9_s108.sh sm8750|sm8550`; on the SM8750 after M9-S105.
+- **M9-S108 note 1 (G, 2026-11-21 00:05, before any phone call):** the phone's stock package holds only `bin/llama-server`. Its 22 `lib/`
+  files equal the SM8750 stock package's by sha256, so the SM8750's `llama-perplexity` (sha256 eb5a8838…, from the laptop copy
+  `~/nd-m3-build/pin-layercopy/pkg/llama.cpp/bin/`, same sha) is pushed to the phone's `bin/` and checked by sha256 and `--version`
+  (99b95488c). Nothing else on the phone changes. The first driver start (00:04) stopped at this check with no call.
+- **M9-S108 note 2, Mac cell (G, 2026-11-21 00:33, before any Mac call; Gagan: "yes"):** the same text and flags (`-c 512 --chunks 100`) on
+  G's Mac with the host build of 99b95488c (`llama-perplexity` built now in `build-host` with the cmake that configured it; source
+  tree clean), 3B (5aa3ece5…) and 1B (e98128a5…), **Metal** (`-ngl 99`) and **Mac CPU** (`-ngl 0`, default threads), order per model
+  MT_a MC_a MC_b MT_b, 2 min apart (no Mac temperature sensor). **Measure:** final PPL; whether the two runs of each (model, backend)
+  print the same per-chunk sequence. **Reading (Mac cell):** "repeatable" if both pairs are identical, else "varies" (pairs named).
+  A reference for the board cells, not a race reading. Driver `results/nd/run_m9_s108_mac.sh`.
