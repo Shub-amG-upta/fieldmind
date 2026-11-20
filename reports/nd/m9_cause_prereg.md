@@ -3593,3 +3593,9 @@ token ids. Reading per arm: holds / varies / late failures, exactly ST-1's rule.
 **Predictions (recorded, not gating).** CUDA, CPU hold (as every GPU/CPU so far). Intel NPU: no prediction.
 
 **What it cannot say.** One laptop, one model size; an Intel NPU result does not separate maker from model or runtime.
+
+**ST-2i addendum (Shubham 20 Nov: "shouldn't we run ST-2 directly"; fixed 2026-11-20 16:55 laptop clock, still before any
+ST-1i call).** Two arms appended after OV_NPU_b, the ST-2 levers that carry over to an NPU with no thread setting:
+OV_NPU_L (900 calls, 75 reps × 12, no cooling inside the arm; as ST-2 L) and OV_NPU_A2 (the 6 1,400-token prompts,
+200-token answers, 50 reps = 300 calls; as ST-2a). Not carried over: T (OpenVINO exposes no NPU thread count) and B (CPU
+load alongside; it rebooted the SM8650, dropped for safety as on v79). Scoring and readings as ST-1i.

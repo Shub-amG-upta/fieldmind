@@ -12,6 +12,8 @@ Arms, in order (one llama-server start per llama.cpp arm; 10-minute gap between 
   VK        llama.cpp Vulkan, Arc iGPU, 96 calls
   CPU       llama.cpp CPU, 96 calls
   OV_NPU_b  OpenVINO, Intel NPU, 300 calls        (repeat)
+  OV_NPU_L  ST-2i: Intel NPU, 900 calls, no cooling inside the arm
+  OV_NPU_A2 ST-2i: Intel NPU, 1,400-token prompts only, 200-token answers, 300 calls
 An arm whose analysis file exists is skipped (resume). Deletes nothing. Writes results/nd/st1_intel/.
 """
 import argparse
@@ -33,7 +35,10 @@ COMMIT = "99b95488c"                 # pinned llama.cpp (CLAUDE.md)
 GAP_S = 600
 PORT = 8090
 ARMS = [("OV_NPU_a", "ov", "NPU", 25), ("CUDA", "llama", "CUDA0", 25), ("OV_GPU", "ov", "GPU", 8),
-        ("VK", "llama", "Vulkan0", 8), ("CPU", "llama", "none", 8), ("OV_NPU_b", "ov", "NPU", 25)]
+        ("VK", "llama", "Vulkan0", 8), ("CPU", "llama", "none", 8), ("OV_NPU_b", "ov", "NPU", 25),
+        # ST-2i (same registration, added before any call): the two ST-2 levers that carry over to an NPU without threads
+        ("OV_NPU_L", "ov", "NPU", 75), ("OV_NPU_A2", "ov", "NPU", 50)]
+EXTRA = {"OV_NPU_A2": ["--lengths", "1400", "--n-new", "200"]}
 
 
 def say(msg):
@@ -119,7 +124,7 @@ def main():
                 srv.terminate(); say(f"arm {arm}: server not healthy; skipped, next arm"); last = time.time(); continue
             cmd = [py, "-m", "bench.nd_intel", "run-llama", "--url", f"http://127.0.0.1:{PORT}"]
         say(f"arm {arm} start ({kind} {dev}, {reps} reps)")
-        rc = subprocess.run(cmd + ["--session", arm, "--reps", str(reps), "--out", jl], cwd=ROOT,
+        rc = subprocess.run(cmd + EXTRA.get(arm, []) + ["--session", arm, "--reps", str(reps), "--out", jl], cwd=ROOT,
                             stdout=open(os.path.join(OUT, arm + ".client.txt"), "w"), stderr=subprocess.STDOUT).returncode
         if srv:
             srv.terminate(); srv.wait(30)
