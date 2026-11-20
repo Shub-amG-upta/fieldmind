@@ -138,3 +138,19 @@ def test_multi_turn_messages_are_sent_as_given_and_single_turn_unchanged():
     assert one["messages"] == [{"role": "user", "content": "p"}]
     chat = [{"role": "user", "content": "p"}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "q"}]
     assert body({"prompt": "p", "max_tokens": 5, "messages": chat})["messages"] == chat
+
+
+def test_seeded_sampling_is_off_by_default_and_on_when_set(monkeypatch):
+    """7.2: no ND_SAMPLING -> greedy (temperature 0, seed 0) as before; set -> that temperature and seed on every request."""
+    import pytest
+    from bench import nd_probs
+    req = {"prompt": "p", "max_tokens": 5}
+    monkeypatch.delenv("ND_SAMPLING", raising=False)
+    b = nd_probs.body(req)
+    assert (b["temperature"], b["seed"]) == (0.0, 0)
+    monkeypatch.setenv("ND_SAMPLING", "0.8,42")
+    b1, b2 = nd_probs.body(req), nd_probs.body(req)
+    assert (b1["temperature"], b1["seed"]) == (0.8, 42) and b1 == b2
+    monkeypatch.setenv("ND_SAMPLING", "0,42")
+    with pytest.raises(SystemExit):
+        nd_probs.body(req)

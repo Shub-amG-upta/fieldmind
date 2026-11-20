@@ -3701,3 +3701,16 @@ b ≥ 5 and c = 0; 2 "no race"; 3 "the cap does not remove it": c > 0; 4 other).
   lane log). Files moved to `st1_sm8550/cpu_fail_2329/`, not scored. **Rerun the CPU arm only**, as registered (96 calls),
   with the phone's system log cleared before and saved after (`adb logcat -d`). If the server dies again, the result is
   "the phone's OS stops a long CPU LLM job" with the log lines that show why (low-memory killer, thermal or background policy).
+
+## Amendment M9-S100 (7.2 / B2a, v79): seeded sampling — does the race still change replies when sampling at temperature 0.8 with a fixed seed? (fixed 2026-11-20 13:37, BEFORE any run)
+G. Real apps often sample (temperature > 0) with a fixed seed for reproducibility; llama-server's sampler is seeded on the CPU, so
+identical logits give identical replies, and any variation comes from the NPU numbers. **M9-S90's design unchanged except
+`ND_SAMPLING="0.8,42"`** (new opt-in client switch, `bench/nd_probs.py`; test `test_seeded_sampling_is_off_by_default_and_on_when_set`,
+mutation-checked): arms D_a C_a T_a T_b C_b D_b (D pinned 6 threads, C pin-hmxcap `ND_HMX_NHVX=1`, T pinned 3 threads), 20 agent
+prompts × 5, date pinned, cooling ≤ 36.0 °C and ≥ 10 min. Output `results/nd/m9_seeded_sm8750/`. The grammar still constrains
+replies to JSON.
+- **Measure:** prompts varying by reply **text** and by token record (first 2 calls set aside), failed, median call.
+- **Reading:** 1 **"seeded sampling is repeatable only with the fix"**: D varies (≥ 2 prompts in both passes) and C, T ≤ 1 prompt
+  varying in both passes; 2 **"seeded sampling hides it"**: D ≤ 1 in both; 3 **"the fix does not hold under sampling"**: C or T
+  > 1 in a pass; 4 other.
+- **Expected (a guess):** 1. **Limits:** one temperature and seed; the grammar narrows choices. Driver `results/nd/run_m9_s100.sh`.
