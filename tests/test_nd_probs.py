@@ -171,3 +171,24 @@ def test_prompt_cache_is_off_by_default_and_on_only_for_1(monkeypatch):
     monkeypatch.setenv("ND_CACHE_PROMPT", "yes")
     with pytest.raises(SystemExit):
         nd_probs.body(req)
+
+
+def test_slot_erase_off_by_default_and_called_after_every_call_when_on(monkeypatch, tmp_path):
+    """2.7: no ND_ERASE_SLOT -> no erase and rows unchanged; 1 -> erase after every call, recorded per row; other values stop."""
+    import json, pytest
+    from bench import nd_probs
+    calls = []
+    monkeypatch.setattr(nd_probs, "erase", lambda url: calls.append(url) or True)
+    doc = {"requests": [{"id": 0, "prompt": "p", "max_tokens": 2}, {"id": 1, "prompt": "q", "max_tokens": 2}]}
+    fake = lambda url, req: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0}
+    monkeypatch.delenv("ND_ERASE_SLOT", raising=False)
+    out = tmp_path / "a.jsonl"
+    nd_probs.run(doc, "http://h", "npu", "m", "b", "s", 2, str(out), caller=fake)
+    assert calls == [] and all("slot_erased" not in json.loads(l) for l in open(out))
+    monkeypatch.setenv("ND_ERASE_SLOT", "1")
+    out2 = tmp_path / "b.jsonl"
+    nd_probs.run(doc, "http://h", "npu", "m", "b", "s", 2, str(out2), caller=fake)
+    assert len(calls) == 4 and all(json.loads(l)["slot_erased"] is True for l in open(out2))
+    monkeypatch.setenv("ND_ERASE_SLOT", "yes")
+    with pytest.raises(SystemExit):
+        nd_probs.erase_slot()

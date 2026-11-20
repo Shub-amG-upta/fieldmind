@@ -3951,3 +3951,23 @@ server at `-c 4096`; if `-c 512` also fails, that run is logged as "no reading: 
   (4a4ebf10…) and **Gemma 3 1B QAT** (3a229fec…), both already on the board (sha256 equal to `bench.board` CANDIDATES and the laptop
   copies). Same design, readings per cell. They run **after M9-S105** (whose registered no-start time is 2026-11-21 12:00), from the same
   driver with `ND_PPL_MODELS="Qwen3 Gemma"` (the driver's model list becomes overridable; default unchanged).
+
+## Fillers M9-S109 / S110 / S111 (SM8750): run only when the board would otherwise be idle (fixed 2026-11-21 04:39 laptop clock, BEFORE any call)
+G (Gagan 21 Nov 04:4x: "record them in end of the queue always … if board goes idle or if there is nothing to run, run them … as side
+characters"). Low expected value (at most a confirming sentence each); they never displace a queued item. Shared: SM8750, Llama 3.2 3B
+Q4_0 (5aa3ece5…), `nd_m9_first20.json` unless stated, date pinned, cooling ≥ 10 min and ≤ 36.0 °C, odd calls by `bench.nd_tune.odd_calls`.
+- **M9-S109 (2.9, v79 twin of S's M9-S87): does the cheap fix hold under background CPU load?** S's M9-S87 design unchanged except: the
+  fix is `pin-hmxcap` (29fde96d6) with `ND_HMX_NHVX=1` (6 threads otherwise); arms Q_a L_a L_b Q_b, 300 calls each; load = the CPU lane
+  (stock package, same model) answering a continuous loop. Validity: "nd hmxcap: HMX matmuls use 1" in every NPU lane log; ≥ 10 load
+  calls per L arm. Reading: 1 "holds under load" (0 pooled odd in L); 2 "rare" (1–2); 3 "load breaks it" (≥ 3). Expected 1.
+  Driver `results/nd/run_m9_s109.sh`.
+- **M9-S110 (7.5 on v79): long prompts and multi-turn chats at the default vs the fix.** M9-S102's design with SM8750 values: stock
+  package, D = 6 threads, F = `GGML_HEXAGON_NHVX=3` (validated thread fix), arms D_a F_a F_b D_b, sets L (`nd_long27.json`) and M
+  (`nd_multiturn20.json`), port 8080, readings and validity as M9-S94. Expected 1 for both sets. Driver `results/nd/run_m9_s110.sh`.
+- **M9-S111 (2.7): is the "@" garbage carried in the slot's KV between calls?** Stock package, default 6 threads, server started with
+  `--slot-save-path /data/local/tmp/llm/nd_slots/` (whitelisted, test + mutation check; nothing is saved). Arms **N_a E_a E_b N_b**,
+  300 calls each (20 prompts × 15); E erases slot 0 after every call (`ND_ERASE_SLOT=1`, client switch, test + mutation check; each row
+  records whether the erase succeeded). **Measure:** garbage calls (any null log-prob) and **bursts** (runs of ≥ 2 consecutive garbage
+  calls), pooled per condition (n, e). **Validity:** n ≥ 10 garbage calls; ≥ 99 % of E rows erased. **Reading:** 1 "the KV carries it":
+  e ≤ n / 4; 2 "not the KV" (e ≥ n / 2); 3 partial. Expected 2 (with `cache_prompt` off the KV is recomputed every call). Driver
+  `results/nd/run_m9_s111.sh`.

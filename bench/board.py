@@ -197,7 +197,10 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
 # the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
 # "-np": only 2, for 7.3 (Shubham 20 Nov 20:59: two parallel slots as an exception to the -np 1 rule, for 7.3 only).
-_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",), "-np": ("2",)}
+# "--slot-save-path": only the fixed board folder, for 2.7 (M9-S111, G 21 Nov): llama-server accepts POST /slots/0?action=erase
+# only when started with a save path; nothing is saved (erase only).
+_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",), "-np": ("2",),
+                  "--slot-save-path": ("/data/local/tmp/llm/nd_slots/",)}
 
 
 def nd_knobs(env: str = "", args: str = "") -> tuple[list[str], list[str]]:

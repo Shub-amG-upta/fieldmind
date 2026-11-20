@@ -85,6 +85,28 @@ def body(req: dict, top_k: int = TOP_K) -> dict:
 CACHE_ENV = "ND_CACHE_PROMPT"
 
 
+# 2.7 (G, 21 Nov, M9-S111): ND_ERASE_SLOT=1 erases slot 0's KV after every call (POST /slots/0?action=erase; the server must run
+# with --slot-save-path). Off by default; only "1" turns it on. The row records whether the erase succeeded.
+ERASE_ENV = "ND_ERASE_SLOT"
+
+
+def erase_slot() -> bool:
+    v = os.environ.get(ERASE_ENV, "").strip()
+    if v not in ("", "0", "1"):
+        raise SystemExit(f"{ERASE_ENV}={v!r}: only 0 or 1")
+    return v == "1"
+
+
+def erase(url: str, timeout_s: float = 30.0) -> bool:
+    r = urllib.request.Request(url.rstrip("/") + "/slots/0?action=erase", data=b"{}",
+                               headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(r, timeout=timeout_s) as f:
+            return f.status == 200
+    except Exception:
+        return False
+
+
 def cache_prompt() -> bool:
     v = os.environ.get(CACHE_ENV, "").strip()
     if v not in ("", "0", "1"):
@@ -140,6 +162,8 @@ def run(doc: dict, url: str, lane: str, model: str, build: str, session: str, re
             for req in doc["requests"]:
                 res = caller(url, req)
                 counts[res["status"]] += 1
+                if erase_slot():
+                    res = res | {"slot_erased": erase(url)}
                 row = {"id": req["id"], "lane": lane, "model": model, "build": build,
                        "session": session, "rep": rep}
                 if date_string():

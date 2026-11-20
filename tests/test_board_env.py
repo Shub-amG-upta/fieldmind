@@ -189,3 +189,15 @@ def test_parallel_slots_only_2_and_after_the_default():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_args=["-np", bad])
     assert "-np 2" not in board.lane_command("npu", "x.gguf")
+
+
+def test_slot_save_path_only_the_fixed_folder():
+    """2.7 (M9-S111): --slot-save-path is allowed only with the fixed board folder (needed for slot erase)."""
+    from bench import board
+    import pytest
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["--slot-save-path", "/data/local/tmp/llm/nd_slots/"])
+    assert "--slot-save-path /data/local/tmp/llm/nd_slots/" in cmd
+    for bad in ("/data/local/tmp/", "/sdcard/x/", "../nd_slots/"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["--slot-save-path", bad])
+    assert "--slot-save-path" not in board.lane_command("npu", "x.gguf")
