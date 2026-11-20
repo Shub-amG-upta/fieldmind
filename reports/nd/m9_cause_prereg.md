@@ -3638,3 +3638,13 @@ its 6 arms** (every arm started cool); registered reading 3 "both help", because
   M9-S95, ST-2 G4 after it. M9-S98's heater polls the temperature every ~2 s (was 5) and the driver stops the arm if the chip
   is above 95.0 °C at any pass start (on the SM8650 a CPU load took the chip to 98.8 °C in 30 s and the board rebooted).
   **ST-2 G4 arm B (CPU-lane load) is dropped** on S's caution; G4's order is A2, T, L. Nothing else changes.
+
+## Amendment M9-S98b (proposal runs 1 + 2, corrected): every pass starts with the NPU zone at ≥ 80 °C (fixed 2026-11-20 08:56, BEFORE any run)
+G. M9-S98 was void (its CPU heater spiked the cores to 85 °C in seconds; passes started at the same 46–84 °C as B; report
+`m9_agent_hotpause_sm8750.md`). **Change only the heater rule:** before every HP pass the heater (8 `yes`) runs until
+**npu_max_c ≥ 80.0 °C** (the NPU zone, which heats with the whole chip), at most 20 min, polled every ~2 s; then it is stopped
+and the pass starts. **Safety:** heater off and the arm stops if cpu_max_c > 95.0 °C at any reading. **Validity, on the reading
+taken at pass start after the heater stops:** ≥ 12 of each HP arm's 15 passes with npu_max_c ≥ 75.0 °C (else "heat not reached",
+no reading). Everything else as M9-S98 (pin-swait f7a381369, 6 threads, 300 calls, HP_a B_a B_b HP_b, date pinned, same
+reading rules with h100 = HP odd calls in calls 1–100). Driver `results/nd/run_m9_s98b.sh`, output `results/nd/m9_hotpause2_sm8750/`;
+after ST-2 G4. No arm starts after 2026-11-20 19:00.
