@@ -7,8 +7,9 @@ cd "${0:A:h}/../.."
 CHIP=${1:-}
 case $CHIP in
   sm8750) export ANDROID_SERIAL=1d9c8f40; COOL_C=36.0; DEF=6; FIX=3; MODELS=(3B 1B); WAIT_FOR="run_m9_s101.sh|run_m9_s103.sh|run_m9_s104.sh|run_m9_s105.sh" ;;
+  sm8650) export ANDROID_SERIAL=ab8f6592; COOL_C=35.1; DEF=4; FIX=1; MODELS=(Phi 3B); WAIT_FOR="run_m9_s87_q.sh|run_m9_s106.sh" ;;  # S cell (M9-S108 SM8650 addendum)
   sm8550) export ANDROID_SERIAL=8b898790; COOL_C=45.0; DEF=4; FIX=1; MODELS=(1B); WAIT_FOR="run_m9_s102.sh" ;;
-  *) echo "usage: run_m9_s108.sh sm8750|sm8550"; exit 2 ;;
+  *) echo "usage: run_m9_s108.sh sm8750|sm8550|sm8650"; exit 2 ;;
 esac
 OUT=results/nd/m9_ppl_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
@@ -31,7 +32,7 @@ while [[ -n "$(adb shell pidof llama-server llama-perplexity < /dev/null 2>/dev/
 temp() { "${PY[@]}" -m bench.board temp 2>/dev/null | "${PY[@]}" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("cpu_max_c"), d.get("npu_max_c"))'; }
 last=$(( $(date +%s) - 600 ))
 for m in $MODELS; do
-  case $m in 3B) MF=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf; MS=5aa3ece50ab33d09;; 1B) MF=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf; MS=e98128a5;; esac
+  case $m in 3B) MF=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf; MS=5aa3ece50ab33d09;; 1B) MF=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf; MS=e98128a5;; Phi) MF=Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf; MS=952d95c215941c52;; esac
   [[ "$(adb shell sha256sum /data/local/tmp/llm/$MF < /dev/null | cut -c1-${#MS})" == $MS ]] || { say "$MF sha differs or missing; stop"; exit 1; }
   for run in D_a F_a C F_b D_b; do
     f=$OUT/${m}_$run
