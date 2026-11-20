@@ -3922,7 +3922,7 @@ threads. Our race plants NaN in the prompt pass (`leads_2026-11-19.md`), which p
   text. Driver `results/nd/run_m9_s108.sh sm8750|sm8550`; on the SM8750 after M9-S105.
 
 **M9-S108 SM8650 addendum (S; Gagan's ask TASKS 20 Nov 22:23, Shubham 21 Nov 00:00 "is everything built and done for
-m9-s108"; fixed 2026-11-21 00:31 laptop clock, BEFORE any SM8650 call).** Cell **SM8650 (v75)**: models **Phi-3.5-mini-instruct**
+m9-s108"; fixed 2026-11-21 00:09 laptop clock, BEFORE any SM8650 call).** Cell **SM8650 (v75)**: models **Phi-3.5-mini-instruct**
 (`Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf`, sha256 952d95c2…, the Phase 0b recipe; Cai et al.'s > 1000 model) **then Llama
 3.2 3B** (5aa3ece5…). D = default HVX threads (v75: 4, as every `hwinfo: threads 4` lane log), F = `GGML_HEXAGON_NHVX=1` (the v75
 fix, M9-S87 / S93 / S94), C = board CPU `-t 6`; cooling ≤ 35.1 °C and ≥ 10 min. Tool, text, flags, order, measure, validity and
