@@ -200,7 +200,10 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
 # "--slot-save-path": only the fixed board folder, for 2.7 (M9-S111, G 21 Nov): llama-server accepts POST /slots/0?action=erase
 # only when started with a save path; nothing is saved (erase only).
 _ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",), "-np": ("2",),
-                  "--slot-save-path": ("/data/local/tmp/llm/nd_slots/",)}
+                  "--slot-save-path": ("/data/local/tmp/llm/nd_slots/",),
+                  # 7.6 (M9-S112, G 21 Nov): an 8B split over two NPU sessions (with GGML_HEXAGON_DEVICES=2); appended after the
+                  # lane's own --device, and llama-server keeps the last
+                  "--device": ("HTP0,HTP1",)}
 
 
 def nd_knobs(env: str = "", args: str = "") -> tuple[list[str], list[str]]:

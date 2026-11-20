@@ -3971,3 +3971,31 @@ Q4_0 (5aa3ece5…), `nd_m9_first20.json` unless stated, date pinned, cooling ≥
   calls), pooled per condition (n, e). **Validity:** n ≥ 10 garbage calls; ≥ 99 % of E rows erased. **Reading:** 1 "the KV carries it":
   e ≤ n / 4; 2 "not the KV" (e ≥ n / 2); 3 partial. Expected 2 (with `cache_prompt` off the KV is recomputed every call). Driver
   `results/nd/run_m9_s111.sh`.
+
+## Amendment M9-S112 (7.6, an 8B on the SM8750 NPU): does the race and the fix carry to Llama 3.1 8B, and its perplexity? (fixed 2026-11-21 04:44 laptop clock, BEFORE any call)
+G (Gagan 21 Nov 04:5x: "ok do it"; Gagan allowed backing up and freeing board space). Runs after M9-S108 (all five SM8750 models).
+- **Space (no data lost):** (1) **full backup** of the board's `/data/local/tmp` to the Mac (`~/nd-board-backup/sm8750_20261121/`), every
+  file checked by sha256 board vs Mac; nothing is deleted unless the whole backup matches. (2) Delete only, all backed up:
+  `/data/local/tmp/qwen4b`, `llm/nd_m3/` {pin-layercopy, -layerhash, -layersync, -layerwait, -layerwait2, -swait}, `llm/backbone-16bit.gguf`,
+  `llm/model.litertlm` (~5.6 GB). (3) Push `Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf` (sha256 cc8f3ba7…, = `bench.board` CANDIDATES),
+  sha256 checked on the board. (4) **Always at the end (also on any stop):** delete the 8B, push every deleted item back, sha256 checked.
+- **Load test (no reading):** NPU lane, stock package, one agent prompt; first one NPU session; if it fails to start or answers garbage,
+  two sessions (`GGML_HEXAGON_DEVICES=2`, `--device HTP0,HTP1`; both whitelisted, tests + mutation checks). If neither loads:
+  **"no reading: the 8B does not map"**, restore, stop.
+- **Agent arms (if it loads):** 20 agent prompts × 5, **D_a F_a F_b D_b**, D = stock 6 threads, F = `pin-hmxcap` `ND_HMX_NHVX=1` (the paper's
+  fix), the session setting from the load test, date pinned, cooling ≥ 10 min and ≤ 36.0 °C. Reading: 1 **"the race and the fix carry
+  to the 8B"**: each D ≥ 3 prompts varying and each F 0; 2 **"the 8B default does not vary"**: each D ≤ 1; 3 **"the fix fails on the 8B"**:
+  any F > 0; 4 otherwise. Validity: `hwinfo` threads 6 in every lane log; "nd hmxcap" in F logs.
+- **Perplexity cell (if it loads):** M9-S108's design (D 6 / F `GGML_HEXAGON_NHVX=3` / C CPU `-t 6`, D_a F_a C F_b D_b, wikitext-2,
+  `-c 512 --chunks 100`), the session setting from the load test; readings as M9-S108.
+- **Expected (a guess):** loads only with two sessions; reading 1; perplexity reading 1. Low confidence.
+- **Limits:** one 8B, one board; a two-session split is a different execution path from the 1B / 3B (one session). No step starts
+  after 2026-11-22 12:00 except the restore. Driver `results/nd/run_m9_s112.sh`.
+- **M9-S105 note 1 (same time, before any M9-S105 call):** the queue order puts M9-S105 after M9-S112, so its no-start time moves from
+  2026-11-21 12:00 to **2026-11-22 12:00** (the old time was copied from earlier drivers; the date is pinned, so no board-midnight risk).
+  Design unchanged.
+- **M9-S112 note 1 (G, 2026-11-21 04:46, before any call):** the driver is **not** written to delete board files: Claude Code's safety
+  check refused a script that removes paths built from variables. The space step (backup check, deletions, later restore) is done by
+  **Gagan by hand**; the rest of the design is unchanged and starts only after he confirms the space is free. M9-S112 is therefore not
+  in the overnight chain. **Queue order (note 5 / Gagan 04:5x):** M9-S108 runs all five SM8750 models in one driver run (3B, Phi-3.5,
+  1B, Qwen3, Gemma), then M9-S105 (no-start time 2026-11-22 12:00 as above), then the fillers.

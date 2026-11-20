@@ -8,10 +8,9 @@ cd "${0:A:h}/../.."
 say() { echo "$(date '+%F %T') $*"; }
 p=$1; say "chain start; waiting for pid $p (M9-S104)"
 while kill -0 $p 2>/dev/null; do sleep 30; done
-say "M9-S104 driver gone; starting M9-S108 (sm8750), then M9-S105 (note 4: order by importance)"
-zsh results/nd/run_m9_s108.sh sm8750 >> results/nd/m9_s108_sm8750.out 2>&1 < /dev/null; say "M9-S108 (sm8750) driver exited rc=$?"
+say "M9-S104 driver gone; starting M9-S108 (sm8750: 3B, Phi-3.5, 1B, Qwen3, Gemma), then M9-S105"
+ND_PPL_MODELS="3B Phi 1B Qwen3 Gemma" zsh results/nd/run_m9_s108.sh sm8750 >> results/nd/m9_s108_sm8750.out 2>&1 < /dev/null; say "M9-S108 (sm8750) driver exited rc=$?"
 zsh results/nd/run_m9_s105.sh >> results/nd/m9_s105.out 2>&1 < /dev/null; say "M9-S105 driver exited rc=$?"
-ND_PPL_MODELS="Qwen3 Gemma" zsh results/nd/run_m9_s108.sh sm8750 >> results/nd/m9_s108_sm8750.out 2>&1 < /dev/null; say "M9-S108 note 5 (Qwen3, Gemma) driver exited rc=$?"
 # fillers (side items, Gagan 21 Nov): only after every queued item
 for f in run_m9_s109 run_m9_s110 run_m9_s111; do zsh results/nd/$f.sh >> results/nd/${f#run_}.out 2>&1 < /dev/null; say "filler $f exited rc=$?"; done
 say "chain done"

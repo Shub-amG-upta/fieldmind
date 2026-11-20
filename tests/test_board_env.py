@@ -201,3 +201,15 @@ def test_slot_save_path_only_the_fixed_folder():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_args=["--slot-save-path", bad])
     assert "--slot-save-path" not in board.lane_command("npu", "x.gguf")
+
+
+def test_device_override_only_two_npu_sessions():
+    """7.6 (M9-S112): --device may only become HTP0,HTP1 (two NPU sessions), after the lane's own --device."""
+    from bench import board
+    import pytest
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["--device", "HTP0,HTP1"])
+    assert cmd.index("--device HTP0 ") < cmd.index("--device HTP0,HTP1")
+    for bad in ("none", "HTP1", "GPUOpenCL", "HTP0,HTP1,HTP2"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["--device", bad])
+    assert "HTP0,HTP1" not in board.lane_command("npu", "x.gguf")

@@ -10,7 +10,7 @@ PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 P=/data/local/tmp/llm/llama.cpp; LC=99b95488c
 WAIT_FOR="run_m9_s101.sh|run_m9_s103.sh|run_m9_s104.sh"
-DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-21 12:00:00' +%s)
+DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-22 12:00:00' +%s)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S105 driver start; waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S105' reports/nd/m9_cause_prereg.md || { say "M9-S105 not in the pre-registration; stop"; exit 1; }
