@@ -5,7 +5,7 @@
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0 ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
-HOT_C=80.0; VALID_C=75.0
+HOT_C=78.0; VALID_C=75.0
 OUT=results/nd/m9_hotpause2_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
@@ -15,7 +15,7 @@ say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S98b driver start"
 grep -q '^## Amendment M9-S98b' reports/nd/m9_cause_prereg.md || { say "M9-S98b not in the pre-registration; stop"; exit 1; }
 [ -s bench/nd_probs_s83.py ] || { say "bench/nd_probs_s83.py missing; stop"; exit 1; }
-while pgrep -f "run_st2_sm8750.sh" > /dev/null; do sleep 60; done   # after ST-2 G4
+# note 1: ST-2 G4 is done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
 bs=$(adb shell "cd $P && find . -type f | sort | xargs sha256sum" < /dev/null | tr -d '\r' | tr -s ' ')
@@ -25,15 +25,20 @@ say "pin-swait on the board: $(echo "$ls_" | wc -l | tr -d ' ') files equal by s
 start() { "${PY[@]}" -m bench.board start npu $MODEL $P > $1 2>&1 || { say "start failed ($1); stop"; exit 1; }; grep -q '"ready_after_s": null' $1 && { say "server not healthy ($1); stop"; exit 1; }; }
 stop_() { "${PY[@]}" -m bench.board stop > /dev/null 2>&1; }
 temp() { "${PY[@]}" -m bench.board temp 2>/dev/null | "${PY[@]}" -c 'import json,sys; d=json.load(sys.stdin); print(d.get("cpu_max_c"), d.get("npu_max_c"))'; }
-heater_on() { adb shell 'for i in 1 2 3 4 5 6 7 8; do nohup yes > /dev/null 2>&1 & done' < /dev/null; }
+heater_on() { adb shell 'for i in 1 2 3 4; do nohup yes > /dev/null 2>&1 & done' < /dev/null; }
 heater_off() { adb shell 'pkill -x yes' < /dev/null; }
-heat_to() {   # heat until npu_max_c >= HOT_C or 20 min (safety: cpu > 95 stops); returns the reached npu temperature
-  local t0=$(date +%s) c n tt; heater_on
+heat_to() {   # note 1: thermostat (4 heaters; off at cpu >= 88, on below 82) until npu_max_c >= HOT_C or 20 min
+  local t0=$(date +%s) c n tt on=1; heater_on
   while true; do tt=$(temp); c=${tt%% *}; n=${tt##* }
     [[ $c != None ]] && awk "BEGIN{exit !($c > 95.0)}" && { heater_off; echo "SAFETY $c"; return; }
-    [[ $n != None ]] && awk "BEGIN{exit !($n >= $HOT_C)}" && break; [ $(( $(date +%s) - t0 )) -ge 1200 ] && break; sleep 2; done
-  c=$n
-  heater_off; echo "$c $(( $(date +%s) - t0 ))"
+    [[ $n != None ]] && awk "BEGIN{exit !($n >= $HOT_C)}" && break
+    [ $(( $(date +%s) - t0 )) -ge 1200 ] && break
+    if [[ $c != None ]]; then
+      if [ $on = 1 ] && awk "BEGIN{exit !($c >= 88.0)}"; then heater_off; on=0; fi
+      if [ $on = 0 ] && awk "BEGIN{exit !($c < 82.0)}"; then heater_on; on=1; fi
+    fi
+    sleep 1; done
+  heater_off; echo "$n $(( $(date +%s) - t0 ))"
 }
 cool_between_arms() { local t0=$1; while true; do local c=$(temp | cut -d' ' -f1); [[ $c != None ]] && [ $(( $(date +%s) - t0 )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && return; sleep 30; done; }
 trap 'heater_off' EXIT

@@ -3648,3 +3648,8 @@ taken at pass start after the heater stops:** ≥ 12 of each HP arm's 15 passes 
 no reading). Everything else as M9-S98 (pin-swait f7a381369, 6 threads, 300 calls, HP_a B_a B_b HP_b, date pinned, same
 reading rules with h100 = HP odd calls in calls 1–100). Driver `results/nd/run_m9_s98b.sh`, output `results/nd/m9_hotpause2_sm8750/`;
 after ST-2 G4. No arm starts after 2026-11-20 19:00.
+- **M9-S98b note 1 (G, 10:24, before any call):** the first start (09:09) hit the safety stop during pass 0's heating (cpu_max_c
+  99.2 °C with 8 heaters before the NPU zone reached 80 °C); **no model call was made** (files kept as `*_safety0909*`).
+  **Heater changed to a thermostat:** 4 `yes` processes; off when cpu_max_c ≥ 88.0 °C, on again below 82.0 °C; polled ~1 s;
+  until npu_max_c ≥ **78.0 °C** (was 80) or 20 min. Safety (> 95.0 °C) and validity (≥ 12 / 15 HP passes starting with
+  npu_max_c ≥ 75.0 °C) unchanged. Everything else as registered.
