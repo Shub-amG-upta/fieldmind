@@ -1,0 +1,37 @@
+From 41ec52f22aced095a3e7785ee8216c3bff4f62a3 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Thu, 19 Nov 2026 01:03:26 +0530
+Subject: [PATCH] nd #66b (M9-S82): the layerwait busy-wait scaled by 2.139 to
+ the hash's measured length
+
+---
+ tools/server/server.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index 4d9260fbd..ebb7fb78e 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -134,7 +134,9 @@ int llama_server(int argc, char ** argv) {
+             const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();
+             best = std::min(best, ns);
+         }
+-        nd_ns_per_byte = best / (double) n;
++        // nd #66b (M9-S82): scaled to the hash's measured length on the SM8750: (3.740 - 2.320) / (2.973 - 2.309) =
++        // 2.139, the extra median call time of M9-S75 (copy + hash) over that of M9-S80 (this wait unscaled). DERIVED.
++        nd_ns_per_byte = 2.139 * best / (double) n;
+     }
+     params.cb_eval = [](struct ggml_tensor * t, bool ask, void *) -> bool {
+         const bool want = strncmp(t->name, "l_out-", 6) == 0 || strcmp(t->name, "result_output") == 0;
+@@ -151,7 +153,7 @@ int llama_server(int argc, char ** argv) {
+         return true;
+     };
+     params.cb_eval_user_data = nullptr;
+-    SRV_INF("nd layerwait: sync + busy-wait of %.4f ns per byte (copy + FNV-1a measured at start-up) after every l_out-* and result_output\n", nd_ns_per_byte);
++    SRV_INF("nd layerwait2: sync + busy-wait (x2.139) of %.4f ns per byte (copy + FNV-1a measured at start-up) after every l_out-* and result_output\n", nd_ns_per_byte);
+ 
+     SRV_INF("%s", "initializing ...\n");
+ 
+-- 
+2.54.0 (Apple Git-157)
+

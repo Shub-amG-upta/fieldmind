@@ -1,0 +1,73 @@
+From 3bb3dc71bcef369c1e024d63e5dc5cb0214fde76 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Wed, 18 Nov 2026 23:01:10 +0530
+Subject: [PATCH] nd #66 (M9-S80): llama-server with #64's per-layer sync and a
+ busy-wait of the copy+hash's length (calibrated at start-up), no copy, no
+ hash
+
+---
+ tools/server/server.cpp | 43 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 43 insertions(+)
+
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index ad538a6d6..4d9260fbd 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -1,4 +1,8 @@
+ #include "server-context.h"
++#include <algorithm>
++#include <vector>
++#include <cstring>
++#include <chrono>
+ #include "server-http.h"
+ #include "server-models.h"
+ #include "server-cors-proxy.h"
+@@ -110,6 +114,45 @@ int llama_server(int argc, char ** argv) {
+         return 1;
+     }
+ 
++    // nd #66 (M9-S80): #64's callback with the copy and the hash replaced by a plain busy-wait of the same length.
++    // Asks only for l_out-* and result_output (the scheduler synchronizes after each, as in #64), then spins for
++    // ggml_nbytes(t) * nd_ns_per_byte without reading the tensor. nd_ns_per_byte is measured once at start-up: the time
++    // of a host memcpy + FNV-1a-64 over a 16 MiB buffer, per byte (what #64 does per byte of a layer output). No copy,
++    // no hash, no per-tensor logging. Everything else is 99b95488c.
++    static double nd_ns_per_byte = 0.0;
++    {
++        const size_t n = (size_t) 16 << 20;
++        std::vector<uint8_t> src(n, 1), dst(n);
++        for (size_t i = 0; i < n; i++) { src[i] = (uint8_t) (i * 2654435761u >> 24); }
++        double best = 1e30;
++        for (int rep = 0; rep < 5; rep++) {
++            const auto t0 = std::chrono::steady_clock::now();
++            std::memcpy(dst.data(), src.data(), n);
++            uint64_t h = 1469598103934665603ULL;
++            for (size_t i = 0; i < n; i++) { h ^= dst[i]; h *= 1099511628211ULL; }
++            static volatile uint64_t sink; sink = h;
++            const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count();
++            best = std::min(best, ns);
++        }
++        nd_ns_per_byte = best / (double) n;
++    }
++    params.cb_eval = [](struct ggml_tensor * t, bool ask, void *) -> bool {
++        const bool want = strncmp(t->name, "l_out-", 6) == 0 || strcmp(t->name, "result_output") == 0;
++        if (ask) {
++            return want;
++        }
++        if (!want) {
++            return true;
++        }
++        const double wait_ns = (double) ggml_nbytes(t) * nd_ns_per_byte;
++        const auto t0 = std::chrono::steady_clock::now();
++        while (std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - t0).count() < wait_ns) {
++        }
++        return true;
++    };
++    params.cb_eval_user_data = nullptr;
++    SRV_INF("nd layerwait: sync + busy-wait of %.4f ns per byte (copy + FNV-1a measured at start-up) after every l_out-* and result_output\n", nd_ns_per_byte);
++
+     SRV_INF("%s", "initializing ...\n");
+ 
+     llama_backend_init();
+-- 
+2.54.0 (Apple Git-157)
+

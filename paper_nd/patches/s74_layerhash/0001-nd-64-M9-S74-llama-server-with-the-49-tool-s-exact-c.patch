@@ -1,0 +1,65 @@
+From 29cefd385d6a615cf48b4974a149650a556e4fd1 Mon Sep 17 00:00:00 2001
+From: shubham gupta <nd@localhost>
+Date: Wed, 18 Nov 2026 14:45:58 +0530
+Subject: [PATCH] nd #64 (M9-S74): llama-server with the #49 tool's exact
+ callback (l_out-* + result_output: sync, host copy, FNV-1a hash)
+
+---
+ tools/server/server.cpp | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index ad538a6d6..5197e8e47 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -10,9 +10,12 @@
+ #include "common.h"
+ #include "fit.h"
+ #include "llama.h"
++#include "ggml-backend.h"
+ #include "log.h"
+ 
+ #include <atomic>
++#include <cstring>
++#include <vector>
+ #include <clocale>
+ #include <exception>
+ #include <signal.h>
+@@ -110,6 +113,34 @@ int llama_server(int argc, char ** argv) {
+         return 1;
+     }
+ 
++    // nd #64 (M9-S74): the #49 tool's exact callback inside llama-server: ask only for l_out-* and result_output (the
++    // scheduler synchronizes after each), copy each to a host buffer and FNV-1a-64 hash its bytes, as the patched
++    // common_debug_cb_eval does (b95c91b20); no logging per tensor. Everything else is 99b95488c.
++    params.cb_eval = [](struct ggml_tensor * t, bool ask, void *) -> bool {
++        const bool want = strncmp(t->name, "l_out-", 6) == 0 || strcmp(t->name, "result_output") == 0;
++        if (ask) {
++            return want;
++        }
++        if (!want) {
++            return true;
++        }
++        static std::vector<uint8_t> nd_host;
++        static volatile uint64_t nd_sink = 0;
++        const bool is_host = ggml_backend_buffer_is_host(t->buffer);
++        const size_t n = ggml_nbytes(t);
++        if (!is_host) {
++            nd_host.resize(n);
++            ggml_backend_tensor_get(t, nd_host.data(), 0, n);
++        }
++        const uint8_t * hd = is_host ? (const uint8_t *) t->data : nd_host.data();
++        uint64_t h = 1469598103934665603ULL;
++        for (size_t i = 0; i < n; i++) { h ^= hd[i]; h *= 1099511628211ULL; }
++        nd_sink = nd_sink ^ h;
++        return true;
++    };
++    params.cb_eval_user_data = nullptr;
++    SRV_INF("%s", "nd layerhash: sync + host copy + FNV-1a hash after every l_out-* and result_output\n");
++
+     SRV_INF("%s", "initializing ...\n");
+ 
+     llama_backend_init();
+-- 
+2.50.1 (Apple Git-155)
+

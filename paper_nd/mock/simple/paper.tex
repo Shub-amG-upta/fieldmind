@@ -1,0 +1,158 @@
+\documentclass[sigconf,10pt]{acmart}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\usepackage{pifont}
+\pgfplotsset{compat=1.18}
+\usepackage{xcolor}
+\definecolor{cA}{HTML}{1F5FA8}
+\definecolor{cB}{HTML}{C2410C}
+\definecolor{cC}{HTML}{0F766E}
+\newcommand{\yes}{\textcolor{cC}{\ding{51}}}
+\newcommand{\no}{\textcolor{cB}{\ding{55}}}
+\newcommand{\some}{\textcolor{orange!85!black}{$\sim$}}
+\pgfplotsset{every axis/.append style={tick label style={font=\scriptsize}, label style={font=\scriptsize}, legend style={font=\tiny, draw=none, fill=white, fill opacity=0.85, text opacity=1}, grid style={gray!20}}}
+\setcopyright{none}
+\acmConference[MobiSys '27]{The 25th Annual International Conference on Mobile Systems, Applications and Services}{2027}{}
+\acmYear{2027}
+\settopmatter{printacmref=false, printfolios=false}
+\renewcommand{\shortauthors}{}
+\setlength{\textfloatsep}{5pt}
+\setlength{\intextsep}{4pt}
+\begin{document}
+\title{Can You Trust an Answer from a Phone NPU?}
+\subtitle{On-device AI is not reliably repeatable under stress, across engines. A two-page summary, 19 Nov 2026}
+\author{}
+\begin{abstract}
+Phones now run small AI language models on their own AI chip (the NPU), with no internet. Apps assume that the same question, asked with the setting that should always give the same answer, gets the same answer every time. On two Snapdragon chips it does not: the same question often gets a different answer, and sometimes a broken one, and nothing reports an error. Short tests look clean; the problem appears under stress---long inputs, long use, a hot chip. It is strongest in the most widely used open-source engine, and Qualcomm's own engine also shows it on very long inputs. We found the cause in the open-source engine and a fix per chip that costs 6--11\% extra time. We also found two hidden traps that change answers in any engine. To show how widespread this is, we now need more devices.
+\end{abstract}
+\maketitle
+
+\section{What we did}
+We built an AI assistant that monitors an industrial boiler and runs fully offline. Its language model (Llama 3.2, 3 billion parameters) runs on the AI chip of two Snapdragon development boards, the 8~Gen~3 and the newer 8~Elite. We asked the same questions many times with the ``always give the same answer'' setting and compared the answers bit by bit. The rules of every test were fixed before it ran.
+
+\section{What we found}
+\paragraph{Same question, different answer, no warning.} Table~\ref{tab:effect} summarises it. The engine reports success every time; nothing tells the app that the answer changed. The clearest case is a standard maths test (Fig.~\ref{fig:gsm}): ten identical runs scored anywhere from 13\% to 63\%, while with our fix every run scored 72\%.
+
+\begin{table}[h]
+\caption{On the AI chip, at normal settings.}
+\label{tab:effect}
+\footnotesize
+\begin{tabular}{@{}p{4.1cm}p{3.8cm}@{}}
+\toprule
+test & result \\
+\midrule
+100 of the assistant's questions, 3 times & 90--94 got more than one answer \\
+maths test (100 questions), 10 identical runs & scores from 13\% to 63\% \\
+very long inputs ($\sim$2{,}500 tokens) & up to 88\% of replies garbage \\
+6 other AI models & 3 to 5 of 6 also vary \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.3cm, xlabel={run (same 100 questions each time)}, ylabel={score}, xmin=0.7, xmax=5.3, ymin=0, ymax=0.8, xtick={1,...,5}, legend columns=3, legend style={at={(0.5,1.03)}, anchor=south, /tikz/every even column/.append style={column sep=4pt}}, grid=major]
+\addplot[cC, thick, mark=diamond*, mark size=1.8pt] coordinates {(1,0.72)(2,0.72)(3,0.72)(4,0.72)(5,0.72)};
+\addlegendentry{with our fix}
+\addplot[cB, thick, mark=square*, mark size=1.3pt] coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)};
+\addlegendentry{normal settings, session 1}
+\addplot[cB, thick, dashed, mark=square, mark size=1.3pt] coordinates {(1,0.57)(2,0.63)(3,0.19)(4,0.38)(5,0.31)};
+\addlegendentry{normal settings, session 2}
+\end{axis}
+\end{tikzpicture}
+\caption{The same maths test, run again and again on the 8 Elite's AI chip.}
+\label{fig:gsm}
+\end{figure}
+
+\paragraph{Stress brings it out.} Short, quick tests look fine. The problem grows with longer inputs, with longer use (answers agree about half as often by the end of a long session), and with chip heat. That is why it is easy to miss, and why a quick check before release gives false confidence.
+
+\paragraph{Across engines.} Table~\ref{tab:engines} lists every engine we tried. The popular open-source engine (llama.cpp) varies on both chips. Qualcomm's own engine (Genie) is clean on short inputs, but on the 8~Elite it varied on very long inputs and silently gave no answer to one of them. The other engines were repeatable in our tests---but those tests were short, which is the gap the next step closes.
+
+\begin{table}[h]
+\caption{Does the same question give the same answer? \yes{} yes, \some{} rarely not, \no{} no, -- not clearly tested yet.}
+\label{tab:engines}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+engine (chip) & short inputs & long inputs & long use \\
+\midrule
+llama.cpp, AI chip (both) & \no & \no & \no \\
+llama.cpp, AI chip, with our fix & \yes & \yes & \yes \\
+Qualcomm Genie, AI chip (8 Gen 3) & \yes & \yes{} (to 1{,}900) & -- \\
+Qualcomm Genie, AI chip (8 Elite) & \yes & \some & -- \\
+llama.cpp, phone CPU & \yes & -- & \yes{} (500 calls) \\
+llama.cpp, phone GPU & \yes & -- & -- \\
+Google LiteRT, phone CPU & \yes & -- & -- \\
+llama.cpp, Apple laptop GPU & \yes & -- & -- \\
+\bottomrule
+\end{tabular}
+\par\smallskip\raggedright\footnotesize\emph{Long runs: llama.cpp fails on long stress runs (long inputs, long sessions); the other engines are not clearly tested on long runs yet.}
+\end{table}
+
+\section{Why it happens, and the fix}
+The AI chip has a special unit for the heavy maths, and the engine splits that work across several parallel workers. When the timing of how they hand over their results changes from run to run, the numbers come out very slightly different---sometimes enough to change the answer. Fewer workers remove it on both chips (Fig.~\ref{fig:threads}); any pause between the model's steps reduces it; a hot, throttled chip makes it worse. We found this with a long series of tests that switched parts of the engine on and off one at a time.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.2cm, xlabel={parallel workers on the AI chip}, ylabel={identical (\%)}, xmin=0.7, xmax=6.3, ymin=-5, ymax=105, xtick={1,...,6}, legend style={at={(0.02,0.03)}, anchor=south west}, grid=major]
+\addplot[cA, thick, mark=*, mark size=1.3pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
+\addlegendentry{8 Gen 3}
+\addplot[cB, thick, mark=square*, mark size=1.2pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
+\addlegendentry{8 Elite}
+\end{axis}
+\end{tikzpicture}
+\caption{Fewer parallel workers, identical answers. Each chip's normal setting is its rightmost point.}
+\label{fig:threads}
+\end{figure}
+
+One worker always works but doubles the time. Each chip has a cheaper safe setting: on the 8~Elite, 3 workers instead of 6 cost about 10\% more time and held over 2{,}000 questions in a row; on the 8~Gen~3, limiting only the maths unit costs 6\% and held over 600 questions (a test finishing today). Because the safe setting differs by chip, we built a tool that finds it automatically when the app starts.
+
+\section{Two hidden traps in any engine}
+\textbf{The date inside every question.} The model's question template quietly adds the device's clock date. Changing only the date changes about 1 answer in 5---so an assistant can change its answers at midnight. Development boards also reset their clocks on restart; this had fooled us into thinking the phone's normal processor changed its answers after a restart. Setting the date explicitly fixes it.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.0cm, xlabel={question number in one session (phone CPU, maths test)}, ylabel={words shared}, xmin=0, xmax=120, ymin=0, ymax=80, ytick={0,19,62}, legend style={at={(0.98,0.3)}, anchor=south east}]
+\addplot[cA, thick, const plot] table[x=call,y=shared] {date_shared.dat};
+\addlegendentry{start shared with the previous question}
+\addplot[only marks, mark=x, mark size=1.8pt, cB] table[x=call,y=y] {date_diff.dat};
+\addlegendentry{answer differs from the next day's run}
+\end{axis}
+\end{tikzpicture}
+\caption{The board's clock passed midnight at question 60 and the date inside the question changed: all 22 changed answers come before it, none of the 440 after.}
+\end{figure}
+
+\textbf{A strict answer format.} A yes/no checker was only allowed to answer in lowercase, while the model preferred ``Yes''. Forced against its choice, a 4-bit model said ``yes'' to wrong answers far more often. Allowing both spellings fixed most of it.
+
+\section{The AI inside the assistant}
+The model mostly repeats the first suggestion of the regular code (91--99\% of the time), so the assistant is about as accurate with it as without it; it helps only where the code is unsure. Calling it only then keeps accuracy with a third fewer calls. Because the code keeps the final say, the changing answers rarely changed the assistant's decisions (7 of 3{,}559 checks)---but a benchmark score can change a lot.
+
+\section{What this means}
+\begin{itemize}
+\item Don't trust a single run on a phone's AI chip; repeat it, with long inputs and long use.
+\item Use the chip's safe setting, found when the app starts.
+\item Fix the date and other hidden template values; treat empty or garbage replies as errors.
+\end{itemize}
+
+\section{Next: a stress test, and more devices}
+We will stress-test every engine---open-source, Qualcomm's, Google's, Apple's---with very long inputs and long sessions, to map where on-device AI stays reliable and where it breaks. Everything so far comes from two boards, and the two chips already behave differently, so the claim ``across devices'' needs more of them (Table~\ref{tab:devices}). Our setup already supports the older and newer Snapdragon AI chips, so a new device can be tested within a day.
+
+\begin{table}[h]
+\caption{Devices we would like to test.}
+\label{tab:devices}
+\footnotesize
+\begin{tabular}{@{}p{3.4cm}p{4.5cm}@{}}
+\toprule
+device & what it answers \\
+\midrule
+Snapdragon 8 Gen 2 and 8 Elite Gen 5 & does it hold on an older and a newer generation? \\
+a regular retail phone & does it happen outside a development board? \\
+a non-Qualcomm phone (MediaTek, Google Tensor) & is it one vendor, or phone AI chips in general? \\
+a USB power meter & what does the fix cost in energy? \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}

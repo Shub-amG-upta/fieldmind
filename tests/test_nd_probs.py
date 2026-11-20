@@ -102,6 +102,35 @@ def test_jitter_and_far_off_calls():
     assert s["far_off_calls"] == [(0, "s1", 2, -13.0)]   # only the call 13 nats from the median
 
 
+def test_jitter_skips_null_logprob_positions_and_counts_them():
+    """M9-46: a NaN logprob comes back as null ("@" garbage); the position is skipped and counted, not a crash."""
+    from bench.nd_probs import jitter
+    t = lambda i, lp: {"id": i, "logprob": lp, "top": {}}
+    runs = [{"tokens": [t(5, -0.5), t(31, None), t(7, -0.2)]}, {"tokens": [t(5, -0.5), t(31, None), t(7, -0.3)]}]
+    j = jitter({"r": runs})
+    assert j["null_logprob_positions_skipped"] == 1
+    assert j["identical_prefix_positions"] == 2 and j["share_bit_identical"] == 0.5
+
+
+def test_date_pin_is_off_by_default_and_on_when_set(monkeypatch, tmp_path):
+    """3.3: no ND_DATE_STRING -> the body and rows are exactly as before; set -> the request pins the
+    template's date and every row records it."""
+    req = {"id": 0, "prompt": "p", "max_tokens": 4, "grammar": None}
+    monkeypatch.delenv(nd_probs.DATE_ENV, raising=False)
+    assert "chat_template_kwargs" not in nd_probs.body(req)
+    out = tmp_path / "a.jsonl"
+    nd_probs.run({"requests": [req]}, "u", "npu", "m", "b", "s1", 1, str(out),
+                 caller=lambda url, r: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0})
+    import json as _json
+    assert "date_string" not in _json.loads(out.read_text())
+    monkeypatch.setenv(nd_probs.DATE_ENV, "26 Jul 2024")
+    assert nd_probs.body(req)["chat_template_kwargs"] == {"date_string": "26 Jul 2024"}
+    out2 = tmp_path / "b.jsonl"
+    nd_probs.run({"requests": [req]}, "u", "npu", "m", "b", "s1", 1, str(out2),
+                 caller=lambda url, r: {"status": "ok", "reply": "x", "tokens": [], "latency_ms": 1.0})
+    assert _json.loads(out2.read_text())["date_string"] == "26 Jul 2024"
+
+
 def test_multi_turn_messages_are_sent_as_given_and_single_turn_unchanged():
     """7.5: a request's own messages list is sent unchanged; without one, the body is one user message, as before."""
     from bench.nd_probs import body
@@ -109,3 +138,36 @@ def test_multi_turn_messages_are_sent_as_given_and_single_turn_unchanged():
     assert one["messages"] == [{"role": "user", "content": "p"}]
     chat = [{"role": "user", "content": "p"}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "q"}]
     assert body({"prompt": "p", "max_tokens": 5, "messages": chat})["messages"] == chat
+
+
+def test_seeded_sampling_is_off_by_default_and_on_when_set(monkeypatch):
+    """7.2: no ND_SAMPLING -> greedy (temperature 0, seed 0) as before; set -> that temperature and seed on every request."""
+    import pytest
+    from bench import nd_probs
+    req = {"prompt": "p", "max_tokens": 5}
+    monkeypatch.delenv("ND_SAMPLING", raising=False)
+    b = nd_probs.body(req)
+    assert (b["temperature"], b["seed"]) == (0.0, 0)
+    monkeypatch.setenv("ND_SAMPLING", "0.8,42")
+    b1, b2 = nd_probs.body(req), nd_probs.body(req)
+    assert (b1["temperature"], b1["seed"]) == (0.8, 42) and b1 == b2
+    monkeypatch.setenv("ND_SAMPLING", "0,42")
+    with pytest.raises(SystemExit):
+        nd_probs.body(req)
+
+
+def test_prompt_cache_is_off_by_default_and_on_only_for_1(monkeypatch):
+    """7.4: no ND_CACHE_PROMPT (or 0) -> cache_prompt false as before; 1 -> true; anything else stops."""
+    import pytest
+    from bench import nd_probs
+    req = {"prompt": "p", "max_tokens": 5}
+    monkeypatch.delenv("ND_CACHE_PROMPT", raising=False)
+    assert nd_probs.body(req)["cache_prompt"] is False
+    monkeypatch.setenv("ND_CACHE_PROMPT", "0")
+    assert nd_probs.body(req)["cache_prompt"] is False
+    monkeypatch.setenv("ND_CACHE_PROMPT", "1")
+    b = nd_probs.body(req)
+    assert b["cache_prompt"] is True and b["temperature"] == 0.0
+    monkeypatch.setenv("ND_CACHE_PROMPT", "yes")
+    with pytest.raises(SystemExit):
+        nd_probs.body(req)

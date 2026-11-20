@@ -124,6 +124,11 @@ TIMED_LOG_LEVEL: int | None = 4
 CANDIDATES = {
     "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf":
         "5aa3ece50ab33d09a7181888a75f8755f924c662dc99626e7f45440adfeadcdb",
+    # 7.6 (19 Nov): Llama 3.1 8B by the pinned recipe; 5,051,115,200 B. Built on G's Mac 12 Nov (results/echo/RUNLOG.txt,
+    # bc-runs) and rebuilt from unsloth/Meta-Llama-3.1-8B-Instruct @ a2856192 on S's laptop 13 Nov with the same sha256
+    # (~/fieldmind-build/gguf/RUNLOG_q8_builds.txt). Needs two NPU sessions (GGML_HEXAGON_DEVICES=2): ~5.4 GiB on HTP.
+    "Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf":
+        "cc8f3ba748a7722fb10bf7ef952c61c031a284d9317cec215ed1a6ba595ee4a6",
     "Qwen3-1.7B-Q4_0-pure-embq8.gguf":
         "4a4ebf10354822c45dfa38b9248a42a59ebae53c0ad992147b881dd7ed09c56c",
     "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf":
@@ -186,11 +191,13 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$"
                          # M9-S83 (#67, pin-hmxcap only): cap the HVX threads of HMX matmuls
                          r"|^ND_HMX_NHVX=[1-8]$"
+                         r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
                          r"|^ND_READ_NHVX=[1-8]$")
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
 # the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
-_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",)}
+# "-np": only 2, for 7.3 (Shubham 20 Nov 20:59: two parallel slots as an exception to the -np 1 rule, for 7.3 only).
+_ND_ARG_VALUES = {"-fa": ("on", "off", "auto"), "-ub": None, "-b": None, "-c": ("2048",), "-np": ("2",)}
 
 
 def nd_knobs(env: str = "", args: str = "") -> tuple[list[str], list[str]]:
@@ -343,6 +350,18 @@ def check_pkg(pkg: str) -> str:
     return pkg
 
 
+def host_port_offset() -> int:
+    """ND_HOST_PORT_OFFSET (G, 19 Nov, second device): the laptop port is the lane's port plus this offset, so a second
+    device (e.g. the SM8550 phone, offset 10 -> laptop 8090) never takes over the board's forwarded 8080. Off (0) by
+    default; only 0, 10, 20, 30 are accepted."""
+    v = os.environ.get("ND_HOST_PORT_OFFSET", "").strip()
+    if not v:
+        return 0
+    if v not in ("0", "10", "20", "30"):
+        raise SystemExit(f"ND_HOST_PORT_OFFSET={v!r} not allowed (0, 10, 20, 30)")
+    return int(v)
+
+
 def start_lane(lane: str, model_file: str, threads: int = 6, serial: str = "",
                log_level: int | None = 4, pkg: str = DEVICE_PKG,
                nd_env: tuple[str, ...] | list[str] = (), nd_args: tuple[str, ...] | list[str] = ()) -> dict:
@@ -352,12 +371,13 @@ def start_lane(lane: str, model_file: str, threads: int = 6, serial: str = "",
     cmd = lane_command(lane, model_file, threads, log_level, pkg, nd_env, nd_args)
     sha = check_model(model_file, serial)
     port = LANE_PORT[lane]
+    host = port + host_port_offset()
     _adb("shell", f"mkdir -p {DEVICE_LOGS}", serial=serial)
     _adb("shell", f"nohup sh -c '{cmd}' > {lane_log_path(lane)} 2>&1 &", serial=serial)
-    _adb("forward", f"tcp:{port}", f"tcp:{port}", serial=serial)
+    _adb("forward", f"tcp:{host}", f"tcp:{port}", serial=serial)
     return {"lane": lane, "started_laptop_time": laptop_time(), "command": cmd,
             "model_file": model_file, "model_sha256": sha, "package": pkg,
-            "board_log": lane_log_path(lane), "url": f"http://localhost:{port}"}
+            "board_log": lane_log_path(lane), "url": f"http://localhost:{host}"}
 
 
 def stop_lanes(serial: str = "") -> str:

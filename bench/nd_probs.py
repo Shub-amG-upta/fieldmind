@@ -72,7 +72,40 @@ def body(req: dict, top_k: int = TOP_K) -> dict:
     ds = date_string()
     if ds:
         b["chat_template_kwargs"] = {"date_string": ds}
+    smp = sampling()
+    if smp:
+        b["temperature"], b["seed"] = smp
+    if cache_prompt():
+        b["cache_prompt"] = True
     return b
+
+
+# 7.4 (G, 20 Nov, M9-S104): ND_CACHE_PROMPT=1 sets "cache_prompt": true on every request, so the server reuses the slot's KV
+# for the prompt prefix it shares with the previous call (the slot cache; --cache-ram 0 stays). Off by default; only "1" turns it on.
+CACHE_ENV = "ND_CACHE_PROMPT"
+
+
+def cache_prompt() -> bool:
+    v = os.environ.get(CACHE_ENV, "").strip()
+    if v not in ("", "0", "1"):
+        raise SystemExit(f"{CACHE_ENV}={v!r}: only 0 or 1")
+    return v == "1"
+
+
+# 7.2 (G, 20 Nov): ND_SAMPLING="<temperature>,<seed>" (e.g. "0.8,42") turns on seeded sampling for every request: the same
+# temperature and the same fixed seed on every call, so identical logits give identical replies. Off by default (greedy).
+SAMPLING_ENV = "ND_SAMPLING"
+
+
+def sampling() -> tuple[float, int] | None:
+    v = os.environ.get(SAMPLING_ENV, "").strip()
+    if not v:
+        return None
+    t, s = v.split(",")
+    t, s = float(t), int(s)
+    if not (0.0 < t <= 2.0 and 0 <= s < 2**31):
+        raise SystemExit(f"{SAMPLING_ENV}={v!r}: temperature must be in (0, 2], seed in [0, 2^31)")
+    return t, s
 
 
 def tokens_of(resp: dict) -> list[dict]:

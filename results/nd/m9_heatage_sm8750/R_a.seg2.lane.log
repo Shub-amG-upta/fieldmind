@@ -1,0 +1,1391 @@
+0.00.034.582 I srv  llama_server: initializing ...
+0.00.034.605 I cmn  common_param: common_params_print_info: build 11372 (f7a381369) with Clang 21.0.0 for Android aarch64
+0.00.034.605 I cmn  common_param: common_params_print_info: verbosity = 4 (adjust with the `-lv N` CLI arg)
+0.00.034.606 I cmn  common_param: device_info:
+0.00.034.606 I cmn  common_param:   - GPUOpenCL: QUALCOMM Adreno(TM) 830 (7577 MiB, 6553 MiB free)
+0.00.034.607 I cmn  common_param:   - HTP0    : Hexagon (0 MiB, 0 MiB free)
+0.00.034.642 I cmn  common_param:   - CPU     : CPU (15154 MiB, 15154 MiB free)
+0.00.034.675 I cmn  common_param: system_info: n_threads = 8 (n_threads_batch = 8) / 8 | CPU : NEON = 1 | ARM_FMA = 1 | FP16_VA = 1 | MATMUL_INT8 = 1 | DOTPROD = 1 | REPACK = 1 | 
+0.00.034.901 I srv          init: using 7 threads for HTTP server
+0.00.034.943 W srv  llama_server: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.036.394 I srv    load_model: loading model '/data/local/tmp/llm/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf'
+0.00.036.400 I srv    load_model: local path '/data/local/tmp/llm/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf'
+0.00.064.892 I llama_model_loader: loaded meta data with 34 key-value pairs and 255 tensors from /data/local/tmp/llm/Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf (version GGUF V3 (latest))
+0.00.064.909 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.00.064.911 I llama_model_loader: - kv   0:                       general.architecture str              = llama
+0.00.064.912 I llama_model_loader: - kv   1:                               general.type str              = model
+0.00.064.916 I llama_model_loader: - kv   2:                     general.sampling.top_p f32              = 0.900000
+0.00.064.917 I llama_model_loader: - kv   3:                      general.sampling.temp f32              = 0.600000
+0.00.064.918 I llama_model_loader: - kv   4:                               general.name str              = Llama32 3b Unsloth
+0.00.064.918 I llama_model_loader: - kv   5:                           general.finetune str              = unsloth
+0.00.064.919 I llama_model_loader: - kv   6:                           general.basename str              = llama32
+0.00.064.919 I llama_model_loader: - kv   7:                         general.size_label str              = 3B
+0.00.064.920 I llama_model_loader: - kv   8:                          llama.block_count u32              = 28
+0.00.064.920 I llama_model_loader: - kv   9:                       llama.context_length u32              = 131072
+0.00.064.921 I llama_model_loader: - kv  10:                     llama.embedding_length u32              = 3072
+0.00.064.921 I llama_model_loader: - kv  11:                  llama.feed_forward_length u32              = 8192
+0.00.064.922 I llama_model_loader: - kv  12:                 llama.attention.head_count u32              = 24
+0.00.064.922 I llama_model_loader: - kv  13:              llama.attention.head_count_kv u32              = 8
+0.00.064.923 I llama_model_loader: - kv  14:                       llama.rope.freq_base f32              = 500000.000000
+0.00.064.923 I llama_model_loader: - kv  15:     llama.attention.layer_norm_rms_epsilon f32              = 0.000010
+0.00.064.924 I llama_model_loader: - kv  16:                 llama.attention.key_length u32              = 128
+0.00.064.924 I llama_model_loader: - kv  17:               llama.attention.value_length u32              = 128
+0.00.064.924 I llama_model_loader: - kv  18:                           llama.vocab_size u32              = 128256
+0.00.064.925 I llama_model_loader: - kv  19:                 llama.rope.dimension_count u32              = 128
+0.00.064.925 I llama_model_loader: - kv  20:                       tokenizer.ggml.model str              = gpt2
+0.00.064.926 I llama_model_loader: - kv  21:                         tokenizer.ggml.pre str              = llama-bpe
+0.00.076.173 I llama_model_loader: - kv  22:                      tokenizer.ggml.tokens arr[str,128256]  = ["!", "\"", "#", "$", "%", "&", "'", ...
+0.00.079.314 I llama_model_loader: - kv  23:                  tokenizer.ggml.token_type arr[i32,128256]  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, ...
+0.00.104.086 I llama_model_loader: - kv  24:                      tokenizer.ggml.merges arr[str,280147]  = ["Ġ Ġ", "Ġ ĠĠĠ", "ĠĠ ĠĠ", "...
+0.00.104.093 I llama_model_loader: - kv  25:                tokenizer.ggml.bos_token_id u32              = 128000
+0.00.104.094 I llama_model_loader: - kv  26:                tokenizer.ggml.eos_token_id u32              = 128009
+0.00.104.094 I llama_model_loader: - kv  27:            tokenizer.ggml.padding_token_id u32              = 128004
+0.00.104.095 I llama_model_loader: - kv  28:               tokenizer.ggml.add_bos_token bool             = true
+0.00.104.096 I llama_model_loader: - kv  29:               tokenizer.ggml.add_eos_token bool             = false
+0.00.104.096 I llama_model_loader: - kv  30:               tokenizer.ggml.add_sep_token bool             = false
+0.00.104.098 I llama_model_loader: - kv  31:                    tokenizer.chat_template str              = {{- bos_token }}\n{%- if custom_tools ...
+0.00.104.098 I llama_model_loader: - kv  32:               general.quantization_version u32              = 2
+0.00.104.099 I llama_model_loader: - kv  33:                          general.file_type u32              = 2
+0.00.104.099 I llama_model_loader: - type  f32:   58 tensors
+0.00.104.100 I llama_model_loader: - type q4_0:  196 tensors
+0.00.104.101 I llama_model_loader: - type q8_0:    1 tensors
+0.00.104.101 I print_info: file format = GGUF V3 (latest)
+0.00.104.102 I print_info: file type   = Q4_0
+0.00.104.104 I print_info: file size   = 1.87 GiB (4.99 BPW) 
+0.00.104.112 I llama_prepare_model_devices: using device HTP0 (Hexagon) (unknown id) - 0 MiB free
+0.00.203.181 I load: 0 unused tokens
+0.00.212.252 I load: printing all EOG tokens:
+0.00.212.260 I load:   - 128001 ('<|end_of_text|>')
+0.00.212.261 I load:   - 128008 ('<|eom_id|>')
+0.00.212.261 I load:   - 128009 ('<|eot_id|>')
+0.00.212.327 I load: special tokens cache size = 256
+0.00.238.223 I load: token to piece cache size = 0.7999 MB
+0.00.238.237 I print_info: arch                  = llama
+0.00.238.238 I print_info: vocab_only            = 0
+0.00.238.239 I print_info: no_alloc              = 0
+0.00.238.239 I print_info: n_ctx_train           = 131072
+0.00.238.239 I print_info: n_embd_inp            = 3072
+0.00.238.240 I print_info: n_embd                = 3072
+0.00.238.241 I print_info: n_embd_out            = 3072
+0.00.238.241 I print_info: n_layer               = 28
+0.00.238.242 I print_info: n_layer_all           = 28
+0.00.238.251 I print_info: n_head                = 24
+0.00.238.252 I print_info: n_head_kv             = 8
+0.00.238.253 I print_info: n_rot                 = 128
+0.00.238.253 I print_info: n_swa                 = 0
+0.00.238.253 I print_info: is_swa_any            = 0
+0.00.238.254 I print_info: non_causal_type       = 0
+0.00.238.254 I print_info: n_embd_head_k         = 128
+0.00.238.254 I print_info: n_embd_head_v         = 128
+0.00.238.255 I print_info: n_gqa                 = 3
+0.00.238.256 I print_info: n_embd_k_gqa          = 1024
+0.00.238.257 I print_info: n_embd_v_gqa          = 1024
+0.00.238.258 I print_info: f_norm_eps            = 0.0e+00
+0.00.238.258 I print_info: f_norm_rms_eps        = 1.0e-05
+0.00.238.259 I print_info: f_clamp_kqv           = 0.0e+00
+0.00.238.259 I print_info: f_max_alibi_bias      = 0.0e+00
+0.00.238.259 I print_info: f_logit_scale         = 0.0e+00
+0.00.238.260 I print_info: f_attn_scale          = 0.0e+00
+0.00.238.260 I print_info: f_attn_value_scale    = 0.0000
+0.00.238.261 I print_info: n_ff                  = 8192
+0.00.238.262 I print_info: n_expert              = 0
+0.00.238.262 I print_info: n_expert_used         = 0
+0.00.238.262 I print_info: n_expert_groups       = 0
+0.00.238.262 I print_info: n_group_used          = 0
+0.00.238.263 I print_info: causal attn           = 1
+0.00.238.263 I print_info: pooling type          = -1
+0.00.238.263 I print_info: rope type             = 0
+0.00.238.264 I print_info: rope scaling          = linear
+0.00.238.264 I print_info: freq_base_train       = 500000.0
+0.00.238.265 I print_info: freq_scale_train      = 1
+0.00.238.265 I print_info: n_ctx_orig_yarn       = 131072
+0.00.238.265 I print_info: rope_yarn_log_mul     = 0.0000
+0.00.238.266 I print_info: rope_finetuned        = unknown
+0.00.238.266 I print_info: model type            = 3B
+0.00.238.267 I print_info: model params          = 3.21 B
+0.00.238.267 I print_info: general.name          = Llama32 3b Unsloth
+0.00.238.268 I print_info: vocab type            = BPE
+0.00.238.268 I print_info: n_vocab               = 128256
+0.00.238.269 I print_info: n_merges              = 280147
+0.00.238.269 I print_info: BOS token             = 128000 '<|begin_of_text|>'
+0.00.238.269 I print_info: EOS token             = 128009 '<|eot_id|>'
+0.00.238.270 I print_info: EOT token             = 128001 '<|end_of_text|>'
+0.00.238.270 I print_info: EOM token             = 128008 '<|eom_id|>'
+0.00.238.271 I print_info: PAD token             = 128004 '<|finetune_right_pad_id|>'
+0.00.238.271 I print_info: LF token              = 198 'Ċ'
+0.00.238.271 I print_info: EOG token             = 128001 '<|end_of_text|>'
+0.00.238.272 I print_info: EOG token             = 128008 '<|eom_id|>'
+0.00.238.272 I print_info: EOG token             = 128009 '<|eot_id|>'
+0.00.238.272 I print_info: max token length      = 256
+0.00.238.273 I load_tensors: loading model tensors, this can take a while... (load_mode = none)
+0.00.271.403 I ggml-hex: HTP0 hwinfo: threads 6, hvx 6, hmx 1, vtcm 8 MB
+0.00.271.697 I ggml-hex: HTP0 new session : session-id 0 domain-id 3 uri file:///libggml-htp-v79.so?htp_iface_skel_handle_invoke&_modver=1.0&_dom=cdsp&_session=0 handle 0xb400007d9630a890
+0.00.274.970 I ggml-hex: HTP0 op batching: n-bufs 16 n-tensors 8192 n-ops 1280 vmem 3311845376
+0.00.285.739 I load_tensors: offloading output layer to GPU
+0.00.285.754 I load_tensors: offloading 27 repeating layers to GPU
+0.00.285.756 I load_tensors: offloaded 29/29 layers to GPU
+0.00.285.762 I load_tensors:          CPU model buffer size =   399.23 MiB
+0.00.285.764 I load_tensors:         HTP0 model buffer size =  1911.90 MiB
+0.01.351.619 I cmn  common_init_: added <|end_of_text|> logit bias = -inf
+0.01.351.629 I cmn  common_init_: added <|eom_id|> logit bias = -inf
+0.01.351.629 I cmn  common_init_: added <|eot_id|> logit bias = -inf
+0.01.351.685 I llama_context: constructing llama_context
+0.01.351.686 I llama_context: n_seq_max             = 1
+0.01.351.686 I llama_context: n_ctx                 = 4096
+0.01.351.687 I llama_context: n_ctx_seq             = 4096
+0.01.351.687 I llama_context: n_batch               = 2048
+0.01.351.687 I llama_context: n_ubatch              = 512
+0.01.351.688 I llama_context: causal_attn           = 1
+0.01.351.688 I llama_context: flash_attn            = auto
+0.01.351.689 I llama_context: kv_unified            = false
+0.01.351.690 I llama_context: freq_base             = 500000.0
+0.01.351.691 I llama_context: freq_scale            = 1
+0.01.351.691 I llama_context: n_rs_seq              = 0
+0.01.351.692 I llama_context: n_outputs_max         = 1
+0.01.351.692 I llama_context: n_outputs_max_per_seq = 1
+0.01.351.692 I llama_context: n_ctx_seq (4096) < n_ctx_train (131072) -- the full capacity of the model will not be utilized
+0.01.351.724 I llama_context:        CPU  output buffer size =     0.49 MiB
+0.01.352.127 I llama_kv_cache:       HTP0 KV buffer size =   448.00 MiB
+0.01.371.714 I llama_kv_cache: size =  448.00 MiB (  4096 cells,  28 layers,  1/1 seqs), K (f16):  224.00 MiB, V (f16):  224.00 MiB
+0.01.371.721 I llama_kv_cache: attn_rot_k = 0, n_embd_head_k_all = 128
+0.01.371.722 I llama_kv_cache: attn_rot_v = 0, n_embd_head_k_all = 128
+0.01.371.724 I sched_reserve: reserving ...
+0.01.372.482 I resolve_fused_ops: Flash Attention enabled
+0.01.372.489 I resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+0.01.372.874 I resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+0.01.373.252 I resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+0.01.373.629 I resolve_fused_ops: fused DeepSeek V4 HC post enabled
+0.01.375.175 I sched_reserve:       HTP0 compute buffer size =    64.01 MiB
+0.01.375.182 I sched_reserve:        CPU compute buffer size =    16.01 MiB
+0.01.375.184 I sched_reserve: graph: nodes = 874, splits = 2, input objects = 4, input tensors = 6
+0.01.375.184 I sched_reserve: reserve took 3.46 ms, sched copies = 1
+0.01.375.279 I cmn          init: llama threadpool init, n_threads = 8
+0.01.385.931 I cmn  common_init_: warming up the model with an empty run - please wait ... (--no-warmup to disable)
+0.01.502.476 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4096, kv_unified = 'false'
+0.01.502.493 I spec common_specu: no implementations specified for speculative decoding
+0.01.502.494 I slot   load_model: id  0 | task -1 | new slot, n_ctx = 4096
+0.01.502.542 I srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
+0.01.502.542 I srv    load_model: for more info see https://github.com/ggml-org/llama.cpp/pull/16391
+0.01.502.542 I srv    load_model: context checkpoints enabled, max = 32, min spacing = 8192
+0.01.502.556 W srv          init: --cache-idle-slots requires --cache-ram, disabling
+0.01.507.472 I srv          init: init: chat template, example_format: '<|start_header_id|>system<|end_header_id|>
+
+Cutting Knowledge Date: December 2023
+Today Date: 17 Aug 2024
+
+You are a helpful assistant<|eot_id|><|start_header_id|>user<|end_header_id|>
+
+Hello<|eot_id|><|start_header_id|>assistant<|end_header_id|>
+
+Hi there<|eot_id|><|start_header_id|>user<|end_header_id|>
+
+How are you?<|eot_id|><|start_header_id|>assistant<|end_header_id|>
+
+'
+0.01.510.319 I srv          init: init: chat template, thinking = 0
+0.01.510.330 I srv          init: preserve_reasoning kwarg: not supported by template
+0.01.510.342 I srv  llama_server: model loaded
+0.01.510.344 I srv  llama_server: listening on http://0.0.0.0:8080
+0.01.510.345 W srv  llama_server: notice: server default port will be changed to :9931 in a future release (ref: https://github.com/ggml-org/llama.cpp/pull/26508)
+0.01.510.395 I srv  update_slots: all slots are idle
+0.03.676.541 I srv  server_strea: conv_id= (empty=1)
+0.03.677.728 I srv    operator(): chat format: peg-native
+0.03.677.866 I slot get_availabl: id  0 | task -1 |  - skipping, slot is empty
+0.03.677.873 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = -1
+0.03.677.994 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.03.678.008 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.03.678.012 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.03.678.018 I slot   operator(): id  0 | task 0 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+0.03.678.021 I slot   operator(): id  0 | task 0 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.03.678.208 I slot init_sampler: id  0 | task 0 | init sampler, took 0.16 ms, tokens: text = 722, total = 722
+0.06.356.491 I slot print_timing: id  0 | task 0 | prompt eval time =    1129.01 ms /   722 tokens (    1.56 ms per token,   639.50 tokens per second)
+0.06.356.511 I slot print_timing: id  0 | task 0 |        eval time =    1547.37 ms /    33 tokens (   48.36 ms per token,    20.68 tokens per second)
+0.06.356.513 I slot print_timing: id  0 | task 0 |       total time =    2676.38 ms /   755 tokens
+0.06.356.515 I slot print_timing: id  0 | task 0 |    graphs reused =         32
+0.06.356.720 I slot      release: id  0 | task 0 | stop processing: n_tokens = 754, truncated = 0
+0.06.356.753 I srv  update_slots: all slots are idle
+0.06.396.384 I srv  server_strea: conv_id= (empty=1)
+0.06.397.433 I srv    operator(): chat format: peg-native
+0.06.397.561 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/733) > 0.100
+0.06.397.568 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304862023066
+0.06.397.727 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.06.397.739 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.06.397.740 I slot launch_slot_: id  0 | task 34 | processing task, is_child = 0
+0.06.397.743 I slot   operator(): id  0 | task 34 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 733
+0.06.397.746 I slot   operator(): id  0 | task 34 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.06.398.082 I slot init_sampler: id  0 | task 34 | init sampler, took 0.17 ms, tokens: text = 733, total = 733
+0.09.315.494 I slot print_timing: id  0 | task 34 | prompt eval time =    1130.24 ms /   733 tokens (    1.54 ms per token,   648.54 tokens per second)
+0.09.315.507 I slot print_timing: id  0 | task 34 |        eval time =    1786.65 ms /    33 tokens (   55.83 ms per token,    17.91 tokens per second)
+0.09.315.508 I slot print_timing: id  0 | task 34 |       total time =    2916.88 ms /   766 tokens
+0.09.315.509 I slot print_timing: id  0 | task 34 |    graphs reused =         63
+0.09.315.620 I slot      release: id  0 | task 34 | stop processing: n_tokens = 765, truncated = 0
+0.09.315.642 I srv  update_slots: all slots are idle
+0.09.342.636 I srv  server_strea: conv_id= (empty=1)
+0.09.344.742 I srv    operator(): chat format: peg-native
+0.09.345.012 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/726) > 0.100
+0.09.345.031 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304864981960
+0.09.345.318 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.09.345.342 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.09.345.344 I slot launch_slot_: id  0 | task 68 | processing task, is_child = 0
+0.09.345.353 I slot   operator(): id  0 | task 68 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 726
+0.09.345.356 I slot   operator(): id  0 | task 68 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.09.346.165 I slot init_sampler: id  0 | task 68 | init sampler, took 0.41 ms, tokens: text = 726, total = 726
+0.11.989.416 I slot print_timing: id  0 | task 68 | prompt eval time =    1139.09 ms /   726 tokens (    1.57 ms per token,   637.35 tokens per second)
+0.11.989.427 I slot print_timing: id  0 | task 68 |        eval time =    1503.50 ms /    31 tokens (   50.12 ms per token,    19.95 tokens per second)
+0.11.989.429 I slot print_timing: id  0 | task 68 |       total time =    2642.59 ms /   757 tokens
+0.11.989.430 I slot print_timing: id  0 | task 68 |    graphs reused =         92
+0.11.989.557 I slot      release: id  0 | task 68 | stop processing: n_tokens = 756, truncated = 0
+0.11.989.774 I srv  update_slots: all slots are idle
+0.12.027.262 I srv  server_strea: conv_id= (empty=1)
+0.12.028.376 I srv    operator(): chat format: peg-native
+0.12.028.470 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.182 (134/737) > 0.100
+0.12.028.482 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.182 (> 0.100 thold), f_keep = 0.177
+0.12.028.600 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.12.028.612 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.12.028.613 I slot launch_slot_: id  0 | task 100 | processing task, is_child = 0
+0.12.028.617 I slot   operator(): id  0 | task 100 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 737
+0.12.028.619 I slot   operator(): id  0 | task 100 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.12.028.941 I slot init_sampler: id  0 | task 100 | init sampler, took 0.16 ms, tokens: text = 737, total = 737
+0.15.406.889 I slot print_timing: id  0 | task 100 | prompt eval time =    1180.46 ms /   737 tokens (    1.60 ms per token,   624.33 tokens per second)
+0.15.406.909 I slot print_timing: id  0 | task 100 |        eval time =    2195.04 ms /    40 tokens (   56.28 ms per token,    17.77 tokens per second)
+0.15.406.912 I slot print_timing: id  0 | task 100 |       total time =    3375.50 ms /   777 tokens
+0.15.406.915 I slot print_timing: id  0 | task 100 |    graphs reused =        129
+0.15.407.147 I slot      release: id  0 | task 100 | stop processing: n_tokens = 776, truncated = 0
+0.15.407.186 I srv  update_slots: all slots are idle
+0.15.450.994 I srv  server_strea: conv_id= (empty=1)
+0.15.452.030 I srv    operator(): chat format: peg-native
+0.15.452.160 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.204 (137/671) > 0.100
+0.15.452.168 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.204 (> 0.100 thold), f_keep = 0.177
+0.15.452.281 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.15.452.292 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.15.452.293 I slot launch_slot_: id  0 | task 141 | processing task, is_child = 0
+0.15.452.297 I slot   operator(): id  0 | task 141 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 671
+0.15.452.299 I slot   operator(): id  0 | task 141 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.15.452.610 I slot init_sampler: id  0 | task 141 | init sampler, took 0.15 ms, tokens: text = 671, total = 671
+0.18.060.331 I slot print_timing: id  0 | task 141 | prompt eval time =    1085.99 ms /   671 tokens (    1.62 ms per token,   617.87 tokens per second)
+0.18.060.350 I slot print_timing: id  0 | task 141 |        eval time =    1519.31 ms /    29 tokens (   54.26 ms per token,    18.43 tokens per second)
+0.18.060.353 I slot print_timing: id  0 | task 141 |       total time =    2605.30 ms /   700 tokens
+0.18.060.356 I slot print_timing: id  0 | task 141 |    graphs reused =        156
+0.18.060.551 I slot      release: id  0 | task 141 | stop processing: n_tokens = 699, truncated = 0
+0.18.060.593 I srv  update_slots: all slots are idle
+0.18.098.433 I srv  server_strea: conv_id= (empty=1)
+0.18.100.784 I srv    operator(): chat format: peg-native
+0.18.101.122 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.051 (34/665) > 0.100
+0.18.101.146 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304873726896
+0.18.101.409 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.18.101.439 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.18.101.442 I slot launch_slot_: id  0 | task 171 | processing task, is_child = 0
+0.18.101.452 I slot   operator(): id  0 | task 171 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 665
+0.18.101.456 I slot   operator(): id  0 | task 171 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.18.102.404 I slot init_sampler: id  0 | task 171 | init sampler, took 0.49 ms, tokens: text = 665, total = 665
+0.20.614.203 I slot print_timing: id  0 | task 171 | prompt eval time =    1084.63 ms /   665 tokens (    1.63 ms per token,   613.11 tokens per second)
+0.20.614.224 I slot print_timing: id  0 | task 171 |        eval time =    1427.16 ms /    27 tokens (   54.89 ms per token,    18.22 tokens per second)
+0.20.614.225 I slot print_timing: id  0 | task 171 |       total time =    2511.80 ms /   692 tokens
+0.20.614.226 I slot print_timing: id  0 | task 171 |    graphs reused =        181
+0.20.614.315 I slot      release: id  0 | task 171 | stop processing: n_tokens = 691, truncated = 0
+0.20.614.354 I srv  update_slots: all slots are idle
+0.20.643.476 I srv  server_strea: conv_id= (empty=1)
+0.20.646.038 I srv    operator(): chat format: peg-native
+0.20.646.300 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.048 (34/713) > 0.100
+0.20.646.323 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304876280653
+0.20.646.588 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.20.646.617 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.20.646.622 I slot launch_slot_: id  0 | task 199 | processing task, is_child = 0
+0.20.646.633 I slot   operator(): id  0 | task 199 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 713
+0.20.646.637 I slot   operator(): id  0 | task 199 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.20.647.592 I slot init_sampler: id  0 | task 199 | init sampler, took 0.52 ms, tokens: text = 713, total = 713
+0.23.209.322 I slot print_timing: id  0 | task 199 | prompt eval time =    1131.03 ms /   713 tokens (    1.59 ms per token,   630.40 tokens per second)
+0.23.209.340 I slot print_timing: id  0 | task 199 |        eval time =    1428.96 ms /    27 tokens (   54.96 ms per token,    18.20 tokens per second)
+0.23.209.343 I slot print_timing: id  0 | task 199 |       total time =    2559.99 ms /   740 tokens
+0.23.209.345 I slot print_timing: id  0 | task 199 |    graphs reused =        206
+0.23.209.573 I slot      release: id  0 | task 199 | stop processing: n_tokens = 739, truncated = 0
+0.23.209.646 I srv  update_slots: all slots are idle
+0.23.248.738 I srv  server_strea: conv_id= (empty=1)
+0.23.251.399 I srv    operator(): chat format: peg-native
+0.23.251.747 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.180 (132/732) > 0.100
+0.23.251.769 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.180 (> 0.100 thold), f_keep = 0.179
+0.23.252.139 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.23.252.168 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.23.252.173 I slot launch_slot_: id  0 | task 227 | processing task, is_child = 0
+0.23.252.183 I slot   operator(): id  0 | task 227 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 732
+0.23.252.188 I slot   operator(): id  0 | task 227 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.23.253.166 I slot init_sampler: id  0 | task 227 | init sampler, took 0.52 ms, tokens: text = 732, total = 732
+0.25.942.281 I slot print_timing: id  0 | task 227 | prompt eval time =    1132.13 ms /   732 tokens (    1.55 ms per token,   646.57 tokens per second)
+0.25.942.291 I slot print_timing: id  0 | task 227 |        eval time =    1557.31 ms /    31 tokens (   51.91 ms per token,    19.26 tokens per second)
+0.25.942.292 I slot print_timing: id  0 | task 227 |       total time =    2689.44 ms /   763 tokens
+0.25.942.293 I slot print_timing: id  0 | task 227 |    graphs reused =        235
+0.25.942.393 I slot      release: id  0 | task 227 | stop processing: n_tokens = 762, truncated = 0
+0.25.942.430 I srv  update_slots: all slots are idle
+0.25.978.223 I srv  server_strea: conv_id= (empty=1)
+0.25.979.726 I srv    operator(): chat format: peg-native
+0.25.979.987 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.209 (142/680) > 0.100
+0.25.980.021 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.209 (> 0.100 thold), f_keep = 0.186
+0.25.980.282 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.25.980.303 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.25.980.305 I slot launch_slot_: id  0 | task 259 | processing task, is_child = 0
+0.25.980.317 I slot   operator(): id  0 | task 259 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 680
+0.25.980.332 I slot   operator(): id  0 | task 259 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.25.980.897 I slot init_sampler: id  0 | task 259 | init sampler, took 0.27 ms, tokens: text = 680, total = 680
+0.28.624.505 I slot print_timing: id  0 | task 259 | prompt eval time =    1116.85 ms /   680 tokens (    1.64 ms per token,   608.86 tokens per second)
+0.28.624.518 I slot print_timing: id  0 | task 259 |        eval time =    1526.18 ms /    31 tokens (   50.87 ms per token,    19.66 tokens per second)
+0.28.624.519 I slot print_timing: id  0 | task 259 |       total time =    2643.03 ms /   711 tokens
+0.28.624.521 I slot print_timing: id  0 | task 259 |    graphs reused =        264
+0.28.624.632 I slot      release: id  0 | task 259 | stop processing: n_tokens = 710, truncated = 0
+0.28.624.662 I srv  update_slots: all slots are idle
+0.28.656.292 I srv  server_strea: conv_id= (empty=1)
+0.28.658.928 I srv    operator(): chat format: peg-native
+0.28.659.267 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.179 (132/738) > 0.100
+0.28.659.292 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.179 (> 0.100 thold), f_keep = 0.186
+0.28.659.614 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.28.659.643 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.28.659.647 I slot launch_slot_: id  0 | task 291 | processing task, is_child = 0
+0.28.659.657 I slot   operator(): id  0 | task 291 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 738
+0.28.659.662 I slot   operator(): id  0 | task 291 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.28.660.627 I slot init_sampler: id  0 | task 291 | init sampler, took 0.53 ms, tokens: text = 738, total = 738
+0.31.418.626 I slot print_timing: id  0 | task 291 | prompt eval time =    1189.47 ms /   738 tokens (    1.61 ms per token,   620.44 tokens per second)
+0.31.418.642 I slot print_timing: id  0 | task 291 |        eval time =    1566.65 ms /    29 tokens (   55.95 ms per token,    17.87 tokens per second)
+0.31.418.645 I slot print_timing: id  0 | task 291 |       total time =    2756.12 ms /   767 tokens
+0.31.418.647 I slot print_timing: id  0 | task 291 |    graphs reused =        291
+0.31.418.855 I slot      release: id  0 | task 291 | stop processing: n_tokens = 766, truncated = 0
+0.31.418.906 I srv  update_slots: all slots are idle
+0.31.454.909 I srv  server_strea: conv_id= (empty=1)
+0.31.457.417 I srv    operator(): chat format: peg-native
+0.31.457.722 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.187 (132/706) > 0.100
+0.31.457.739 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.187 (> 0.100 thold), f_keep = 0.172
+0.31.458.127 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.31.458.156 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.31.458.159 I slot launch_slot_: id  0 | task 321 | processing task, is_child = 0
+0.31.458.169 I slot   operator(): id  0 | task 321 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 706
+0.31.458.173 I slot   operator(): id  0 | task 321 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.31.459.144 I slot init_sampler: id  0 | task 321 | init sampler, took 0.50 ms, tokens: text = 706, total = 706
+0.34.576.664 I slot print_timing: id  0 | task 321 | prompt eval time =    1144.48 ms /   706 tokens (    1.62 ms per token,   616.87 tokens per second)
+0.34.576.683 I slot print_timing: id  0 | task 321 |        eval time =    1971.92 ms /    40 tokens (   50.56 ms per token,    19.78 tokens per second)
+0.34.576.686 I slot print_timing: id  0 | task 321 |       total time =    3116.40 ms /   746 tokens
+0.34.576.688 I slot print_timing: id  0 | task 321 |    graphs reused =        329
+0.34.576.867 I slot      release: id  0 | task 321 | stop processing: n_tokens = 745, truncated = 0
+0.34.576.907 I srv  update_slots: all slots are idle
+0.34.618.995 I srv  server_strea: conv_id= (empty=1)
+0.34.620.523 I srv    operator(): chat format: peg-native
+0.34.620.728 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/725) > 0.100
+0.34.620.742 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304890243213
+0.34.620.909 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.34.620.926 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.34.620.928 I slot launch_slot_: id  0 | task 362 | processing task, is_child = 0
+0.34.620.935 I slot   operator(): id  0 | task 362 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 725
+0.34.620.938 I slot   operator(): id  0 | task 362 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.34.621.494 I slot init_sampler: id  0 | task 362 | init sampler, took 0.29 ms, tokens: text = 725, total = 725
+0.37.228.404 I slot print_timing: id  0 | task 362 | prompt eval time =    1142.21 ms /   725 tokens (    1.58 ms per token,   634.73 tokens per second)
+0.37.228.422 I slot print_timing: id  0 | task 362 |        eval time =    1463.77 ms /    27 tokens (   56.30 ms per token,    17.76 tokens per second)
+0.37.228.424 I slot print_timing: id  0 | task 362 |       total time =    2605.98 ms /   752 tokens
+0.37.228.426 I slot print_timing: id  0 | task 362 |    graphs reused =        354
+0.37.228.552 I slot      release: id  0 | task 362 | stop processing: n_tokens = 751, truncated = 0
+0.37.228.576 I srv  update_slots: all slots are idle
+0.37.255.393 I srv  server_strea: conv_id= (empty=1)
+0.37.257.331 I srv    operator(): chat format: peg-native
+0.37.257.598 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.054 (34/630) > 0.100
+0.37.257.609 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304892894889
+0.37.257.812 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.37.257.829 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.37.257.838 I slot launch_slot_: id  0 | task 390 | processing task, is_child = 0
+0.37.257.844 I slot   operator(): id  0 | task 390 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 630
+0.37.257.848 I slot   operator(): id  0 | task 390 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.37.258.369 I slot init_sampler: id  0 | task 390 | init sampler, took 0.26 ms, tokens: text = 630, total = 630
+0.39.932.998 I slot print_timing: id  0 | task 390 | prompt eval time =    1070.90 ms /   630 tokens (    1.70 ms per token,   588.29 tokens per second)
+0.39.933.017 I slot print_timing: id  0 | task 390 |        eval time =    1601.51 ms /    31 tokens (   53.38 ms per token,    18.73 tokens per second)
+0.39.933.020 I slot print_timing: id  0 | task 390 |       total time =    2672.41 ms /   661 tokens
+0.39.933.023 I slot print_timing: id  0 | task 390 |    graphs reused =        383
+0.39.933.208 I slot      release: id  0 | task 390 | stop processing: n_tokens = 660, truncated = 0
+0.39.933.279 I srv  update_slots: all slots are idle
+0.39.967.277 I srv  server_strea: conv_id= (empty=1)
+0.39.969.273 I srv    operator(): chat format: peg-native
+0.39.969.542 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/722) > 0.100
+0.39.969.561 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304895599553
+0.39.969.845 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.39.969.867 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.39.969.869 I slot launch_slot_: id  0 | task 422 | processing task, is_child = 0
+0.39.969.878 I slot   operator(): id  0 | task 422 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+0.39.969.881 I slot   operator(): id  0 | task 422 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.39.970.617 I slot init_sampler: id  0 | task 422 | init sampler, took 0.40 ms, tokens: text = 722, total = 722
+0.42.575.167 I slot print_timing: id  0 | task 422 | prompt eval time =    1142.90 ms /   722 tokens (    1.58 ms per token,   631.72 tokens per second)
+0.42.575.181 I slot print_timing: id  0 | task 422 |        eval time =    1461.23 ms /    27 tokens (   56.20 ms per token,    17.79 tokens per second)
+0.42.575.182 I slot print_timing: id  0 | task 422 |       total time =    2604.13 ms /   749 tokens
+0.42.575.183 I slot print_timing: id  0 | task 422 |    graphs reused =        408
+0.42.575.299 I slot      release: id  0 | task 422 | stop processing: n_tokens = 748, truncated = 0
+0.42.575.334 I srv  update_slots: all slots are idle
+0.42.603.690 I srv  server_strea: conv_id= (empty=1)
+0.42.605.353 I srv    operator(): chat format: peg-native
+0.42.605.551 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.044 (34/773) > 0.100
+0.42.605.566 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304898241639
+0.42.605.833 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.42.605.849 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.42.605.858 I slot launch_slot_: id  0 | task 450 | processing task, is_child = 0
+0.42.605.864 I slot   operator(): id  0 | task 450 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 773
+0.42.605.867 I slot   operator(): id  0 | task 450 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.42.606.439 I slot init_sampler: id  0 | task 450 | init sampler, took 0.30 ms, tokens: text = 773, total = 773
+0.46.067.113 I slot print_timing: id  0 | task 450 | prompt eval time =    1238.45 ms /   773 tokens (    1.60 ms per token,   624.17 tokens per second)
+0.46.067.138 I slot print_timing: id  0 | task 450 |        eval time =    2218.99 ms /    42 tokens (   54.12 ms per token,    18.48 tokens per second)
+0.46.067.142 I slot print_timing: id  0 | task 450 |       total time =    3457.44 ms /   815 tokens
+0.46.067.146 I slot print_timing: id  0 | task 450 |    graphs reused =        448
+0.46.067.450 I slot      release: id  0 | task 450 | stop processing: n_tokens = 814, truncated = 0
+0.46.067.505 I srv  update_slots: all slots are idle
+0.46.120.764 I srv  server_strea: conv_id= (empty=1)
+0.46.122.847 I srv    operator(): chat format: peg-native
+0.46.122.996 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.203 (137/675) > 0.100
+0.46.123.009 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.203 (> 0.100 thold), f_keep = 0.168
+0.46.123.179 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.46.123.196 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.46.123.198 I slot launch_slot_: id  0 | task 493 | processing task, is_child = 0
+0.46.123.203 I slot   operator(): id  0 | task 493 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 675
+0.46.123.206 I slot   operator(): id  0 | task 493 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.46.123.761 I slot init_sampler: id  0 | task 493 | init sampler, took 0.27 ms, tokens: text = 675, total = 675
+0.49.554.802 I slot print_timing: id  0 | task 493 | prompt eval time =    1120.12 ms /   675 tokens (    1.66 ms per token,   602.61 tokens per second)
+0.49.554.815 I slot print_timing: id  0 | task 493 |        eval time =    2308.99 ms /    42 tokens (   56.32 ms per token,    17.76 tokens per second)
+0.49.554.817 I slot print_timing: id  0 | task 493 |       total time =    3429.11 ms /   717 tokens
+0.49.554.818 I slot print_timing: id  0 | task 493 |    graphs reused =        488
+0.49.554.952 I slot      release: id  0 | task 493 | stop processing: n_tokens = 716, truncated = 0
+0.49.554.991 I srv  update_slots: all slots are idle
+0.49.593.015 I srv  server_strea: conv_id= (empty=1)
+0.49.595.017 I srv    operator(): chat format: peg-native
+0.49.595.165 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/719) > 0.100
+0.49.595.179 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304905221289
+0.49.595.352 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.49.595.370 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.49.595.372 I slot launch_slot_: id  0 | task 536 | processing task, is_child = 0
+0.49.595.377 I slot   operator(): id  0 | task 536 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 719
+0.49.595.381 I slot   operator(): id  0 | task 536 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.49.595.927 I slot init_sampler: id  0 | task 536 | init sampler, took 0.29 ms, tokens: text = 719, total = 719
+0.52.597.080 I slot print_timing: id  0 | task 536 | prompt eval time =    1140.53 ms /   719 tokens (    1.59 ms per token,   630.41 tokens per second)
+0.52.597.090 I slot print_timing: id  0 | task 536 |        eval time =    1859.86 ms /    33 tokens (   58.12 ms per token,    17.21 tokens per second)
+0.52.597.091 I slot print_timing: id  0 | task 536 |       total time =    3000.39 ms /   752 tokens
+0.52.597.093 I slot print_timing: id  0 | task 536 |    graphs reused =        519
+0.52.597.221 I slot      release: id  0 | task 536 | stop processing: n_tokens = 751, truncated = 0
+0.52.597.247 I srv  update_slots: all slots are idle
+0.52.629.807 I srv  server_strea: conv_id= (empty=1)
+0.52.631.728 I srv    operator(): chat format: peg-native
+0.52.631.933 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.196 (133/677) > 0.100
+0.52.631.952 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.196 (> 0.100 thold), f_keep = 0.177
+0.52.632.186 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.52.632.211 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.52.632.213 I slot launch_slot_: id  0 | task 570 | processing task, is_child = 0
+0.52.632.221 I slot   operator(): id  0 | task 570 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 677
+0.52.632.225 I slot   operator(): id  0 | task 570 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.52.632.987 I slot init_sampler: id  0 | task 570 | init sampler, took 0.39 ms, tokens: text = 677, total = 677
+0.55.406.418 I slot print_timing: id  0 | task 570 | prompt eval time =    1115.01 ms /   677 tokens (    1.65 ms per token,   607.17 tokens per second)
+0.55.406.429 I slot print_timing: id  0 | task 570 |        eval time =    1657.39 ms /    31 tokens (   55.25 ms per token,    18.10 tokens per second)
+0.55.406.431 I slot print_timing: id  0 | task 570 |       total time =    2772.40 ms /   708 tokens
+0.55.406.433 I slot print_timing: id  0 | task 570 |    graphs reused =        548
+0.55.406.585 I slot      release: id  0 | task 570 | stop processing: n_tokens = 707, truncated = 0
+0.55.406.617 I srv  update_slots: all slots are idle
+0.55.437.190 I srv  server_strea: conv_id= (empty=1)
+0.55.439.574 I srv    operator(): chat format: peg-native
+0.55.439.848 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.042 (34/815) > 0.100
+0.55.439.868 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304911072927
+0.55.440.156 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.55.440.181 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.55.440.183 I slot launch_slot_: id  0 | task 602 | processing task, is_child = 0
+0.55.440.191 I slot   operator(): id  0 | task 602 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 815
+0.55.440.195 I slot   operator(): id  0 | task 602 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.55.441.020 I slot init_sampler: id  0 | task 602 | init sampler, took 0.47 ms, tokens: text = 815, total = 815
+0.58.888.283 I slot print_timing: id  0 | task 602 | prompt eval time =    1264.20 ms /   815 tokens (    1.55 ms per token,   644.68 tokens per second)
+0.58.888.291 I slot print_timing: id  0 | task 602 |        eval time =    2182.97 ms /    42 tokens (   53.24 ms per token,    18.78 tokens per second)
+0.58.888.293 I slot print_timing: id  0 | task 602 |       total time =    3447.17 ms /   857 tokens
+0.58.888.294 I slot print_timing: id  0 | task 602 |    graphs reused =        588
+0.58.888.402 I slot      release: id  0 | task 602 | stop processing: n_tokens = 856, truncated = 0
+0.58.888.430 I srv  update_slots: all slots are idle
+0.58.925.773 I srv  server_strea: conv_id= (empty=1)
+0.58.927.850 I srv    operator(): chat format: peg-native
+0.58.928.121 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/741) > 0.100
+0.58.928.141 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304914554741
+0.58.928.392 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+0.58.928.417 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+0.58.928.419 I slot launch_slot_: id  0 | task 645 | processing task, is_child = 0
+0.58.928.429 I slot   operator(): id  0 | task 645 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 741
+0.58.928.433 I slot   operator(): id  0 | task 645 | cached n_tokens = 0, memory_seq_rm [0, end)
+0.58.929.274 I slot init_sampler: id  0 | task 645 | init sampler, took 0.41 ms, tokens: text = 741, total = 741
+1.01.618.448 I slot print_timing: id  0 | task 645 | prompt eval time =    1202.33 ms /   741 tokens (    1.62 ms per token,   616.30 tokens per second)
+1.01.618.457 I slot print_timing: id  0 | task 645 |        eval time =    1486.51 ms /    27 tokens (   57.17 ms per token,    17.49 tokens per second)
+1.01.618.459 I slot print_timing: id  0 | task 645 |       total time =    2688.84 ms /   768 tokens
+1.01.618.460 I slot print_timing: id  0 | task 645 |    graphs reused =        613
+1.01.618.570 I slot      release: id  0 | task 645 | stop processing: n_tokens = 767, truncated = 0
+1.01.618.610 I srv  update_slots: all slots are idle
+1.03.372.710 I srv  server_strea: conv_id= (empty=1)
+1.03.374.418 I srv    operator(): chat format: peg-native
+1.03.374.583 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/722) > 0.100
+1.03.374.597 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304917284910
+1.03.375.107 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.03.375.126 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.03.375.127 I slot launch_slot_: id  0 | task 673 | processing task, is_child = 0
+1.03.375.136 I slot   operator(): id  0 | task 673 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+1.03.375.139 I slot   operator(): id  0 | task 673 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.03.375.728 I slot init_sampler: id  0 | task 673 | init sampler, took 0.29 ms, tokens: text = 722, total = 722
+1.06.118.392 I slot print_timing: id  0 | task 673 | prompt eval time =    1125.44 ms /   722 tokens (    1.56 ms per token,   641.52 tokens per second)
+1.06.118.409 I slot print_timing: id  0 | task 673 |        eval time =    1614.35 ms /    33 tokens (   50.45 ms per token,    19.82 tokens per second)
+1.06.118.412 I slot print_timing: id  0 | task 673 |       total time =    2739.79 ms /   755 tokens
+1.06.118.415 I slot print_timing: id  0 | task 673 |    graphs reused =        644
+1.06.118.632 I slot      release: id  0 | task 673 | stop processing: n_tokens = 754, truncated = 0
+1.06.118.693 I srv  update_slots: all slots are idle
+1.06.151.633 I srv  server_strea: conv_id= (empty=1)
+1.06.153.186 I srv    operator(): chat format: peg-native
+1.06.153.390 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/733) > 0.100
+1.06.153.404 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304921784983
+1.06.153.603 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.06.153.620 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.06.153.622 I slot launch_slot_: id  0 | task 707 | processing task, is_child = 0
+1.06.153.628 I slot   operator(): id  0 | task 707 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 733
+1.06.153.631 I slot   operator(): id  0 | task 707 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.06.154.219 I slot init_sampler: id  0 | task 707 | init sampler, took 0.30 ms, tokens: text = 733, total = 733
+1.09.087.910 I slot print_timing: id  0 | task 707 | prompt eval time =    1132.52 ms /   733 tokens (    1.55 ms per token,   647.23 tokens per second)
+1.09.087.919 I slot print_timing: id  0 | task 707 |        eval time =    1800.59 ms /    33 tokens (   56.27 ms per token,    17.77 tokens per second)
+1.09.087.921 I slot print_timing: id  0 | task 707 |       total time =    2933.12 ms /   766 tokens
+1.09.087.922 I slot print_timing: id  0 | task 707 |    graphs reused =        675
+1.09.088.051 I slot      release: id  0 | task 707 | stop processing: n_tokens = 765, truncated = 0
+1.09.088.085 I srv  update_slots: all slots are idle
+1.09.116.354 I srv  server_strea: conv_id= (empty=1)
+1.09.118.400 I srv    operator(): chat format: peg-native
+1.09.118.669 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/726) > 0.100
+1.09.118.688 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304924754392
+1.09.118.978 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.09.119.001 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.09.119.004 I slot launch_slot_: id  0 | task 741 | processing task, is_child = 0
+1.09.119.013 I slot   operator(): id  0 | task 741 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 726
+1.09.119.017 I slot   operator(): id  0 | task 741 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.09.119.799 I slot init_sampler: id  0 | task 741 | init sampler, took 0.41 ms, tokens: text = 726, total = 726
+1.11.778.668 I slot print_timing: id  0 | task 741 | prompt eval time =    1139.54 ms /   726 tokens (    1.57 ms per token,   637.10 tokens per second)
+1.11.778.683 I slot print_timing: id  0 | task 741 |        eval time =    1516.69 ms /    31 tokens (   50.56 ms per token,    19.78 tokens per second)
+1.11.778.687 I slot print_timing: id  0 | task 741 |       total time =    2656.22 ms /   757 tokens
+1.11.778.689 I slot print_timing: id  0 | task 741 |    graphs reused =        704
+1.11.778.911 I slot      release: id  0 | task 741 | stop processing: n_tokens = 756, truncated = 0
+1.11.778.964 I srv  update_slots: all slots are idle
+1.11.819.217 I srv  server_strea: conv_id= (empty=1)
+1.11.820.853 I srv    operator(): chat format: peg-native
+1.11.821.057 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.182 (134/737) > 0.100
+1.11.821.068 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.182 (> 0.100 thold), f_keep = 0.177
+1.11.821.267 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.11.821.285 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.11.821.296 I slot launch_slot_: id  0 | task 773 | processing task, is_child = 0
+1.11.821.301 I slot   operator(): id  0 | task 773 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 737
+1.11.821.305 I slot   operator(): id  0 | task 773 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.11.821.903 I slot init_sampler: id  0 | task 773 | init sampler, took 0.33 ms, tokens: text = 737, total = 737
+1.15.244.269 I slot print_timing: id  0 | task 773 | prompt eval time =    1194.25 ms /   737 tokens (    1.62 ms per token,   617.12 tokens per second)
+1.15.244.291 I slot print_timing: id  0 | task 773 |        eval time =    2225.05 ms /    40 tokens (   57.05 ms per token,    17.53 tokens per second)
+1.15.244.295 I slot print_timing: id  0 | task 773 |       total time =    3419.30 ms /   777 tokens
+1.15.244.298 I slot print_timing: id  0 | task 773 |    graphs reused =        741
+1.15.244.593 I slot      release: id  0 | task 773 | stop processing: n_tokens = 776, truncated = 0
+1.15.244.645 I srv  update_slots: all slots are idle
+1.15.275.705 I srv  server_strea: conv_id= (empty=1)
+1.15.277.448 I srv    operator(): chat format: peg-native
+1.15.277.625 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.204 (137/671) > 0.100
+1.15.277.641 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.204 (> 0.100 thold), f_keep = 0.177
+1.15.277.875 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.15.277.896 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.15.277.898 I slot launch_slot_: id  0 | task 814 | processing task, is_child = 0
+1.15.277.905 I slot   operator(): id  0 | task 814 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 671
+1.15.277.909 I slot   operator(): id  0 | task 814 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.15.278.541 I slot init_sampler: id  0 | task 814 | init sampler, took 0.31 ms, tokens: text = 671, total = 671
+1.17.964.828 I slot print_timing: id  0 | task 814 | prompt eval time =    1094.90 ms /   671 tokens (    1.63 ms per token,   612.84 tokens per second)
+1.17.964.849 I slot print_timing: id  0 | task 814 |        eval time =    1589.33 ms /    29 tokens (   56.76 ms per token,    17.62 tokens per second)
+1.17.964.852 I slot print_timing: id  0 | task 814 |       total time =    2684.24 ms /   700 tokens
+1.17.964.854 I slot print_timing: id  0 | task 814 |    graphs reused =        768
+1.17.965.053 I slot      release: id  0 | task 814 | stop processing: n_tokens = 699, truncated = 0
+1.17.965.106 I srv  update_slots: all slots are idle
+1.18.001.994 I srv  server_strea: conv_id= (empty=1)
+1.18.004.342 I srv    operator(): chat format: peg-native
+1.18.004.685 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.051 (34/665) > 0.100
+1.18.004.704 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304933631398
+1.18.004.945 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.18.004.974 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.18.004.991 I slot launch_slot_: id  0 | task 844 | processing task, is_child = 0
+1.18.005.000 I slot   operator(): id  0 | task 844 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 665
+1.18.005.005 I slot   operator(): id  0 | task 844 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.18.005.965 I slot init_sampler: id  0 | task 844 | init sampler, took 0.52 ms, tokens: text = 665, total = 665
+1.20.550.120 I slot print_timing: id  0 | task 844 | prompt eval time =    1095.99 ms /   665 tokens (    1.65 ms per token,   606.76 tokens per second)
+1.20.550.132 I slot print_timing: id  0 | task 844 |        eval time =    1448.18 ms /    27 tokens (   55.70 ms per token,    17.95 tokens per second)
+1.20.550.133 I slot print_timing: id  0 | task 844 |       total time =    2544.17 ms /   692 tokens
+1.20.550.134 I slot print_timing: id  0 | task 844 |    graphs reused =        793
+1.20.550.222 I slot      release: id  0 | task 844 | stop processing: n_tokens = 691, truncated = 0
+1.20.550.255 I srv  update_slots: all slots are idle
+1.20.574.924 I srv  server_strea: conv_id= (empty=1)
+1.20.576.974 I srv    operator(): chat format: peg-native
+1.20.579.059 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.048 (34/713) > 0.100
+1.20.579.095 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304936216562
+1.20.579.319 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.20.579.339 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.20.579.342 I slot launch_slot_: id  0 | task 872 | processing task, is_child = 0
+1.20.579.353 I slot   operator(): id  0 | task 872 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 713
+1.20.579.356 I slot   operator(): id  0 | task 872 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.20.579.944 I slot init_sampler: id  0 | task 872 | init sampler, took 0.29 ms, tokens: text = 713, total = 713
+1.23.168.505 I slot print_timing: id  0 | task 872 | prompt eval time =    1146.28 ms /   713 tokens (    1.61 ms per token,   622.01 tokens per second)
+1.23.168.518 I slot print_timing: id  0 | task 872 |        eval time =    1441.58 ms /    27 tokens (   55.45 ms per token,    18.04 tokens per second)
+1.23.168.520 I slot print_timing: id  0 | task 872 |       total time =    2587.85 ms /   740 tokens
+1.23.168.521 I slot print_timing: id  0 | task 872 |    graphs reused =        818
+1.23.168.660 I slot      release: id  0 | task 872 | stop processing: n_tokens = 739, truncated = 0
+1.23.168.702 I srv  update_slots: all slots are idle
+1.23.188.909 I srv  server_strea: conv_id= (empty=1)
+1.23.190.294 I srv    operator(): chat format: peg-native
+1.23.190.430 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.180 (132/732) > 0.100
+1.23.190.443 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.180 (> 0.100 thold), f_keep = 0.179
+1.23.190.607 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.23.190.621 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.23.190.623 I slot launch_slot_: id  0 | task 900 | processing task, is_child = 0
+1.23.190.629 I slot   operator(): id  0 | task 900 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 732
+1.23.190.631 I slot   operator(): id  0 | task 900 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.23.191.071 I slot init_sampler: id  0 | task 900 | init sampler, took 0.22 ms, tokens: text = 732, total = 732
+1.25.951.920 I slot print_timing: id  0 | task 900 | prompt eval time =    1142.94 ms /   732 tokens (    1.56 ms per token,   640.45 tokens per second)
+1.25.951.936 I slot print_timing: id  0 | task 900 |        eval time =    1616.60 ms /    31 tokens (   53.89 ms per token,    18.56 tokens per second)
+1.25.951.938 I slot print_timing: id  0 | task 900 |       total time =    2759.54 ms /   763 tokens
+1.25.951.940 I slot print_timing: id  0 | task 900 |    graphs reused =        847
+1.25.952.097 I slot      release: id  0 | task 900 | stop processing: n_tokens = 762, truncated = 0
+1.25.952.135 I srv  update_slots: all slots are idle
+1.25.977.523 I srv  server_strea: conv_id= (empty=1)
+1.25.979.231 I srv    operator(): chat format: peg-native
+1.25.979.465 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.209 (142/680) > 0.100
+1.25.979.479 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.209 (> 0.100 thold), f_keep = 0.186
+1.25.979.700 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.25.979.720 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.25.979.723 I slot launch_slot_: id  0 | task 932 | processing task, is_child = 0
+1.25.979.730 I slot   operator(): id  0 | task 932 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 680
+1.25.979.734 I slot   operator(): id  0 | task 932 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.25.980.388 I slot init_sampler: id  0 | task 932 | init sampler, took 0.33 ms, tokens: text = 680, total = 680
+1.28.641.422 I slot print_timing: id  0 | task 932 | prompt eval time =    1124.43 ms /   680 tokens (    1.65 ms per token,   604.75 tokens per second)
+1.28.641.431 I slot print_timing: id  0 | task 932 |        eval time =    1536.12 ms /    31 tokens (   51.20 ms per token,    19.53 tokens per second)
+1.28.641.433 I slot print_timing: id  0 | task 932 |       total time =    2660.55 ms /   711 tokens
+1.28.641.434 I slot print_timing: id  0 | task 932 |    graphs reused =        876
+1.28.641.544 I slot      release: id  0 | task 932 | stop processing: n_tokens = 710, truncated = 0
+1.28.641.568 I srv  update_slots: all slots are idle
+1.28.672.891 I srv  server_strea: conv_id= (empty=1)
+1.28.675.529 I srv    operator(): chat format: peg-native
+1.28.675.789 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.179 (132/738) > 0.100
+1.28.675.812 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.179 (> 0.100 thold), f_keep = 0.186
+1.28.676.153 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.28.676.183 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.28.676.186 I slot launch_slot_: id  0 | task 964 | processing task, is_child = 0
+1.28.676.196 I slot   operator(): id  0 | task 964 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 738
+1.28.676.201 I slot   operator(): id  0 | task 964 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.28.677.198 I slot init_sampler: id  0 | task 964 | init sampler, took 0.54 ms, tokens: text = 738, total = 738
+1.31.456.765 I slot print_timing: id  0 | task 964 | prompt eval time =    1200.77 ms /   738 tokens (    1.63 ms per token,   614.61 tokens per second)
+1.31.456.775 I slot print_timing: id  0 | task 964 |        eval time =    1578.51 ms /    29 tokens (   56.38 ms per token,    17.74 tokens per second)
+1.31.456.776 I slot print_timing: id  0 | task 964 |       total time =    2779.27 ms /   767 tokens
+1.31.456.777 I slot print_timing: id  0 | task 964 |    graphs reused =        903
+1.31.456.898 I slot      release: id  0 | task 964 | stop processing: n_tokens = 766, truncated = 0
+1.31.456.940 I srv  update_slots: all slots are idle
+1.31.486.815 I srv  server_strea: conv_id= (empty=1)
+1.31.488.843 I srv    operator(): chat format: peg-native
+1.31.489.112 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.187 (132/706) > 0.100
+1.31.489.132 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.187 (> 0.100 thold), f_keep = 0.172
+1.31.489.399 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.31.489.423 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.31.489.425 I slot launch_slot_: id  0 | task 994 | processing task, is_child = 0
+1.31.489.434 I slot   operator(): id  0 | task 994 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 706
+1.31.489.439 I slot   operator(): id  0 | task 994 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.31.490.278 I slot init_sampler: id  0 | task 994 | init sampler, took 0.39 ms, tokens: text = 706, total = 706
+1.34.629.254 I slot print_timing: id  0 | task 994 | prompt eval time =    1145.84 ms /   706 tokens (    1.62 ms per token,   616.14 tokens per second)
+1.34.629.279 I slot print_timing: id  0 | task 994 |        eval time =    1991.26 ms /    40 tokens (   51.06 ms per token,    19.59 tokens per second)
+1.34.629.282 I slot print_timing: id  0 | task 994 |       total time =    3137.10 ms /   746 tokens
+1.34.629.284 I slot print_timing: id  0 | task 994 |    graphs reused =        941
+1.34.629.500 I slot      release: id  0 | task 994 | stop processing: n_tokens = 745, truncated = 0
+1.34.629.547 I srv  update_slots: all slots are idle
+1.34.666.788 I srv  server_strea: conv_id= (empty=1)
+1.34.668.538 I srv    operator(): chat format: peg-native
+1.34.668.772 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/725) > 0.100
+1.34.668.788 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304950295840
+1.34.668.979 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.34.669.000 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.34.669.002 I slot launch_slot_: id  0 | task 1035 | processing task, is_child = 0
+1.34.669.008 I slot   operator(): id  0 | task 1035 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 725
+1.34.669.012 I slot   operator(): id  0 | task 1035 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.34.669.658 I slot init_sampler: id  0 | task 1035 | init sampler, took 0.34 ms, tokens: text = 725, total = 725
+1.37.289.023 I slot print_timing: id  0 | task 1035 | prompt eval time =    1154.46 ms /   725 tokens (    1.59 ms per token,   628.00 tokens per second)
+1.37.289.031 I slot print_timing: id  0 | task 1035 |        eval time =    1464.42 ms /    27 tokens (   56.32 ms per token,    17.75 tokens per second)
+1.37.289.033 I slot print_timing: id  0 | task 1035 |       total time =    2618.88 ms /   752 tokens
+1.37.289.034 I slot print_timing: id  0 | task 1035 |    graphs reused =        966
+1.37.289.153 I slot      release: id  0 | task 1035 | stop processing: n_tokens = 751, truncated = 0
+1.37.289.173 I srv  update_slots: all slots are idle
+1.37.326.376 I srv  server_strea: conv_id= (empty=1)
+1.37.328.270 I srv    operator(): chat format: peg-native
+1.37.328.536 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.054 (34/630) > 0.100
+1.37.328.555 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304952955493
+1.37.328.770 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.37.328.792 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.37.328.795 I slot launch_slot_: id  0 | task 1063 | processing task, is_child = 0
+1.37.328.802 I slot   operator(): id  0 | task 1063 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 630
+1.37.328.806 I slot   operator(): id  0 | task 1063 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.37.329.533 I slot init_sampler: id  0 | task 1063 | init sampler, took 0.35 ms, tokens: text = 630, total = 630
+1.40.027.113 I slot print_timing: id  0 | task 1063 | prompt eval time =    1076.13 ms /   630 tokens (    1.71 ms per token,   585.43 tokens per second)
+1.40.027.128 I slot print_timing: id  0 | task 1063 |        eval time =    1618.84 ms /    31 tokens (   53.96 ms per token,    18.53 tokens per second)
+1.40.027.131 I slot print_timing: id  0 | task 1063 |       total time =    2694.97 ms /   661 tokens
+1.40.027.134 I slot print_timing: id  0 | task 1063 |    graphs reused =        995
+1.40.027.333 I slot      release: id  0 | task 1063 | stop processing: n_tokens = 660, truncated = 0
+1.40.027.379 I srv  update_slots: all slots are idle
+1.40.066.265 I srv  server_strea: conv_id= (empty=1)
+1.40.068.734 I srv    operator(): chat format: peg-native
+1.40.069.072 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/722) > 0.100
+1.40.069.095 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304955693672
+1.40.069.373 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.40.069.401 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.40.069.404 I slot launch_slot_: id  0 | task 1095 | processing task, is_child = 0
+1.40.069.413 I slot   operator(): id  0 | task 1095 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+1.40.069.418 I slot   operator(): id  0 | task 1095 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.40.070.383 I slot init_sampler: id  0 | task 1095 | init sampler, took 0.52 ms, tokens: text = 722, total = 722
+1.42.722.787 I slot print_timing: id  0 | task 1095 | prompt eval time =    1152.75 ms /   722 tokens (    1.60 ms per token,   626.33 tokens per second)
+1.42.722.796 I slot print_timing: id  0 | task 1095 |        eval time =    1499.45 ms /    27 tokens (   57.67 ms per token,    17.34 tokens per second)
+1.42.722.797 I slot print_timing: id  0 | task 1095 |       total time =    2652.20 ms /   749 tokens
+1.42.722.798 I slot print_timing: id  0 | task 1095 |    graphs reused =       1020
+1.42.722.905 I slot      release: id  0 | task 1095 | stop processing: n_tokens = 748, truncated = 0
+1.42.722.935 I srv  update_slots: all slots are idle
+1.42.753.228 I srv  server_strea: conv_id= (empty=1)
+1.42.755.999 I srv    operator(): chat format: peg-native
+1.42.756.346 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.044 (34/773) > 0.100
+1.42.756.365 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304958389246
+1.42.756.733 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.42.756.760 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.42.756.764 I slot launch_slot_: id  0 | task 1123 | processing task, is_child = 0
+1.42.756.787 I slot   operator(): id  0 | task 1123 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 773
+1.42.756.792 I slot   operator(): id  0 | task 1123 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.42.757.862 I slot init_sampler: id  0 | task 1123 | init sampler, took 0.60 ms, tokens: text = 773, total = 773
+1.46.264.751 I slot print_timing: id  0 | task 1123 | prompt eval time =    1252.87 ms /   773 tokens (    1.62 ms per token,   616.99 tokens per second)
+1.46.264.759 I slot print_timing: id  0 | task 1123 |        eval time =    2254.19 ms /    42 tokens (   54.98 ms per token,    18.19 tokens per second)
+1.46.264.761 I slot print_timing: id  0 | task 1123 |       total time =    3507.05 ms /   815 tokens
+1.46.264.762 I slot print_timing: id  0 | task 1123 |    graphs reused =       1060
+1.46.264.862 I slot      release: id  0 | task 1123 | stop processing: n_tokens = 814, truncated = 0
+1.46.264.894 I srv  update_slots: all slots are idle
+1.46.303.194 I srv  server_strea: conv_id= (empty=1)
+1.46.305.159 I srv    operator(): chat format: peg-native
+1.46.305.430 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.203 (137/675) > 0.100
+1.46.305.447 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.203 (> 0.100 thold), f_keep = 0.168
+1.46.305.719 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.46.305.742 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.46.305.745 I slot launch_slot_: id  0 | task 1166 | processing task, is_child = 0
+1.46.305.753 I slot   operator(): id  0 | task 1166 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 675
+1.46.305.758 I slot   operator(): id  0 | task 1166 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.46.306.547 I slot init_sampler: id  0 | task 1166 | init sampler, took 0.39 ms, tokens: text = 675, total = 675
+1.49.748.054 I slot print_timing: id  0 | task 1166 | prompt eval time =    1128.91 ms /   675 tokens (    1.67 ms per token,   597.92 tokens per second)
+1.49.748.070 I slot print_timing: id  0 | task 1166 |        eval time =    2310.45 ms /    42 tokens (   56.35 ms per token,    17.75 tokens per second)
+1.49.748.073 I slot print_timing: id  0 | task 1166 |       total time =    3439.36 ms /   717 tokens
+1.49.748.075 I slot print_timing: id  0 | task 1166 |    graphs reused =       1100
+1.49.748.286 I slot      release: id  0 | task 1166 | stop processing: n_tokens = 716, truncated = 0
+1.49.748.342 I srv  update_slots: all slots are idle
+1.49.789.916 I srv  server_strea: conv_id= (empty=1)
+1.49.791.925 I srv    operator(): chat format: peg-native
+1.49.792.195 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/719) > 0.100
+1.49.792.214 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304965414631
+1.49.792.449 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.49.792.472 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.49.792.474 I slot launch_slot_: id  0 | task 1209 | processing task, is_child = 0
+1.49.792.482 I slot   operator(): id  0 | task 1209 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 719
+1.49.792.486 I slot   operator(): id  0 | task 1209 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.49.793.256 I slot init_sampler: id  0 | task 1209 | init sampler, took 0.41 ms, tokens: text = 719, total = 719
+1.52.821.795 I slot print_timing: id  0 | task 1209 | prompt eval time =    1150.74 ms /   719 tokens (    1.60 ms per token,   624.81 tokens per second)
+1.52.821.806 I slot print_timing: id  0 | task 1209 |        eval time =    1877.62 ms /    33 tokens (   58.68 ms per token,    17.04 tokens per second)
+1.52.821.808 I slot print_timing: id  0 | task 1209 |       total time =    3028.37 ms /   752 tokens
+1.52.821.809 I slot print_timing: id  0 | task 1209 |    graphs reused =       1131
+1.52.821.909 I slot      release: id  0 | task 1209 | stop processing: n_tokens = 751, truncated = 0
+1.52.821.935 I srv  update_slots: all slots are idle
+1.52.857.056 I srv  server_strea: conv_id= (empty=1)
+1.52.858.959 I srv    operator(): chat format: peg-native
+1.52.861.058 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.196 (133/677) > 0.100
+1.52.861.095 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.196 (> 0.100 thold), f_keep = 0.177
+1.52.861.344 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.52.861.364 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.52.861.367 I slot launch_slot_: id  0 | task 1243 | processing task, is_child = 0
+1.52.861.379 I slot   operator(): id  0 | task 1243 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 677
+1.52.861.383 I slot   operator(): id  0 | task 1243 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.52.862.066 I slot init_sampler: id  0 | task 1243 | init sampler, took 0.29 ms, tokens: text = 677, total = 677
+1.55.650.086 I slot print_timing: id  0 | task 1243 | prompt eval time =    1123.89 ms /   677 tokens (    1.66 ms per token,   602.37 tokens per second)
+1.55.650.096 I slot print_timing: id  0 | task 1243 |        eval time =    1663.47 ms /    31 tokens (   55.45 ms per token,    18.03 tokens per second)
+1.55.650.098 I slot print_timing: id  0 | task 1243 |       total time =    2787.36 ms /   708 tokens
+1.55.650.099 I slot print_timing: id  0 | task 1243 |    graphs reused =       1160
+1.55.650.214 I slot      release: id  0 | task 1243 | stop processing: n_tokens = 707, truncated = 0
+1.55.650.247 I srv  update_slots: all slots are idle
+1.55.675.806 I srv  server_strea: conv_id= (empty=1)
+1.55.677.889 I srv    operator(): chat format: peg-native
+1.55.678.094 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.042 (34/815) > 0.100
+1.55.678.102 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304971316555
+1.55.678.342 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.55.678.361 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.55.678.363 I slot launch_slot_: id  0 | task 1275 | processing task, is_child = 0
+1.55.678.369 I slot   operator(): id  0 | task 1275 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 815
+1.55.678.373 I slot   operator(): id  0 | task 1275 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.55.679.063 I slot init_sampler: id  0 | task 1275 | init sampler, took 0.38 ms, tokens: text = 815, total = 815
+1.59.153.060 I slot print_timing: id  0 | task 1275 | prompt eval time =    1269.42 ms /   815 tokens (    1.56 ms per token,   642.03 tokens per second)
+1.59.153.079 I slot print_timing: id  0 | task 1275 |        eval time =    2202.56 ms /    42 tokens (   53.72 ms per token,    18.61 tokens per second)
+1.59.153.083 I slot print_timing: id  0 | task 1275 |       total time =    3471.98 ms /   857 tokens
+1.59.153.085 I slot print_timing: id  0 | task 1275 |    graphs reused =       1200
+1.59.153.316 I slot      release: id  0 | task 1275 | stop processing: n_tokens = 856, truncated = 0
+1.59.153.369 I srv  update_slots: all slots are idle
+1.59.205.537 I srv  server_strea: conv_id= (empty=1)
+1.59.208.823 I srv    operator(): chat format: peg-native
+1.59.209.274 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/741) > 0.100
+1.59.209.298 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304974819661
+1.59.209.761 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+1.59.209.786 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+1.59.209.788 I slot launch_slot_: id  0 | task 1318 | processing task, is_child = 0
+1.59.209.794 I slot   operator(): id  0 | task 1318 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 741
+1.59.209.798 I slot   operator(): id  0 | task 1318 | cached n_tokens = 0, memory_seq_rm [0, end)
+1.59.210.393 I slot init_sampler: id  0 | task 1318 | init sampler, took 0.29 ms, tokens: text = 741, total = 741
+2.01.865.829 I slot print_timing: id  0 | task 1318 | prompt eval time =    1205.18 ms /   741 tokens (    1.63 ms per token,   614.85 tokens per second)
+2.01.865.851 I slot print_timing: id  0 | task 1318 |        eval time =    1449.25 ms /    27 tokens (   55.74 ms per token,    17.94 tokens per second)
+2.01.865.855 I slot print_timing: id  0 | task 1318 |       total time =    2654.42 ms /   768 tokens
+2.01.865.859 I slot print_timing: id  0 | task 1318 |    graphs reused =       1225
+2.01.866.119 I slot      release: id  0 | task 1318 | stop processing: n_tokens = 767, truncated = 0
+2.01.866.182 I srv  update_slots: all slots are idle
+2.03.642.053 I srv  server_strea: conv_id= (empty=1)
+2.03.643.686 I srv    operator(): chat format: peg-native
+2.03.643.895 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/722) > 0.100
+2.03.643.910 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304977532461
+2.03.644.419 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.03.644.437 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.03.644.439 I slot launch_slot_: id  0 | task 1346 | processing task, is_child = 0
+2.03.644.448 I slot   operator(): id  0 | task 1346 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+2.03.644.451 I slot   operator(): id  0 | task 1346 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.03.645.040 I slot init_sampler: id  0 | task 1346 | init sampler, took 0.29 ms, tokens: text = 722, total = 722
+2.06.374.685 I slot print_timing: id  0 | task 1346 | prompt eval time =    1128.26 ms /   722 tokens (    1.56 ms per token,   639.93 tokens per second)
+2.06.374.696 I slot print_timing: id  0 | task 1346 |        eval time =    1600.47 ms /    33 tokens (   50.01 ms per token,    19.99 tokens per second)
+2.06.374.697 I slot print_timing: id  0 | task 1346 |       total time =    2728.72 ms /   755 tokens
+2.06.374.699 I slot print_timing: id  0 | task 1346 |    graphs reused =       1256
+2.06.374.829 I slot      release: id  0 | task 1346 | stop processing: n_tokens = 754, truncated = 0
+2.06.374.862 I srv  update_slots: all slots are idle
+2.06.413.832 I srv  server_strea: conv_id= (empty=1)
+2.06.415.879 I srv    operator(): chat format: peg-native
+2.06.416.145 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/733) > 0.100
+2.06.416.163 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304982041170
+2.06.416.435 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.06.416.457 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.06.416.460 I slot launch_slot_: id  0 | task 1380 | processing task, is_child = 0
+2.06.416.467 I slot   operator(): id  0 | task 1380 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 733
+2.06.416.471 I slot   operator(): id  0 | task 1380 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.06.417.260 I slot init_sampler: id  0 | task 1380 | init sampler, took 0.41 ms, tokens: text = 733, total = 733
+2.09.386.185 I slot print_timing: id  0 | task 1380 | prompt eval time =    1141.55 ms /   733 tokens (    1.56 ms per token,   642.11 tokens per second)
+2.09.386.207 I slot print_timing: id  0 | task 1380 |        eval time =    1825.74 ms /    33 tokens (   57.05 ms per token,    17.53 tokens per second)
+2.09.386.215 I slot print_timing: id  0 | task 1380 |       total time =    2967.30 ms /   766 tokens
+2.09.386.218 I slot print_timing: id  0 | task 1380 |    graphs reused =       1287
+2.09.386.506 I slot      release: id  0 | task 1380 | stop processing: n_tokens = 765, truncated = 0
+2.09.386.579 I srv  update_slots: all slots are idle
+2.09.435.438 I srv  server_strea: conv_id= (empty=1)
+2.09.436.980 I srv    operator(): chat format: peg-native
+2.09.437.183 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/726) > 0.100
+2.09.437.198 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304985052860
+2.09.437.413 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.09.437.429 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.09.437.431 I slot launch_slot_: id  0 | task 1414 | processing task, is_child = 0
+2.09.437.437 I slot   operator(): id  0 | task 1414 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 726
+2.09.437.440 I slot   operator(): id  0 | task 1414 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.09.438.036 I slot init_sampler: id  0 | task 1414 | init sampler, took 0.29 ms, tokens: text = 726, total = 726
+2.12.104.819 I slot print_timing: id  0 | task 1414 | prompt eval time =    1145.05 ms /   726 tokens (    1.58 ms per token,   634.03 tokens per second)
+2.12.104.835 I slot print_timing: id  0 | task 1414 |        eval time =    1519.59 ms /    31 tokens (   50.65 ms per token,    19.74 tokens per second)
+2.12.104.838 I slot print_timing: id  0 | task 1414 |       total time =    2664.64 ms /   757 tokens
+2.12.104.841 I slot print_timing: id  0 | task 1414 |    graphs reused =       1316
+2.12.105.042 I slot      release: id  0 | task 1414 | stop processing: n_tokens = 756, truncated = 0
+2.12.105.101 I srv  update_slots: all slots are idle
+2.12.140.587 I srv  server_strea: conv_id= (empty=1)
+2.12.142.781 I srv    operator(): chat format: peg-native
+2.12.143.052 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.182 (134/737) > 0.100
+2.12.143.068 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.182 (> 0.100 thold), f_keep = 0.177
+2.12.143.340 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.12.143.362 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.12.143.364 I slot launch_slot_: id  0 | task 1446 | processing task, is_child = 0
+2.12.143.372 I slot   operator(): id  0 | task 1446 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 737
+2.12.143.376 I slot   operator(): id  0 | task 1446 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.12.144.161 I slot init_sampler: id  0 | task 1446 | init sampler, took 0.41 ms, tokens: text = 737, total = 737
+2.15.551.478 I slot print_timing: id  0 | task 1446 | prompt eval time =    1201.32 ms /   737 tokens (    1.63 ms per token,   613.49 tokens per second)
+2.15.551.499 I slot print_timing: id  0 | task 1446 |        eval time =    2205.72 ms /    40 tokens (   56.56 ms per token,    17.68 tokens per second)
+2.15.551.501 I slot print_timing: id  0 | task 1446 |       total time =    3407.04 ms /   777 tokens
+2.15.551.502 I slot print_timing: id  0 | task 1446 |    graphs reused =       1353
+2.15.551.666 I slot      release: id  0 | task 1446 | stop processing: n_tokens = 776, truncated = 0
+2.15.551.716 I srv  update_slots: all slots are idle
+2.15.600.130 I srv  server_strea: conv_id= (empty=1)
+2.15.602.654 I srv    operator(): chat format: peg-native
+2.15.604.719 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.204 (137/671) > 0.100
+2.15.604.751 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.204 (> 0.100 thold), f_keep = 0.177
+2.15.605.011 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.15.605.030 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.15.605.034 I slot launch_slot_: id  0 | task 1487 | processing task, is_child = 0
+2.15.605.046 I slot   operator(): id  0 | task 1487 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 671
+2.15.605.049 I slot   operator(): id  0 | task 1487 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.15.605.712 I slot init_sampler: id  0 | task 1487 | init sampler, took 0.27 ms, tokens: text = 671, total = 671
+2.18.302.220 I slot print_timing: id  0 | task 1487 | prompt eval time =    1110.16 ms /   671 tokens (    1.65 ms per token,   604.42 tokens per second)
+2.18.302.231 I slot print_timing: id  0 | task 1487 |        eval time =    1585.83 ms /    29 tokens (   56.64 ms per token,    17.66 tokens per second)
+2.18.302.233 I slot print_timing: id  0 | task 1487 |       total time =    2695.99 ms /   700 tokens
+2.18.302.234 I slot print_timing: id  0 | task 1487 |    graphs reused =       1380
+2.18.302.339 I slot      release: id  0 | task 1487 | stop processing: n_tokens = 699, truncated = 0
+2.18.302.368 I srv  update_slots: all slots are idle
+2.18.333.767 I srv  server_strea: conv_id= (empty=1)
+2.18.335.246 I srv    operator(): chat format: peg-native
+2.18.337.366 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.051 (34/665) > 0.100
+2.18.337.401 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304993968679
+2.18.337.614 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.18.337.634 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.18.337.637 I slot launch_slot_: id  0 | task 1517 | processing task, is_child = 0
+2.18.337.649 I slot   operator(): id  0 | task 1517 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 665
+2.18.337.653 I slot   operator(): id  0 | task 1517 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.18.338.250 I slot init_sampler: id  0 | task 1517 | init sampler, took 0.27 ms, tokens: text = 665, total = 665
+2.20.895.904 I slot print_timing: id  0 | task 1517 | prompt eval time =    1099.83 ms /   665 tokens (    1.65 ms per token,   604.64 tokens per second)
+2.20.895.914 I slot print_timing: id  0 | task 1517 |        eval time =    1457.29 ms /    27 tokens (   56.05 ms per token,    17.84 tokens per second)
+2.20.895.915 I slot print_timing: id  0 | task 1517 |       total time =    2557.12 ms /   692 tokens
+2.20.895.916 I slot print_timing: id  0 | task 1517 |    graphs reused =       1405
+2.20.896.021 I slot      release: id  0 | task 1517 | stop processing: n_tokens = 691, truncated = 0
+2.20.896.050 I srv  update_slots: all slots are idle
+2.20.925.241 I srv  server_strea: conv_id= (empty=1)
+2.20.927.322 I srv    operator(): chat format: peg-native
+2.20.927.598 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.048 (34/713) > 0.100
+2.20.927.613 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 304996562362
+2.20.927.826 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.20.927.848 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.20.927.850 I slot launch_slot_: id  0 | task 1545 | processing task, is_child = 0
+2.20.927.858 I slot   operator(): id  0 | task 1545 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 713
+2.20.927.862 I slot   operator(): id  0 | task 1545 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.20.928.625 I slot init_sampler: id  0 | task 1545 | init sampler, took 0.41 ms, tokens: text = 713, total = 713
+2.23.534.519 I slot print_timing: id  0 | task 1545 | prompt eval time =    1153.60 ms /   713 tokens (    1.62 ms per token,   618.07 tokens per second)
+2.23.534.527 I slot print_timing: id  0 | task 1545 |        eval time =    1451.86 ms /    27 tokens (   55.84 ms per token,    17.91 tokens per second)
+2.23.534.528 I slot print_timing: id  0 | task 1545 |       total time =    2605.46 ms /   740 tokens
+2.23.534.530 I slot print_timing: id  0 | task 1545 |    graphs reused =       1430
+2.23.534.636 I slot      release: id  0 | task 1545 | stop processing: n_tokens = 739, truncated = 0
+2.23.534.670 I srv  update_slots: all slots are idle
+2.23.563.917 I srv  server_strea: conv_id= (empty=1)
+2.23.565.529 I srv    operator(): chat format: peg-native
+2.23.565.725 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.180 (132/732) > 0.100
+2.23.565.742 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.180 (> 0.100 thold), f_keep = 0.179
+2.23.565.949 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.23.565.967 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.23.565.969 I slot launch_slot_: id  0 | task 1573 | processing task, is_child = 0
+2.23.565.975 I slot   operator(): id  0 | task 1573 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 732
+2.23.565.978 I slot   operator(): id  0 | task 1573 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.23.566.540 I slot init_sampler: id  0 | task 1573 | init sampler, took 0.29 ms, tokens: text = 732, total = 732
+2.26.301.452 I slot print_timing: id  0 | task 1573 | prompt eval time =    1152.20 ms /   732 tokens (    1.57 ms per token,   635.31 tokens per second)
+2.26.301.470 I slot print_timing: id  0 | task 1573 |        eval time =    1580.60 ms /    31 tokens (   52.69 ms per token,    18.98 tokens per second)
+2.26.301.473 I slot print_timing: id  0 | task 1573 |       total time =    2732.80 ms /   763 tokens
+2.26.301.476 I slot print_timing: id  0 | task 1573 |    graphs reused =       1459
+2.26.301.763 I slot      release: id  0 | task 1573 | stop processing: n_tokens = 762, truncated = 0
+2.26.301.836 I srv  update_slots: all slots are idle
+2.26.331.409 I srv  server_strea: conv_id= (empty=1)
+2.26.333.119 I srv    operator(): chat format: peg-native
+2.26.333.352 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.209 (142/680) > 0.100
+2.26.333.369 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.209 (> 0.100 thold), f_keep = 0.186
+2.26.333.594 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.26.333.614 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.26.333.617 I slot launch_slot_: id  0 | task 1605 | processing task, is_child = 0
+2.26.333.624 I slot   operator(): id  0 | task 1605 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 680
+2.26.333.628 I slot   operator(): id  0 | task 1605 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.26.334.324 I slot init_sampler: id  0 | task 1605 | init sampler, took 0.33 ms, tokens: text = 680, total = 680
+2.29.009.297 I slot print_timing: id  0 | task 1605 | prompt eval time =    1130.16 ms /   680 tokens (    1.66 ms per token,   601.68 tokens per second)
+2.29.009.306 I slot print_timing: id  0 | task 1605 |        eval time =    1544.37 ms /    31 tokens (   51.48 ms per token,    19.43 tokens per second)
+2.29.009.308 I slot print_timing: id  0 | task 1605 |       total time =    2674.53 ms /   711 tokens
+2.29.009.309 I slot print_timing: id  0 | task 1605 |    graphs reused =       1488
+2.29.009.413 I slot      release: id  0 | task 1605 | stop processing: n_tokens = 710, truncated = 0
+2.29.009.451 I srv  update_slots: all slots are idle
+2.29.041.761 I srv  server_strea: conv_id= (empty=1)
+2.29.044.372 I srv    operator(): chat format: peg-native
+2.29.044.713 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.179 (132/738) > 0.100
+2.29.044.740 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.179 (> 0.100 thold), f_keep = 0.186
+2.29.045.068 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.29.045.096 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.29.045.100 I slot launch_slot_: id  0 | task 1637 | processing task, is_child = 0
+2.29.045.109 I slot   operator(): id  0 | task 1637 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 738
+2.29.045.114 I slot   operator(): id  0 | task 1637 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.29.046.130 I slot init_sampler: id  0 | task 1637 | init sampler, took 0.56 ms, tokens: text = 738, total = 738
+2.31.839.323 I slot print_timing: id  0 | task 1637 | prompt eval time =    1210.07 ms /   738 tokens (    1.64 ms per token,   609.88 tokens per second)
+2.31.839.337 I slot print_timing: id  0 | task 1637 |        eval time =    1581.99 ms /    29 tokens (   56.50 ms per token,    17.70 tokens per second)
+2.31.839.339 I slot print_timing: id  0 | task 1637 |       total time =    2792.06 ms /   767 tokens
+2.31.839.341 I slot print_timing: id  0 | task 1637 |    graphs reused =       1515
+2.31.839.530 I slot      release: id  0 | task 1637 | stop processing: n_tokens = 766, truncated = 0
+2.31.839.572 I srv  update_slots: all slots are idle
+2.31.870.049 I srv  server_strea: conv_id= (empty=1)
+2.31.872.080 I srv    operator(): chat format: peg-native
+2.31.872.350 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.187 (132/706) > 0.100
+2.31.872.371 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.187 (> 0.100 thold), f_keep = 0.172
+2.31.872.640 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.31.872.663 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.31.872.665 I slot launch_slot_: id  0 | task 1667 | processing task, is_child = 0
+2.31.872.673 I slot   operator(): id  0 | task 1667 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 706
+2.31.872.677 I slot   operator(): id  0 | task 1667 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.31.873.468 I slot init_sampler: id  0 | task 1667 | init sampler, took 0.39 ms, tokens: text = 706, total = 706
+2.35.086.079 I slot print_timing: id  0 | task 1667 | prompt eval time =    1161.89 ms /   706 tokens (    1.65 ms per token,   607.63 tokens per second)
+2.35.086.096 I slot print_timing: id  0 | task 1667 |        eval time =    2047.92 ms /    40 tokens (   52.51 ms per token,    19.04 tokens per second)
+2.35.086.098 I slot print_timing: id  0 | task 1667 |       total time =    3209.80 ms /   746 tokens
+2.35.086.100 I slot print_timing: id  0 | task 1667 |    graphs reused =       1553
+2.35.086.286 I slot      release: id  0 | task 1667 | stop processing: n_tokens = 745, truncated = 0
+2.35.086.329 I srv  update_slots: all slots are idle
+2.35.123.993 I srv  server_strea: conv_id= (empty=1)
+2.35.126.576 I srv    operator(): chat format: peg-native
+2.35.126.836 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/725) > 0.100
+2.35.126.858 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305010752629
+2.35.127.144 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.35.127.173 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.35.127.176 I slot launch_slot_: id  0 | task 1708 | processing task, is_child = 0
+2.35.127.186 I slot   operator(): id  0 | task 1708 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 725
+2.35.127.190 I slot   operator(): id  0 | task 1708 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.35.128.199 I slot init_sampler: id  0 | task 1708 | init sampler, took 0.53 ms, tokens: text = 725, total = 725
+2.37.754.427 I slot print_timing: id  0 | task 1708 | prompt eval time =    1169.34 ms /   725 tokens (    1.61 ms per token,   620.01 tokens per second)
+2.37.754.447 I slot print_timing: id  0 | task 1708 |        eval time =    1456.09 ms /    27 tokens (   56.00 ms per token,    17.86 tokens per second)
+2.37.754.451 I slot print_timing: id  0 | task 1708 |       total time =    2625.43 ms /   752 tokens
+2.37.754.454 I slot print_timing: id  0 | task 1708 |    graphs reused =       1578
+2.37.754.767 I slot      release: id  0 | task 1708 | stop processing: n_tokens = 751, truncated = 0
+2.37.754.832 I srv  update_slots: all slots are idle
+2.37.794.574 I srv  server_strea: conv_id= (empty=1)
+2.37.796.908 I srv    operator(): chat format: peg-native
+2.37.797.236 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.054 (34/630) > 0.100
+2.37.797.261 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305013421116
+2.37.797.546 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.37.797.574 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.37.797.577 I slot launch_slot_: id  0 | task 1736 | processing task, is_child = 0
+2.37.797.587 I slot   operator(): id  0 | task 1736 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 630
+2.37.797.591 I slot   operator(): id  0 | task 1736 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.37.798.567 I slot init_sampler: id  0 | task 1736 | init sampler, took 0.45 ms, tokens: text = 630, total = 630
+2.40.477.534 I slot print_timing: id  0 | task 1736 | prompt eval time =    1084.00 ms /   630 tokens (    1.72 ms per token,   581.18 tokens per second)
+2.40.477.556 I slot print_timing: id  0 | task 1736 |        eval time =    1592.34 ms /    31 tokens (   53.08 ms per token,    18.84 tokens per second)
+2.40.477.560 I slot print_timing: id  0 | task 1736 |       total time =    2676.33 ms /   661 tokens
+2.40.477.563 I slot print_timing: id  0 | task 1736 |    graphs reused =       1607
+2.40.477.842 I slot      release: id  0 | task 1736 | stop processing: n_tokens = 660, truncated = 0
+2.40.477.902 I srv  update_slots: all slots are idle
+2.40.514.801 I srv  server_strea: conv_id= (empty=1)
+2.40.517.263 I srv    operator(): chat format: peg-native
+2.40.517.598 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/722) > 0.100
+2.40.517.621 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305016144193
+2.40.517.932 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.40.517.961 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.40.517.964 I slot launch_slot_: id  0 | task 1768 | processing task, is_child = 0
+2.40.517.974 I slot   operator(): id  0 | task 1768 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 722
+2.40.517.979 I slot   operator(): id  0 | task 1768 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.40.518.924 I slot init_sampler: id  0 | task 1768 | init sampler, took 0.52 ms, tokens: text = 722, total = 722
+2.43.131.099 I slot print_timing: id  0 | task 1768 | prompt eval time =    1165.15 ms /   722 tokens (    1.61 ms per token,   619.66 tokens per second)
+2.43.131.131 I slot print_timing: id  0 | task 1768 |        eval time =    1444.23 ms /    27 tokens (   55.55 ms per token,    18.00 tokens per second)
+2.43.131.135 I slot print_timing: id  0 | task 1768 |       total time =    2609.38 ms /   749 tokens
+2.43.131.138 I slot print_timing: id  0 | task 1768 |    graphs reused =       1632
+2.43.131.420 I slot      release: id  0 | task 1768 | stop processing: n_tokens = 748, truncated = 0
+2.43.131.486 I srv  update_slots: all slots are idle
+2.43.171.440 I srv  server_strea: conv_id= (empty=1)
+2.43.174.153 I srv    operator(): chat format: peg-native
+2.43.174.426 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.044 (34/773) > 0.100
+2.43.174.447 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305018797768
+2.43.174.814 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.43.174.842 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.43.174.848 I slot launch_slot_: id  0 | task 1796 | processing task, is_child = 0
+2.43.174.859 I slot   operator(): id  0 | task 1796 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 773
+2.43.174.864 I slot   operator(): id  0 | task 1796 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.43.175.913 I slot init_sampler: id  0 | task 1796 | init sampler, took 0.57 ms, tokens: text = 773, total = 773
+2.46.710.789 I slot print_timing: id  0 | task 1796 | prompt eval time =    1260.32 ms /   773 tokens (    1.63 ms per token,   613.33 tokens per second)
+2.46.710.814 I slot print_timing: id  0 | task 1796 |        eval time =    2271.91 ms /    42 tokens (   55.41 ms per token,    18.05 tokens per second)
+2.46.710.818 I slot print_timing: id  0 | task 1796 |       total time =    3532.24 ms /   815 tokens
+2.46.710.821 I slot print_timing: id  0 | task 1796 |    graphs reused =       1672
+2.46.711.122 I slot      release: id  0 | task 1796 | stop processing: n_tokens = 814, truncated = 0
+2.46.711.172 I srv  update_slots: all slots are idle
+2.46.750.364 I srv  server_strea: conv_id= (empty=1)
+2.46.752.321 I srv    operator(): chat format: peg-native
+2.46.752.521 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.203 (137/675) > 0.100
+2.46.752.540 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.203 (> 0.100 thold), f_keep = 0.168
+2.46.752.772 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.46.752.795 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.46.752.798 I slot launch_slot_: id  0 | task 1839 | processing task, is_child = 0
+2.46.752.806 I slot   operator(): id  0 | task 1839 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 675
+2.46.752.810 I slot   operator(): id  0 | task 1839 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.46.753.604 I slot init_sampler: id  0 | task 1839 | init sampler, took 0.39 ms, tokens: text = 675, total = 675
+2.50.201.073 I slot print_timing: id  0 | task 1839 | prompt eval time =    1140.84 ms /   675 tokens (    1.69 ms per token,   591.67 tokens per second)
+2.50.201.087 I slot print_timing: id  0 | task 1839 |        eval time =    2304.39 ms /    42 tokens (   56.20 ms per token,    17.79 tokens per second)
+2.50.201.090 I slot print_timing: id  0 | task 1839 |       total time =    3445.23 ms /   717 tokens
+2.50.201.092 I slot print_timing: id  0 | task 1839 |    graphs reused =       1712
+2.50.201.259 I slot      release: id  0 | task 1839 | stop processing: n_tokens = 716, truncated = 0
+2.50.201.312 I srv  update_slots: all slots are idle
+2.50.239.966 I srv  server_strea: conv_id= (empty=1)
+2.50.241.995 I srv    operator(): chat format: peg-native
+2.50.242.205 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.047 (34/719) > 0.100
+2.50.242.220 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305025867603
+2.50.242.459 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.50.242.482 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.50.242.485 I slot launch_slot_: id  0 | task 1882 | processing task, is_child = 0
+2.50.242.493 I slot   operator(): id  0 | task 1882 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 719
+2.50.242.498 I slot   operator(): id  0 | task 1882 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.50.243.269 I slot init_sampler: id  0 | task 1882 | init sampler, took 0.41 ms, tokens: text = 719, total = 719
+2.53.289.594 I slot print_timing: id  0 | task 1882 | prompt eval time =    1158.13 ms /   719 tokens (    1.61 ms per token,   620.83 tokens per second)
+2.53.289.633 I slot print_timing: id  0 | task 1882 |        eval time =    1888.09 ms /    33 tokens (   59.00 ms per token,    16.95 tokens per second)
+2.53.289.635 I slot print_timing: id  0 | task 1882 |       total time =    3046.22 ms /   752 tokens
+2.53.289.636 I slot print_timing: id  0 | task 1882 |    graphs reused =       1743
+2.53.289.770 I slot      release: id  0 | task 1882 | stop processing: n_tokens = 751, truncated = 0
+2.53.289.799 I srv  update_slots: all slots are idle
+2.53.317.791 I srv  server_strea: conv_id= (empty=1)
+2.53.319.736 I srv    operator(): chat format: peg-native
+2.53.320.008 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.196 (133/677) > 0.100
+2.53.320.024 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 0.196 (> 0.100 thold), f_keep = 0.177
+2.53.320.262 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.53.320.284 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.53.320.287 I slot launch_slot_: id  0 | task 1916 | processing task, is_child = 0
+2.53.320.296 I slot   operator(): id  0 | task 1916 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 677
+2.53.320.300 I slot   operator(): id  0 | task 1916 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.53.321.058 I slot init_sampler: id  0 | task 1916 | init sampler, took 0.38 ms, tokens: text = 677, total = 677
+2.56.113.916 I slot print_timing: id  0 | task 1916 | prompt eval time =    1128.08 ms /   677 tokens (    1.67 ms per token,   600.14 tokens per second)
+2.56.113.926 I slot print_timing: id  0 | task 1916 |        eval time =    1664.18 ms /    31 tokens (   55.47 ms per token,    18.03 tokens per second)
+2.56.113.928 I slot print_timing: id  0 | task 1916 |       total time =    2792.26 ms /   708 tokens
+2.56.113.930 I slot print_timing: id  0 | task 1916 |    graphs reused =       1772
+2.56.114.044 I slot      release: id  0 | task 1916 | stop processing: n_tokens = 707, truncated = 0
+2.56.114.073 I srv  update_slots: all slots are idle
+2.56.146.536 I srv  server_strea: conv_id= (empty=1)
+2.56.149.419 I srv    operator(): chat format: peg-native
+2.56.149.705 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.042 (34/815) > 0.100
+2.56.149.726 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305031780381
+2.56.150.094 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.56.150.122 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.56.150.126 I slot launch_slot_: id  0 | task 1948 | processing task, is_child = 0
+2.56.150.136 I slot   operator(): id  0 | task 1948 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 815
+2.56.150.140 I slot   operator(): id  0 | task 1948 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.56.151.202 I slot init_sampler: id  0 | task 1948 | init sampler, took 0.60 ms, tokens: text = 815, total = 815
+2.59.634.549 I slot print_timing: id  0 | task 1948 | prompt eval time =    1274.70 ms /   815 tokens (    1.56 ms per token,   639.37 tokens per second)
+2.59.634.558 I slot print_timing: id  0 | task 1948 |        eval time =    2208.54 ms /    42 tokens (   53.87 ms per token,    18.56 tokens per second)
+2.59.634.559 I slot print_timing: id  0 | task 1948 |       total time =    3483.24 ms /   857 tokens
+2.59.634.560 I slot print_timing: id  0 | task 1948 |    graphs reused =       1812
+2.59.634.688 I slot      release: id  0 | task 1948 | stop processing: n_tokens = 856, truncated = 0
+2.59.634.708 I srv  update_slots: all slots are idle
+2.59.667.501 I srv  server_strea: conv_id= (empty=1)
+2.59.670.057 I srv    operator(): chat format: peg-native
+2.59.670.399 I slot get_availabl: id  0 | task -1 |  - checking sim = 0.046 (34/741) > 0.100
+2.59.670.418 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = 305035301024
+2.59.670.739 I slot launch_slot_: id  0 | task -1 | sampler chain: logits -> ?penalties -> ?dry -> ?top-n-sigma -> top-k -> ?typical -> top-p -> min-p -> ?xtc -> temp-ext -> dist 
+2.59.670.766 I slot launch_slot_: id  0 | task -1 | sampler params: 
+	repeat_last_n = 64, repeat_penalty = 1.000, frequency_penalty = 0.000, presence_penalty = 0.000
+	dry_multiplier = 0.000, dry_base = 1.750, dry_allowed_length = 2, dry_penalty_last_n = 64
+	top_k = 40, top_p = 0.900, min_p = 0.050, xtc_probability = 0.000, xtc_threshold = 0.100, typical_p = 1.000, top_n_sigma = -1.000, temp = 0.000
+	mirostat = 0, mirostat_lr = 0.100, mirostat_ent = 5.000, adaptive_target = -1.000, adaptive_decay = 0.900
+2.59.670.770 I slot launch_slot_: id  0 | task 1991 | processing task, is_child = 0
+2.59.670.792 I slot   operator(): id  0 | task 1991 | new prompt, n_ctx_slot = 4096, n_keep = 0, task.n_tokens = 741
+2.59.670.797 I slot   operator(): id  0 | task 1991 | cached n_tokens = 0, memory_seq_rm [0, end)
+2.59.671.885 I slot init_sampler: id  0 | task 1991 | init sampler, took 0.55 ms, tokens: text = 741, total = 741
+3.02.362.212 I slot print_timing: id  0 | task 1991 | prompt eval time =    1213.48 ms /   741 tokens (    1.64 ms per token,   610.64 tokens per second)
+3.02.362.233 I slot print_timing: id  0 | task 1991 |        eval time =    1476.26 ms /    27 tokens (   56.78 ms per token,    17.61 tokens per second)
+3.02.362.240 I slot print_timing: id  0 | task 1991 |       total time =    2689.74 ms /   768 tokens
+3.02.362.244 I slot print_timing: id  0 | task 1991 |    graphs reused =       1837
+3.02.362.509 I slot      release: id  0 | task 1991 | stop processing: n_tokens = 767, truncated = 0
+3.02.362.559 I srv  update_slots: all slots are idle
+

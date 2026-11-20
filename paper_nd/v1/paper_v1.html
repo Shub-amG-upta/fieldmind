@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Paper draft v1</title></head>
+<body>
+
+<h1>Can You Trust an Answer from a Phone NPU? Silent Faults of On-Device LLM Agents</h1>
+<div class="sub">Draft v1, 19 Nov 2026, for discussion with Prof. Priyesh Shukla · target: MobiSys 2027 (abstract 27 Nov, paper 4 Dec) · every experiment pre-registered before it ran; numbers from runs on two Snapdragon development boards; all plant data synthetic or from a public test rig</div>
+
+<div class="idea"><b>Abstract.</b> Small language models now run fully on phone NPUs, and agents built on them assume that the same prompt at temperature 0 gives the same answer. We test that assumption on two Snapdragon generations (SM8650 / Hexagon v75 and SM8750 / v79) with llama.cpp's Hexagon backend, inside a fault-monitoring agent and on public benchmarks. It does not hold, and nothing reports an error. At default settings, 90–94 of 100 agent prompts give more than one answer across three repeats; on 2,500-token prompts up to 88 % of replies become garbage ("@" tokens from NaN logits); identical GSM8K runs score between 13 % and 63 %. The board's CPU, Apple's GPU and Qualcomm's own runtime are repeatable on the same agent prompts, and Apple's Neural Engine on LLM-shaped graphs. We locate the cause in the threaded hand-off of the HMX matrix unit's results inside the prompt pass: the variation needs HMX (it appears only above 4 rows), grows with session length and chip temperature, falls with any pause between layers, and disappears with fewer HVX threads. We give a fix per chip with its cost: 3 threads on v79 (1.08–1.11× time, 0 odd calls in 1,998), and on v75 a cap on the HMX phase only (1.06×, against 2.0× for one thread). We also find two silent faults outside the kernel: the chat template writes the board's clock date into every prompt, which alone changes about 1 in 5 replies and explains an apparent "CPU changes after reboot" effect; and a lowercase-only yes/no grammar that makes a 4-bit verifier say "yes" to wrong answers. Finally, inside the agent the model mostly copies the code's first guess; a gate that calls it only when the code is unsure keeps accuracy with 33 % fewer calls.</div>
+
+<div class="cols">
+
+<h2>1 Introduction</h2>
+<p>An LLM agent on a phone or an industrial edge box calls the same model thousands of times, often with the same or nearly the same prompt, and acts on short, structured answers. Developers set temperature 0 and expect repeatable behaviour: a test that passes once should pass again, and an agent's decision should not depend on when it ran. Prior work on nondeterminism targets data-centre GPUs serving batches of requests, where the cause is batch-dependent reduction order. A phone NPU serving one request at a time should not have that problem.</p>
+<p>We ran a 3B model inside a boiler-monitoring agent on the Hexagon NPU and found that it does. This paper measures how often, finds where, fixes it with a measured cost, and shows what reaches the agent. <b>Contributions:</b></p>
+<ol>
+<li><b>The effect</b> on two NPU generations, 8 models (plus an 8-bit variant), agent prompts and three public benchmarks; not on the CPU, Apple GPU / ANE or Qualcomm Genie on the same prompts (§4).</li>
+<li><b>The location</b>: the threaded copy of HMX results in the prompt pass, shown by a series of pre-registered isolation experiments (§5).</li>
+<li><b>A fix per chip with its cost</b>, held over 2,000-call sessions, 100 prompts, 2,500-token prompts, CPU load and six models (§6).</li>
+<li><b>Two non-kernel silent faults</b>: the clock date in the chat template, and a grammar that forces a 4-bit verifier to agree (§7).</li>
+<li><b>What the LLM does in the agent</b>: it copies the code's first guess; calling it only on unsure ticks saves a third of the calls at equal accuracy (§8).</li>
+</ol>
+
+<h2>2 Background and related work</h2>
+<p><b>Why temperature 0 can vary.</b> Greedy decoding is a fixed function of the logits, and the logits are fixed only if every floating-point reduction runs in the same order. A difference in the last bits changes a reply where two tokens are nearly tied, and the reply then diverges.</p>
+<p><b>Data-centre work</b> places the cause in serving: batch size changes with load and changes the kernels' reduction strategy (Thinking Machines 2025; Yuan et al., NeurIPS 2025); cloud APIs vary in accuracy across identical runs (Atil et al. 2024). Our server runs one request at a time (<code>-np 1</code>, no prompt cache), so batching cannot apply.</p>
+<p><b>Mobile NPUs</b>: published work measures speed and energy, not repeatability. llama.cpp issue #26759 reports variation in fused attention on Hexagon; #29977 reports a different cause; upstream change #30067 does not remove what we see (§4). Cai et al. report a model that fails on the NPU; we reproduce their model (Phi-3.5-mini) and fix it (§6).</p>
+<p class="tag">All outside citations are marked for a full read before submission.</p>
+
+<h2>3 Setup</h2>
+<table>
+<tr><th>item</th><th>value</th></tr>
+<tr><td>boards</td><td>Qualcomm QIDK SM8650 (8 Gen 3, Hexagon v75, 4 HVX threads default); SM8750 (8 Elite, v79, 6 default)</td></tr>
+<tr><td>runtime</td><td>llama.cpp b11371 (99b95488c), Hexagon backend, <code>llama-server -c 4096 -np 1 --cache-ram 0</code>, temperature 0, seed 0; newest master re-checked (a49db739f)</td></tr>
+<tr><td>models</td><td>Llama 3.2 3B (main), 1B; Qwen3 1.7B; Qwen2.5 1.5B / 3B; SmolLM2 1.7B; gemma-2 2B; Phi-3.5-mini; Llama 3B Q8_0. All matrices Q4_0, embeddings and output Q8_0 (our recipe)</td></tr>
+<tr><td>prompts</td><td>the agent's diagnostician prompts (20 and 100, ~720 tokens, JSON grammar, 60-token cap); GSM8K (100), MMLU (300); length sweep 50–2,500 tokens</td></tr>
+<tr><td>measures</td><td>per call: token ids + IEEE-754 bytes of the top log-probs; <i>share bit-identical</i>; <i>prompts varying</i>; <i>odd calls</i>; first 2 calls of a session set aside</td></tr>
+<tr><td>agent</td><td>FieldMind: deterministic facts and retrieval, LLM diagnostician on the NPU, verifier on the CPU, a gate that checks every cited fact; boiler (synthetic), TEP (simulated), Cranfield (public rig)</td></tr>
+</table>
+<p>Every run is registered before its first call (arms, measure, reading rules, expected outcome); arms run palindromically (D C T T C D) with cooling to ≤ 35 °C between arms.</p>
+
+<h2>4 How often</h2>
+<table>
+<tr><th>test</th><th>default threads</th><th>fix</th></tr>
+<tr><td>100 agent prompts × 3 (v79)</td><td class="r">94 / 90 varying; 92 / 600 failed</td><td class="g">0 / 0; 0 odd in 596</td></tr>
+<tr><td>first study (v75), 2 × 500 calls</td><td>18 % of reply pairs differ; 47 / 100 prompts</td><td>CPU: 0 %</td></tr>
+<tr><td>GSM8K × 10 passes (v79)</td><td class="r">accuracy 0.13–0.63; 514 / 1,000 "@"</td><td class="g">0.72 every pass</td></tr>
+<tr><td>GSM8K (v75)</td><td>15–20 of 100 answers change; 0.64–0.67</td><td class="g">100 µs wait: 0.66 every pass</td></tr>
+<tr><td>MMLU 300 × 3 (v79)</td><td>2 questions change; 31 / 1,800 "@"</td><td class="g">0 / 0</td></tr>
+<tr><td>2,500-token prompts, 1,400-token answers (v79)</td><td class="r">95 / 108 replies garbage</td><td class="g">100 µs wait: 0 / 108</td></tr>
+<tr><td>six more models</td><td>vary: 5 of 6 (v79), 3 of 6 (v75)</td><td class="g">6 of 6 fixed, both chips</td></tr>
+<tr><td>Phi-3.5-mini; Llama 3B Q8_0</td><td>20 / 20 varying, 16 % calls fail; Q8 18 / 20</td><td class="g">0 / 0</td></tr>
+</table>
+<p><b>Not elsewhere.</b> Same model file and prompts: board CPU repeatable (§7); Apple M5 GPU (Metal) 0 / 196 odd; Apple Neural Engine (Core ML, LLM-shaped graphs, not the model) 0 variation over 5,720 runs; LiteRT CPU repeatable; Qualcomm Genie 0 / 20 agent prompts (a few long-prompt cells vary on v79). So it is a software fault in one backend, not the chip.</p>
+<p><b>Where it starts.</b> In 99.5 % of differing calls the first-token log-probability already differs: the prompt pass, not generation. About 1 in 6–7 such differences reaches the reply text. The rate grows within a session on both chips (agreement 0.61 → 0.36, 0.51 → 0.24 across a session).</p>
+<p><b>Garbage.</b> "@" replies are NaN logits: they start at the 2nd generated token, come in sticky bursts across calls (72 in a row), are content-dependent, and occur only on v79 at ≥ 6 threads. A grammar-constrained agent sees them as failed calls.</p>
+
+<h2>5 Why: locating the cause</h2>
+<h3>It needs HMX and threads</h3>
+<ul>
+<li><b>Thread count decides it</b> (Llama 3B, bit-identical %, passes A/B): v75 1 thread 100, 2 threads 86/84, 3 46/33, 4 0/0; v79 1–3 threads 100, 4 96/100, 5 67/57, 6 0.5/0. Two threads stay identical at 76–80 °C, so it is not precision or heat alone.</li>
+<li><b>The HMX switch</b>: batches of ≤ 4 rows bypass HMX and are repeatable (1.000 / 1.000 on both chips); 5 rows use HMX and vary (0.000–0.004).</li>
+<li><b>Not one operation</b>: every single op in the backend's test suite is repeatable on v79 (0 / 5,250 cases), including the 4096 × 14336 Q4_0 multiply at 3–8 rows over 500 runs (0 / 4,000). Short chains of 20 multiplies vary rarely (4 / 8,000 v79, 9 / 8,000 v75). The fault needs a full model graph.</li>
+<li><b>Ruled out</b>: op fusion, op batching, CPU-side memory sync, activation staging, overlap with the next HMX job; a tile-level probe of the threaded copy found 0 wrong chunks in 793,810 (both chips), so results are not copied wrongly in a visible way; the timing is what matters.</li>
+</ul>
+<h3>Any pause between layers reduces it</h3>
+<div class="fig"><img src="fig_pause_dose.svg" alt="Scatter plot: per-layer pause added (seconds per call) against share of prompts varying; both chips; points fall as the pause grows"></div>
+<p class="cap">Fig. 1. Every per-layer step we inserted (sync, host copy, hash, plain busy-wait) reduces variation in proportion to the delay it adds, whatever it does with the data. A hash looked like a fix (0 / 20) until a faster host made it fail again (83 / 100). Delays are fragile; fewer threads are structural.</p>
+<h3>A wait before the copy; the phase that matters differs by chip</h3>
+<p>A 100 µs wait before the HMX-result copy removes it on v75 (0 / 596 odd calls) but not on v79 (71 / 596, all after call 100); on v75 the needed wait grows with prompt length. One phase on a single thread: on v79 the output copy alone removes most of it (but leaves garbage); on v75 dequantisation helps most and no single phase suffices. Capping only the HMX matmuls fixes v75 (0 / 20 prompts varying in both passes) but not v79 at cap 3 (18 / 20). <b>Mechanism: a race in the threaded hand-off around HMX, whose exact form differs between v75 and v79; open.</b></p>
+
+<h2>6 Fixes and their cost</h2>
+<table>
+<tr><th>chip</th><th>fix</th><th>evidence</th><th class="n">time</th></tr>
+<tr><td>v79</td><td><b>3 HVX threads</b></td><td>0 odd in 1,998 (one session, 31 → 85 °C); 100 prompts; 2,500 tokens; under CPU load; 6 models; Phi; Q8</td><td class="n g">1.08–1.11×</td></tr>
+<tr><td>v79</td><td>100 µs wait</td><td>71 / 596 odd: not a fix</td><td class="n">1.2×</td></tr>
+<tr><td>v79</td><td>HMX-only cap (3)</td><td>18 / 20 varying: not a fix; cap 1 <span class="pend">running</span></td><td class="n">–</td></tr>
+<tr><td>v75</td><td>1 HVX thread</td><td>repeatable at every length (0 / 144 cells), 6 models</td><td class="n r">2.0×</td></tr>
+<tr><td>v75</td><td>100 µs wait</td><td>0 / 596 odd; clean to ~1,400 tokens only</td><td class="n">1.12×</td></tr>
+<tr><td>v75</td><td><b>HMX-only cap (1)</b></td><td>0 / 0 varying (2 × 100 calls); 300-call check <span class="pend">running</span></td><td class="n g">1.06×</td></tr>
+<tr><td>both</td><td>load-time tuner</td><td>finds the largest safe count from 300 calls; picks 3 (v79) and 1 (v75)</td><td class="n">runs once</td></tr>
+</table>
+<p>The HMX-only cap keeps generation at full speed (13.7 tok/s) and slows only prompt reading (920 → 720 tok/s); one thread halves generation. <b>Energy:</b> the boards' fuel gauge does not resolve the v79 arms; on v75, as read, the wait costs +11–16 % energy per answer and one thread about +85–90 %.</p>
+
+<h2>7 Silent faults outside the kernel</h2>
+<h3>The board's date is in every prompt</h3>
+<p>The Llama 3 chat template writes "Today Date: &lt;server date&gt;" into each request. Development boards' clocks reset on reboot and roll over at a board-specific "midnight". Changing only the date changes the reply in about 1 in 5 calls (19 / 100, 5 / 20, 5 / 20; same-date control 0 / 100). In the server log, the tokens shared with the previous prompt drop from 62 to 19, exactly at the day token, on the one call where the date changed; a scan of 536 logs finds 7 such in-session switches. This explains three "late shifts" we had attributed to heat, and an earlier finding that the CPU "changes its answers after a reboot" (25 / 100 prompts): the boots that differ had different dates, and a third boot back on the first date matched exactly (0 / 100). <b>With the date fixed, the CPU is a valid deterministic reference.</b> Fix: send the date in <code>chat_template_kwargs</code> (verified on the board).</p>
+<h3>A grammar that makes a 4-bit verifier say yes</h3>
+<p>A yes/no check allowed only lowercase "yes"/"no" while the model preferred "Yes"/"No"; the forced answer disagreed with the model's own probability on 88 % of calls (Llama 3B 4-bit). 4-bit said "yes" to wrong cases far more than 8-bit (+0.32 on the Mac, +0.23 on the NPU). Allowing both cases restored agreement to 100 % and cut the gap to +0.04 / +0.08. The race itself flips only 0.27–0.75 % of yes/no answers and does not interact with 4-bit (+0.003).</p>
+
+<h2>8 What the LLM does inside the agent</h2>
+<ul>
+<li><b>It copies.</b> Given the code's ranked causes, Llama 3B picks line 1 in 91–99 % of answers (4-, 8- and 16-bit), 87–97 % after shuffling the list. Accuracy with and without the model: Cranfield 0.524 / 0.524, TEP 0.475 / 0.477; none of 8 models beats line 1.</li>
+<li><b>It helps where the code is unsure.</b> On ticks where the code's top two causes are close, the agent beats code alone by +0.19 [+0.02, +0.35] (replay, three plants); on clear ticks +0.01.</li>
+<li><b>A gate, measured on the NPU board</b> (34 episodes, 3,902 ticks): calling the model only on unsure ticks keeps accuracy (+0.003 [−0.005, +0.013]) with <b>33 % fewer model calls and 31 % less time</b>. A simple code tie-break matches the LLM over all ticks (−0.016); without either, accuracy drops 12.6 points.</li>
+<li><b>A published LLM diagnoser</b> (FaultExplainer) does not copy, but its evaluation prompt leaks the true fault number and Llama 3B uses it (+0.20 [+0.11, +0.29]).</li>
+</ul>
+
+<h2>9 Consequences for agents</h2>
+<p>Over 3,559 ticks of the agent at default threads, replies changed on 87 ticks, the published top cause on 7, right-versus-wrong never: the agent's deterministic layers absorb most of the race. On 200 held-out agent prompts × 3, the 3-thread fix gives the same decisions as one thread (598 / 598) at 58 % of its time. Re-asking or cross-checking does not help: such checks catch failed calls, not changed answers. A garbage burst combined with a "degraded" latch would fail a whole episode. Benchmarks are worse exposed: a GSM8K score on the NPU at default depends on the run.</p>
+
+<h2>10 Advice for practitioners</h2>
+<ol>
+<li>Measure repeatability on the target chip before trusting any accuracy number; one repeat test of 20 prompts × 5 finds it.</li>
+<li>Use the chip's safe thread count (or the HMX-only cap on v75); tune it once at load time.</li>
+<li>Pin the template date; check every template variable that is not in the prompt.</li>
+<li>Guard against NaN replies (null log-probs) and never latch an error state.</li>
+<li>Check grammar constraints against the model's preferred tokens.</li>
+<li>Call the model where the code is unsure, not on every tick.</li>
+</ol>
+
+<h2>11 Limitations and work in progress</h2>
+<ul>
+<li>Two chips, one runtime; a third Hexagon generation and other runtimes (Qualcomm QNN, MLC) would test generality. More devices are the main gap.</li>
+<li>The exact race (which threads, which buffer) is not identified; it differs by chip.</li>
+<li>Energy: the boards' fuel gauge cannot resolve differences on v79.</li>
+<li>Running now (19 Nov): v75 cheap fix over 300 calls; v79 cheap fix at cap 1 and the reading cap; the agent at default vs fix on both chips; long prompts and multi-turn chats; an 8B model across two NPU sessions.</li>
+</ul>
+
+<h3>References (to be completed from references.bib)</h3>
+<ol class="ref">
+<li>Thinking Machines Lab. Defeating nondeterminism in LLM inference. 2025.</li>
+<li>Yuan et al. Understanding and mitigating numerical sources of nondeterminism in LLM inference. NeurIPS 2025. arXiv 2506.09501.</li>
+<li>Atil et al. Non-determinism of "deterministic" LLM settings. arXiv 2408.04667, 2024.</li>
+<li>llama.cpp issues #26759, #29977; pull request #30067.</li>
+<li>Cai et al. (Phi-3.5-mini on mobile NPUs), to be confirmed.</li>
+</ol>
+
+</div>
+<div class="foot"><b>Claim in one line:</b> on a phone NPU, changing or broken answers come from a thread race in the kernel, from the clock date in the chat template, and from decoding constraints, and nothing reports an error; each has a measured fix, and the kernel fix costs 6–11 % time on both chips, against 2× for the obvious one.</div>
+</body></html>

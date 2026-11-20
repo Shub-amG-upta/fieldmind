@@ -3386,6 +3386,76 @@ than the agent's, and chats whose prompt holds an earlier answer?
 - **Limits:** one chip; answers capped at 60 tokens (FaultExplainer's own answers are long, M9-25 used 1,400); one fixed
   assistant turn.
 - **Driver:** `results/nd/run_m9_s94.sh`; folder `results/nd/m9_longprompt_sm8650/`.
+- **Run note (appended 2026-11-19 10:42, laptop clock):** S stopped M9-S91 at 10:40 after pass a (100 / 100 calls) and 17 calls of pass b.
+  S's laptop server was started without `--cache-ram 0` (the lanes' rule, CLAUDE.md); its host prompt cache grew to 11 GB
+  and drove the 8 GB laptop to 13.4 GB of swap and 2.0 GB of free disk while the SM8650 driver ran on the same laptop. Files
+  kept (renamed `stopped_a.jsonl`, `stopped_b.jsonl`, scratchpad). Not scored. M9-S91 is rerun from pass a with
+  `--cache-ram 0` added (the only change; it does not touch the request or the model's arithmetic: `cache_prompt` is off).
+
+## Amendment M9-S95 (7.1 / B1, v79): the SM8750 twin of M9-S93, the agent at the default vs the 3-thread fix, date pinned (fixed 2026-11-19 10:41, BEFORE any run)
+G, Shubham's suggested SM8750 order (TASKS 10:23: "M9-S89 → M9-S90 → M9-S88 → 7.1 → …"). **M9-S93 unchanged except:** board
+SM8750 (serial 1d9c8f40), **default 6 HVX threads, fix `GGML_HEXAGON_NHVX=3`** (the v79 safe count), cooling ≤ 36.0 °C and
+≥ 10 min between arms, arm folders `results/benchmarks/m9s95_<arm>` copied to `results/nd/m9_agent_sm8750/`. Same system
+(m6's, `--overlay configs/bev_ideas.yaml --merge-rule hybrid --plain`), same 18 dev episodes and order, same arms D_a F_a F_b
+D_b, same date check and pin, same analysis (`bench/nd_decisions.py`), validity (lanes files show `hwinfo: threads 3` in F,
+6 in D), readings (1 "with the fix the agent repeats itself", 2 "same decisions, some reply differences", 3 "the fix does
+not make the agent repeatable") and limits. Both lanes' model files are on the board (Llama 3.2 3B, gemma-3-1b).
+- **Expected (a guess):** 1. **Order:** SM8750 after M9-S88; M9-S86's last two arms after it. Driver `results/nd/run_m9_s95.sh`.
+- **Run note (appended 2026-11-19 11:32, laptop clock):** rerun 1 (with `--cache-ram 0`, started 10:58) was stopped at ~11:30 when
+  S's Claude session restarted (it ran as a session job): pass a 100 / 100 ok, pass b 13 calls; kept as `rerun1_a.jsonl`,
+  `rerun1_b.jsonl`. A leftover `c.jsonl` from the first stopped run (100 connection errors at 10:40, server already down) is kept
+  as `stopped_c_errors.jsonl`. Rerun 2 started 11:32 detached (nohup), same command, all three passes from a fresh server.
+  Not scored before it ends.
+
+## Amendment M9-S96 (B6 / 7.8, v73): a third chip: the OnePlus Open phone (Snapdragon 8 Gen 2, SM8550, Hexagon v73), default vs the two fixes (fixed 2026-11-19 16:06, BEFORE any model call)
+G, Gagan's phone (serial 8b898790, CPH2551, Android 16, 16 GB), the TA's "across chips" (19 Nov 12:07) and breadth item 7.8.
+**Seen before:** m1c (iQOO SM8735, v73): llama.cpp's NPU output was garbage on every build (llama.cpp #29473: some lower v73
+parts lack FP16 HMX). The SM8550 is the flagship v73; whether its NPU path works is the first question.
+- **Files (pushed and checked before this registration, no model call):** pinned 99b95488c package (26 / 26 files equal by
+  sha256, `--version` 99b95488c) at `/data/local/tmp/llm/llama.cpp`; `pin-hmxcap` 29fde96d6 (26 / 26, `--version` 29fde96d6)
+  at `/data/local/tmp/llm/nd_m3/pin-hmxcap`; Llama 3.2 3B Q4_0 sha256 5aa3ece5… (= CANDIDATES). A first push of a different
+  laptop copy (dace5753…) was replaced before any call.
+- **Arms**, palindromic, 20 agent prompts × 5 (`nd_m9_first20.json`, `bench.nd_probs`), date pinned (`ND_DATE_STRING="26 Jul 2024"`):
+  **D_a** pinned, default HVX threads (as `hwinfo` reports on v73); **C_a** pin-hmxcap, `ND_HMX_NHVX=1`; **T_a** pinned,
+  `GGML_HEXAGON_NHVX=1`; **T_b**; **C_b**; **D_b**. Laptop port 8090 (`ND_HOST_PORT_OFFSET=10`) so the SM8750's 8080 is untouched.
+- **Cooling:** ≥ 10 min between arms and cpu_max_c ≤ **45.0 °C** (the phone read 43.0 °C idle while charging at 16:04; the dev
+  kits' 36.0 °C is not reachable on a charging phone). Phone in airplane / do-not-disturb, charging, not used.
+- **Stop check after D_a (decides only whether to continue):** if > 50 % of D_a's calls fail or the median chosen-token
+  log-prob over D_a is below −3.0 (between m1c's broken medians −6.6 … −17.7 and 0), the NPU path is called **broken on
+  this v73** (as m1c), the other arms are not run, and that is the result.
+- **Readings** (prompts varying, first 2 calls set aside): 0 **"NPU path broken"** (stop check); 4 **"no race at the default"**:
+  D share ≥ 0.99 and ≤ 1 prompt varying in both D arms; else (D varies): 1 **"both fixes remove it"**: C and T each ≤ 1 prompt
+  varying and share ≥ 0.99 in both passes; 2 **"T fixes it, C does not"**; 3 **"neither fixes it"**; 5 other.
+- **Reported:** hwinfo threads, prompt-pass ms / token, generation tok / s, failed / "@", median call, temperatures; cost C / D, T / D.
+- **Expected (a guess):** 0 or 1, low confidence. **Limits:** one phone, one boot, a consumer device (background services).
+- **Driver** `results/nd/run_m9_s96.sh`; output `results/nd/m9_v73_sm8550/`. Runs alongside the SM8750 (separate USB, separate port).
+- **M9-S96 note 1 (fixed 2026-11-19 16:18, before any further call):** the first D_a (3B, 16:17) did **not** run: the phone's
+  server aborted at start-up (`ggml-hex: HTP0 buffer mapping failed … size 934678528 … fastrpc_mmap failed`; hwinfo threads 4,
+  hvx 4, hmx 1, vtcm 8 MB), so all 100 calls failed in 6 s against no server, and the stop check wrongly printed "broken".
+  This is a **mapping limit, not wrong output** (as S's Phi at 4096 on v75). Its files are kept as `D_a_3B_mapfail.*`. **Change:**
+  every arm uses **Llama 3.2 1B Q4_0** (e98128a5…, in CANDIDATES; the M9-48 / M9-S46 model) at the usual `-c 4096`; if 1B
+  also cannot map, the result is "the 3B and 1B cannot be mapped on this phone's NPU at 4096" and nothing else runs. The
+  driver now stops (no scoring) when a server is not healthy, and the stop check applies only to a healthy server. All
+  else as registered. 3B on this phone would need `-c 2048` (a human-rule exception; not asked).
+
+## Amendment M9-S97 (1B across chips, long and hot): Llama 3.2 1B at the default vs the HMX-only cap, 300 calls back to back per arm, SM8550 phone and SM8750 (fixed 2026-11-19 18:14, BEFORE any run)
+G, Gagan's go-ahead (19 Nov ~17:50) after M9-S96 (phone, 1B: default 0 / 20 varying in D_a, a short arm that reached 57 °C).
+**Question:** does the 1B vary at the default on v73 once the chip is hot and the session long, and how does that compare
+with v79 (M9-S46: the 1B was "partial" at the default on the SM8750)?
+- **Arms** (each one server start, 15 passes × the 20 agent prompts = 300 calls back to back, `bench.nd_probs` with
+  `--reps 1` per pass, date pinned "26 Jul 2024"): **B_a** pinned default threads; **C_a** pin-hmxcap `ND_HMX_NHVX=1`; **C_b**;
+  **B_b**. Between arms ≥ 10 min and cpu_max_c ≤ COOL (phone 45.0 °C as M9-S96; SM8750 36.0 °C). Per pass: cpu_max_c and
+  npu_max_c (`bench.board temp`). Model Llama-3.2-1B Q4_0 e98128a5… on both devices.
+- **Measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm and pooled per condition (b, c); odd calls by
+  pass and by cpu °C at pass start; prompts varying; failed; median call; temperatures.
+- **Validity:** `hwinfo` default (phone 4, SM8750 6) in B, "nd hmxcap: HMX matmuls use 1" in C.
+- **Reading (per chip):** 1 **"the 1B varies at the default when long / hot; the cap removes it"**: b ≥ 5 and c = 0;
+  2 **"no race even long and hot"**: b = 0 and c = 0; 3 **"the cap does not remove it"**: c > 0; 4 other (b 1–4, c = 0:
+  "rare at the default").
+- **Expected (a guess):** phone 2 or 4; SM8750 1. Low confidence.
+- **Order:** phone after M9-S96 (`run_m9_s97.sh sm8550`); SM8750 after M9-S95 (`run_m9_s97.sh sm8750`). **SM8650: asked of S**
+  (same design, his order). **Genie on the phone:** needs an AI Hub export for the 8 Gen 2; open.
+- **Limits:** one model (1B), 20 prompts; the phone is a consumer device with background services.
 
 ### M9-S93 run note (19 Nov 18:17, laptop clock)
 The 13:51 stop interrupted arm D_a. M9-S93 restarts from the start (date check, then D_a F_a F_b D_b) with the registered
@@ -3430,26 +3500,6 @@ prompts.
 **Limits.** One session per arm (no second pass), one model (3B) on v75; CPU and GPU arms are 96 calls (slow paths),
 so "long running" there means 96; Genie answers 60 tokens against llama.cpp's 16.
 
-## Amendment M9-S97 (1B across chips, long and hot): Llama 3.2 1B at the default vs the HMX-only cap, 300 calls back to back per arm, SM8550 phone and SM8750 (fixed 2026-11-19 18:14, BEFORE any run)
-G, Gagan's go-ahead (19 Nov ~17:50) after M9-S96 (phone, 1B: default 0 / 20 varying in D_a, a short arm that reached 57 °C).
-**Question:** does the 1B vary at the default on v73 once the chip is hot and the session long, and how does that compare
-with v79 (M9-S46: the 1B was "partial" at the default on the SM8750)?
-- **Arms** (each one server start, 15 passes × the 20 agent prompts = 300 calls back to back, `bench.nd_probs` with
-  `--reps 1` per pass, date pinned "26 Jul 2024"): **B_a** pinned default threads; **C_a** pin-hmxcap `ND_HMX_NHVX=1`; **C_b**;
-  **B_b**. Between arms ≥ 10 min and cpu_max_c ≤ COOL (phone 45.0 °C as M9-S96; SM8750 36.0 °C). Per pass: cpu_max_c and
-  npu_max_c (`bench.board temp`). Model Llama-3.2-1B Q4_0 e98128a5… on both devices.
-- **Measure:** odd calls (`bench.nd_tune.odd_calls`, first 2 set aside) per arm and pooled per condition (b, c); odd calls by
-  pass and by cpu °C at pass start; prompts varying; failed; median call; temperatures.
-- **Validity:** `hwinfo` default (phone 4, SM8750 6) in B, "nd hmxcap: HMX matmuls use 1" in C.
-- **Reading (per chip):** 1 **"the 1B varies at the default when long / hot; the cap removes it"**: b ≥ 5 and c = 0;
-  2 **"no race even long and hot"**: b = 0 and c = 0; 3 **"the cap does not remove it"**: c > 0; 4 other (b 1–4, c = 0:
-  "rare at the default").
-- **Expected (a guess):** phone 2 or 4; SM8750 1. Low confidence.
-- **Order:** phone after M9-S96 (`run_m9_s97.sh sm8550`); SM8750 after M9-S95 (`run_m9_s97.sh sm8750`). **SM8650: asked of S**
-  (same design, his order). **Genie on the phone:** needs an AI Hub export for the 8 Gen 2; open.
-- **Limits:** one model (1B), 20 prompts; the phone is a consumer device with background services.
-
-
 ### M9-S97 SM8650 cell (S, 19 Nov 18:41 laptop clock, before any SM8650 call)
 Shubham's yes to G's ask. Same design, arms and readings as the amendment; SM8650 settings: default 4 HVX threads, COOL
 35.1 °C (as every SM8650 run), URL 8080. The 1B (e98128a5…) is pushed by the driver from
@@ -3466,6 +3516,23 @@ compares within each half as well as overall. Readings and scoring are unchanged
 was stopped mid-F_a at 20:48 (4 of 18 episodes done); the partial folder is `m9s93_F_a.interrupted_2048`, not scored. ST-1
 started 20:48. M9-S93 then resumes with F_a rerun in full, F_b, D_b (`run_m9_s93_resume.sh`). The gap now sits between D_a
 and F_a; D_a is compared with D_b and with the resumed F_a, and the report states the gap.
+- **ST-1 note G1 (G, SM8750; fixed 2026-11-19 20:54, before any SM8750 ST-1 call):** S's ST-1 design unchanged on the SM8750
+  (serial 1d9c8f40, COOL 36.0 °C), driver `results/nd/run_st1_sm8750.sh` (S's driver with board / arms changed). Arms in order:
+  **D** pinned, default 6 HVX threads (300 calls); **C** pin-hmxcap `ND_HMX_NHVX=1` (300; the cap that fixes v79, M9-S90);
+  **T** pinned, **3** HVX threads (300; the v79 safe count, in place of S's 1); **CPU** (96); **GPU** OpenCL (96). Validity
+  `hwinfo` 6 / – / 3. Same prompts (`nd_stress_ids.json` a3fc2c53…), client, analysis and readings. **Genie 1B and LiteRT CPU
+  arms follow as a second SM8750 note** (the board's Genie 1B bundle needs its own path in `bench.nd_genie`). Starts after
+  M9-S95; M9-S97 (SM8750 cell) moves after it (S's "8.x before anything not yet started"). **Phone (SM8550) ST-1 cell:**
+  after M9-S95 too (one adb device during the agent run); its note before its first call.
+- **M9-S95 note 1 (G, 21:06, S's ask 21:00 "8.x first"):** M9-S95 stopped at 21:05 in F_b (6 / 18 episodes; set aside unscored as
+  `results/benchmarks/m9s95_F_b.interrupted_2105` and `results/nd/m9_agent_sm8750/F_b.interrupted_2105*`). D_a and F_a stand.
+  It resumes after ST-1 on the SM8750 and the phone, F_b from the start, then D_b; nothing else changes.
+- **ST-1 note G2 (G, phone SM8550; fixed 21:06, before any phone ST-1 call):** S's ST-1 on the OnePlus Open, driver
+  `results/nd/run_st1_sm8550.sh`: **Llama 3.2 1B** (the 3B cannot map, M9-S96 note 1; same tokenizer, so the same saved ids),
+  arms **D** pinned default 4 threads (300), **C** pin-hmxcap cap 1 (300), **T** pinned **1** thread (300), **CPU** (96), **GPU**
+  (96); laptop ports +10 (`ND_HOST_PORT_OFFSET=10`), COOL 45.0 °C (M9-S96). Runs whenever the phone is on adb, alongside
+  the SM8750's ST-1. The 1,400 / 2,500-token prompts at `-c 4096` may not map on the phone even with the 1B; an arm whose
+  server is not healthy stops the driver and is reported as "not run (mapping)".
 
 **ST-1 run note (19 Nov 23:20, laptop clock): stale bytecode, analyses re-scored.** The mutation check at 18:39 (LATE 100 -> 99,
 restored) left `bench/__pycache__/nd_stress.cpython-313.pyc` compiled with LATE = 99 (same size and mtime second, so Python
@@ -3512,6 +3579,16 @@ then M9-S93 resumes F_b and D_b (`run_m9_s93_resume2.sh`: identical to `run_m9_s
 
 **Limits:** one chip, one Genie bundle, one model; the B arm's load also heats the chip, so heat and contention are not
 separated; n-threads is Genie's host-side setting, not the HTP's internal threading.
+- **ST-1 note G3 (G, SM8750 Genie + LiteRT arms; fixed 2026-11-20 01:21, before any call; S's ask 20 Nov 01:04):** driver
+  `results/nd/run_st1g_sm8750.sh`, after M9-S97 (SM8750), before M9-S95 resumes. **G**: Genie, the board's Llama 3.2 1B
+  W4A16 AI Hub bundle (`/data/local/tmp/genie_bundle`, config `genie_config_nd_cap60_sm8750.json` c219bd22…, QAIRT libs as
+  M9-48), `bench.nd_genie run reports/data/nd_stress_genie.json --reps 25` (12 prompts at 1,400 / 1,900 tokens, 300 calls,
+  chip temperature every 12 calls), analysed with `bench.nd_stress analyse` (S's readings). **LR**: LiteRT-LM CPU, Gemma 3
+  1B (`model.litertlm` 1325ae36…, runner 04a6ffaf…, library d000b466…, as M9-S66), the same 12 texts × 8 = 96 calls via
+  `bench.nd_litert calls` / the runner / `bench.nd_litert score`. Caveats: a different model (Gemma 1B), and the texts carry
+  Llama 3 template tokens, which LiteRT treats as plain text; it measures repeatability, not answers. **Stop rule:** if LR's
+  calls fail (runner rc ≠ 0 or < 96 rows, e.g. the prompts exceed the model's context), LR is "not run (context)" and
+  nothing is scored. Cooling ≥ 10 min and ≤ 36.0 °C before each arm.
 
 ## Amendment ST-2a (Shubham 20 Nov 03:20: "add them in the queue"): arm A rerun, 1,400-token prompts only. SM8650 (fixed 2026-11-20 03:22 before any ST-2a call)
 
@@ -3529,6 +3606,121 @@ late failures / varies, first 2 calls set aside); A2 counts as arm A in the ST-2
 **GSM8K CPU baseline (Gagan's proposal run 3):** not rerun. M8b (`reports/nd/m8b_gsm8k.md`) already has it on the SM8650: same
 100 questions (`nd_gsm8k100_requests.json` bab2f8d3…), same model and build, CPU lane 100 × 5 × 2 = 1,000 calls (0.69 on 9 / 10
 passes; one transient window in s1). An SM8750 CPU twin is Gagan's call.
+- **ST-2 note G4 (G, SM8750; fixed 2026-11-20 04:55, before any call):** S's ST-2 on the SM8750's Llama 3.2 1B Genie bundle,
+  driver `results/nd/run_st2_sm8750.sh` (S's driver with board / configs / order changed). Config variants made on the board
+  20 Nov ~05:0x as new files, each one value off `genie_config_nd_cap60_sm8750.json` (c219bd22…): `genie_config_nd_cap200_sm8750.json`
+  (319fca35…; max-num-tokens 60 → 200), `genie_config_nd_cap60_t8_sm8750.json` (4eb5efa9…; n-threads 3 → 8). Arms in order:
+  **T** (t8, 300), **B** (cap60 + the board's 3B CPU lane answering ST-1 ids back to back, 300), **L** (cap60, 900), **A2**
+  (cap200 on the 1,400-only set `nd_stress_genie_1400.json` 53128df5…, 6 × 50 = 300; the 1B's context is 4,096, so S's
+  A-arm overflow does not apply, but A2 is S's ST-2a form). Readings as ST-2. After ST-1 G3, before M9-S98.
+
+## Amendment M9-S98 (proposal runs 1 + 2): heat without rest or session age — every pass starts on a chip heated to ≥ 85 °C (fixed 2026-11-20 04:55, BEFORE any run)
+G, Shubham's "add them in the queue" (TASKS 20 Nov 03:23). **Seen before:** M9-S86 (100 µs `pin-swait` f7a381369, v79):
+odd calls 0 / 864 below 75 °C, 89 / 480 above 85 °C; cooling pauses 0 / 596; **no odd call in the first 100 calls of any of
+its 6 arms** (every arm started cool); registered reading 3 "both help", because P's pauses also rest the NPU.
+- **Conditions** (pin-swait f7a381369, 6 threads, Llama 3.2 3B, `nd_m9_first20.json`, `bench.nd_probs_s83`, date pinned
+  "26 Jul 2024", one server start per arm, 15 passes × 20 = 300 calls):
+  - **HP, hot pauses:** before **every** pass (pass 0 included), a CPU heater (8 `yes > /dev/null` processes on the board, no
+    model work) runs until cpu_max_c ≥ 85.0 °C (at most 15 min), is stopped, and the pass starts at once: no CPU load during
+    calls, the server idles while the chip heats. Pass 0 is a fresh server on a hot chip (proposal run 1); passes 1–14 are
+    pauses held hot (run 2).
+  - **B, back to back** (as M9-S86): the control for today's board state.
+  Order **HP_a B_a B_b HP_b**; between arms ≥ 10 min and ≤ 36.0 °C.
+- **Measure:** odd calls (first 2 after the server start set aside), pooled: h (HP), b (B); h100 = HP odd calls in calls 1–100;
+  per pass cpu / npu °C at pass start; failed; median call.
+- **Validity:** `hwinfo: threads 6` and f7a381369 in every lane log; b ≥ 10; ≥ 12 of each HP arm's 15 passes start at
+  ≥ 85.0 °C (else "heat not reached").
+- **Reading:** 1 **"heat brings it out (not rest, not session age)"**: h ≥ b / 2 and h100 ≥ 5; 2 **"rest, not heat"**: h ≤ b / 4;
+  3 **"heat, but not from a fresh start"**: h ≥ b / 2 and h100 < 5; 4 other.
+- **Expected (a guess):** 1. **Limits:** the heater heats the CPU cluster; the NPU's own temperature is logged, not set; one build.
+- **Order:** SM8750 after ST-2 G4. Driver `results/nd/run_m9_s98.sh`. No arm starts after 2026-11-20 19:00.
+- **M9-S98 note 1 / ST-2 G4 note 2 (G, 04:57, before any call; S's order and caution of 04:57):** M9-S98 runs **first** after
+  M9-S95, ST-2 G4 after it. M9-S98's heater polls the temperature every ~2 s (was 5) and the driver stops the arm if the chip
+  is above 95.0 °C at any pass start (on the SM8650 a CPU load took the chip to 98.8 °C in 30 s and the board rebooted).
+  **ST-2 G4 arm B (CPU-lane load) is dropped** on S's caution; G4's order is A2, T, L. Nothing else changes.
+
+## Amendment M9-S98b (proposal runs 1 + 2, corrected): every pass starts with the NPU zone at ≥ 80 °C (fixed 2026-11-20 08:56, BEFORE any run)
+G. M9-S98 was void (its CPU heater spiked the cores to 85 °C in seconds; passes started at the same 46–84 °C as B; report
+`m9_agent_hotpause_sm8750.md`). **Change only the heater rule:** before every HP pass the heater (8 `yes`) runs until
+**npu_max_c ≥ 80.0 °C** (the NPU zone, which heats with the whole chip), at most 20 min, polled every ~2 s; then it is stopped
+and the pass starts. **Safety:** heater off and the arm stops if cpu_max_c > 95.0 °C at any reading. **Validity, on the reading
+taken at pass start after the heater stops:** ≥ 12 of each HP arm's 15 passes with npu_max_c ≥ 75.0 °C (else "heat not reached",
+no reading). Everything else as M9-S98 (pin-swait f7a381369, 6 threads, 300 calls, HP_a B_a B_b HP_b, date pinned, same
+reading rules with h100 = HP odd calls in calls 1–100). Driver `results/nd/run_m9_s98b.sh`, output `results/nd/m9_hotpause2_sm8750/`;
+after ST-2 G4. No arm starts after 2026-11-20 19:00.
+- **M9-S98b note 1 (G, 10:24, before any call):** the first start (09:09) hit the safety stop during pass 0's heating (cpu_max_c
+  99.2 °C with 8 heaters before the NPU zone reached 80 °C); **no model call was made** (files kept as `*_safety0909*`).
+  **Heater changed to a thermostat:** 4 `yes` processes; off when cpu_max_c ≥ 88.0 °C, on again below 82.0 °C; polled ~1 s;
+  until npu_max_c ≥ **78.0 °C** (was 80) or 20 min. Safety (> 95.0 °C) and validity (≥ 12 / 15 HP passes starting with
+  npu_max_c ≥ 75.0 °C) unchanged. Everything else as registered.
+- **M9-S98b note 2 (G, 10:30):** the thermostat start (10:24) also hit the safety stop (cpu 95.3 °C at 10:29) before any call.
+  A CPU-side heater cannot bring the NPU zone to ~78 °C without the CPU passing 95 °C on this board. **M9-S98b is withdrawn,
+  no call made**; replaced by M9-S98c.
+
+## Amendment M9-S98c (proposal run 1, NPU-heated): a fresh server for every pass, on a hot chip or a cool one (fixed 2026-11-20 10:30, BEFORE any run)
+G. Separates **session age** from **chip temperature**: every pass is the first 20 calls of a new server, so session age is the
+same in both conditions. **HF (hot, fresh):** before each pass, a heater llama-server (pinned 99b95488c, default 6 threads,
+Llama 3.2 3B) answers ST-1's long token-id prompts back to back until **npu_max_c ≥ 80.0 °C** (≤ 15 min; heater stops if
+cpu_max_c > 95.0 °C) and is stopped; then a fresh measuring server (pin-swait f7a381369, 6 threads) starts at once, runs one
+pass of the 20 agent prompts (date pinned), and is stopped. **CF (cool, fresh):** before each pass, cooling to cpu_max_c ≤ 36.0 °C
+(≥ 60 s), then the same fresh-server pass. 10 passes per arm; order **HF_a CF_a CF_b HF_b**; ≥ 10 min and ≤ 36.0 °C between arms.
+- **Measure:** odd calls per pass with the first 2 calls of each server set aside (18 scored per pass, 180 per arm, `bench.nd_tune.odd_calls`
+  over the arm's kept rows); pooled hf, cf; pass-start cpu / npu °C.
+- **Validity:** ≥ 8 / 10 HF passes start with npu_max_c ≥ 75.0 °C and ≥ 8 / 10 CF passes with cpu_max_c ≤ 40.0 °C; `hwinfo: threads 6`.
+- **Reading:** 1 **"a hot chip varies from a fresh start (temperature, not session age)"**: hf ≥ 5 and cf = 0; 2 **"no variation
+  from a fresh start, hot or cool"**: hf ≤ 1 and cf = 0; 3 other.
+- **Expected (a guess):** 1. **Limits:** HF passes follow recent NPU work by another server and CF passes follow rest, so "heat"
+  and "recent NPU activity" are not separated (a CPU heater cannot do it safely here, note 2); one build; M9-S86 said the race
+  is rare in a server's first 100 calls when the chip starts cool.
+- Driver `results/nd/run_m9_s98c.sh`, output `results/nd/m9_hotfresh_sm8750/`. No arm starts after 2026-11-20 19:00.
+- **M9-S98c note 1 (G, 10:34, before any further call):** the first start (10:31) ran 2 HF passes that were **not hot** (pass-start
+  npu 45 / 61 °C): the NPU zone read ≥ 80 °C within seconds of the heater's load starting and fell back within seconds of it
+  stopping (the same spike seen with the CPU heater). Those 2 passes (40 calls) are void, kept in `void_1032/`, not scored.
+  **Change (the measurement of the target only):** the heater runs in 60 s chunks; after each chunk its load is paused 5 s
+  and the **idle** npu_max_c is read; heating ends when that idle reading is ≥ 80.0 °C (or 20 min). Everything else,
+  validity (≥ 8 / 10 HF passes starting with npu_max_c ≥ 75.0 °C) included, as registered.
+- **M9-S98c note 2 (G, 11:22): stopped after 2 HF passes, no reading.** With note 1's heater the idle NPU zone levelled off at
+  ~74–76 °C after the 20-min cap, and the passes started at 73.7 / 72.6 °C (validity needs ≥ 75.0 °C); at ~21 min per hot
+  pass the run could not finish before its 19:00 cut-off. Files kept in `stopped_1122/`, not scored. Post hoc instead (not a
+  reading): M9-S86's R arms restart the server every 60 calls, so each segment is a fresh server: segments that started cool
+  (35–37 °C) had 0 odd calls; segments that started at 78–83 °C had 3–8 each, the earliest at calls 3, 9 and 15 after a
+  restart (`m9_heatage_sm8750` rows). This is the evidence for "a fresh server on a hot chip varies".
+
+## Amendment M9-S99 (idea 4, v79): the HMX-only cap at 300 calls back to back on the agent prompts, SM8750 twin of S's M9-S92 (fixed 2026-11-20 11:22, BEFORE any run)
+G. M9-S97's design with the **3B** (Llama 3.2 3B Q4_0 5aa3ece5…): B_a (pinned, 6 threads) C_a C_b (pin-hmxcap `ND_HMX_NHVX=1`)
+B_b (pinned), each one server start, 15 passes × the 20 agent prompts = 300 calls, date pinned, per-pass temperatures; cooling
+≥ 10 min and ≤ 36.0 °C between arms. Measure and readings as M9-S97 (1 "the default varies long / hot; the cap removes it":
+b ≥ 5 and c = 0; 2 "no race"; 3 "the cap does not remove it": c > 0; 4 other). Expected: 1. Driver `results/nd/run_m9_s99.sh`.
+- **ST-2 note G5 (G, SM8750; fixed 2026-11-20 12:54, before any call):** one more lever, the other direction: **N1**, Genie
+  `n-threads` 3 → **1** (`genie_config_nd_cap60_t1_sm8750.json` d9d86698…, made on the board as a new file, one value off
+  cap60), ST-1's long texts `nd_stress_genie.json` × 25 = 300 calls, readings as ST-2. Compared (reported, not a reading) with
+  G3's G (3 threads: 3 odd / 300) and G4's T (8 threads: 13 odd / 300): does Genie's only thread setting work as a fix?
+  Driver `results/nd/run_st2n1_sm8750.sh` (`run_st2_sm8750.sh` with this one arm), after M9-S99.
+- **ST-1 note G2b (G, phone; fixed 2026-11-20 13:36, before any call):** the phone's CPU arm (19 Nov 23:29) is void: its
+  llama-server died 86 s into the first call ("remote end closed connection"; then "connection refused" for 95 calls; empty
+  lane log). Files moved to `st1_sm8550/cpu_fail_2329/`, not scored. **Rerun the CPU arm only**, as registered (96 calls),
+  with the phone's system log cleared before and saved after (`adb logcat -d`). If the server dies again, the result is
+  "the phone's OS stops a long CPU LLM job" with the log lines that show why (low-memory killer, thermal or background policy).
+
+## Amendment M9-S100 (7.2 / B2a, v79): seeded sampling — does the race still change replies when sampling at temperature 0.8 with a fixed seed? (fixed 2026-11-20 13:37, BEFORE any run)
+G. Real apps often sample (temperature > 0) with a fixed seed for reproducibility; llama-server's sampler is seeded on the CPU, so
+identical logits give identical replies, and any variation comes from the NPU numbers. **M9-S90's design unchanged except
+`ND_SAMPLING="0.8,42"`** (new opt-in client switch, `bench/nd_probs.py`; test `test_seeded_sampling_is_off_by_default_and_on_when_set`,
+mutation-checked): arms D_a C_a T_a T_b C_b D_b (D pinned 6 threads, C pin-hmxcap `ND_HMX_NHVX=1`, T pinned 3 threads), 20 agent
+prompts × 5, date pinned, cooling ≤ 36.0 °C and ≥ 10 min. Output `results/nd/m9_seeded_sm8750/`. The grammar still constrains
+replies to JSON.
+- **Measure:** prompts varying by reply **text** and by token record (first 2 calls set aside), failed, median call.
+- **Reading:** 1 **"seeded sampling is repeatable only with the fix"**: D varies (≥ 2 prompts in both passes) and C, T ≤ 1 prompt
+  varying in both passes; 2 **"seeded sampling hides it"**: D ≤ 1 in both; 3 **"the fix does not hold under sampling"**: C or T
+  > 1 in a pass; 4 other.
+- **Expected (a guess):** 1. **Limits:** one temperature and seed; the grammar narrows choices. Driver `results/nd/run_m9_s100.sh`.
+- **M9-S100 note 1 (G, 14:13, before any call):** the first start (13:38) inherited M9-S90's no-start cut-off (20 Nov 12:00)
+  and stopped without a call. Cut-off set to **2026-11-20 19:00**; nothing else changes.
+- **ST-1 note G6 (G, Mac; fixed 2026-11-20 14:26, before any call; S's 8.2 "Mac: Metal and Mac CPU"):** ST-1 on G's Mac (Apple M5,
+  24 GB) with the host build of the pinned commit (`~/fieldmind-build/llama.cpp/build-host`, as M9-S70), the board's 3B file
+  (5aa3ece5…), `-c 4096 -np 1 -fit off --cache-ram 0`, laptop port 8090. Arms **MT** (Metal, `-ngl 99`, 300 calls = 25 reps) and
+  **MC** (Mac CPU, `-ngl 0`, 96 calls = 8 reps), ST-1's ids, `bench.nd_stress run / analyse`, S's readings. No board is used
+  (G's boards are paused). Mac temperature is not read (no sensor access); 10 min between the arms. Driver `results/nd/run_st1_mac.sh`.
 
 ## Amendment M9-S101 (8.2 / 7.7, LiteRT on the NPU, SM8650): does Google's LiteRT-LM vary on Qualcomm's NPU under a long session? (fixed 2026-11-20 15:28 laptop clock, BEFORE any call, including the smoke call)
 
@@ -3599,3 +3791,132 @@ ST-1i call).** Two arms appended after OV_NPU_b, the ST-2 levers that carry over
 OV_NPU_L (900 calls, 75 reps × 12, no cooling inside the arm; as ST-2 L) and OV_NPU_A2 (the 6 1,400-token prompts,
 200-token answers, 50 reps = 300 calls; as ST-2a). Not carried over: T (OpenVINO exposes no NPU thread count) and B (CPU
 load alongside; it rebooted the SM8650, dropped for safety as on v79). Scoring and readings as ST-1i.
+
+## Amendment M9-S101 (7.3 / B2b, v79): two parallel slots (`-np 2`) with the 3-thread fix — does serving two requests at once change answers? (fixed 2026-11-20 17:20, BEFORE any run)
+G, Shubham's exception (TASKS 20 Nov 20:59: `-np 2` for 7.3 only; `--cache-ram 0` stays; whitelisted as the only `-np` value,
+test `test_parallel_slots_only_2_and_after_the_default`, mutation-checked). Server-GPU work blames batch composition for
+temperature-0 nondeterminism (Thinking Machines 2025); here the NPU race is switched off (`GGML_HEXAGON_NHVX=3`), so any
+variation comes from serving two requests together. **Arms** (pinned 99b95488c, Llama 3.2 3B, 20 agent prompts × 5 per client,
+date pinned, one server start per arm, cooling ≤ 36.0 °C and ≥ 10 min): **S1_a** `-np 1`, one client; **S2_a** `-np 2`, two clients
+at once (client A in the usual order, client B with the prompt list rotated by 10, so the pairs in flight differ); **S2_b**; **S1_b**.
+- **Measure:** prompts varying within each client (first 2 calls set aside), pooled per condition; also, for S2, the same prompt
+  compared between clients A and B; failed; median call; calls that overlapped in time (client timestamps).
+- **Reading:** 1 **"serving two at once changes answers even with the fix"**: S2 ≥ 2 prompts varying in either pass while S1 ≤ 1
+  in both; 2 **"no effect of a second slot"**: S1 and S2 ≤ 1 in both passes; 3 **"the fix itself varies"**: S1 > 1; 4 other.
+- **Expected (a guess):** 2 (decode batches of 2 rows stay off HMX; prompt passes do not batch across slots in llama-server
+  unless they overlap). Low confidence. **Limits:** one board, the 3B only, the grammar-constrained agent prompts.
+- Driver `results/nd/run_m9_s101.sh`, output `results/nd/m9_np2_sm8750/`. No arm starts after 2026-11-21 12:00.
+
+## Amendment M9-S102 (7.5 / B3, v73): S's M9-S94 on the phone — long prompts and multi-turn chats, default vs 1 thread, Llama 3.2 1B (fixed 2026-11-20 17:24, BEFORE any run)
+G. **M9-S94 unchanged except:** the OnePlus Open (SM8550, serial 8b898790), **Llama 3.2 1B** (e98128a5…; the 3B cannot map on its
+NPU, M9-S96 note 1), default **4** HVX threads vs `GGML_HEXAGON_NHVX=1`, laptop ports +10 (`ND_HOST_PORT_OFFSET=10`; `bench/nd_queue.sh`
+now honours it, off by default), cooling ≤ 45.0 °C (phone rule), no arm after 2026-11-21 12:00. Same prompt sets
+(`nd_long27.json` 5613cedb…, `nd_multiturn20.json` a64a0f08…), arms D_a F_a F_b D_b (each L then M), date check and pin,
+readings as M9-S94. Driver `results/nd/run_m9_s102.sh`. Runs alongside M9-S101 on the SM8750 (separate USB and ports).
+
+## Amendment M9-S103 (2.5 / 8.5 at the plain default, SM8750): does heat drive the race in the shipped configuration? (fixed 2026-11-20 20:20 laptop clock, BEFORE any call)
+G (Gagan 20 Nov: "register everything"; Shubham 19:14 asked for an SM8750 twin of M9-S84). **Seen before:** M9-S84 (v75, 75 µs
+build) and M9-S86 (v79, 100 µs build; our twin of M9-S84, done) both used delay builds that are clean when cool. At the plain
+default the race appears from the first calls (M9-S99 B_a: 60 odd in calls 1–100, 214 in 300), so neither run says whether heat
+matters for the configuration people actually ship; the proposal (`PROPOSAL_track_2026-11-20.md` section 2) lists this as needed.
+- **M9-S86's design unchanged except the build:** the pinned stock build (99b95488c, `/data/local/tmp/llm/llama.cpp`), default
+  **6** HVX threads, Llama 3.2 3B Q4_0 (5aa3ece5…), `nd_m9_first20.json`, 15 passes × 20 = 300 calls per arm, conditions **B**
+  (back to back), **P** (before every pass after the first, wait until cpu_max_c ≤ 36.0 °C, server kept running), **R** (restart
+  after every 3 passes); order **B_a P_a R_a R_b P_b B_b**; ≥ 10 min and ≤ 36.0 °C between arms; client `bench.nd_probs`
+  (branch copy); date pinned (`ND_DATE_STRING="26 Jul 2024"`, as M9-S99; every row must carry it). Per pass: cpu_max_c, NPU zone.
+- **Measure, readings 1–5 and validity as M9-S86** (first 2 calls after every server start set aside; b, p, r pooled per
+  condition; `hwinfo: threads 6` in every lane log; b ≥ 10 else "no reading"). Also reported: odd calls in calls 1–100 vs
+  101–300 per condition; odd share by cpu °C at pass start (the M9-S86 bins).
+- **Expected (a guess):** 5 "mixed" or 3: P lowers the late calls but not the early ones. Low confidence.
+- **Limits:** P also idles the NPU (heat and rest tangled, as M9-S86); one chip, one model. Driver `results/nd/run_m9_s103.sh`;
+  starts after M9-S101g (7.3) on the SM8750. No arm after 2026-11-21 12:00.
+
+## Amendment M9-S104 (7.4, prompt cache, SM8750): does reusing the cached prompt prefix bring the variation back with the fix on? (fixed 2026-11-20 20:20, BEFORE any call)
+G. Real servers reuse the KV of a shared prompt prefix (`cache_prompt`); the remaining part of the prompt is then computed as a
+smaller batch, a different shape from the cold call. **New client switch:** `ND_CACHE_PROMPT=1` sets `"cache_prompt": true` on
+every request (default off; test `test_prompt_cache_is_off_by_default_and_on_only_for_1`, mutation-checked). `--cache-ram 0` and
+`-c 4096 -np 1` stay (the reuse is the slot's own KV).
+- **Arms (palindrome) F_n_a F_c_a D_c F_c_b F_n_b**: F = the paper's fix (`pin-hmxcap` 29fde96d6, `ND_HMX_NHVX=1`), D = pinned stock
+  build, 6 threads; _n cache off, _c cache on. Llama 3.2 3B, `nd_m9_first20.json` × 5 reps (prompt order fixed, so each prompt
+  follows the same prompt in every rep), date pinned, the usual cooling (≥ 10 min, ≤ 36.0 °C).
+- **Measure:** prompts varying within an arm (first 2 calls set aside); also, per prompt, whether F_c's modal reply equals F_n's
+  (reported, not a reading).
+- **Validity:** F_n_a and F_n_b 0 prompts varying each (else "no reading: fix failed"); the cache must act: median prompt-eval
+  token count (lane log `print_timing`) in each F_c arm < 0.9 × the F_n arms' (else "no reading: cache did not act").
+- **Reading:** 1 **"the fix holds with the cache"**: F_c_a and F_c_b 0 varying each; 2 **"the cache brings it back"**: F_c_a and
+  F_c_b ≥ 3 varying each; 3 **"mixed"** otherwise.
+- **Expected (a guess):** 1 (the race is between HVX threads inside an op, and the cap removes it at any batch shape). Medium.
+- **Limits:** one prefix pattern (shared chat header + system text); 100 calls per arm. Driver `results/nd/run_m9_s104.sh`, after M9-S103.
+
+## Amendment M9-S105 (1.4, garbage guard, SM8750): does restarting the server clear the "@" garbage? (fixed 2026-11-20 20:20, BEFORE any call)
+G. At the default about 15 % of v79 calls return "@" garbage (null log-probs, NaN; `leads_2026-11-19.md`: sticky in bursts). An
+app could guard by restarting the server and retrying. **Design:** pinned stock build, 6 threads, Llama 3.2 3B,
+`nd_m9_first20.json`, **two arms G_a G_b, 10 passes × 20 = 200 first tries each**, date pinned, usual cooling between arms. After
+each pass, every call whose reply has a null log-prob ("garbage") is retried **once** after a server stop + start (one restart per
+garbage call; the retry is a single call of that prompt).
+- **Measure:** g1 = garbage first tries / first tries; g2 = garbage retries / retries (pooled over both arms); restart time (s).
+  Also reported: whether a clean retry's reply equals that prompt's modal clean first-try reply.
+- **Validity:** ≥ 10 garbage first tries pooled, else "no reading: too little garbage".
+- **Reading:** 1 **"a restart clears it"**: g2 ≤ g1 / 4; 2 **"a restart does not help"**: g2 ≥ g1 / 2; 3 **"partial"** otherwise.
+- **Expected (a guess):** 3. Low confidence. **Limits:** restarts also cool the chip a little (M9-S86 R); the first call after a
+  restart is not set aside here (it is the retry itself). Driver `results/nd/run_m9_s105.sh`, after M9-S104.
+
+- **ST-1 note G7 (G, Mac; fixed 2026-11-20 20:20, before any call):** ST-1 note G6 unchanged except the model: **Llama 3.1 8B
+  Instruct Q4_0 by our recipe** (`~/fieldmind-build/gguf/Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf`, sha256 cc8f3ba748a7722f…,
+  S's 10:53 note). ST-1's token ids are Llama 3.2 ids; 3.1 shares the tokenizer (128,256 ids), and the ids are fed as given (no
+  re-rendering of the chat header; limit). Arms **MT8** (Metal, 300 calls; laptop port 8095, so the phone keeps 8090) then **MC8** (Mac CPU, 96 calls), 10 min apart, S's
+  readings. Adds a 7–8B model to the engines-that-hold row (7.6 is blocked on the boards by memory: SM8750 /data has 655 MB free).
+  Driver `results/nd/run_st1g7_mac.sh`. **Proposal run 3 (GSM8K CPU baseline) is dropped, not run:** m8b already has 10 board-CPU
+  passes on the same 100 questions (INDEX m10).
+
+## Amendment M9-S106 (7.3 twin, v75): G's M9-S101g (two parallel slots, `-np 2`, with the fix) on the SM8650 (fixed 2026-11-20 21:01 laptop clock, BEFORE any run)
+S (Shubham 20 Nov 21:00: "queue this on our 8650 also"). **Design, measure and readings exactly M9-S101g** (the 7.3 amendment
+above headed "M9-S101 (7.3 / B2b, v79)"): pinned 99b95488c, Llama 3.2 3B, 20 agent prompts × 5 per client, date pinned,
+arms S1_a S2_a S2_b S1_b, client B's prompt list rotated by 10. **Only differences:** board SM8650 (ab8f6592); the fix is the
+v75 fewest-threads setting `GGML_HEXAGON_NHVX=1` (as M9-S87, M9-S93, M9-S94) in place of v79's 3; cooling ≤ 35.1 °C and ≥ 10 min
+(every SM8650 run); no arm starts after 2026-11-21 18:00. Driver `results/nd/run_m9_s106.sh` (a sed copy of G's driver; the diff
+is the lines above), output `results/nd/m9_np2_sm8650/`. Runs from an up-to-date worktree (it needs `-np 2` in bench.board),
+after M9-S87. **Limit:** a twin across chips also changes the fix's thread count, so a v75 vs v79 difference is not chip alone.
+
+**Note on the M9-S101 driver names (20 Nov 21:01).** Both M9-S101 amendments named `results/nd/run_m9_s101.sh`; G's 7.3 driver
+replaced S's LiteRT driver at that path in 8bf3473a. S's LiteRT driver (bd3fc389, unchanged) is kept as
+`results/nd/run_m9_s101_litert.sh`; G's 7.3 driver keeps the original path.
+
+## Amendment M9-S107 (8.2, Mac Metal across workload shapes): does llama.cpp on the Mac GPU repeat itself on every prompt set the boards were tested with? (fixed 2026-11-20 22:07 laptop clock, BEFORE any call)
+G (Gagan 22:0x: "run this"). ST-1 G6 / G7 showed Metal holds on ST-1's long token-id prompts. This covers the board prompt sets
+through the same chat-template path the boards use: agent prompts (`nd_m9_first20.json` 872e3f80…, ~720 tokens), long prompts
+(`nd_long27.json` 5613cedb…, ~2,640) and multi-turn chats (`nd_multiturn20.json` a64a0f08…, ~780).
+- Host build of the pinned commit (`~/fieldmind-build/llama.cpp/build-host`, as G6), Llama 3.2 3B Q4_0 (board file 5aa3ece5…),
+  `-c 4096 -np 1 -fit off --cache-ram 0 -ngl 99 -lv 4`, laptop port 8095, date pinned (`ND_DATE_STRING="26 Jul 2024"`).
+- **Two passes, a and b, each a fresh server**, 10 min apart; in each pass the three sets in order A, L, M, 5 reps each
+  (`bench.nd_probs run`), 335 calls per pass.
+- **Measure (per pass and set):** prompts varying (first 2 calls set aside), share bit-identical, null log-probs, failed; also,
+  per prompt, whether pass a's modal reply equals pass b's (reported, not a reading).
+- **Reading:** 1 **"Metal holds on every set"**: 0 prompts varying in all six (pass, set) cells; 2 **"varies"**: ≥ 1 prompt varying in
+  any cell (cells named). **Validity:** every row carries the pinned date; ≥ 95 % of calls ok.
+- **Expected (a guess):** 1. **Limits:** one Mac, one model; Mac temperature not read. Driver `results/nd/run_m9_s107_mac.sh`.
+
+## Amendment M9-S108 (accuracy cost: is part of the NPU's perplexity penalty the race?), SM8750 and the phone (fixed 2026-11-20 22:22 laptop clock, BEFORE any call)
+G (Gagan 22:2x: "yes please"; analysis in TASKS 22:2x). **Why:** Cai et al. (SIGMETRICS 2027, arXiv 2607.05475) report llama.cpp NPU
+perplexity on v75 / v79 phones: > 1000 for Phi-3.5-mini and Qwen2.5-7B ("numerical failures in llama.cpp's Hexagon execution path",
+attributed to an out-of-bounds DMA read) and +10 to +42 % for the NPU over the CPU otherwise. They do not repeat runs or vary HVX
+threads. Our race plants NaN in the prompt pass (`leads_2026-11-19.md`), which perplexity exercises in full (512-token batches).
+- **Tool:** `llama-perplexity` of the pinned stock package (99b95488c, `/data/local/tmp/llm/llama.cpp`; the pin-hmxcap package has no
+  perplexity binary, so the fix here is the thread fix, validated in M9-S89 / M9-S96). Text: wikitext-2-raw `wiki.test.raw`
+  (ggml-org/ci zip, sha256 173c87a5…, 1,290,590 B), pushed to `/data/local/tmp/llm/nd_data/` with a sha256 check.
+  Flags: `-c 512 --chunks 100 -fit off -lv 4` and NPU `--device HTP0 -ngl 99` or CPU `--device none -ngl 0 -t 6`.
+  **-c 512** is llama-perplexity's standard window, not a server; the `-c 4096` human rule covers `llama-server` (recorded as a decision).
+- **Configs:** D = NPU default HVX threads (v79 6, v73 4); F = NPU with `GGML_HEXAGON_NHVX` = 3 (v79) or 1 (v73); C = board CPU.
+  Order per model **D_a F_a C F_b D_b**, ≥ 10 min and the cooling rule between runs (SM8750 ≤ 36.0 °C, phone ≤ 45.0 °C).
+- **Cells:** SM8750: Llama 3.2 **3B** (5aa3ece5…) then **1B** (e98128a5…). Phone (SM8550): **1B**. SM8650 (and Phi-3.5) is S's to
+  register if he agrees.
+- **Measure:** final PPL estimate per run; NaN / inf chunks; whether two runs of the same config print the same per-chunk sequence;
+  gaps (F − C) / C ("NPU without the race") and (D − F) / C ("the race's share").
+- **Validity:** F_a and F_b print identical per-chunk sequences (else "no reading: fix not repeatable here"); C finite; NPU logs show the
+  HTP0 offload and `hwinfo: threads` as configured.
+- **Reading (per cell):** 1 **"the race inflates perplexity"**: both D runs ≥ 1.01 × F's PPL, or a D run is non-finite; 2 **"the race
+  does not move perplexity"**: both D runs within 1 % of F; 3 **"mixed"** otherwise. The 1 % edge is ASSUMED (range 0.5–2 %; affects
+  only the 1 / 2 / 3 boundary).
+- **Expected (a guess):** SM8750 3B: 1; phone 1B: 2. Low confidence.
+- **Limits:** our build is not Cai et al.'s; Phi-3.5 / Qwen2.5-7B cells are not on G's boards; 100 chunks (51,200 tokens), not the full
+  text. Driver `results/nd/run_m9_s108.sh sm8750|sm8550`; on the SM8750 after M9-S105.

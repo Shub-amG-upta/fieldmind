@@ -1,0 +1,54 @@
+From 9bdb81d3c38141cb18dcfd949ac4d36a6456f278 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Wed, 18 Nov 2026 04:02:32 +0530
+Subject: [PATCH] nd M9-S69: llama-server per-layer sync plus a host copy of
+ every l_out-* tensor (as llama-eval-callback does), on d0fc478e0 (layersync)
+ / 99b95488c
+
+---
+ tools/server/server.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index edca8faea..4673aaa24 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -10,10 +10,12 @@
+ #include "common.h"
+ #include "fit.h"
+ #include "llama.h"
++#include "ggml-backend.h"
+ #include "log.h"
+ 
+ #include <atomic>
+ #include <cstring>
++#include <vector>
+ #include <clocale>
+ #include <exception>
+ #include <signal.h>
+@@ -114,14 +116,22 @@ int llama_server(int argc, char ** argv) {
+     // nd #57 (fix arm, the M9-S61 lead): synchronize the backend after every layer's output. Asking for the l_out-*
+     // tensors makes the scheduler compute up to each one, call ggml_backend_synchronize, then continue
+     // (ggml-backend.cpp, ggml_backend_sched_compute_splits); no tensor data is copied. Everything else is 99b95488c.
++    // nd M9-S69: as layersync, plus a full copy of each layer output to a host buffer (what llama-eval-callback does
++    // in common_debug_cb_eval before hashing); no hashing, no logging per tensor.
+     params.cb_eval = [](struct ggml_tensor * t, bool ask, void *) -> bool {
+         if (ask) {
+             return strncmp(t->name, "l_out-", 6) == 0;
+         }
++        static std::vector<uint8_t> nd_host;
++        if (!ggml_backend_buffer_is_host(t->buffer)) {
++            nd_host.resize(ggml_nbytes(t));
++            ggml_backend_tensor_get(t, nd_host.data(), 0, ggml_nbytes(t));
++        }
+         return true;
+     };
+     params.cb_eval_user_data = nullptr;
+     SRV_INF("%s", "nd layersync: backend synchronize after every l_out-* tensor\n");
++    SRV_INF("%s", "nd layercopy: each l_out-* tensor copied to a host buffer\n");
+ 
+     SRV_INF("%s", "initializing ...\n");
+ 
+-- 
+2.54.0 (Apple Git-157)
+

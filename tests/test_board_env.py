@@ -147,3 +147,45 @@ def test_read_cap_env_allowed_only_as_a_small_integer():
     for bad in ("ND_READ_NHVX=0", "ND_READ_NHVX=9", "ND_READ_NHVX=1;rm", "ND_READ=1"):
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_npu_sessions_env_allowed_only_as_a_small_integer_and_8b_listed():
+    """7.6: GGML_HEXAGON_DEVICES (two NPU sessions for the 8B) passes only as 1-4; the 8B is a listed candidate."""
+    from bench import board
+    import pytest
+    assert "GGML_HEXAGON_DEVICES=2 " in board.lane_command("npu", "x.gguf", nd_env=["GGML_HEXAGON_DEVICES=2"])
+    for bad in ("GGML_HEXAGON_DEVICES=0", "GGML_HEXAGON_DEVICES=5", "GGML_HEXAGON_DEVICES=HTP0,HTP1", "GGML_HEXAGON_DEVICES=2;x"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+    assert board.CANDIDATES["Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf"].startswith("cc8f3ba7")
+
+
+def test_host_port_offset_moves_only_the_laptop_side(monkeypatch):
+    """A second device must not take over the board's laptop port 8080 (G, 19 Nov)."""
+    calls = []
+    monkeypatch.setattr(board, "_adb", lambda *a, **k: calls.append(a) or subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(board, "check_model", lambda *a, **k: "sha")
+    monkeypatch.setenv("ND_HOST_PORT_OFFSET", "10")
+    out = board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+    assert ("forward", "tcp:8090", "tcp:8080") in calls
+    assert out["url"] == "http://localhost:8090"
+    monkeypatch.delenv("ND_HOST_PORT_OFFSET")
+    calls.clear()
+    out = board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+    assert ("forward", "tcp:8080", "tcp:8080") in calls and out["url"] == "http://localhost:8080"
+    monkeypatch.setenv("ND_HOST_PORT_OFFSET", "1")
+    import pytest
+    with pytest.raises(SystemExit):
+        board.start_lane("npu", "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", serial="x")
+
+
+def test_parallel_slots_only_2_and_after_the_default():
+    """7.3: -np 2 is the one allowed override (Shubham's exception), placed after the default -np 1 so it wins."""
+    from bench import board
+    import pytest
+    cmd = board.lane_command("npu", "x.gguf", nd_args=["-np", "2"])
+    assert cmd.index("-np 1") < cmd.index("-np 2")
+    for bad in ("1", "3", "4"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_args=["-np", bad])
+    assert "-np 2" not in board.lane_command("npu", "x.gguf")
