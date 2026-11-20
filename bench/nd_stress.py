@@ -89,6 +89,8 @@ def _key(r: dict) -> str | None:
         return None
     if r.get("tokens"):
         return hashlib.sha256(json.dumps(r["tokens"], sort_keys=True).encode()).hexdigest()
+    if r.get("runtime") == "openvino" and r.get("gen_ids") is not None:   # ST-1i: generated token ids
+        return hashlib.sha256(json.dumps(r["gen_ids"]).encode()).hexdigest()
     if r.get("runtime") == "genie" and r.get("reply") is not None:
         return hashlib.sha256(r["reply"].encode()).hexdigest()
     return None

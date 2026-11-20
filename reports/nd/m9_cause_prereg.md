@@ -3757,3 +3757,31 @@ signal), short prompts (≤ ~900 tokens; KV 1,280), no comparison with the same 
 free-space check; nothing else is removed.
 **Order:** after M9-S84, before M9-S97 (Shubham's importance order: NPU breadth first). Driver `results/nd/run_m9_s101.sh`,
 folder `results/nd/m9_litert_npu_sm8650/`.
+
+## Amendment ST-1i (TASKS 7.8 / 8.2, Shubham 20 Nov: "we have meteor lake npu, rtx 3050 6gb laptop gpu, core ultra 7"): does a second maker's NPU vary? Intel Core Ultra 7 laptop (fixed 2026-11-20 16:54 laptop clock, BEFORE any call)
+
+**Question.** Every NPU result so far is Qualcomm Hexagon. Does Intel's Meteor Lake NPU (OpenVINO GenAI) give the same
+answer to the same long prompt over a long session? Same machine adds CUDA (RTX 3050 6 GB), Arc iGPU and CPU arms.
+
+**Prompts.** ST-1's 12 (reports/data/nd_stress_ids.json, sha256 a3fc2c5309dcc5a5): saved token ids, 1,400 and 2,500
+tokens, date fixed by construction. OpenVINO arms get the ids directly (TokenizedInputs, no tokenizer, no template).
+
+**Models.** llama.cpp arms: Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf (sha256 5aa3ece50ab33d09, as every board run),
+llama.cpp commit 99b95488c built for that laptop with CUDA and Vulkan. OpenVINO arms: Llama-3.2-3B-Instruct exported by
+`optimum-cli export openvino --weight-format int4 --sym --group-size -1 --ratio 1.0` (Intel's NPU recipe); its file
+sha256s are logged before the first call. The OpenVINO quantisation differs from the GGUF, so OpenVINO arms are compared
+with themselves (repeatability), never answer-for-answer with llama.cpp.
+
+**Calls.** Greedy, 16 new tokens. llama.cpp: bench.nd_shape_run.call unchanged, server `-c 4096 -np 1 --cache-ram 0
+-fit off -lv 4`. NPU: MAX_PROMPT_LEN 2560, MIN_RESPONSE_LEN 16.
+
+**Arms (order fixed).** OV_NPU_a 300, CUDA 300, OV_GPU 96, VK (Vulkan, iGPU) 96, CPU 96, OV_NPU_b 300. 10-minute gap
+between arms. GPU temperature from nvidia-smi; CPU temperature logged only where readable (null otherwise, never guessed).
+Driver results/nd/run_st1_intel.py; resumable; deletes nothing.
+
+**Scoring (as ST-1).** bench.nd_stress analyse, first 2 calls set aside; an OpenVINO call's fingerprint is its generated
+token ids. Reading per arm: holds / varies / late failures, exactly ST-1's rule.
+
+**Predictions (recorded, not gating).** CUDA, CPU hold (as every GPU/CPU so far). Intel NPU: no prediction.
+
+**What it cannot say.** One laptop, one model size; an Intel NPU result does not separate maker from model or runtime.

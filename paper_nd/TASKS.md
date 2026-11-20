@@ -205,7 +205,7 @@ on 20 Nov, before 21 Nov.
 | 7.5 | B3: workload shapes: long prompts (≈ 1k–3k tokens) and multi-turn chats | high | no build; board ~2 h; prompt set | ⏳ open |
 | 7.6 | B4: a 7–8B model (Q4_0 by our recipe) | medium–high | GGUF build here; memory check (Phi 3.8B could not map at 4096 on v75, so SM8750 likely only) | ⏳ open |
 | 7.7 | B5: another runtime (ONNX Runtime QNN or MLC-LLM): is the race llama.cpp's or the NPU's? | high | large: new runtime set-up | ⏳ open |
-| 7.8 | B6: another device | medium | hardware access | ⏳ open |
+| 7.8 | B6: another device | medium | hardware access | ⏳ **ST-1i registered 20 Nov 16:54** (Intel Meteor Lake NPU via OpenVINO, RTX 3050 CUDA, Arc iGPU, CPU; driver `results/nd/run_st1_intel.py`); to be run on the Intel laptop by its owner |
 | **8. Stress across runtimes (TA discussion, 19 Nov; core message "NPU inference is not reliably repeatable under stress, across runtimes"; plan in `reports/nd/longrun_comparison_2026-11-19.md`; register before any run; Shubham says when to start)** |||||
 | 8.1 | G1: long prompts (1,400 and 2,500 tokens) × long session (300 calls) for each chip's fix (v79 3 threads / HMX cap; v75 HMX-only cap, 1 thread) and the default | very high | no build; board ~3 h per chip | ⏳ open, waiting for Shubham's start |
 | 8.2 | G2: the same stress for the other runtimes: Genie (both chips), board CPU and GPU (100 calls), LiteRT CPU, Metal and Mac CPU | very high | no build; SM8650 ~3 h, SM8750 ~3 h (G), Mac ~1 h (G) | ⏳ open |
