@@ -75,7 +75,21 @@ def body(req: dict, top_k: int = TOP_K) -> dict:
     smp = sampling()
     if smp:
         b["temperature"], b["seed"] = smp
+    if cache_prompt():
+        b["cache_prompt"] = True
     return b
+
+
+# 7.4 (G, 20 Nov, M9-S104): ND_CACHE_PROMPT=1 sets "cache_prompt": true on every request, so the server reuses the slot's KV
+# for the prompt prefix it shares with the previous call (the slot cache; --cache-ram 0 stays). Off by default; only "1" turns it on.
+CACHE_ENV = "ND_CACHE_PROMPT"
+
+
+def cache_prompt() -> bool:
+    v = os.environ.get(CACHE_ENV, "").strip()
+    if v not in ("", "0", "1"):
+        raise SystemExit(f"{CACHE_ENV}={v!r}: only 0 or 1")
+    return v == "1"
 
 
 # 7.2 (G, 20 Nov): ND_SAMPLING="<temperature>,<seed>" (e.g. "0.8,42") turns on seeded sampling for every request: the same

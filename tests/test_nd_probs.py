@@ -154,3 +154,20 @@ def test_seeded_sampling_is_off_by_default_and_on_when_set(monkeypatch):
     monkeypatch.setenv("ND_SAMPLING", "0,42")
     with pytest.raises(SystemExit):
         nd_probs.body(req)
+
+
+def test_prompt_cache_is_off_by_default_and_on_only_for_1(monkeypatch):
+    """7.4: no ND_CACHE_PROMPT (or 0) -> cache_prompt false as before; 1 -> true; anything else stops."""
+    import pytest
+    from bench import nd_probs
+    req = {"prompt": "p", "max_tokens": 5}
+    monkeypatch.delenv("ND_CACHE_PROMPT", raising=False)
+    assert nd_probs.body(req)["cache_prompt"] is False
+    monkeypatch.setenv("ND_CACHE_PROMPT", "0")
+    assert nd_probs.body(req)["cache_prompt"] is False
+    monkeypatch.setenv("ND_CACHE_PROMPT", "1")
+    b = nd_probs.body(req)
+    assert b["cache_prompt"] is True and b["temperature"] == 0.0
+    monkeypatch.setenv("ND_CACHE_PROMPT", "yes")
+    with pytest.raises(SystemExit):
+        nd_probs.body(req)
