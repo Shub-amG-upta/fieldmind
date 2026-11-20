@@ -3895,3 +3895,28 @@ through the same chat-template path the boards use: agent prompts (`nd_m9_first2
 - **Reading:** 1 **"Metal holds on every set"**: 0 prompts varying in all six (pass, set) cells; 2 **"varies"**: ≥ 1 prompt varying in
   any cell (cells named). **Validity:** every row carries the pinned date; ≥ 95 % of calls ok.
 - **Expected (a guess):** 1. **Limits:** one Mac, one model; Mac temperature not read. Driver `results/nd/run_m9_s107_mac.sh`.
+
+## Amendment M9-S108 (accuracy cost: is part of the NPU's perplexity penalty the race?), SM8750 and the phone (fixed 2026-11-20 22:22 laptop clock, BEFORE any call)
+G (Gagan 22:2x: "yes please"; analysis in TASKS 22:2x). **Why:** Cai et al. (SIGMETRICS 2027, arXiv 2607.05475) report llama.cpp NPU
+perplexity on v75 / v79 phones: > 1000 for Phi-3.5-mini and Qwen2.5-7B ("numerical failures in llama.cpp's Hexagon execution path",
+attributed to an out-of-bounds DMA read) and +10 to +42 % for the NPU over the CPU otherwise. They do not repeat runs or vary HVX
+threads. Our race plants NaN in the prompt pass (`leads_2026-11-19.md`), which perplexity exercises in full (512-token batches).
+- **Tool:** `llama-perplexity` of the pinned stock package (99b95488c, `/data/local/tmp/llm/llama.cpp`; the pin-hmxcap package has no
+  perplexity binary, so the fix here is the thread fix, validated in M9-S89 / M9-S96). Text: wikitext-2-raw `wiki.test.raw`
+  (ggml-org/ci zip, sha256 173c87a5…, 1,290,590 B), pushed to `/data/local/tmp/llm/nd_data/` with a sha256 check.
+  Flags: `-c 512 --chunks 100 -fit off -lv 4` and NPU `--device HTP0 -ngl 99` or CPU `--device none -ngl 0 -t 6`.
+  **-c 512** is llama-perplexity's standard window, not a server; the `-c 4096` human rule covers `llama-server` (recorded as a decision).
+- **Configs:** D = NPU default HVX threads (v79 6, v73 4); F = NPU with `GGML_HEXAGON_NHVX` = 3 (v79) or 1 (v73); C = board CPU.
+  Order per model **D_a F_a C F_b D_b**, ≥ 10 min and the cooling rule between runs (SM8750 ≤ 36.0 °C, phone ≤ 45.0 °C).
+- **Cells:** SM8750: Llama 3.2 **3B** (5aa3ece5…) then **1B** (e98128a5…). Phone (SM8550): **1B**. SM8650 (and Phi-3.5) is S's to
+  register if he agrees.
+- **Measure:** final PPL estimate per run; NaN / inf chunks; whether two runs of the same config print the same per-chunk sequence;
+  gaps (F − C) / C ("NPU without the race") and (D − F) / C ("the race's share").
+- **Validity:** F_a and F_b print identical per-chunk sequences (else "no reading: fix not repeatable here"); C finite; NPU logs show the
+  HTP0 offload and `hwinfo: threads` as configured.
+- **Reading (per cell):** 1 **"the race inflates perplexity"**: both D runs ≥ 1.01 × F's PPL, or a D run is non-finite; 2 **"the race
+  does not move perplexity"**: both D runs within 1 % of F; 3 **"mixed"** otherwise. The 1 % edge is ASSUMED (range 0.5–2 %; affects
+  only the 1 / 2 / 3 boundary).
+- **Expected (a guess):** SM8750 3B: 1; phone 1B: 2. Low confidence.
+- **Limits:** our build is not Cai et al.'s; Phi-3.5 / Qwen2.5-7B cells are not on G's boards; 100 chunks (51,200 tokens), not the full
+  text. Driver `results/nd/run_m9_s108.sh sm8750|sm8550`; on the SM8750 after M9-S105.
