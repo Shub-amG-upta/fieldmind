@@ -3679,3 +3679,15 @@ pass of the 20 agent prompts (date pinned), and is stopped. **CF (cool, fresh):*
   **Change (the measurement of the target only):** the heater runs in 60 s chunks; after each chunk its load is paused 5 s
   and the **idle** npu_max_c is read; heating ends when that idle reading is ≥ 80.0 °C (or 20 min). Everything else,
   validity (≥ 8 / 10 HF passes starting with npu_max_c ≥ 75.0 °C) included, as registered.
+- **M9-S98c note 2 (G, 11:22): stopped after 2 HF passes, no reading.** With note 1's heater the idle NPU zone levelled off at
+  ~74–76 °C after the 20-min cap, and the passes started at 73.7 / 72.6 °C (validity needs ≥ 75.0 °C); at ~21 min per hot
+  pass the run could not finish before its 19:00 cut-off. Files kept in `stopped_1122/`, not scored. Post hoc instead (not a
+  reading): M9-S86's R arms restart the server every 60 calls, so each segment is a fresh server: segments that started cool
+  (35–37 °C) had 0 odd calls; segments that started at 78–83 °C had 3–8 each, the earliest at calls 3, 9 and 15 after a
+  restart (`m9_heatage_sm8750` rows). This is the evidence for "a fresh server on a hot chip varies".
+
+## Amendment M9-S99 (idea 4, v79): the HMX-only cap at 300 calls back to back on the agent prompts, SM8750 twin of S's M9-S92 (fixed 2026-11-20 11:22, BEFORE any run)
+G. M9-S97's design with the **3B** (Llama 3.2 3B Q4_0 5aa3ece5…): B_a (pinned, 6 threads) C_a C_b (pin-hmxcap `ND_HMX_NHVX=1`)
+B_b (pinned), each one server start, 15 passes × the 20 agent prompts = 300 calls, date pinned, per-pass temperatures; cooling
+≥ 10 min and ≤ 36.0 °C between arms. Measure and readings as M9-S97 (1 "the default varies long / hot; the cap removes it":
+b ≥ 5 and c = 0; 2 "no race"; 3 "the cap does not remove it": c > 0; 4 other). Expected: 1. Driver `results/nd/run_m9_s99.sh`.
