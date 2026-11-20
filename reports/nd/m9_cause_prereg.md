@@ -3653,3 +3653,23 @@ after ST-2 G4. No arm starts after 2026-11-20 19:00.
   **Heater changed to a thermostat:** 4 `yes` processes; off when cpu_max_c ≥ 88.0 °C, on again below 82.0 °C; polled ~1 s;
   until npu_max_c ≥ **78.0 °C** (was 80) or 20 min. Safety (> 95.0 °C) and validity (≥ 12 / 15 HP passes starting with
   npu_max_c ≥ 75.0 °C) unchanged. Everything else as registered.
+- **M9-S98b note 2 (G, 10:30):** the thermostat start (10:24) also hit the safety stop (cpu 95.3 °C at 10:29) before any call.
+  A CPU-side heater cannot bring the NPU zone to ~78 °C without the CPU passing 95 °C on this board. **M9-S98b is withdrawn,
+  no call made**; replaced by M9-S98c.
+
+## Amendment M9-S98c (proposal run 1, NPU-heated): a fresh server for every pass, on a hot chip or a cool one (fixed 2026-11-20 10:30, BEFORE any run)
+G. Separates **session age** from **chip temperature**: every pass is the first 20 calls of a new server, so session age is the
+same in both conditions. **HF (hot, fresh):** before each pass, a heater llama-server (pinned 99b95488c, default 6 threads,
+Llama 3.2 3B) answers ST-1's long token-id prompts back to back until **npu_max_c ≥ 80.0 °C** (≤ 15 min; heater stops if
+cpu_max_c > 95.0 °C) and is stopped; then a fresh measuring server (pin-swait f7a381369, 6 threads) starts at once, runs one
+pass of the 20 agent prompts (date pinned), and is stopped. **CF (cool, fresh):** before each pass, cooling to cpu_max_c ≤ 36.0 °C
+(≥ 60 s), then the same fresh-server pass. 10 passes per arm; order **HF_a CF_a CF_b HF_b**; ≥ 10 min and ≤ 36.0 °C between arms.
+- **Measure:** odd calls per pass with the first 2 calls of each server set aside (18 scored per pass, 180 per arm, `bench.nd_tune.odd_calls`
+  over the arm's kept rows); pooled hf, cf; pass-start cpu / npu °C.
+- **Validity:** ≥ 8 / 10 HF passes start with npu_max_c ≥ 75.0 °C and ≥ 8 / 10 CF passes with cpu_max_c ≤ 40.0 °C; `hwinfo: threads 6`.
+- **Reading:** 1 **"a hot chip varies from a fresh start (temperature, not session age)"**: hf ≥ 5 and cf = 0; 2 **"no variation
+  from a fresh start, hot or cool"**: hf ≤ 1 and cf = 0; 3 other.
+- **Expected (a guess):** 1. **Limits:** HF passes follow recent NPU work by another server and CF passes follow rest, so "heat"
+  and "recent NPU activity" are not separated (a CPU heater cannot do it safely here, note 2); one build; M9-S86 said the race
+  is rare in a server's first 100 calls when the chip starts cool.
+- Driver `results/nd/run_m9_s98c.sh`, output `results/nd/m9_hotfresh_sm8750/`. No arm starts after 2026-11-20 19:00.
