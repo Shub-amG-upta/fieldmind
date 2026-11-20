@@ -15,7 +15,8 @@ DEADLINE=${DEADLINE:-0}
 COOL_C=${COOL_C:-35.1}
 REPS=${REPS:-5}       # repeats per job (default 5, as m1); M9-5 uses 1 per job   # cooling threshold, degC (m1 rule: 35.1; another board may set its own, pre-registered)
 PY=(env -u PYTHONPATH .venv/bin/python)
-typeset -A PORT=(npu 8080 cpu 8081 gpu 8083)
+OFF=${ND_HOST_PORT_OFFSET:-0}   # G 20 Nov: a second device uses laptop ports + offset (bench.board host_port_offset)
+typeset -A PORT=(npu $((8080+OFF)) cpu $((8081+OFF)) gpu $((8083+OFF)))
 typeset -A MOD=(repeat bench.nd_repeat probs bench.nd_probs)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 

@@ -3806,3 +3806,10 @@ at once (client A in the usual order, client B with the prompt list rotated by 1
 - **Expected (a guess):** 2 (decode batches of 2 rows stay off HMX; prompt passes do not batch across slots in llama-server
   unless they overlap). Low confidence. **Limits:** one board, the 3B only, the grammar-constrained agent prompts.
 - Driver `results/nd/run_m9_s101.sh`, output `results/nd/m9_np2_sm8750/`. No arm starts after 2026-11-21 12:00.
+
+## Amendment M9-S102 (7.5 / B3, v73): S's M9-S94 on the phone — long prompts and multi-turn chats, default vs 1 thread, Llama 3.2 1B (fixed 2026-11-20 17:24, BEFORE any run)
+G. **M9-S94 unchanged except:** the OnePlus Open (SM8550, serial 8b898790), **Llama 3.2 1B** (e98128a5…; the 3B cannot map on its
+NPU, M9-S96 note 1), default **4** HVX threads vs `GGML_HEXAGON_NHVX=1`, laptop ports +10 (`ND_HOST_PORT_OFFSET=10`; `bench/nd_queue.sh`
+now honours it, off by default), cooling ≤ 45.0 °C (phone rule), no arm after 2026-11-21 12:00. Same prompt sets
+(`nd_long27.json` 5613cedb…, `nd_multiturn20.json` a64a0f08…), arms D_a F_a F_b D_b (each L then M), date check and pin,
+readings as M9-S94. Driver `results/nd/run_m9_s102.sh`. Runs alongside M9-S101 on the SM8750 (separate USB and ports).
