@@ -3714,3 +3714,5 @@ replies to JSON.
   varying in both passes; 2 **"seeded sampling hides it"**: D ≤ 1 in both; 3 **"the fix does not hold under sampling"**: C or T
   > 1 in a pass; 4 other.
 - **Expected (a guess):** 1. **Limits:** one temperature and seed; the grammar narrows choices. Driver `results/nd/run_m9_s100.sh`.
+- **M9-S100 note 1 (G, 14:13, before any call):** the first start (13:38) inherited M9-S90's no-start cut-off (20 Nov 12:00)
+  and stopped without a call. Cut-off set to **2026-11-20 19:00**; nothing else changes.

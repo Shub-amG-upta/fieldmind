@@ -18,7 +18,7 @@ OUT=results/nd/m9_seeded_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 B=/data/local/tmp/llm/nd_m3; P=$B/pin-hmxcap; L=$HOME/nd-m3-build/pin-hmxcap/pkg/llama.cpp; LC=29fde96d6
-DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 12:00:00' +%s)
+DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-20 19:00:00' +%s)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "M9-S100 driver start ($CHIP); waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S100' reports/nd/m9_cause_prereg.md || { say "M9-S100 not in the pre-registration; stop"; exit 1; }
