@@ -3999,3 +3999,27 @@ G (Gagan 21 Nov 04:5x: "ok do it"; Gagan allowed backing up and freeing board sp
   **Gagan by hand**; the rest of the design is unchanged and starts only after he confirms the space is free. M9-S112 is therefore not
   in the overnight chain. **Queue order (note 5 / Gagan 04:5x):** M9-S108 runs all five SM8750 models in one driver run (3B, Phi-3.5,
   1B, Qwen3, Gemma), then M9-S105 (no-start time 2026-11-22 12:00 as above), then the fillers.
+
+## Amendment M9-S112 (hot perplexity, SM8650): does perplexity still not move when the chip is hot? (fixed 2026-11-21 04:55 laptop clock, BEFORE any call)
+S (Shubham 21 Nov: "yes"; lead L2 in `review_2026-11-21.md`). M9-S108's SM8650 runs were cool (41–64 °C after each run), so its
+reading 2 ("the race does not move perplexity") is for a cool chip only. **Design:** M9-S108's tool, text (sha 173c87a5…),
+flags (`-c 512 --chunks 100 -fit off -lv 4`), stock package 99b95488c and Llama 3.2 3B (5aa3ece5…) on the SM8650; cooling to
+≤ 35.1 °C and ≥ 10 min **before H1 only**; then **H1–H5 at the default (4 HVX threads) back to back with no cooling**, then
+**HF (`GGML_HEXAGON_NHVX=1`) at once** while hot. Safety: no run starts at cpu ≥ 95 °C (the driver stops). Driver
+`results/nd/run_m9_s112.sh sm8650`, output `results/nd/m9_pplhot_sm8650/`, after M9-S106.
+- **Reference:** the fix's cool chunk sequence from M9-S108 3B (F_a / F_b), and HF.
+- **Measure:** final PPL, the 100-value chunk sequence and its hash per run, non-finite chunks, cpu / npu °C before and after.
+- **Reading:** 1 **"heat moves perplexity"**: a hot default run's PPL differs from the fix's by ≥ 1 % (ASSUMED edge, range
+  0.5–2 %, as M9-S108) or is non-finite; 2 **"heat changes chunk values only"**: some H run's chunk sequence differs from the
+  fix's, all PPL within 1 %; 3 **"no change when hot"**: every H sequence equals the fix's. Validity: HF equals M9-S108's cool F
+  sequence (else "no reading: the fix is not repeatable hot"); `hwinfo: threads 4` (H) / 1 (HF).
+- **Expected (a guess):** 2. **Limits:** one model, one text, 100 chunks; the chip may not reach the temperatures of the
+  300-call arms (NPU-only perplexity heats less than generation).
+
+## Amendment M9-S113 (7.2 twin, v75): seeded sampling on the SM8650 (fixed 2026-11-21 04:55 laptop clock, BEFORE any call)
+S (Shubham 21 Nov: "yes"). **G's M9-S100 design unchanged** (`ND_SAMPLING="0.8,42"`, arms D_a C_a T_a T_b C_b D_b, 20 agent
+prompts × 5, date pinned, measures and readings 1–4 as M9-S100) on the SM8650 with: D = pinned default (4 HVX threads);
+C = pin-hmxcap `ND_HMX_NHVX=1` (as M9-S85 / S92); **T = 1 HVX thread** (the v75 fewest-threads fix, M9-S87 / S93 / S94) in
+place of v79's 3; cooling ≤ 35.1 °C and ≥ 10 min; no arm starts after 2026-11-22 12:00. The driver's thread check expects 1
+thread for the T arms (M9-S100's check expected the default count for every arm). Driver `results/nd/run_m9_s113.sh sm8650`
+(a sed copy of `run_m9_s100.sh`), output `results/nd/m9_seeded2_sm8650/`, after M9-S112.
