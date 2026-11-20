@@ -69,6 +69,9 @@ int main(int argc, char **argv) {
     LiteRtLmEngineSettings *es = NULL;
     CHECK(litert_lm_engine_settings_create(model, backend, NULL, NULL, &es));
     if (cache) CHECK(litert_lm_engine_settings_set_cache_dir(es, cache));
+    /* NPU (S, 20 Nov): optional dispatch-library folder (libLiteRtDispatch_Qualcomm.so); unset = old behaviour */
+    const char *ddir = getenv("ND_LITERT_DISPATCH_DIR");
+    if (ddir && *ddir) CHECK(litert_lm_engine_settings_set_litert_dispatch_lib_dir(es, ddir));
     LiteRtLmEngine *eng = NULL;
     double t0 = now_ms();
     CHECK(litert_lm_engine_create(es, &eng));

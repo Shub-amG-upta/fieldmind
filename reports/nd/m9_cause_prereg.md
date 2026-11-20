@@ -3721,3 +3721,39 @@ replies to JSON.
   (5aa3ece5…), `-c 4096 -np 1 -fit off --cache-ram 0`, laptop port 8090. Arms **MT** (Metal, `-ngl 99`, 300 calls = 25 reps) and
   **MC** (Mac CPU, `-ngl 0`, 96 calls = 8 reps), ST-1's ids, `bench.nd_stress run / analyse`, S's readings. No board is used
   (G's boards are paused). Mac temperature is not read (no sensor access); 10 min between the arms. Driver `results/nd/run_st1_mac.sh`.
+
+## Amendment M9-S101 (8.2 / 7.7, LiteRT on the NPU, SM8650): does Google's LiteRT-LM vary on Qualcomm's NPU under a long session? (fixed 2026-11-20 15:28 laptop clock, BEFORE any call, including the smoke call)
+
+**Why.** Two NPU engines vary under stress (llama.cpp on all three chips; Genie on v79). LiteRT-LM is a third NPU engine
+with no code shared with either; until now it ran only on the CPU (M9-S66: holds). Shubham 20 Nov: "download and build
+them here".
+**Files (all on the laptop at `~/nd-litert-npu`, pushed to the new board folder `/data/local/tmp/llm/nd_litert_npu`, each
+checked by sha256 after the push; nothing else on the board is touched):**
+- model `Gemma3-1B-IT_q4_ekv1280_sm8650.litertlm` (litert-community/Gemma3-1B-IT, Gemma licence accepted by Shubham;
+  sha256 85d2ea5199802f91… = the Hub's LFS oid), compiled for **SM8650 with QAIRT v2.34.0** (string in the file), KV 1,280;
+- QNN runtime **2.34.0** from Maven Central `com.qualcomm.qti:qnn-runtime` (aar sha1 bae16abb… = Maven's): libQnnHtp,
+  libQnnSystem, libQnnHtpPrepare, libQnnHtpV75Stub, libQnnHtpV75Skel (sha256 3e5592d4…, 3bf3cf08…, b178fcb2…, 8101b3b8…,
+  4140ec71…), so the runtime equals the compile version (the board's own QAIRT is 2.33.2);
+- `libLiteRtDispatch_Qualcomm.so` from Google Maven `com.google.ai.edge.litert:litert-npu-runtime-qualcomm:2.3.2`
+  (sha256 22e2d581…);
+- LiteRT-LM C API v0.19.1 `liblitert-lm.so` (d000b466…, = G's M9-S66); runner `bench/nd_litert_runner.c` = G's plus one
+  optional line (env `ND_LITERT_DISPATCH_DIR` → `litert_lm_engine_settings_set_litert_dispatch_lib_dir`; unset = old
+  behaviour), built by `bench/nd_litert_build.sh` in `ghcr.io/snapdragon-toolchain/arm64-android:v0.7` (NDK r29, amd64):
+  runner sha256 **37f0a9f8ef0fa914…** (G's image gave 04a6ffaf; different image, not the same binary).
+**Smoke (not counted):** one call of prompt 0 on backend `npu`. If it does not return status ok, or the runner log shows the
+NPU accelerator was not registered / a CPU fallback, the run **stops before any counted call** and reports why.
+**Arms:** N_a, N_b, each **300 calls back to back** (the 20 agent prompts `nd_m9_first20.json` sha256 872e3f80…, 15 reps,
+rep-major, as M9-S66 but 15 not 5 reps), answer cap 60, a fresh session per call, greedy, the model's own template (not
+raw); usual cooling between arms (≥ 10 min, cpu_max_c ≤ 35.1 °C). Chip temperature before / after each arm and every
+60 s from the queue logger.
+**Measure** (`bench.nd_litert score`, as M9-S66, first 2 calls set aside): odd calls and prompts varying on the (reply +
+re-read score) record; prompts whose reply text varies; failed calls. **Readings per arm:** **holds** (0 prompts varying,
+0 failed), **late failures** (odd calls only after call 100), else **varies**. Study reading: **"LiteRT NPU varies"** if
+either arm varies or has late failures; **"LiteRT NPU holds"** if both hold.
+**Validity:** the runner log of each arm says `backend=npu`; ≥ 290 rows per arm.
+**Limits:** one chip, one model (Gemma 3 1B; M9-S66 found Gemma copies the example answer, so the score carries the
+signal), short prompts (≤ ~900 tokens; KV 1,280), no comparison with the same file on the CPU (the file is NPU-only).
+**After the run** the driver removes only the model file it pushed (copy on the laptop) so M9-S97 keeps its 1.5 GB
+free-space check; nothing else is removed.
+**Order:** after M9-S84, before M9-S97 (Shubham's importance order: NPU breadth first). Driver `results/nd/run_m9_s101.sh`,
+folder `results/nd/m9_litert_npu_sm8650/`.
