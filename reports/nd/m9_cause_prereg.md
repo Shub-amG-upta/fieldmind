@@ -3868,3 +3868,16 @@ garbage call; the retry is a single call of that prompt).
   readings. Adds a 7–8B model to the engines-that-hold row (7.6 is blocked on the boards by memory: SM8750 /data has 655 MB free).
   Driver `results/nd/run_st1g7_mac.sh`. **Proposal run 3 (GSM8K CPU baseline) is dropped, not run:** m8b already has 10 board-CPU
   passes on the same 100 questions (INDEX m10).
+
+## Amendment M9-S106 (7.3 twin, v75): G's M9-S101g (two parallel slots, `-np 2`, with the fix) on the SM8650 (fixed 2026-11-20 21:01 laptop clock, BEFORE any run)
+S (Shubham 20 Nov 21:00: "queue this on our 8650 also"). **Design, measure and readings exactly M9-S101g** (the 7.3 amendment
+above headed "M9-S101 (7.3 / B2b, v79)"): pinned 99b95488c, Llama 3.2 3B, 20 agent prompts × 5 per client, date pinned,
+arms S1_a S2_a S2_b S1_b, client B's prompt list rotated by 10. **Only differences:** board SM8650 (ab8f6592); the fix is the
+v75 fewest-threads setting `GGML_HEXAGON_NHVX=1` (as M9-S87, M9-S93, M9-S94) in place of v79's 3; cooling ≤ 35.1 °C and ≥ 10 min
+(every SM8650 run); no arm starts after 2026-11-21 18:00. Driver `results/nd/run_m9_s106.sh` (a sed copy of G's driver; the diff
+is the lines above), output `results/nd/m9_np2_sm8650/`. Runs from an up-to-date worktree (it needs `-np 2` in bench.board),
+after M9-S87. **Limit:** a twin across chips also changes the fix's thread count, so a v75 vs v79 difference is not chip alone.
+
+**Note on the M9-S101 driver names (20 Nov 21:01).** Both M9-S101 amendments named `results/nd/run_m9_s101.sh`; G's 7.3 driver
+replaced S's LiteRT driver at that path in 8bf3473a. S's LiteRT driver (bd3fc389, unchanged) is kept as
+`results/nd/run_m9_s101_litert.sh`; G's 7.3 driver keeps the original path.
