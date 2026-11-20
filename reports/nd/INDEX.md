@@ -127,3 +127,4 @@ One row per run. All plant data is synthetic. Status is `kept`, or `rejected` wi
 | 2026-11-20 | M9-S102 | `results/nd/m9_longprompt_sm8550/` | 7.5 on the phone (v73, 1B): long prompts and multi-turn, default vs 1 thread | L: reading 1 'fix holds' (D 4 / 2 of 27 varying, F 0 / 0); M: no reading (D clean) | kept |
 | 2026-11-20 | M9-S101g | `results/nd/m9_np2_sm8750/` | 7.3: `-np 2`, two clients at once, 3-thread fix, v79 | reading 1: two slots change answers even with the fix (20 / 20, 7 / 8 varying; `-np 1` 0 / 0); generation ~35× slower | kept |
 | 2026-11-20 | M9-S107 | `results/nd/m9_metal_shapes_mac/` | Mac Metal, 3B, agent / long / multi-turn sets, two passes | reading 1: holds on every set (0 varying in 6 / 6 cells) | kept |
+| 2026-11-21 | M9-S108 (phone cell) | `results/nd/m9_ppl_sm8550/` | perplexity, v73 1B: NPU default vs thread fix vs CPU | reading 2: no effect (all four NPU runs identical, 17.6165; CPU 17.6574) | kept |
