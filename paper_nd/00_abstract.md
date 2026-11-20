@@ -1,3 +1,48 @@
+# Abstract DRAFT v2 (S, 2026-11-21, proposal for Gagan and Shubham; not agreed yet; v0 kept below)
+
+**Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
+
+Small language models now run on phone NPUs, and agents built on them assume that greedy decoding at temperature 0 repeats
+itself. We test this on three Qualcomm Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) under stress: long prompts,
+long sessions, sustained load. It does not hold, and nothing reports an error. In llama.cpp's Hexagon backend at default
+settings, 90–94 of 100 agent prompts give more than one answer, identical GSM8K runs score between 13 % and 63 %, and long
+prompts turn into garbage tokens. Qualcomm's own runtime, Genie, also changes answers once the chip passes about 85 °C. Every
+non-Qualcomm path we tested repeats exactly: the boards' CPU and GPU, Apple's GPU and Neural Engine, Google's LiteRT on CPU,
+and Intel's Meteor Lake NPU. The trigger is heat, not session age: restarting the server does not help, a fresh session on
+a hot chip varies as much as an old one, and cooling pauses cut the variation by two thirds to all of it. Averaged metrics
+hide it: perplexity is identical to four decimals across runs whose per-chunk values differ. We trace llama.cpp's variation
+to a race in the threaded hand-off around the HMX matrix unit. Fewer threads remove it; the cheapest variant, HMX matrix
+multiplies on one thread, costs 6–10 % on all three chips. With these fixes a full monitoring agent repeats every decision
+(0 of 3,560 ticks), also under CPU load and with seeded sampling; no fix covers two requests served at once. We release the
+stress protocol and tools.
+
+**Numbers and sources (v2):**
+| claim | source |
+|---|---|
+| 90–94 of 100 prompts | M9-S76 |
+| GSM8K 13–63 % | M9-41 |
+| garbage on long prompts | M9-25, ST-1 |
+| Genie above ~85 °C | ST-1 G3, ST-2 G4 / G5; temperature split post hoc (`review_2026-11-21.md` B) |
+| non-Qualcomm paths repeat | ST-1 (CPU, GPU), M9-S70 / S107 / G7 (Metal), M9-52 (ANE, LLM-shaped graphs), M9-S66 (LiteRT CPU), ST-1i (Intel NPU, 1,800 calls) |
+| restarts do not help; fresh hot session | M9-S84, M9-S103 (registered); position split post hoc (`review_2026-11-21.md` A) |
+| cooling ⅔ to all | M9-S103 (stock v79, −65 %), M9-S84 (v75, 75 µs build, 0 / 600), M9-S86 |
+| perplexity identical, chunks differ | M9-S108 (SM8650 Phi-3.5, phone 1B) |
+| HMX on one thread 6–10 % | M9-S85 (v75 1.06×), M9-S90 (v79 1.06×), M9-S96 (v73 1.10×), M9-S99 (300 calls ~2 %) |
+| agent 0 of 3,560 | M9-S93 (v75, 1 thread), M9-S95 (v79, 3 threads) |
+| CPU load, seeded sampling | M9-49, M9-S87; M9-S100 |
+| two requests at once | M9-S101g (v79); M9-S106 (v75) running |
+
+**What changed from v0, and why:** "chip temperature does not decide it" is withdrawn (true for safe thread counts, M9-5;
+false at the default, M9-S84 / S86 / S103); "the CPU is not a safe reference" is withdrawn (F12 was the template date, now
+pinned; cited to Sanz-Guerrero et al.); "two Snapdragon generations" → three; Genie and Intel's NPU added; the agent result
+now reports the fixed agent (0 / 3,560) alongside the default (top cause changed on 4 / 3,560 ticks on v75, 0 on v79).
+
+**Open before it is final:** Gagan's agreement; the M9-S106 reading (two requests on v75); whether "about 85 °C" for Genie
+survives the Genie 3B export on v79 (model size not separated); the heat wording if a reviewer asks for independent heating
+(we observe temperature; we do not set it).
+
+---
+
 # Abstract (DRAFT v0, 2026-11-13, for advisor review; every number traces to `reports/nd/`)
 
 **Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It Reaches an Agent's
