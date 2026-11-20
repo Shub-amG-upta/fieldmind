@@ -3920,3 +3920,12 @@ threads. Our race plants NaN in the prompt pass (`leads_2026-11-19.md`), which p
 - **Expected (a guess):** SM8750 3B: 1; phone 1B: 2. Low confidence.
 - **Limits:** our build is not Cai et al.'s; Phi-3.5 / Qwen2.5-7B cells are not on G's boards; 100 chunks (51,200 tokens), not the full
   text. Driver `results/nd/run_m9_s108.sh sm8750|sm8550`; on the SM8750 after M9-S105.
+
+**M9-S108 SM8650 addendum (S; Gagan's ask TASKS 20 Nov 22:23, Shubham 21 Nov 00:00 "is everything built and done for
+m9-s108"; fixed 2026-11-21 00:31 laptop clock, BEFORE any SM8650 call).** Cell **SM8650 (v75)**: models **Phi-3.5-mini-instruct**
+(`Phi-3.5-mini-instruct-Q4_0-pure-embq8.gguf`, sha256 952d95c2…, the Phase 0b recipe; Cai et al.'s > 1000 model) **then Llama
+3.2 3B** (5aa3ece5…). D = default HVX threads (v75: 4, as every `hwinfo: threads 4` lane log), F = `GGML_HEXAGON_NHVX=1` (the v75
+fix, M9-S87 / S93 / S94), C = board CPU `-t 6`; cooling ≤ 35.1 °C and ≥ 10 min. Tool, text, flags, order, measure, validity and
+readings exactly as above. Runs after M9-S87 and M9-S106 (chain_o). **Qwen2.5-7B not run:** the SM8650 has 1.0 GB free (44 / 45 GB
+used) and the file is not on the board (~4.4 GB at Q4_0); recorded, not worked around. **Phi-3.5 risk:** it failed to map as a
+server at `-c 4096`; if `-c 512` also fails, that run is logged as "no reading: model did not load" and the 3B cell proceeds.
