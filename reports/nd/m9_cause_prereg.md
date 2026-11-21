@@ -4074,3 +4074,12 @@ every CPU core loaded (`stress-ng --cpu 0` or `yes` per core; as ST-2 B, safe on
 - **Runner:** G writes `bench/nd_ane.py` on the Mac (host-side, may use numpy / coremltools) with a test that the `tokens`
   schema hashes identically for identical logits and differently when one logit changes (mutation-checked), and a driver
   `results/nd/run_st1a_mac.sh`; output `results/nd/st1a_mac/`. No board is used, so it can run alongside the board queues.
+
+**Note on M9-S112 (S, 21 Nov 12:42):** two amendments carry this ID: G's 8B on the SM8750 (fixed 04:44) and S's hot perplexity on
+the SM8650 (fixed 04:55). Neither heading is edited (S's driver checks the ID string); in TASKS and reports **G's keeps
+M9-S112 and S's is cited as M9-S112s**. Next free ID: M9-S114.
+
+**M9-S106 note (S, 21 Nov 12:42, after the run; nothing re-registered):** both two-slot arms (S2_a, S2_b) are **void: all 400
+calls hit the client's 120 s timeout** (`-np 2` with `GGML_HEXAGON_NHVX=1` on v75 is slower than 120 s per call; the timeout
+was copied from M9-S101g, whose v79 fix runs 3 threads). Registered reading: **no reading**. Not rerun (a longer timeout
+needs > 10 h of board time for a limit already shown on v79). S1_a: 0 / 100 varying.
