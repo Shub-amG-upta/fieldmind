@@ -7,7 +7,7 @@
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=1d9c8f40 ND_DATE_STRING="26 Jul 2024"; COOL=36.0; HC=/data/local/tmp/llm/nd_m3/pin-hmxcap
-OUT=results/nd/m9_bgload_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
+OUT=results/nd/m9_bgload_s109_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log   # own folder: the first start resumed into M9-49's folder and ran nothing
 PY=(env -u PYTHONPATH .venv/bin/python); REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
 NPU=http://127.0.0.1:8080; CPU=http://127.0.0.1:8081
 DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-11-23 12:00:00' +%s)
