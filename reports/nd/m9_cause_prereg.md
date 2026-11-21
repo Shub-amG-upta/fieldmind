@@ -4154,3 +4154,8 @@ generation (v81) is not covered; recorded as a limit.
 uses **whichever of the two is connected — the Fold8 (SM8850) preferred, else the Fold7 (SM8750)** — with the **3B** in both
 cases (note 2); the HTP library matches the chip (v81 or v79). The driver is started with `--soc` equal to the connected chip and
 stops on any other. Design, arms, measures and readings unchanged; the exact device model and chip are logged.
+
+**ST-1r note 4 (S, 21 Nov 15:38): not run; withdrawn.** Remote Test Lab's debug link dropped repeatedly (US / Vietnam unit ~0.3 MB/s and
+stalls; India Z Fold7 SM-F966B ~0.35 MB/s with a disconnect every few minutes), so the model never reached a phone and **no
+counted call was made**. Established along the way, not as a result: llama.cpp 29fde96d6 loads and lists the NPU (`HTP0`) on a
+retail Galaxy S26 Ultra (SM8850) and Galaxy Z Fold7 (SM8750) over RTL. Driver and notes kept for a future attempt with a local phone.
