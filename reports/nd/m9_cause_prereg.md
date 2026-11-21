@@ -4438,3 +4438,51 @@ HARD attempt runs as registered (95 °C); its files are kept as `VERY_HARD_try1_
 once (still hot, no cooling) with `WATCHDOG_C=105.0`, and that run is the counted tier. LITE, MEDIUM, the SM8650 (done at 95 °C,
 never above 80.7 °C) and every reading unchanged. M9-S118 on the SM8750 runs with `WATCHDOG_C=105.0`. Limit added: the SM8750
 VERY HARD tier starts a few minutes after MEDIUM instead of at once.
+
+## Amendment M9-S119 (which VERY HARD lever makes LiteRT on the NPU vary? SM8650) (fixed 2026-11-22 01:14 laptop clock, BEFORE any call; S, Shubham: "queue it")
+**Why.** M9-S117 SM8650 read "LiteRT NPU varies from tier VERY_HARD" (11 / 20 and 12 / 20 prompts, 22 and 20 odd of 596; LITE
+and MEDIUM hold). VERY HARD changed several things at once: two NPU processes, long prompts (≤ 844 tokens) with 300-piece
+answers, and heat (straight after MEDIUM; hottest 80.7 °C). LiteRT has no thread or power setting reachable from its Android
+API (checked 22 Nov: `Backend.NPU` takes only the library folder; the native `num_hvx_threads` / `htp_performance_mode` options
+are not exposed), so the cause can only be split by conditions. **Engine, files, runner, NPU check:** exactly M9-S117's SM8650
+set (same sha256s; nothing new pushed). **Prompts:** `nd_s117_hard.json` (a543fed8…), 300-piece answers.
+**Arms (order fixed; each a cool start: ≥ 10 min idle and cpu ≤ 35.1 °C; each process runs 30 blocks of 20 calls, one runner
+process per block, rep-major; the same block structure in every arm so only the lever differs):**
+- **A1:** one process, blocks back to back.
+- **A3:** one process, each block starts only at cpu_max_c ≤ 50 °C (DESIGN, range 45–55; the heat held down).
+- **A2:** two processes at once (second list rotated by 10 prompts), blocks back to back.
+Watchdog 95 °C as M9-S117; temperatures every 30 s. Smoke first (not counted, see M9-S120).
+**Measure:** M9-S117's per-file reading (holds / varies / fails, first 2 calls set aside, record = reply text) per arm (a two-file
+arm varies if either file varies). **Registered reading (`bench.nd_litert_s119 lever`):** A3 varies → "long prompts and answers
+alone"; else only A2 → **"two processes at once"**; else only A1 → "heat / back-to-back running (one process)"; A1 and A2 →
+"heat and two processes"; none → "no single lever: each arm alone holds". **Validity:** each file ≥ 95 % of its 600 calls.
+**Deviation from M9-S117, fixed now:** runner restarted every 20 calls (M9-S117 ran 600 calls per process); A2 differs from
+VERY HARD only in the blocks and its cool start (VERY HARD began after MEDIUM at 62 °C). **Expected (a guess):** "two processes
+at once". **Limits:** one model and chip; heat and session length move together in A1; CPU temperature only.
+
+## Amendment M9-S120 (do LiteRT's VERY HARD changes flip right and wrong answers? SM8650) (fixed 2026-11-22 01:14 laptop clock, BEFORE any call; S)
+**Why.** In VERY HARD the raw prompts made Gemma continue the filler, so the changes ("is" vs "was") cannot be right or wrong.
+**Prompts:** `nd_s120_hard_tmpl.json` (ae9d32e8…): the same 20 prompts (filler + GSM8K question) wrapped in Gemma 3's chat turn
+markers (`<start_of_turn>user\n` … `<end_of_turn>\n<start_of_turn>model\n`, control token ids 105 / 106 in the Gemma 3 tokenizer),
+≤ 851 tokens, + 300 pieces ≤ 1,151 (KV 1,280); `answer` = GSM8K's. **Arm Q:** run by the M9-S119 driver after A2, the A2 design
+(two processes, 30 blocks of 20, back to back, cool start). Smoke (not counted): the first Q prompt, 300 pieces, ok on the NPU,
+its final number logged. **Measure (`bench.nd_litert_s119 answers`, both processes pooled, first 2 calls of each set aside):**
+final number = the last "#### n" (`bench.nd_gsm8k.final_number`), right if equal to the normalised answer. **Readings:**
+**"changes flip right and wrong answers"** (≥ 1 question with right and wrong calls) / "final answers change, never across
+right / wrong" / "final answers stable"; **no reading** if fewer than 50 % of ok calls carry a final number (DESIGN). Also
+reported: accuracy, questions with answer changes, the text reading (M9-S117's measure). **Expected (a guess):** a few flips if
+Q varies as VERY HARD did. **Limits:** 20 questions; Gemma 3 1B's maths is weak (wrong answers can also be stable).
+Code `bench/nd_litert_s119.py` (tests `tests/test_nd_litert_s119.py`, 3; mutations 3 / 3 caught), driver
+`results/nd/run_m9_s119.sh` (SM8650, starts after M9-S118; ~6 h).
+
+## Amendment M9-S121 (does keeping the chip cool fix Qualcomm Genie? SM8750) (fixed 2026-11-22 01:14 laptop clock, BEFORE any call; design S, driver and run G; Shubham: "queue it")
+**Why.** Genie 1B on v79 changed answers under every ST-2 lever (89 odd in ~2,100 calls), 88 of the 89 above 85 °C; at matched
+75–85 °C both chips agree (review 21 Nov §B); Genie's only thread knob does not fix it (n-threads 1: 7 odd). Post hoc, heat looks
+like the cause; this tests it as a fix. **Engine and prompts:** exactly ST-2 arm A2 on the SM8750 (Genie, Llama 3.2 1B export,
+the 1,400-token prompt set, answers up to 200 tokens, n-threads as ST-2's default), 300 calls per arm.
+**Arms (order fixed):** **C** (cool hold): cool start (≥ 10 min idle, cpu ≤ 36 °C), then **every call starts only at cpu_max_c
+≤ 80 °C** (DESIGN, range 75–82; below the 85 °C where 88 / 89 odd calls fell); **B** (back to back, the ST-2 A2 repeat): cool
+start, no holds. Temperature logged at every call start. **Measure:** ST-2's (`bench.nd_stress analyse`, first 2 calls set aside):
+odd calls and prompts varying per arm. **Readings:** 1 **"staying below 80 °C fixes Genie"**: C 0 odd and B ≥ 5 odd; 2 "heat is
+not the whole cause": C ≥ 1 odd; 3 **no reading**: B < 5 odd (the positive control did not vary). Also reported: C's time cost
+(waiting) against B. **Limits:** one model and chip; CPU temperature only; B is a repeat, not the original ST-2 run.
