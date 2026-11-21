@@ -34,7 +34,7 @@ lsha() { shasum -a 256 $1 | cut -d' ' -f1; }
 temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin).get("cpu_max_c"))'; }
 cool() { local c; while true; do c=$(temp); [[ $c != None ]] && [ $(( $(date +%s) - $1 )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && break; sleep 30; done; say "cooled to $c C"; }
 say "M9-S101 (Java runner, note 1) driver start; waiting for: $WAIT_FOR"
-grep -q '^\*\*M9-S101 note 2' reports/nd/m9_cause_prereg.md || { say "M9-S101 note 2 not in the pre-registration; stop"; exit 1; }
+grep -q '^\*\*M9-S101 note 3' reports/nd/m9_cause_prereg.md || { say "M9-S101 note 3 not in the pre-registration; stop"; exit 1; }
 [[ $(lsha $REQ) == $REQ_SHA ]] || { say "prompt file differs from the registered one; stop"; exit 1; }
 for f in ${(k)SHA}; do [[ $(lsha $LSRC[$f]) == $SHA[$f] ]] || { say "laptop $f sha256 differs; stop"; exit 1; }; done
 while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
@@ -56,7 +56,10 @@ adb push $OUT/stage/prompts/. $BD/prompts_gsm/ < /dev/null > /dev/null; adb push
 # smoke: one call, not counted
 adb shell "head -1 $BD/calls_gsm.tsv > $BD/smoke_gsm.tsv; rm -f $BD/out/smoke_gsm.jsonl; $RUN $BD/smoke_gsm.tsv $BD/out/smoke_gsm.jsonl 60 $BD/cache" < /dev/null > $OUT/smoke.log 2>&1
 adb pull $BD/out/smoke_gsm.jsonl $OUT/smoke.jsonl < /dev/null > /dev/null 2>&1
-if ! grep -q '"status":"ok"' $OUT/smoke.jsonl 2>/dev/null || ! grep -q 'backend=npu' $OUT/smoke.log || grep -q -i 'NPU accelerator could not be loaded\|Failed to initialize Dispatch' $OUT/smoke.log; then
+# note 3: NPU use is shown positively (registration, HTP loaded, dispatch delegate up, no dispatch / QNN-version failure)
+npu_ok() { grep -q 'backend=npu' $1 && grep -q 'NPU accelerator registered\.' $1 && grep -q 'libQnnHtp.so' $1 && grep -q 'Loaded qnn shared library' $1 \
+  && grep -q 'DispatchDelegate::Initialize' $1 && ! grep -q -i 'Failed to initialize Dispatch API\|Qnn System library version' $1; }
+if ! grep -q '"status":"ok"' $OUT/smoke.jsonl 2>/dev/null || ! npu_ok $OUT/smoke.log; then
   say "npu smoke failed (see smoke.log): stop before any counted call"; exit 1
 fi
 say "npu smoke ok: $(grep -o '"latency_ms":[0-9.]*' $OUT/smoke.jsonl)"
@@ -71,7 +74,7 @@ for arm in N_a N_b; do
   "${PY[@]}" -m bench.board temp > $OUT/$arm.after.json 2>/dev/null
   adb pull $BD/out/$arm.jsonl $OUT/$arm.jsonl < /dev/null > /dev/null 2>&1
   n=$(wc -l < $OUT/$arm.jsonl 2>/dev/null | tr -d ' ')
-  grep -q 'backend=npu' $OUT/$arm.runner.log || say "arm $arm: WARNING runner log lacks backend=npu (invalid)"
+  npu_ok $OUT/$arm.runner.log || say "arm $arm: WARNING runner log does not show NPU use (note 3 check; invalid)"
   "${PY[@]}" -m bench.nd_litert score $OUT/$arm.jsonl > $OUT/$arm.score.json 2>&1
   say "arm $arm end rc=$rc rows=$n: $(.venv/bin/python -c "import json; d=json.load(open('$OUT/$arm.score.json')); print({k:d.get(k) for k in ('calls','odd','prompts_varying','prompts_text_varying','failed','median_gen_s')})") cpu_max_c=$(temp)"
 done
