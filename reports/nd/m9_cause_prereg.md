@@ -4505,3 +4505,22 @@ amendment says). It reuses ST-2 G4's arm A2 settings unchanged:
   pass. **Mutations 2 / 2 caught:** the hold using `<` instead of `≤`, and the wait loop removed. Each fails the hold test.
 
 **Slot:** on the SM8750 after M9-S118 (the driver waits on its pid).
+
+## Amendment M9-S122 (does the flip-fitted law v2 predict a THIRD prompt family? a pre-registered prediction test, SM8650; SM8750 optional) (fixed 2026-11-22 02:21 laptop clock, BEFORE any call; S, Shubham: "ok queue it")
+**Why.** v2 (`prediction_formulas_v2_2026-11-22.md`) fits the law's constants to the flips instead of the noise. It was chosen
+after M9-S116 failed on the rate, so its M9-S116 numbers (rate 26–48 % low, AUC within length 0.82–0.90) are post hoc. This
+test makes them a prediction. **Law and parameters (frozen now):** `bench/nd_hazard/s122.py` (v2's `flipfit.q`, the pair
+formula and the garbage law of M9-S116) with constants fitted on the length sweeps (TEP prompts) and M9-S116 (boiler-agent
+prompts) pooled: `reports/data/nd_s122_params.json` (sha256 1269ecc1…). Some constants sit at the optimizer's bounds (weakly
+identified); the predictions, not the constants, are what is tested. **New prompts (never used in any fit):**
+`reports/data/nd_s122_sources.json` (470cce27…): the 300 GSM8K questions of `nd_gsm8k_requests.json` joined 32 per source in
+file order (9 sources, 2,649–3,085 Llama-3.2 tokens), cut at 1,400 / 480 / 2,500 / 1,000 / 1,900 tokens (45 prompts).
+**Design (as M9-S116, `results/nd/run_m9_s122.sh` = M9-S116's driver with only the files, hashes and scorer changed):**
+per arm, session R (2 reps) → the prediction written from R (sha256 and laptop time in the log) → test passes LA (order A) and
+LB (order B), 5 reps each, a new server and a cool start (≤ 35.1 °C, ≥ 600 s) for every session, first 2 calls of a session
+aside. **Arms:** SM8650 D (default 4 HVX threads, setting v75_t4) and T3 (`GGML_HEXAGON_NHVX=3`, v75_t3); the same driver runs
+the SM8750 (D v79_t6, T5 v79_t5) if G queues it. **Readings (as M9-S116):** P1 rate (|obs − pred| ≤ max(0.03, 2 SE)), P2 shape
+(≥ 4 / 5 lengths within max(0.05, 2 SE)), P3 skill (Brier below the constant and lookup baselines), P4 order across the two
+arms, **plus P5 "which pairs change": mean within-length AUC of the per-prompt predictions ≥ 0.70** (DESIGN). **Expected (a
+guess):** P3, P4, P5 pass; P1 fails low again if the family effect seen on M9-S116 recurs. Code tests `tests/test_nd_s122.py`
+(4; mutations 3 / 3 caught). **Order:** SM8650 after M9-S119 / M9-S120 (~08:45), ~1.5 h.
