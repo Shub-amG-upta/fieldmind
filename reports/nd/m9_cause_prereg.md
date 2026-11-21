@@ -4282,3 +4282,18 @@ never seen (boiler-agent text, a different domain).
   or narrow (per-pair skill has been near zero).
 - **Limits:** one model, one board; the law's heat dependence is not modelled (matched instead by the cool-start protocol); the
   agent prompts were written for a JSON-grammar task and are answered here as free text; joined prompts are unnatural text.
+
+### M9-S116 runner note 1 (G, 2026-11-21 19:13 laptop time, before any LA/LB call)
+- **What happened:** on the SM8750, arm D's session R finished normally at 19:12:03 (160 of 160 rows, 6 threads, 29/29
+  layers offloaded). The driver's prediction step then failed: `bench/nd_hazard/zit.py` imports scipy, which was not
+  installed in this laptop's `.venv`. The driver stopped, as designed. No LA or LB call had been made.
+- **The fix:** installed scipy 1.18.1 (numpy 2.5.2) into `.venv`. Wrote the prediction with the driver's own command
+  (`s116.py predict reports/data/nd_s116_params.json v79_t6 D_R.jsonl`), from the unchanged R file.
+  - Pooled value: 0.2060. sha256 3226e5e54945081c6e0036fc966963dffe0ae69257d2857861be323637f314f3.
+  - It was logged in the driver's format and pushed before the driver resumed.
+  - A dry run to a scratch file, made first to check that the code ran, gave the same value.
+- **Why by hand:** on resume, the driver skips a finished R pass with `continue`, and that also skips its prediction
+  step. Rerunning R would have spent board time and replaced the reference data. The driver then resumes at LA with
+  everything else unchanged.
+- **M9-S109's chain:** it was waiting on the driver's pid, and I stopped it before it started anything. It is re-chained
+  behind the resumed driver.
