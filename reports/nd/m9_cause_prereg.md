@@ -4337,7 +4337,7 @@ LiteRT-LM's NPU models are built. **Change, and only this:** QNN runtime 2.50.0 
 library 2.3.2, the runner, prompts, arms, measure and readings as note 1). **Limit added:** runtime newer than the model's
 compile SDK (2.34.0). Driver `results/nd/run_m9_s101j.sh` updated (QNN 2.50 sha256s; checks this note).
 
-**M9-S101 note 3 (S, 21 Nov 21:31 laptop clock, BEFORE any counted M9-S101 call):** the driver's smoke check, copied from the C
+**M9-S101 note 3 (S, 21 Nov 21:28 laptop clock, BEFORE any counted M9-S101 call):** the driver's smoke check, copied from the C
 runner, treated the log line "NPU accelerator could not be loaded and registered" as failure. With the Java runner that line is
 a **second** environment's repeated registration (the first logs "NPU accelerator registered."), and it appears in the 21:24 and
 21:27 smokes, which ran on the NPU. **Validity check made positive** (smoke and every arm's runner log): `backend=npu`, "NPU
