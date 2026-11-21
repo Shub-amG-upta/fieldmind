@@ -99,9 +99,13 @@ class Board:
                 "ttft_us": get("time-to-first-token"), "init_us": (ev.get("GenieDialog_create", {}).get("init-time") or {}).get("value")}
 
 
-def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: int = 12, temp=None) -> dict:
+def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: int = 12, temp=None,
+        hold_c: float | None = None, temp_each_call: bool = False, sleep=time.sleep, poll_s: float = 5.0) -> dict:
     """reps passes over the requests (rep-major, as bench.nd_probs.run); one row per call; resumable by (rep, id).
-    Chip temperature every `temp_every` calls to <out>.temps.jsonl (Shubham 19 Nov: temperature for every run)."""
+    Chip temperature every `temp_every` calls to <out>.temps.jsonl (Shubham 19 Nov: temperature for every run).
+    M9-S121: `hold_c` makes every call start only once cpu_max_c <= hold_c (polled every `poll_s`); `temp_each_call`
+    (implied by hold_c) puts the start temperature (`start_cpu_c`) and the wait (`hold_wait_s`) on every row.
+    Defaults keep the earlier behaviour exactly."""
     if temp is None:
         def temp():
             from bench.board import chip_temperature
@@ -129,6 +133,14 @@ def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: in
                             ft.write(json.dumps({"session": session, "call": n_call, "error": str(e)[:200]}) + "\n")
                 n_call += 1
                 row = {"id": req["id"], "session": session, "rep": rep, "runtime": "genie", "config_sha256": cfg_sha}
+                if hold_c is not None or temp_each_call:
+                    waited = 0.0
+                    c = temp().get("cpu_max_c")
+                    while hold_c is not None and (c is None or c > hold_c):
+                        sleep(poll_s)
+                        waited += poll_s
+                        c = temp().get("cpu_max_c")
+                    row |= {"start_cpu_c": c, "hold_wait_s": waited}
                 if "length" in req:
                     row["length"] = req["length"]
                 if not board.push_prompt(prompt_text(req)):
@@ -254,6 +266,8 @@ def main(argv=None) -> int:
     r.add_argument("--config", default=CONFIG, help="Genie config file in the bundle (default: the SM8650's cap-60 config)")
     r.add_argument("--ld-path", default=None, help="LD_LIBRARY_PATH on the board (default: the bundle folder)")
     r.add_argument("--adsp-path", default=None, help="ADSP_LIBRARY_PATH on the board (default: the bundle folder)")
+    r.add_argument("--hold-c", type=float, default=None, help="M9-S121: start each call only at cpu_max_c <= this")
+    r.add_argument("--temp-each-call", action="store_true", help="M9-S121: start temperature on every row")
     pl = sub.add_parser("prepare-lengths", help="M9-S52: text for each (length, source) from M9-S38's ids")
     pl.add_argument("ids")
     pl.add_argument("--url", required=True, help="a pinned-build llama-server with the same model (host is fine)")
@@ -270,7 +284,8 @@ def main(argv=None) -> int:
             doc = order_lengths(doc, a.order)
         if a.limit:
             doc = {**doc, "requests": doc["requests"][:a.limit]}
-        print(run(doc, Board(a.serial, a.bundle, a.config, a.ld_path, a.adsp_path), a.session, a.reps, a.out))
+        print(run(doc, Board(a.serial, a.bundle, a.config, a.ld_path, a.adsp_path), a.session, a.reps, a.out,
+                  hold_c=a.hold_c, temp_each_call=a.temp_each_call))
         return 0
     if a.what == "prepare-lengths":
         from bench import nd_shape_run as R
