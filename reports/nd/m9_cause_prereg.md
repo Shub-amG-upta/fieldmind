@@ -4196,6 +4196,29 @@ arm and held to its end; thermal pressure from `sudo powermetrics --samplers the
 - **Limits:** Core ML not llama.cpp; ANEMLL's LUT quantization; chip temperature not readable (pressure levels only); 8B does not
   fit 24 GB. Driver `results/nd/run_st1a2_mac.sh`, output `results/nd/st1a2_mac/`.
 
+**ST-1a2 runner notes (G, 21 Nov 16:57 laptop clock, BEFORE any counted call; only pilot calls have run):**
+1. **3B build:** no ANEMLL 0.3.4 build of Llama 3.2 3B exists on Hugging Face (search 21 Nov 16:5x). The only 3B with a context
+   that fits our prompts (630–815 tokens + cap) is `anemll/anemll-LLAMA-3.2-3B_ctx1024_LUT8_iOS`, rev
+   **018b2eac713c7b92c5b10b23b46be25547c7c497**: **ANEMLL 0.2.0**, context 1024, LUT8 (embeddings, FFN, head), **4 FFN chunks**
+   sharing one KV state (`model_model_kv_cache_0` [56, 8, 1024, 128]), **full logits** (8 × 16,032). Its name says "Meta-Llama-3.2-3B"
+   (base or Instruct not stated); it follows the agent's JSON format in the pilot. 114 file sha256s in
+   `results/nd/st1a2_mac/model_file_sha256_3b.json`. The 1B (arm H1) is ST-1a's 0.3.4 build.
+2. **Runner:** `bench/nd_ane_llm.py` now runs every FFN chunk in order with one shared state (as ANEMLL's chat.py) and takes
+   `--offset` (P's lists offset by 10). Tests 7 pass (offset mutation caught); **the 1B reproduces ST-1a A_a bit for bit** after
+   the change (prompts 0 and 1).
+3. **Prompts:** the 3B's own template gives token ids **identical to ST-1a's** (`prompt_ids.json` sha ed199444…).
+4. **Arm A cap:** min(400, 1024 − 815) = **209**; all 20 prompts fit.
+5. **On the ANE (no sudo for powermetrics):** pilot (prompt 0, cap 60, 2 calls after a warm-up): **CPU_AND_NE 4.89 s vs CPU_AND_GPU
+   33.6 s** (6.9×), the same tokens. **CPU_ONLY crashes inside Core ML (SIGSEGV in `predict`) for this build**, so the contrast is
+   NE vs GPU. Both repeated themselves.
+6. **Heat:** `yes` on all 10 cores + host llama.cpp Metal (99b95488c, `-ngl 99`, Qwen2.5-3B Q4_0, 512-token answers non-stop;
+   tested at 50.7 tok/s); 10 min warm-up before each hot arm. Thermal: `pmset -g therm` every 12 calls; `sudo powermetrics` not
+   available, so "no thermal reading" in the registered sense.
+7. **G's additions, run AFTER the seven registered arms (they cannot affect them; standing OK; reported separately, same readings):**
+   **X3** three runner processes at once, hot (3B offset 0, 3B offset 10, 1B offset 5), 300 calls each; **X8** 3B hot 300 with the
+   GPU load from **Llama 3.1 8B Q4_0** instead of Qwen-3B; **XB** 3B 300 with **bursty load** (CPU + GPU on 30 s / off 30 s through
+   the arm); **XM** 3B hot 300 while a process holds **8 GB** of memory. ≥ 10 min idle and no load between arms, as the others.
+
 ## Amendment ST-1i3 (Intel Meteor Lake NPU at maximum stress: a 7–8B model, CPU + iGPU heat, concurrency, 1,500 calls, 2,500 + 400 tokens; Aarav's laptop) (fixed 2026-11-21 16:27 laptop clock, BEFORE any call)
 S (same request). ST-1i / ST-1i2's prompts (`nd_stress_ids.json`), OpenVINO GenAI NPU pipeline, greedy, and the probability-level
 fingerprint (ids + exact answer-score bits, `bench.nd_intel.score_level`). **Big model:** Llama 3.1 8B Instruct int4 (`optimum-cli
