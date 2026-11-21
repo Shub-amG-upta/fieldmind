@@ -4209,3 +4209,8 @@ cool arms):** S_a big cool 300 (16 tokens); **H** big hot 600; **P** big hot, **
 - **Readings as ST-1i2** (score level, token-id level, text): 1 "the Intel NPU repeats even hot, bigger and concurrent"; 2
   "probability-only wobble"; 3 "answers change". **Limits:** NPU temperature not readable (CPU package only); OpenVINO, not
   llama.cpp; one laptop. Driver `results/nd/run_st1i3_intel.py` (S), output `results/nd/st1i3_intel/`.
+
+**ST-1i3 note 1 (S, 21 Nov 16:28, before any call):** if exporting the big model needs more memory than the laptop has (an 8B fp16
+export needs ~30 GB), a **pre-converted int4 OpenVINO model published by Intel on Hugging Face** (the `OpenVINO/` organisation,
+e.g. a Llama 3.1 8B Instruct or Qwen2.5 7B Instruct int4 build) may be used instead; its repository, revision and file sha256s are
+logged before the first call (`big_model_sha.json`). Everything else unchanged.
