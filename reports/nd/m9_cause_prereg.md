@@ -4178,3 +4178,34 @@ sm8650`; output `results/nd/m9_ppl128_sm8650/`.
 **Correction (S, same time) to `audit_2026-11-21.md` and `review_2026-11-21.md`:** the "+10–42 % NPU above CPU" attributed to Cai
 et al. is their **W4A16** configurations (Table 7; mostly Genie); their **llama.cpp NPU-W4** cells are within 0.0–0.4 % of CPU-W4,
 which **agrees** with M9-S108 (0.1–0.2 %). The "disagreement" recorded there is withdrawn for that part.
+
+## Amendment ST-1a2 (Apple Neural Engine at maximum stress: bigger model, heat, concurrency, 1,500-call session, long answers; G's Mac) (fixed 2026-11-21 16:27 laptop clock, BEFORE any call; design by S, runner and driver by G)
+S (Shubham 21 Nov: "these tests are our final chance for ANE and Intel variations; make them as vigorous and stressful as
+possible"). ST-1a's runner (`bench/nd_ane_llm.py`, ANEMLL 0.3.4 builds with logits, top-20 log-probabilities in the llama.cpp
+`tokens` schema), prompts (`nd_m9_first20.json`, pinned date) and measures; new: **Llama 3.2 3B** (ANEMLL 0.3.4 build, largest
+context it ships; file sha256s logged before any call) and the stresses below. **Heat:** `yes > /dev/null` (or stress-ng) on every
+CPU core **plus a GPU load** (llama.cpp Metal, `-ngl 99`, generating continuously on another model), started 10 min before each hot
+arm and held to its end; thermal pressure from `sudo powermetrics --samplers thermal` every 12 calls (Gagan's password; if refused,
+"no thermal reading", arms still run). **Arms, order fixed (≥ 10 min idle and no load between arms):** C_a 3B cool 300 (cap 60);
+**H** 3B hot 600; **P** 3B hot, **two runner processes at once** on the ANE, 300 each (prompt lists offset by 10, as M9-S101g);
+**L** 3B hot **1,500** back to back; **A** 3B hot, cap = min(400, context − longest prompt) on the prompts that fit, 300;
+**H1** 1B hot 600; C_b 3B cool 300. Safety: the Mac's own throttling; any arm with a crash or thermal shutdown is reported, not rerun.
+- **Measure / readings as ST-1a** (record / ids / text odd calls, first 2 set aside per process): 1 **"the ANE repeats even hot,
+  bigger and concurrent"**: 0 record-level odd calls in every arm; 2 "probabilities wobble, text holds"; 3 **"answers change on
+  the ANE"**: text-level odd > 0 in an arm. Report P's cross-process comparison too (same prompt, two processes).
+- **Limits:** Core ML not llama.cpp; ANEMLL's LUT quantization; chip temperature not readable (pressure levels only); 8B does not
+  fit 24 GB. Driver `results/nd/run_st1a2_mac.sh`, output `results/nd/st1a2_mac/`.
+
+## Amendment ST-1i3 (Intel Meteor Lake NPU at maximum stress: a 7–8B model, CPU + iGPU heat, concurrency, 1,500 calls, 2,500 + 400 tokens; Aarav's laptop) (fixed 2026-11-21 16:27 laptop clock, BEFORE any call)
+S (same request). ST-1i / ST-1i2's prompts (`nd_stress_ids.json`), OpenVINO GenAI NPU pipeline, greedy, and the probability-level
+fingerprint (ids + exact answer-score bits, `bench.nd_intel.score_level`). **Big model:** Llama 3.1 8B Instruct int4 (`optimum-cli
+export openvino --weight-format int4 --sym --group-size -1 --ratio 1.0`), or, if its export or NPU load fails for memory,
+Qwen2.5-7B-Instruct with the same recipe (the choice and the reason logged before any counted call); file sha256s logged.
+**Heat:** stress-ng on every CPU core **plus the iGPU busy** (the ST-1i 3B on OpenVINO `GPU`, generating continuously), from 120 s
+before each hot arm to its end; watchdog stops both loads at cpu ≥ 95 °C. **Arms, order fixed (≥ 10 min idle and cpu ≤ 50 °C before
+cool arms):** S_a big cool 300 (16 tokens); **H** big hot 600; **P** big hot, **two NPU pipelines in two processes at once**, 300 each
+(if the NPU refuses a second pipeline: "P not run", logged); **L** big hot **1,500**; **A** big hot, the 6 × 2,500-token prompts
+(else the 1,400-token ones if 2,500 + 400 does not fit), **400-token answers**, 300; **H3** the ST-1i 3B hot 600; S_b big cool 300.
+- **Readings as ST-1i2** (score level, token-id level, text): 1 "the Intel NPU repeats even hot, bigger and concurrent"; 2
+  "probability-only wobble"; 3 "answers change". **Limits:** NPU temperature not readable (CPU package only); OpenVINO, not
+  llama.cpp; one laptop. Driver `results/nd/run_st1i3_intel.py` (S), output `results/nd/st1i3_intel/`.
