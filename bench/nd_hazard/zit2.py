@@ -42,7 +42,7 @@ for name,(folder,files,chip,thr) in SETS.items():
     par=zit.fit_noise(N); r=zit.evaluate(par,F)
     out[name]={'nu':round(float(np.exp(par['t'][3])+1),2),'pi':[round(float(x),3) for x in par['pi']],'scale':[round(float(x),3) for x in par['t'][:3]],
                'pair_pred':r['pair_pred'],'pair_obs':r['pair_obs'],'token_LL':r['token_logloss'],'cell_MAE':r['cell_MAE'],'noise samples':len(N),'missing in top-20':miss}
-for name,path,sw in [('ST1_v79_t6',AUD+'st1_sm8750/D.jsonl','v79_t6'),('ST1_v75_t4',LOCAL+'st1_sm8650/D.jsonl','v75_t4')]:
+for name,path,sw in [('ST1_v79_t6',AUD+'st1_sm8750/D.jsonl','v79_t6'),('ST1_v75_t4',LOCAL+'st1_sm8650/D.jsonl','v75_t3')]:
     rows=[json.loads(l) for l in open(path)]
     srcs=sorted(set(r['id'] for r in rows)); half=set(srcs[::2])
     Ntr,_,_=tables2([r for r in rows if r['id'] not in half],maxpairs=80); _,Fte,_=tables2([r for r in rows if r['id'] in half],maxpairs=80)

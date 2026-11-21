@@ -11,11 +11,15 @@ flip chance), `zit2.py` (the same noise read without survivorship bias), `predic
 `bench.nd_gsm8k`, which needs `fieldmind/`; the sparse board worktree fails with `ModuleNotFoundError`). Self-test:
 `tests/test_nd_zit.py`.
 
+**Correction (21 Nov, after first push).** The SM8650 length sweep ran at **3** HVX threads (`NHVX=3`, lane log `threads 3`),
+not 4: every "v75, 4 threads" sweep row below is relabelled 3. The v75 default (4 threads) has no cool sweep, so this law has no
+parameters for it. Fits that do not use the thread number (all of §1-§3) are unchanged.
+
 ## 1. What the noise looks like (measured, no flips used)
 At every generated position where two runs of the same prompt still agree, the run-to-run change in the top-1 / top-2 gap
 (nats; run B's values of run A's two candidates, so positions where B already flipped are included) is:
 - **zero-inflated**: most positions are bit-identical between runs. The share that is not grows with prompt length, steeply on
-  v75 (4 threads: 2% at 100 tokens, 67% at 700, 98% at 2,500) and weakly on v79 (6 threads: 43%, 56%, 64%). At 3 threads on v79
+  v75 (3 threads: 2% at 100 tokens, 67% at 700, 98% at 2,500) and weakly on v79 (6 threads: 43%, 56%, 64%). At 3 threads on v79
   it is essentially always zero (no race, no flips);
 - **heavy-tailed** when nonzero: Student-t with ν = 2.1-2.8 fits better than normal or Laplace in every setting (ν ≈ 2 means
   rare large jumps dominate);
@@ -41,7 +45,7 @@ The 0.05 offset is a design choice, not fitted.
 
 | setting | ν | a0, a1 | a, b, c | q at n = 700, gap 0.01 / 0.1 / 1 nat |
 |---|---|---|---|---|
-| v75, 4 HVX threads (default) | 2.46 | −15.14, 2.42 | −6.92, 0.47, 0.11 | 0.19 / 0.0059 / 3.8e-5 |
+| v75, 3 HVX threads | 2.46 | −15.14, 2.42 | −6.92, 0.47, 0.11 | 0.19 / 0.0059 / 3.8e-5 |
 | v75, 2 threads | 2.77 | −13.50, 1.88 | −7.87, 0.57, 0.14 | 0.051 / 0.00064 / 2.4e-6 |
 | v79, 5 threads | 2.65 | −1.70, 0.13 | −4.82, 0.19, 0.16 | 0.095 / 0.0036 / 2.1e-5 |
 | v79, 6 threads (default) | 2.11 | −1.52, 0.27 | −3.79, 0.03, 0.12 | 0.18 / 0.012 / 1.6e-4 |
@@ -52,18 +56,18 @@ The 0.05 offset is a design choice, not fitted.
 | test | pairs | predicted | observed | Brier (law / constant) |
 |---|---|---|---|---|
 | in-sample, v79 6 threads, measured garbage rate per cell | 2,152 | 0.151 | 0.161 | – |
-| **leave one prompt out, garbage law also refitted** — v75 4 threads | 936 | 0.042 | 0.048 | 0.0406 / 0.0458 |
+| **leave one prompt out, garbage law also refitted** — v75 3 threads | 936 | 0.042 | 0.048 | 0.0406 / 0.0458 |
 | same — v75 2 threads | 936 | 0.021 | 0.011 | 0.0118 / 0.0106 |
 | same — v79 5 threads | 936 | 0.021 | 0.027 | 0.0242 / 0.0260 |
 | same — v79 6 threads | 1,656 | 0.167 | 0.132 | 0.1131 / 0.1148 |
 | ST-1 v79, noise from half the prompts, predict the other half (hot) | 480 | 0.359 | 0.331 | – |
-| ST-1 v75, same | 480 | 0.184 | 0.125 | – |
+| ST-1 v75 (4 threads), same | 480 | 0.184 | 0.125 | – |
 | ST-1 hot sessions, noise from the *cool* sweep (ZIT part only) | – | v79 0.078, v75 0.135 | 0.362, 0.177 | – |
 
 Plain reading: **the law gets each setting's average rate right to within 0.01-0.04 out of sample, including the 12× gap between
 v75 at 2 threads and v79 at 6. It does almost nothing for individual pairs** (Brier 0-11% better than predicting the setting's
 mean, worse at v75 2 threads). Cell-level errors are 0.02-0.08, and single length cells (39 pairs) are noisy. Noise measured cool
-under-predicts hot sessions 4.6× on v79 (1.3× on v75), so the law needs the heat term (section 4) or noise measured at the operating
+under-predicts hot sessions 4.6× on v79 (1.3× on v75, where the sweep is also one thread fewer than ST-1), so the law needs the heat term (section 4) or noise measured at the operating
 temperature.
 
 ## 3. Garbage law (v79, 6 threads only)
@@ -131,14 +135,14 @@ probability from the margin and the noise size; we found none. Our law is that f
 |---|---|---|---|
 | flip chance vs prompt length | rises | π and s rise with n in every setting (a1, b > 0) | OK |
 | flip chance vs margin | falls | q falls 3-4 orders of magnitude from 0.01 to 1 nat | OK |
-| flip chance vs HVX threads | rises | v75: 2 → 4 threads, q at 700 tokens ×3.8 (gap 0.01); v79: 3 → 5 → 6 threads, 0 → 0.095 → 0.18 | OK |
+| flip chance vs HVX threads | rises | v75: 2 → 3 threads, q at 700 tokens ×3.8 (gap 0.01); v79: 3 → 5 → 6 threads, 0 → 0.095 → 0.18 | OK |
 | answer changes vs heat | rise | T₂ > 0 on both chips | OK |
 | garbage vs length | rises | b = +0.41 | OK |
 
 ## Disagreements recorded, not resolved
 - v75 heat: an exponential fitted across a threshold. 2.8 °C (likelihood) vs 7.1 °C (all passes, Theil-Sen); the gap is explained (zero-rate passes), but no threshold model was fitted, so the onset temperature (~58-60 °C) is read from the binned table only.
 - ST-1 v75 half→half over-predicts (0.184 vs 0.125); v75 2 threads over-predicts out of sample (0.021 vs 0.011). Unexplained.
-- Cool-sweep noise under-predicts hot ST-1 sessions 4.6× on v79 (0.078 vs 0.362) and 1.3× on v75 (0.135 vs 0.177). Consistent with the heat law, but the two were not fitted jointly, so the heat explanation is not tested here.
+- Cool-sweep noise under-predicts hot ST-1 sessions 4.6× on v79 (0.078 vs 0.362) and 1.3× on v75 (0.135 vs 0.177; there the sweep ran at 3 threads and ST-1 at 4, so heat and threads are mixed). Consistent with the heat law, but the two were not fitted jointly, so the heat explanation is not tested here.
 
 ## What I could not verify
 - Temperature is not a feature in the main law: the sweeps have no per-call temperature, so heat and length are not separated.

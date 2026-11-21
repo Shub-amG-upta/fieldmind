@@ -36,7 +36,7 @@ def m4_pairs(rows, setname, thr_, v79_, n_override=None, skip=2):
 
 out={}
 # 1. ST-1 300-call hot sessions (default threads), per prompt length
-for chip,path,setname,thr_,v in [('v79 ST-1 (6 thr, hot 300-call)',AUD+'st1_sm8750/D.jsonl','v79_t6',6,1),('v75 ST-1 (4 thr, hot 300-call)',LOCAL+'st1_sm8650/D.jsonl','v75_t4',4,0)]:
+for chip,path,setname,thr_,v in [('v79 ST-1 (6 thr, hot 300-call)',AUD+'st1_sm8750/D.jsonl','v79_t6',6,1),('v75 ST-1 (4 thr, hot 300-call)',LOCAL+'st1_sm8650/D.jsonl','v75_t3',4,0)]:
     rows=[json.loads(l) for l in open(path)]
     for Lp in (1400,2500):
         rr=rows[:2]+[r for r in rows[2:] if r.get('length')==Lp]
@@ -61,7 +61,7 @@ def text_task(paths, setname):
                 preds.append(1-np.prod([1-h_len(setname,n0+i) for i in range(L)]))
     return round(diff/tot,3), round(float(np.mean(preds)),3), tot
 for name,paths,s in [('v79 GSM8K (6 thr, ~146-token answers)',[AUD+'m9_gsm8k_sm8750/D_s1.jsonl',AUD+'m9_gsm8k_sm8750/D_s2.jsonl'],'v79_t6'),
-                     ('v75 GSM8K (4 thr, ~130-token answers)',[AUD+'m9_gsm8k_sm8650/D_s1.jsonl',AUD+'m9_gsm8k_sm8650/D_s2.jsonl'],'v75_t4'),
+                     ('v75 GSM8K (4 thr, ~130-token answers)',[AUD+'m9_gsm8k_sm8650/D_s1.jsonl',AUD+'m9_gsm8k_sm8650/D_s2.jsonl'],'v75_t3'),
                      ('v79 MMLU (grammar, 1 letter)',[AUD+'m9_mmlu_sm8750/D_s1.jsonl',AUD+'m9_mmlu_sm8750/D_s2.jsonl'],'v79_t6')]:
     o,pl,k=text_task(paths,s); out[name]={'pairs':k,'observed text change':o,'M1b(length) predicted':pl}
 print(json.dumps(out,indent=1))
