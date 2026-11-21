@@ -4023,3 +4023,23 @@ C = pin-hmxcap `ND_HMX_NHVX=1` (as M9-S85 / S92); **T = 1 HVX thread** (the v75 
 place of v79's 3; cooling ≤ 35.1 °C and ≥ 10 min; no arm starts after 2026-11-22 12:00. The driver's thread check expects 1
 thread for the T arms (M9-S100's check expected the default count for every arm). Driver `results/nd/run_m9_s113.sh sm8650`
 (a sed copy of `run_m9_s100.sh`), output `results/nd/m9_seeded2_sm8650/`, after M9-S112.
+
+## Amendment ST-1i2 (Intel Meteor Lake NPU at the probability level, cool and hot; Aarav's laptop) (fixed 2026-11-21 05:42 laptop clock, BEFORE any call)
+S (Shubham 21 Nov: "yes do it and push it for aarav"). **Why:** ST-1i compared the Intel NPU on generated token ids only,
+a weaker test than llama.cpp's token record (`audit_2026-11-21.md` §1); and no non-Qualcomm NPU has been run hot.
+**Design:** ST-1i's prompts (reports/data/nd_stress_ids.json, sha256 a3fc2c5309dcc5a5), the **same OpenVINO model folder**
+(every file's sha256 equal to `results/nd/st1_intel/ov_model_sha.json`, checked before any call), OpenVINO GenAI on the NPU,
+greedy, 16 new tokens, MAX_PROMPT_LEN 2560. Each call also logs OpenVINO's answer score (EncodedResults.scores, the summed
+log-probability) as exact float bits. **Arms (order fixed):** S_a cool (≥ 10 min idle and cpu ≤ 50 °C), **H hot** (stress-ng on
+every CPU core from 120 s before the arm to its end; a watchdog stops the load at cpu ≥ 95 °C), S_b cool; 300 calls each.
+Driver `results/nd/run_st1i2_intel.py`; resumable; deletes nothing.
+- **Measure:** per arm, (a) ST-1's token-id analysis (`bench.nd_stress analyse`), (b) score level (`bench.nd_intel.score_level`):
+  calls whose (ids, score bits) differ from the prompt's most common, prompts varying, score-only changes; cpu °C median / max.
+- **Reading:** 1 **"the Intel NPU repeats at the probability level, cool and hot"**: 0 score-level odd calls in all three arms;
+  2 **"probability-only wobble"**: score-level odd calls > 0 but token-id odd calls 0 in all arms; 3 **"answers change"**:
+  token-id odd calls > 0 in an arm; 4 other (e.g. scores not returned: "no reading at the probability level").
+  The hot arm counts as hot only if its median cpu °C exceeds S_a's by ≥ 10 °C (ASSUMED edge, range 5–15 °C; affects only
+  whether H is reported as a heat test); otherwise H is reported as a third cool repeat.
+- **Expected (a guess):** 1. **Limits:** the NPU's own temperature is not readable on this laptop (CPU package only); the score
+  is one number per answer (llama.cpp gives top-20 per token), so the probability level here is weaker than llama.cpp's
+  record level; one model, one laptop; OpenVINO, not llama.cpp.

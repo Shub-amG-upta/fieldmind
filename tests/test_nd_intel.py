@@ -35,3 +35,15 @@ def test_old_genie_and_llama_keys_unchanged():
     g = {"status": "ok", "runtime": "genie", "reply": "abc"}
     l = {"status": "ok", "tokens": [{"id": 1, "logprob": -0.1}]}
     assert S._key(g) and S._key(l) and S._key(g) != S._key(l)
+
+
+def test_score_level_catches_a_probability_only_change():
+    from bench.nd_intel import score_level
+    rows = []
+    for rep in range(6):
+        for pid in range(2):
+            sc = -1.25 if not (rep == 4 and pid == 0) else -1.2500000000000002   # one call: same ids, score bits differ
+            rows.append({"id": f"p{pid}", "status": "ok", "gen_ids": [pid, 7], "score_hex": sc.hex()})
+    d = score_level(rows)
+    assert d["odd_score_level"] == 1 and d["score_only_changes"] == 1 and d["prompts_varying_score_level"] == 1
+    assert d["calls_without_score"] == 0

@@ -65,12 +65,34 @@ def ov_caller(pipe, ov, n_new=N_NEW):
             inp = og.TokenizedInputs(ov.Tensor([ids]), ov.Tensor([[1] * len(ids)]))
             res = pipe.generate(inp, cfg)
             toks = [int(t) for t in res.tokens[0]]
+            sc = list(getattr(res, "scores", []) or [])   # ST-1i2: the answer's summed log-probability (EncodedResults)
+            score = float(sc[0]) if sc else None
         except Exception as e:
             return {"status": "error", "error": str(e)[:300], "tokens": [], "runtime": "openvino",
                     "latency_ms": (time.perf_counter() - t0) * 1000}
         return {"status": "ok", "runtime": "openvino", "gen_ids": toks, "reply": json.dumps(toks), "tokens": [],
+                "score": score, "score_hex": score.hex() if score is not None else None,
                 "prompt_n": len(ids), "latency_ms": (time.perf_counter() - t0) * 1000}
     return call
+
+
+def score_level(rows: list[dict], skip: int = 2) -> dict:
+    """ST-1i2: repeatability at the probability level. Fingerprint = (generated ids, exact bits of the answer's score).
+    Counts, after `skip` calls: calls differing from the prompt's most common fingerprint, prompts with more than one,
+    and calls whose ids equal the most common ids but whose score bits differ (probability-only changes)."""
+    import collections
+    by = collections.defaultdict(list)
+    for r in rows[skip:]:
+        if r.get("status") == "ok" and r.get("gen_ids") is not None and r.get("score_hex") is not None:
+            by[r["id"]].append((tuple(r["gen_ids"]), r["score_hex"]))
+    odd = prob_only = 0
+    for v in by.values():
+        mode = collections.Counter(v).most_common(1)[0][0]
+        odd += sum(x != mode for x in v)
+        prob_only += sum(x[0] == mode[0] and x[1] != mode[1] for x in v)
+    return {"calls": sum(len(v) for v in by.values()), "prompts": len(by), "odd_score_level": odd,
+            "prompts_varying_score_level": sum(len(set(v)) > 1 for v in by.values()), "score_only_changes": prob_only,
+            "calls_without_score": sum(1 for r in rows[skip:] if r.get("status") == "ok" and r.get("score_hex") is None)}
 
 
 def main(argv=None) -> int:
