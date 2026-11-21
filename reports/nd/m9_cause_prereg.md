@@ -4159,3 +4159,22 @@ stops on any other. Design, arms, measures and readings unchanged; the exact dev
 stalls; India Z Fold7 SM-F966B ~0.35 MB/s with a disconnect every few minutes), so the model never reached a phone and **no
 counted call was made**. Established along the way, not as a result: llama.cpp 29fde96d6 loads and lists the NPU (`HTP0`) on a
 retail Galaxy S26 Ultra (SM8850) and Galaxy Z Fold7 (SM8750) over RTL. Driver and notes kept for a future attempt with a local phone.
+
+## Amendment M9-S114 (Cai et al.'s perplexity failure: does Phi-3.5 break at their 128-token windows on our build?), SM8650 (fixed 2026-11-21 16:08 laptop clock, BEFORE any call)
+S (Shubham 21 Nov: "why can't we recreate the 1000"). Cai et al. (arXiv 2607.05475 v2, Sec. 3.4 / 6.2 / 6.3, Tables 4 and 7) report
+llama.cpp NPU-W4 perplexity **> 1000 for Phi-3.5-mini and Qwen2.5-7B** ("numerical failures in llama.cpp's Hexagon execution path";
+cause given as "an out-of-bounds DMA read"), on WikiText-2 test with **128-token windows** (84-token stride), llama.cpp commit
+eadc418; Llama 3.2 1B / 3B were normal for them (NPU-W4 within 0.0–0.4 % of CPU-W4). M9-S108 used 512-token chunks and found Phi
+normal. **Design:** M9-S108's SM8650 cell exactly (tool, text sha 173c87a5…, stock package 99b95488c, Phi-3.5 952d95c2… then 3B
+5aa3ece5…, order D_a F_a C F_b D_b, cooling ≤ 35.1 °C and ≥ 10 min) **except `-c 128 --chunks 200`** (llama-perplexity's windows of 128
+tokens, the second half of each scored; 25,600 tokens; their 84-token stride is not reproduced). Driver `results/nd/run_m9_s114.sh
+sm8650`; output `results/nd/m9_ppl128_sm8650/`.
+- **Reading (per model):** 1 **"the failure reproduces on our build"**: a default run's PPL > 100 or non-finite; then 1a "the fix
+  removes it" if both F runs are < 1.05 × C; 2 **"no failure at 128-token windows on our build"**: every NPU run within 5 % of C
+  (ASSUMED edge, range 2–10 %; affects only 2 vs 3); 3 other.
+- **Expected (a guess):** 2 (their cause is a memory bug in another build). **Limits:** their exact window stride, sample and
+  build are not reproduced; Qwen2.5-7B does not fit the board; one chip.
+
+**Correction (S, same time) to `audit_2026-11-21.md` and `review_2026-11-21.md`:** the "+10–42 % NPU above CPU" attributed to Cai
+et al. is their **W4A16** configurations (Table 7; mostly Genie); their **llama.cpp NPU-W4** cells are within 0.0–0.4 % of CPU-W4,
+which **agrees** with M9-S108 (0.1–0.2 %). The "disagreement" recorded there is withdrawn for that part.
