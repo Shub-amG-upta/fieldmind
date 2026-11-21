@@ -56,11 +56,20 @@ public class NdLiteRtNpu {
         int maxPieces = a.length > 4 ? Integer.parseInt(a[4]) : 60;
         String cache = a.length > 5 ? a[5] : null;
         long t0 = System.nanoTime();
-        EngineConfig ec = new EngineConfig(model, new Backend.NPU(npuDir), null, null, null, null, cache);
+        // runner2 (S, 22 Nov, for non-Qualcomm phones): ND_BACKEND=google_tensor selects LiteRT-LM's Google Tensor backend
+        // (Backend.GOOGLE_TENSOR, no library folder); anything else, or unset, is the vendor-NPU backend exactly as before.
+        boolean tensor = "google_tensor".equals(System.getenv("ND_BACKEND"));
+        Backend backend = tensor ? new Backend.GOOGLE_TENSOR() : new Backend.NPU(npuDir);
+        EngineConfig ec = new EngineConfig(model, backend, null, null, null, null, cache);
         Engine engine = new Engine(ec);
         engine.initialize();
-        System.err.printf("NdLiteRtNpu: engine %s backend=npu(%s) loaded in %.0f ms, max_pieces=%d%n",
-                model, npuDir, (System.nanoTime() - t0) / 1e6, maxPieces);
+        if (tensor) {
+            System.err.printf("NdLiteRtNpu: engine %s backend=google_tensor loaded in %.0f ms, max_pieces=%d%n",
+                    model, (System.nanoTime() - t0) / 1e6, maxPieces);
+        } else {
+            System.err.printf("NdLiteRtNpu: engine %s backend=npu(%s) loaded in %.0f ms, max_pieces=%d%n",
+                    model, npuDir, (System.nanoTime() - t0) / 1e6, maxPieces);
+        }
         SessionConfig sc = new SessionConfig(new SamplerConfig(1, 1.0, 1.0, 0), null);
         int n = 0;
         try (BufferedReader in = new BufferedReader(new FileReader(calls));
