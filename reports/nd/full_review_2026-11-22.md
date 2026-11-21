@@ -69,7 +69,8 @@ covered at the end. **Verified** = re-derived from raw data or logs in this swee
 | 6 | **Why the v1 law missed** (heat ruled out, reference run ruled out, noise transfer not the cause; the noise-fitting step was) | method | **verified** | medium (methods paragraph; a negative result reviewers like) |
 | 7 | **Gemma 3 1B is nearly immune on llama.cpp** (m1b 0 / 4,500; M9-7 replies 0 / 200; M9-S118 1 / 598 hot) while Llama 3B varies; consistent with margins (Gemma's median top-1 / top-2 gap 4.15 nats, M9-7) | finding | **verified counts; the margin explanation is speculative** (v2 law would quantify it) | medium |
 | 8 | **LiteRT heats the SM8750 to 105 °C within ~90 s** (LITE), against ~80–83 °C for llama.cpp NPU runs on that board | finding | **verified** (G's temperature log) | low–medium (thermal / energy angle) |
-| 9 | **Intel NPU output unchanged across a 1.75× speed change** (ST-1i2 S_b after a reboot) | finding | **verified**, cause of the slowdown unexplained | low–medium: a contrast with Qualcomm, where timing changes output |
+| 9 | **Silent NPU hangs on the SM8750 when hot**: llama-server stops answering (`/health` ok, no tokens) right after a peak above 100 °C, twice (M9-S115 3B F_b; M9-S118 MEDIUM after 49 calls at 103.1 °C); a third failure mode beside changed answers and garbage | finding | **verified** (logs), 2 cases, one board | medium: an agent's watchdog has to catch it; M9-S118 note 1 adds a restart guard |
+| 10 | **Intel NPU output unchanged across a 1.75× speed change** (ST-1i2 S_b after a reboot) | finding | **verified**, cause of the slowdown unexplained | low–medium: a contrast with Qualcomm, where timing changes output |
 
 ## 4. Negative results and failed steps (all to be reported, not hidden)
 - **M9-S116** (registered): v1 rate 1.6–5× low; only 1 / 4 arms within tolerance.

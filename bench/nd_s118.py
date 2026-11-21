@@ -58,14 +58,25 @@ def call(url: str, prompt: str, n_predict: int, timeout_s: float = 300.0) -> dic
             "latency_ms": (time.perf_counter() - t0) * 1000, "error": None}
 
 
-def run(doc: dict, url: str, session: str, reps: int, n_predict: int, out: str, temps=None) -> dict:
-    """Rep-major round robin over the requests (bench.nd_litert.calls' order); one row per call, appended."""
+HUNG = 3   # CLI exit code when the hang guard stopped the run (M9-S118 note 1)
+
+
+def run(doc: dict, url: str, session: str, reps: int, n_predict: int, out: str, temps=None,
+        skip: int = 0, stop_after_fails: int | None = None) -> dict:
+    """Rep-major round robin over the requests (bench.nd_litert.calls' order); one row per call, appended.
+    M9-S118 note 1: `skip` resumes after the first `skip` planned calls (each planned call is attempted once);
+    `stop_after_fails` stops after that many failed calls in a row (a hung lane) and reports hung = True."""
     counts = collections.Counter()
+    k, streak = 0, 0
     with open(out, "a") as f:
         for rep in range(reps):
             for i, r in enumerate(doc["requests"]):
+                k += 1
+                if k <= skip:
+                    continue
                 c = call(url, r["prompt"], n_predict)
                 counts[c["status"]] += 1
+                streak = streak + 1 if c["status"] != "ok" else 0
                 row = {"id": str(r["id"]), "rep": rep, "session": session, "status": c["status"], "reply": c["reply"],
                        "tokens": [{"text": c["reply"], "score": None}] if c["status"] == "ok" else [],
                        "logprobs": c["logprobs"], "decode": c["decode"], "prefill": c["prefill"],
@@ -74,7 +85,9 @@ def run(doc: dict, url: str, session: str, reps: int, n_predict: int, out: str, 
                     row["chip"] = temps()
                 f.write(json.dumps(row) + "\n")
                 f.flush()
-    return dict(counts)
+                if stop_after_fails and streak >= stop_after_fails:
+                    return dict(counts) | {"hung": True, "attempted_through": k}
+    return dict(counts) | {"hung": False, "attempted_through": k}
 
 
 def probs(rows: list[dict]) -> dict:
@@ -110,6 +123,7 @@ def main(argv=None) -> int:
     r.add_argument("requests"); r.add_argument("--url", required=True); r.add_argument("--session", required=True)
     r.add_argument("--reps", type=int, required=True); r.add_argument("--n-predict", type=int, required=True)
     r.add_argument("--out", required=True); r.add_argument("--no-temps", action="store_true")
+    r.add_argument("--skip", type=int, default=0); r.add_argument("--stop-after-fails", type=int, default=None)
     c = sub.add_parser("contrast"); c.add_argument("llama"); c.add_argument("litert")
     p = sub.add_parser("probs"); p.add_argument("rows", nargs="+")
     a = ap.parse_args(argv)
@@ -118,7 +132,10 @@ def main(argv=None) -> int:
         if not a.no_temps:
             from bench import board
             temps = board.chip_temperature
-        print(json.dumps(run(json.load(open(a.requests)), a.url, a.session, a.reps, a.n_predict, a.out, temps)))
+        res = run(json.load(open(a.requests)), a.url, a.session, a.reps, a.n_predict, a.out, temps,
+                  skip=a.skip, stop_after_fails=a.stop_after_fails)
+        print(json.dumps(res))
+        return HUNG if res["hung"] else 0
     elif a.what == "contrast":
         print(json.dumps(contrast(json.load(open(a.llama)), json.load(open(a.litert))), indent=1))
     else:

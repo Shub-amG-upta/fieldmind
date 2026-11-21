@@ -46,7 +46,7 @@ def test_rows_score_as_litert_rows_and_a_text_change_reads_varies(tmp_path):
     try:
         Fake.calls, Fake.vary_on = [], None
         a = tmp_path / "hold.jsonl"
-        assert S.run(DOC, url, "x", 5, 60, str(a)) == {"ok": 20}
+        assert S.run(DOC, url, "x", 5, 60, str(a)) == {"ok": 20, "hung": False, "attempted_through": 20}
         assert Fake.calls[0] == {"prompt": "q0", "n_predict": 60, "temperature": 0.0, "top_k": 1, "seed": 0,
                                  "cache_prompt": False, "n_probs": 1, "stream": False}   # raw text, greedy, no cache
         assert Fake.calls[0]["prompt"] == "q0" and [c["prompt"] for c in Fake.calls[:5]] == ["q0", "q1", "q2", "q3", "q0"]
@@ -80,3 +80,66 @@ def test_contrast_readings():
                  "VERY_HARD": "reverse: LiteRT varies, llama.cpp holds (failed calls: llama.cpp)"}
     assert S.contrast(res(LITE="varies"), res(LITE="varies", MEDIUM="holds")) == {
         "LITE": "both vary", "MEDIUM": "not both run", "VERY_HARD": "not both run"}
+
+
+class Hang(http.server.BaseHTTPRequestHandler):
+    calls = 0
+    die_after = 5          # calls 6, 7, ... answer HTTP 500 (a lane that stops answering)
+
+    def do_POST(self):  # noqa: N802
+        d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Hang.calls += 1
+        if Hang.calls > Hang.die_after:
+            self.send_response(500); self.send_header("Content-Length", "0"); self.end_headers(); return
+        out = json.dumps({"content": "a " + d["prompt"], "completion_probabilities": [], "timings": {}}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+
+    def log_message(self, *a):
+        pass
+
+
+def test_hang_guard_stops_after_three_failures_and_resume_skips_attempted_calls(tmp_path):
+    s = http.server.HTTPServer(("127.0.0.1", 0), Hang)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{s.server_address[1]}"
+    out = tmp_path / "m.jsonl"
+    try:
+        Hang.calls, Hang.die_after = 0, 5
+        r1 = S.run(DOC, url, "m", 5, 10, str(out), stop_after_fails=3)          # 20 planned calls
+        assert r1 == {"ok": 5, "error": 3, "hung": True, "attempted_through": 8}
+        Hang.calls, Hang.die_after = 0, 999                                      # the "restarted" lane answers again
+        r2 = S.run(DOC, url, "m", 5, 10, str(out), skip=r1["attempted_through"], stop_after_fails=3)
+        assert r2 == {"ok": 12, "hung": False, "attempted_through": 20}
+    finally:
+        s.shutdown()
+    rows = [json.loads(x) for x in open(out)]
+    assert len(rows) == 20                                                       # every planned call exactly once
+    assert [(r["id"], r["rep"]) for r in rows] == [(str(k % 4), k // 4) for k in range(20)]
+    assert [r["status"] for r in rows[5:8]] == ["error"] * 3                     # failed calls kept in the file
+
+
+class Flaky(http.server.BaseHTTPRequestHandler):
+    calls = 0
+    fail_on = {2, 3, 5, 6, 8, 9}     # never three in a row: an ok call resets the streak
+
+    def do_POST(self):  # noqa: N802
+        d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Flaky.calls += 1
+        if Flaky.calls in Flaky.fail_on:
+            self.send_response(500); self.send_header("Content-Length", "0"); self.end_headers(); return
+        out = json.dumps({"content": "a " + d["prompt"], "completion_probabilities": [], "timings": {}}).encode()
+        self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+
+    def log_message(self, *a):
+        pass
+
+
+def test_scattered_failures_are_not_a_hang(tmp_path):
+    s = http.server.HTTPServer(("127.0.0.1", 0), Flaky)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        Flaky.calls = 0
+        r = S.run(DOC, f"http://127.0.0.1:{s.server_address[1]}", "f", 5, 10, str(tmp_path / "f.jsonl"), stop_after_fails=3)
+    finally:
+        s.shutdown()
+    assert r == {"ok": 14, "error": 6, "hung": False, "attempted_through": 20}

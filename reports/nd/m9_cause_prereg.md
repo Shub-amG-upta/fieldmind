@@ -4524,3 +4524,15 @@ the SM8750 (D v79_t6, T5 v79_t5) if G queues it. **Readings (as M9-S116):** P1 r
 arms, **plus P5 "which pairs change": mean within-length AUC of the per-prompt predictions ≥ 0.70** (DESIGN). **Expected (a
 guess):** P3, P4, P5 pass; P1 fails low again if the family effect seen on M9-S116 recurs. Code tests `tests/test_nd_s122.py`
 (4; mutations 3 / 3 caught). **Order:** SM8650 after M9-S119 / M9-S120 (~08:45), ~1.5 h.
+
+**M9-S118 note 1 (S, 22 Nov 03:00 laptop clock, BEFORE any rerun call; G's 02:44 report; S's call as G asked: rerun):** on the
+SM8750 the NPU llama-server stopped answering in MEDIUM after 49 calls (~02:10, just after a 103.1 °C peak; `/health` ok, every
+later request cancelled with no tokens, 6 × 300-s timeouts), the board's second silent hang after M9-S115's 3B F_b stall. G
+stopped the driver at 02:43. **Change, and only this:** a lane that fails **3 calls in a row** is treated as hung: its log is
+saved (`<tier>.lane_at_hang<k>.log`), the lane is restarted (same checks: default threads, every layer on HTP0) and the tier
+**resumes at the next planned call** (`bench.nd_s118 run --skip N --stop-after-fails 3`; every planned call is attempted once;
+failed calls stay in the scored file); at most **2 restarts per tier**, then the tier stops and is scored on what ran (validity ≥
+95 % of rows as registered). A watchdog stop (≥ `WATCHDOG_C`) is never followed by a restart. **SM8750 rerun:** LITE stands
+(done); MEDIUM and VERY HARD run again from their cool start, after M9-S122 in G's queue, with `WATCHDOG_C=105.0` (M9-S117
+note 1); the first MEDIUM attempt (49 ok + 6 timeouts) is kept as `MEDIUM_try1_*` and not counted. The hangs themselves are
+reported (count, call, temperature). Tests `tests/test_nd_s118.py` (5; the resume and the streak reset each mutation-checked).

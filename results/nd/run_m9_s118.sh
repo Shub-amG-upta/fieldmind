@@ -5,7 +5,7 @@
 #   MEDIUM     nd_s117_medium.json,  150-token answers, 600 calls (x30), cool start
 #   VERY_HARD  nd_s117_hard.json,    300-token answers, 600 calls (x30), straight after MEDIUM with no cooling (hot);
 #              ONE process (the lane serves one call at a time); watchdog stops the lane at cpu_max_c >= 95 C
-# A new server (default thread count, checked in its log, every layer on HTP0) per tier. Raw text to /completion, greedy,
+# A new server (default thread count, checked in its log, every layer on HTP0) per tier; note 1: a hung lane is restarted (<= 2 per tier). Raw text to /completion, greedy,
 # cache_prompt false (bench.nd_s118). Run from a FULL nd-paper checkout. Deletes nothing except its own tier rows on a rerun.
 #   SM8650: nohup caffeinate -dimsu zsh results/nd/run_m9_s118.sh sm8650 > results/nd/m9_s118_sm8650.out 2>&1 < /dev/null &
 #   SM8750: ANDROID_SERIAL=<serial> WAIT_FOR="<your drivers>" nohup caffeinate -dimsu zsh results/nd/run_m9_s118.sh sm8750 \
@@ -27,7 +27,7 @@ temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/pyth
 cool() { local c; while true; do c=$(temp); [[ $c != None ]] && [ $(( $(date +%s) - $1 )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && break; sleep 30; done; say "cooled to $c C"; }
 templog() {   # every 30 s: laptop time + cpu_max_c; the watchdog stops the lane at >= 95 C (VERY_HARD only)
   while true; do c=$(temp); echo "$(date '+%F %T') $c" >> $OUT/$1.temps.txt
-    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= $WD_C)}"; then say "WATCHDOG: cpu_max_c $c >= $WD_C C, stopping the lane"; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; fi
+    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= $WD_C)}"; then say "WATCHDOG: cpu_max_c $c >= $WD_C C, stopping the lane"; touch $OUT/$1.watchdog; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; fi
     sleep 30; done; }
 start_lane() {   # $1 = tag; new server, default threads; checks thread count and full offload in the lane log
   "${PY[@]}" -m bench.board start npu $MODEL < /dev/null > $OUT/$1.start.txt 2>&1 || { say "$1: start failed; stop"; exit 1; }
@@ -67,8 +67,19 @@ for spec in "LITE nd_litert_gsm20.json 60 15 cool" "MEDIUM nd_s117_medium.json 1
   "${PY[@]}" -m bench.board temp > $OUT/$T.before.json 2>/dev/null
   say "$T start (llama.cpp NPU, $NP-token answers, $MODE, $REPS reps) cpu_max_c=$(temp)"
   templog $T $([[ $T == VERY_HARD ]] && echo watch || echo log) & tl=$!
-  rm -f $OUT/${T}_1.jsonl
-  "${PY[@]}" -m bench.nd_s118 run reports/data/$REQ --url $URL --session ${CHIP}_$T --reps $REPS --n-predict $NP --out $OUT/${T}_1.jsonl < /dev/null >> $LOG 2>&1
+  rm -f $OUT/${T}_1.jsonl $OUT/$T.watchdog
+  done_n=0; restarts=0   # M9-S118 note 1: 3 failed calls in a row = a hung lane -> restart it, resume at the next planned call (<= 2 restarts)
+  while true; do
+    "${PY[@]}" -m bench.nd_s118 run reports/data/$REQ --url $URL --session ${CHIP}_$T --reps $REPS --n-predict $NP --out $OUT/${T}_1.jsonl \
+      --skip $done_n --stop-after-fails 3 < /dev/null >> $LOG 2>&1; rc=$?
+    [ $rc -eq 3 ] || break
+    [ -e $OUT/$T.watchdog ] && { say "$T: calls failing after the watchdog stop; no restart"; break; }
+    done_n=$(wc -l < $OUT/${T}_1.jsonl | tr -d ' '); restarts=$((restarts + 1))
+    say "$T: lane hung (3 failed calls in a row) after $done_n planned calls; cpu_max_c=$(temp); restart $restarts"
+    "${PY[@]}" -m bench.board log npu < /dev/null > $OUT/${T}.lane_at_hang$restarts.log 2>&1
+    [ $restarts -le 2 ] || { say "$T: hung a third time; tier stopped (scored on what ran)"; break; }
+    "${PY[@]}" -m bench.board stop < /dev/null > /dev/null; start_lane ${T}_r$restarts
+  done
   kill $tl 2>/dev/null; wait $tl 2>/dev/null
   "${PY[@]}" -m bench.board stop < /dev/null > /dev/null; last=$(date +%s)
   "${PY[@]}" -m bench.board temp > $OUT/$T.after.json 2>/dev/null
