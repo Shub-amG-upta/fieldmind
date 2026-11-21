@@ -4379,3 +4379,50 @@ queue's order (G decides), from a laptop set up by the setup script.
 **Expected (a guess):** holds at every tier (a fixed compiled graph, no thread knob). **Limits:** one model (Gemma 3 1B), text
 record only (no scores from this API), prompts ≤ 844 tokens, CPU temperature only, QNN runtime newer than the models' 2.34.0
 compile SDK, phone NPU via Android's app_process.
+
+**ST-1i3 note 3 (S, 21 Nov 23:41 laptop clock, BEFORE any ST-1i3 call; Shubham: "ok do it", after A's 22:20 report that
+ST-1i2's arm H was not hot):** in ST-1i2, `stress-ng --cpu 0` took this laptop to 101 °C inside the 120-s preheat and the
+watchdog killed the load before the arm began, so H ran cool. ST-1i3's hot arms used the same load and watchdog and would have
+done the same. Two changes, nothing else: (1) **heat hold:** the loads run in their own process groups and the watchdog
+**pauses** them (SIGSTOP to the group, so stress-ng's workers stop too) at cpu ≥ 95 °C and **resumes** them (SIGCONT) at
+cpu ≤ 90 °C, polling every 2 s; it never kills them mid-arm. An arm is **hot** only if its median CPU temperature during the
+calls is ≥ 75 °C (ST-1i2's cool arms: median 51 °C); an arm below that is reported "not hot", as ST-1i2's H. Pauses and paused
+seconds are logged per arm. (2) **Arms trimmed to the hot ones** (ST-1i2 already gives two cool arms of the same 3B, 0 / 300
+varying each; more cool or back-to-back calls only tighten a bound already below 1 %): **H** hot 300, **P** hot two processes
+× 300, **A** hot 2,500-token prompts + 400-token answers × 300; S_a, L, H3 (note 2 made it a copy of H) and S_b are dropped.
+1,200 calls, ~4 h. Readings, measure, model (note 2) and limits unchanged. Driver `results/nd/run_st1i3_intel.py` (checks this
+note); tests `tests/test_nd_st1i3_hold.py` (3; mutations: resume threshold, parent-only signal, both caught).
+
+## Amendment M9-S118 (llama.cpp with Gemma 3 1B on M9-S117's exact LiteRT tiers: a matched backend contrast; SM8650 and SM8750) (fixed 2026-11-21 23:41 laptop clock, BEFORE any call; S, Shubham: "shouldn't we run litert where the llama.cpp varied already")
+**Why.** Google publishes Qualcomm NPU builds of one chat model only (litert-community: Gemma 3 1B; also a 270M), so LiteRT
+cannot run the models whose replies changed under llama.cpp (Llama 3B, Qwen, SmolLM2, gemma-2-2b). And on Gemma 3 1B,
+llama.cpp's replies never changed in our earlier runs (m1b SM8650: 0 / 4,500 pairs; M9-7 SM8750: probabilities varied on 3 / 20
+prompts, replies 0 / 200), on short agent prompts with short answers. So a LiteRT zero in M9-S117 does not yet separate the
+backends. M9-S118 runs **the same model on llama.cpp under M9-S117's exact tiers**, so every tier is a matched pair: same chip,
+same 20 GSM8K questions and paddings, same answer length, same order and cooling.
+**Engine:** the pinned llama.cpp build (99b95488c), NPU lane (`bench.board start npu`, -c 4096 -np 1 --cache-ram 0, -fit off),
+**default thread count** (SM8650 4, SM8750 6; checked in the lane log, as M9-S116) with every layer on HTP0 (checked);
+`gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf` (sha256 3a229fec…, `bench.board.CANDIDATES`). A new server per tier.
+**Calls:** `/completion`, the prompt as **raw text** (no chat template; BOS as the GGUF says), greedy (temperature 0, top-k 1,
+seed 0), cache_prompt false, `n_predict` = M9-S117's pieces (one piece is one decode step), so the prompt and length match
+the LiteRT runner (no template, greedy, fresh session, capped pieces). Client `bench/nd_s118.py`.
+**Tiers (order fixed, per board, as M9-S117):** LITE `nd_litert_gsm20.json` (12144d6b…) 300 calls (×15), 60 tokens, cool start
+(≥ 10 min idle, cpu ≤ 35.1 °C SM8650 / 36.0 °C SM8750); MEDIUM `nd_s117_medium.json` (38e3bd69…) 600 (×30), 150 tokens, cool
+start; VERY HARD `nd_s117_hard.json` (a543fed8…) 600 (×30), 300 tokens, **straight after MEDIUM with no cooling** (hot), watchdog
+stops the lane at cpu ≥ 95 °C. **Deviation from M9-S117, fixed now:** VERY HARD is **one process** (the lane serves one call at
+a time; a second NPU server is not part of our tested setup), where LiteRT ran two at once; temperatures are logged every 30 s in
+every tier so the two backends' tiers can be compared at the heat they actually reached. Smoke first (not counted): the longest
+VERY HARD prompt with 300 tokens must return ok, else stop before any counted call.
+**Measure:** the same code as M9-S117 (`bench.nd_litert_s117 read`, record = reply text, first 2 calls set aside): holds /
+varies / fails per tier. **Matched reading per tier** (`bench.nd_s118 contrast`, llama.cpp vs M9-S117 on the same board):
+**"contrast: llama.cpp varies, LiteRT holds"** / "no contrast: both hold" / "both vary" / "reverse: LiteRT varies, llama.cpp
+holds" (failed calls named). **Secondary (llama.cpp only, not compared):** prompts whose token ids + log-probabilities vary
+(`bench.nd_s118 probs`); hottest temperature and median latency per tier. **Validity:** each tier ≥ 95 % of its calls as rows;
+thread count and full offload shown.
+**Order.** SM8650: straight after M9-S117 ends (~00:00), ~2–4 h (measured in the smoke). SM8750: after M9-S117 there (G's
+queue; the GGUF was on that board for M9-7 and the lane checks its sha256 before starting; if it has since been removed
+for space, G pushes it again, 720 MB, sha256 checked after the push).
+**Expected (a guess):** llama.cpp varies in VERY HARD at least on the SM8750 (hot, 300-token answers, 6 threads), and LiteRT
+holds, i.e. "contrast" there; on the SM8650 at 4 threads, "no contrast" is as likely. **Limits:** one model; the GGUF
+(Google's QAT checkpoint, our Q4_0 recipe) and the litertlm (Google's own q4 conversion) are not bit-identical weights; one
+VERY HARD process against LiteRT's two; text level only for the contrast; CPU temperature only.
