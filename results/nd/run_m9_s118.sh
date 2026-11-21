@@ -11,6 +11,7 @@
 #   SM8750: ANDROID_SERIAL=<serial> WAIT_FOR="<your drivers>" nohup caffeinate -dimsu zsh results/nd/run_m9_s118.sh sm8750 \
 #             > results/nd/m9_s118_sm8750.out 2>&1 < /dev/null &
 set -u
+WD_C=${WATCHDOG_C:-95.0}   # VERY_HARD watchdog, cpu_max_c; 95.0 as registered; SM8750: 105.0 (M9-S117 note 1)
 cd "${0:A:h}/../.."
 CHIP=${1:-sm8650}
 case $CHIP in
@@ -26,7 +27,7 @@ temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/pyth
 cool() { local c; while true; do c=$(temp); [[ $c != None ]] && [ $(( $(date +%s) - $1 )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && break; sleep 30; done; say "cooled to $c C"; }
 templog() {   # every 30 s: laptop time + cpu_max_c; the watchdog stops the lane at >= 95 C (VERY_HARD only)
   while true; do c=$(temp); echo "$(date '+%F %T') $c" >> $OUT/$1.temps.txt
-    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= 95.0)}"; then say "WATCHDOG: cpu_max_c $c >= 95 C, stopping the lane"; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; fi
+    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= $WD_C)}"; then say "WATCHDOG: cpu_max_c $c >= $WD_C C, stopping the lane"; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; fi
     sleep 30; done; }
 start_lane() {   # $1 = tag; new server, default threads; checks thread count and full offload in the lane log
   "${PY[@]}" -m bench.board start npu $MODEL < /dev/null > $OUT/$1.start.txt 2>&1 || { say "$1: start failed; stop"; exit 1; }
@@ -37,8 +38,9 @@ start_lane() {   # $1 = tag; new server, default threads; checks thread count an
   local a=${${off#offloaded }%%/*} b=${${off#*/}%% *}
   say "$1 lane: $hw; $off"
   [[ $hw == "hwinfo: threads $THR" && -n $a && $a == $b ]] || { say "$1: not the default $THR threads with every layer on HTP0; stop"; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null; exit 1; }; }
-say "M9-S118 driver start ($CHIP, $SOC); waiting for: $WAIT_FOR"
+say "M9-S118 driver start ($CHIP, $SOC); watchdog $WD_C C; waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S118' reports/nd/m9_cause_prereg.md || { say "M9-S118 not in the pre-registration; stop"; exit 1; }
+[[ $WD_C == 95.0 ]] || grep -q "^\*\*M9-S117 note 1" reports/nd/m9_cause_prereg.md || { say "watchdog $WD_C C needs M9-S117 note 1; stop"; exit 1; }
 typeset -A PSHA; PSHA=(reports/data/nd_litert_gsm20.json 12144d6b554a715308e392c2496eb85ea778b9a66ce17eec67f6dcbe37863f8d
   reports/data/nd_s117_medium.json 38e3bd691d1d4bf206797e8c0e39d323277233196125360c8d487d967fd19815
   reports/data/nd_s117_hard.json a543fed8a0476587828312ece272db4caf519a3ca80fa1188680129dd3ee4c8c)

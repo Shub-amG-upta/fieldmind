@@ -4426,3 +4426,15 @@ for space, G pushes it again, 720 MB, sha256 checked after the push).
 holds, i.e. "contrast" there; on the SM8650 at 4 threads, "no contrast" is as likely. **Limits:** one model; the GGUF
 (Google's QAT checkpoint, our Q4_0 recipe) and the litertlm (Google's own q4 conversion) are not bit-identical weights; one
 VERY HARD process against LiteRT's two; text level only for the contrast; CPU temperature only.
+
+**M9-S117 note 1 (S, 22 Nov 00:03 laptop clock, BEFORE any SM8750 VERY HARD call; Shubham chose "raise stop to 105 °C" after
+G's 23:58 heat flag; applies to the SM8750 only, and to M9-S118's SM8750 VERY HARD so both backends' tiers match):** on the
+SM8750, LiteRT's LITE tier alone took cpu_max_c from 42.6 to 105.0 °C within ~90 s and held 104.6–105.0 for ~1.5 min before
+throttling (G, `LITE.temps.txt`), so the registered 95 °C VERY HARD watchdog would stop the runners in the first minute and
+leave too few calls to score. **Change, and only this:** on the SM8750 the VERY HARD watchdog stops the runners at
+cpu_max_c ≥ **105 °C** (the level the chip reached and held by itself in LITE), set by `WATCHDOG_C=105.0` (the drivers refuse
+any value other than 95.0 unless this note is in the file). **Procedure (the running driver is not edited):** the first VERY
+HARD attempt runs as registered (95 °C); its files are kept as `VERY_HARD_try1_*` and not counted; VERY HARD is then rerun at
+once (still hot, no cooling) with `WATCHDOG_C=105.0`, and that run is the counted tier. LITE, MEDIUM, the SM8650 (done at 95 °C,
+never above 80.7 °C) and every reading unchanged. M9-S118 on the SM8750 runs with `WATCHDOG_C=105.0`. Limit added: the SM8750
+VERY HARD tier starts a few minutes after MEDIUM instead of at once.

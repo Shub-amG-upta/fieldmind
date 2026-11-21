@@ -11,6 +11,7 @@
 #   SM8750: ANDROID_SERIAL=<serial> WAIT_FOR="<your drivers>" nohup caffeinate -dimsu zsh results/nd/run_m9_s117.sh sm8750 \
 #             > results/nd/m9_s117_sm8750.out 2>&1 < /dev/null &
 set -u
+WD_C=${WATCHDOG_C:-95.0}   # VERY_HARD watchdog, cpu_max_c; 95.0 as registered; SM8750: 105.0 (M9-S117 note 1)
 cd "${0:A:h}/../.."
 CHIP=${1:-sm8650}; LD=${ND_LITERT_DIR:-$HOME/nd-litert-npu}
 typeset -A SHA LSRC
@@ -51,10 +52,11 @@ npu_ok() { grep -q 'backend=npu' $1 && grep -q 'NPU accelerator registered\.' $1
   && grep -q 'DispatchDelegate::Initialize' $1 && ! grep -q -i 'Failed to initialize Dispatch API\|Qnn System library version' $1; }
 templog() {   # every 30 s: laptop time + cpu_max_c; the watchdog stops the runners at >= 95 C (VERY_HARD only)
   while true; do c=$(temp); echo "$(date '+%F %T') $c" >> $OUT/$1.temps.txt
-    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= 95.0)}"; then say "WATCHDOG: cpu_max_c $c >= 95 C, stopping the runners"; adb shell pkill -f NdLiteRtNpu < /dev/null; fi
+    if [[ $2 == watch && $c != None ]] && awk "BEGIN{exit !($c >= $WD_C)}"; then say "WATCHDOG: cpu_max_c $c >= $WD_C C, stopping the runners"; adb shell pkill -f NdLiteRtNpu < /dev/null; fi
     sleep 30; done; }
-say "M9-S117 driver start ($CHIP, $SOC); waiting for: $WAIT_FOR"
+say "M9-S117 driver start ($CHIP, $SOC); watchdog $WD_C C; waiting for: $WAIT_FOR"
 grep -q '^## Amendment M9-S117' reports/nd/m9_cause_prereg.md || { say "M9-S117 not in the pre-registration; stop"; exit 1; }
+[[ $WD_C == 95.0 ]] || grep -q "^\*\*M9-S117 note 1" reports/nd/m9_cause_prereg.md || { say "watchdog $WD_C C needs M9-S117 note 1; stop"; exit 1; }
 [[ ${SHA[model.litertlm]} == S8750_MODEL_SHA ]] && { say "SM8750 model sha256 not filled in; stop"; exit 1; }
 typeset -A PSHA; PSHA=(reports/data/nd_litert_gsm20.json 12144d6b554a715308e392c2496eb85ea778b9a66ce17eec67f6dcbe37863f8d
   reports/data/nd_s117_medium.json 38e3bd691d1d4bf206797e8c0e39d323277233196125360c8d487d967fd19815
