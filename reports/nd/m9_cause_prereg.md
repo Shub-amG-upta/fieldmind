@@ -4215,6 +4215,11 @@ export needs ~30 GB), a **pre-converted int4 OpenVINO model published by Intel o
 e.g. a Llama 3.1 8B Instruct or Qwen2.5 7B Instruct int4 build) may be used instead; its repository, revision and file sha256s are
 logged before the first call (`big_model_sha.json`). Everything else unchanged.
 
+**M9-S109 note 1 (G, 21 Nov 16:49, BEFORE any M9-S109 call):** its first start (10:38) wrote to M9-49's folder
+`results/nd/m9_bgload_sm8750/`, found M9-49's finished arm files (Q_a L_a L_b Q_b, 17 Nov) and skipped every arm as "already done":
+**no M9-S109 call was made.** The driver now writes to its own folder `results/nd/m9_bgload_s109_sm8750/`; nothing else changes. It
+runs on the SM8750 after M9-S115. M9-49's files were not modified (the driver only read their row counts).
+
 ## Amendment M9-S115 (the v79 twin of M9-S114: Cai et al.'s 128-token windows on the SM8750) (fixed 2026-11-21 16:45 laptop clock, BEFORE any call; G)
 Under Gagan's standing OK (the SM8750 had been idle since 14:49; its only registered item left, M9-S112 8B, needs Gagan's manual
 space step). **M9-S114 exactly, on the SM8750:** the same tool (`llama-perplexity`, stock package 99b95488c), text (sha 173c87a5…),
