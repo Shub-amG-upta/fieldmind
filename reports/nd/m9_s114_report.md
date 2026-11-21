@@ -1,4 +1,4 @@
-# M9-S114: Cai et al.'s perplexity failure at 128-token windows, SM8650 (S, scored 21 Nov 18:50 laptop clock)
+# M9-S114: Cai et al.'s perplexity failure at 128-token windows, SM8650 (S, scored 21 Nov 18:43 laptop clock)
 
 Registered in `m9_cause_prereg.md` (16:08, before any call). Raw: `results/nd/m9_ppl128_sm8650/` (one log per arm, `m9.log`).
 `llama-perplexity -c 128 --chunks 200` (25,600 WikiText-2 tokens), stock package 99b95488c, cooling ≤ 35.1 °C and ≥ 10 min.
