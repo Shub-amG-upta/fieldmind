@@ -4043,3 +4043,43 @@ Driver `results/nd/run_st1i2_intel.py`; resumable; deletes nothing.
 - **Expected (a guess):** 1. **Limits:** the NPU's own temperature is not readable on this laptop (CPU package only); the score
   is one number per answer (llama.cpp gives top-20 per token), so the probability level here is weaker than llama.cpp's
   record level; one model, one laptop; OpenVINO, not llama.cpp.
+
+## Amendment ST-1a (Apple Neural Engine, a full LLM under ST-1 / ST-2 stress; G's Mac M5) (fixed 2026-11-21 12:39 laptop clock, BEFORE any call; design by S, runner by G)
+S (Shubham 21 Nov: "push this task for gagan as most important"). **Why:** M9-52 showed the ANE repeatable on LLM-shaped
+graphs (fp16, 5,720 runs), not on a whole model generating text; every other "holds" row is a full LLM. A full LLM on the ANE
+makes Apple the second non-Qualcomm NPU maker (after Intel, ST-1i) in the "everything else repeats" claim.
+**Model:** ANEMLL's Llama 3.2 1B Instruct for the ANE (Hugging Face `anemll/…LLAMA32-1B…`, the newest ANEMLL release's build;
+ctx 1024). Before any call, log the ANEMLL version, the model repo revision and every model file's sha256. Core ML compute units
+CPU_AND_NE. **Validity (before counting):** the ANE does the work: `sudo powermetrics --samplers ane_power` (or ANEMLL's own
+check) shows ANE power > 0 during a pilot call; else "no reading: not on the ANE".
+**Prompts:** `reports/data/nd_m9_first20.json` (sha256 872e3f80e811a8c6), rendered once with the Llama 3 chat template and the
+pinned date string "26 Jul 2024" (as every ND run), the resulting token ids saved to `results/nd/st1a_mac/prompt_ids.json` and its
+sha256 logged; a prompt whose ids + the answer cap exceed the context is dropped and listed. **No grammar** (ANEMLL has none), so
+replies are unconstrained text; recorded as a limit.
+**Calls:** greedy, a fixed answer cap per arm, no early stop. Each call stores, per generated token, `{"id", "logprob", "top"}`
+(top-20 log-probabilities computed in float32 from the ANE's logits; the **same schema as llama.cpp's `tokens`**, so
+`bench.nd_tune.record_hash` and `bench.nd_stress analyse` apply unchanged), plus `reply`, `latency_ms`, and rows
+`id, session, rep, call, status` as `bench.nd_stress run`. Thermal: `powermetrics` thermal pressure every 12 calls if readable
+(no °C on macOS; recorded as a limit).
+**Arms (order fixed; ≥ 10 min idle between arms):** A_a 300 calls back to back (20 × 15, cap 60); **L** 900 calls, no cooling
+(cap 60; as ST-2 L); **A2** 300 calls, cap 200 (only prompts with ids + 200 ≤ context; as ST-2a); **B** 300 calls, cap 60, with
+every CPU core loaded (`stress-ng --cpu 0` or `yes` per core; as ST-2 B, safe on a Mac); A_b 300 calls (repeat of A_a).
+- **Measure:** per arm, odd calls and prompts varying at three levels (`bench.nd_audit_textlevel` rules: token record, token ids,
+  reply text), first 2 calls set aside; failed calls; median call time.
+- **Reading:** 1 **"the ANE repeats a full LLM at the probability level under stress"**: 0 record-level odd calls in every arm;
+  2 **"text holds, probabilities wobble"**: record-level odd > 0 but 0 text-level odd in every arm; 3 **"answers change on the
+  ANE"**: text-level odd > 0 in an arm; 4 other / no reading.
+- **Expected (a guess):** 1 (M9-52). **Limits:** ANEMLL's LUT quantization (not Q4_0), Core ML not llama.cpp (engine ≠ maker
+  still confounded), no grammar, no chip temperature, one Mac, the 1B only, context 1024 (no ST-1 long prompts).
+- **Runner:** G writes `bench/nd_ane.py` on the Mac (host-side, may use numpy / coremltools) with a test that the `tokens`
+  schema hashes identically for identical logits and differently when one logit changes (mutation-checked), and a driver
+  `results/nd/run_st1a_mac.sh`; output `results/nd/st1a_mac/`. No board is used, so it can run alongside the board queues.
+
+**Note on M9-S112 (S, 21 Nov 12:42):** two amendments carry this ID: G's 8B on the SM8750 (fixed 04:44) and S's hot perplexity on
+the SM8650 (fixed 04:55). Neither heading is edited (S's driver checks the ID string); in TASKS and reports **G's keeps
+M9-S112 and S's is cited as M9-S112s**. Next free ID: M9-S114.
+
+**M9-S106 note (S, 21 Nov 12:42, after the run; nothing re-registered):** both two-slot arms (S2_a, S2_b) are **void: all 400
+calls hit the client's 120 s timeout** (`-np 2` with `GGML_HEXAGON_NHVX=1` on v75 is slower than 120 s per call; the timeout
+was copied from M9-S101g, whose v79 fix runs 3 threads). Registered reading: **no reading**. Not rerun (a longer timeout
+needs > 10 h of board time for a limit already shown on v79). S1_a: 0 / 100 varying.
