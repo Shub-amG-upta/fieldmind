@@ -4214,3 +4214,12 @@ cool arms):** S_a big cool 300 (16 tokens); **H** big hot 600; **P** big hot, **
 export needs ~30 GB), a **pre-converted int4 OpenVINO model published by Intel on Hugging Face** (the `OpenVINO/` organisation,
 e.g. a Llama 3.1 8B Instruct or Qwen2.5 7B Instruct int4 build) may be used instead; its repository, revision and file sha256s are
 logged before the first call (`big_model_sha.json`). Everything else unchanged.
+
+## Amendment M9-S115 (the v79 twin of M9-S114: Cai et al.'s 128-token windows on the SM8750) (fixed 2026-11-21 16:45 laptop clock, BEFORE any call; G)
+Under Gagan's standing OK (the SM8750 had been idle since 14:49; its only registered item left, M9-S112 8B, needs Gagan's manual
+space step). **M9-S114 exactly, on the SM8750:** the same tool (`llama-perplexity`, stock package 99b95488c), text (sha 173c87a5…),
+`-c 128 --chunks 200`, order D_a F_a C F_b D_b per model, **Phi-3.5 (952d95c2…) then 3B (5aa3ece5…)**; v79 settings: D = the
+default 6 HVX threads, F = 3 threads (the v79 fix, as M9-S108's SM8750 cell), cooling ≤ 36.0 °C and ≥ 10 min. S's driver
+unchanged: `ND_PPL_MODELS="Phi 3B" results/nd/run_m9_s114.sh sm8750`; output `results/nd/m9_ppl128_sm8750/`.
+- **Reading (per model): M9-S114's, unchanged and in its words** (1 / 1a / 2 / 3; the 5 % edge as there).
+- **Expected (a guess):** 2. **Limits:** as M9-S114; one board.
