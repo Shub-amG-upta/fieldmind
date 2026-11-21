@@ -4325,3 +4325,14 @@ the arm list is unchanged), heat, watchdog, cooling. **No iGPU heater** (OpenVIN
 stress-ng on every core only, logged as a deviation. **Score level:** OpenVINO's greedy NPU pipeline returns score 0.0 on every
 call (A, ST-1i2), so reading 2 ("probability-only wobble") cannot be tested; ST-1i3 reports the **token-id and text levels
 only**, and its score-level numbers are not quoted. Limits as registered, plus: no model-size step; CPU heat only.
+
+**M9-S101 note 2 (S, 21 Nov 21:26 laptop clock, BEFORE any counted M9-S101 call):** note 1's smoke (21:19, not counted) stopped
+the run: dispatch 2.3.2 refuses QNN 2.34.0's System library ("Qnn System library version 1.4.0 is mismatched. The minimum
+supported version is 1.14.0"). An uncounted smoke at 21:24 with the **QNN runtime 2.50.0** libraries (Maven Central
+`com.qualcomm.qti:qnn-runtime:2.50.0`, aar sha1 d97fcc57… = Maven's; libQnnHtp 30e29819…, libQnnHtpPrepare 9290ee98…,
+libQnnHtpV75Skel 3e9774b7…, libQnnHtpV75Stub eca06fdf…, libQnnSystem ca9e5429…, pushed to the board folder `qnn250/`,
+sha256 equal) **ran on the NPU**: QNN HTP loaded, the model's 2.34.0 context binaries accepted with the warning "older than the
+current SDK (2.50.0)", `backend=npu`, status ok, 60 pieces in 884 ms; a few small graph partitions run on XNNPACK (CPU), as
+LiteRT-LM's NPU models are built. **Change, and only this:** QNN runtime 2.50.0 instead of 2.34.0 (the model, the dispatch
+library 2.3.2, the runner, prompts, arms, measure and readings as note 1). **Limit added:** runtime newer than the model's
+compile SDK (2.34.0). Driver `results/nd/run_m9_s101j.sh` updated (QNN 2.50 sha256s; checks this note).
