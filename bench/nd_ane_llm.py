@@ -95,11 +95,13 @@ class AneLlama:
         self.split = int(meta.get("split_lm_head", 8))
         cu = getattr(ct.ComputeUnit, compute_units)
         prefix = meta.get("model_prefix", "llama")
-        ffn = sorted(self.dir.glob(f"{prefix}_FFN_PF*.mlmodelc"))
-        assert len(ffn) == 1, f"expected one FFN chunk, found {ffn}"
+        ffn = sorted(self.dir.glob(f"{prefix}_FFN_PF*.mlmodelc"))       # 1 chunk (1B 0.3.4) or 4 (3B 0.2.0)
+        assert ffn, f"no FFN chunk in {self.dir}"
         self.embed = ct.models.CompiledMLModel(str(self.dir / meta["embeddings"]), cu)
-        self.infer = ct.models.CompiledMLModel(str(ffn[0]), cu, function_name="infer")
-        self.prefill = ct.models.CompiledMLModel(str(ffn[0]), cu, function_name="prefill")
+        # every chunk runs in order and shares one KV-cache state made by the first chunk (chat.py create_unified_state)
+        self.infer = [ct.models.CompiledMLModel(str(f), cu, function_name="infer") for f in ffn]
+        self.prefill = [ct.models.CompiledMLModel(str(f), cu, function_name="prefill") for f in ffn]
+        self.n_chunks = len(ffn)
         self.head = ct.models.CompiledMLModel(str(self.dir / meta["lm_head"]), cu)
         self.tok = Tokenizer.from_file(str(self.dir / "tokenizer.json"))
         self.mask = causal_mask(self.ctx)
@@ -112,7 +114,7 @@ class AneLlama:
     def generate(self, ids: list[int], cap: int) -> dict:
         """Greedy, exactly `cap` tokens (no early stop), a fresh KV-cache state per call."""
         t0 = time.perf_counter()
-        state = self.prefill.make_state()
+        state = self.prefill[0].make_state()
         n = len(ids)
         if n + cap > self.ctx:
             raise ValueError(f"prompt {n} + cap {cap} > context {self.ctx}")
@@ -123,19 +125,21 @@ class AneLlama:
             batch = np.zeros((1, BATCH), dtype=np.int32)
             batch[0, :end - pos] = seq[pos:end]
             hidden = self.embed.predict({"input_ids": batch})["hidden_states"]
-            self.prefill.predict({"hidden_states": hidden.astype(np.float16),
-                                  "position_ids": np.arange(pos, pos + BATCH, dtype=np.int32),
-                                  "causal_mask": self.mask[:, :, pos:pos + BATCH, :],
-                                  "current_pos": np.array([pos], dtype=np.int32)}, state)
+            for chunk in self.prefill:
+                hidden = chunk.predict({"hidden_states": hidden.astype(np.float16),
+                                        "position_ids": np.arange(pos, pos + BATCH, dtype=np.int32),
+                                        "causal_mask": self.mask[:, :, pos:pos + BATCH, :],
+                                        "current_pos": np.array([pos], dtype=np.int32)}, state)["output_hidden_states"]
             pos = end
         tokens = []
         p = n                                                 # chat.py generate_next_token(pos=p): re-run token p-1
         for _ in range(cap):
             hidden = self.embed.predict({"input_ids": np.array([[seq[p - 1]]], dtype=np.int32)})["hidden_states"]
-            hidden = self.infer.predict({"hidden_states": hidden.astype(np.float16),
-                                         "position_ids": np.array([p - 1], dtype=np.int32),
-                                         "causal_mask": self.mask[:, :, p - 1:p, :],
-                                         "current_pos": np.array([p - 1], dtype=np.int32)}, state)["output_hidden_states"]
+            for chunk in self.infer:
+                hidden = chunk.predict({"hidden_states": hidden.astype(np.float16),
+                                        "position_ids": np.array([p - 1], dtype=np.int32),
+                                        "causal_mask": self.mask[:, :, p - 1:p, :],
+                                        "current_pos": np.array([p - 1], dtype=np.int32)}, state)["output_hidden_states"]
             chosen, rec = token_record(self._logits(hidden))
             tokens.append(rec)
             seq.append(chosen)
@@ -153,11 +157,20 @@ def therm() -> dict:
         return {"pmset_therm_error": str(e)[:200]}
 
 
+def ordered(reqs: list, offset: int = 0) -> list:
+    """The prompt list rotated to start at position `offset` (ST-1a2 P: two processes, lists offset by 10, as M9-S101g)."""
+    if not reqs:
+        return []
+    k = offset % len(reqs)
+    return reqs[k:] + reqs[:k]
+
+
 def run(model: AneLlama, prompts: dict, session: str, reps: int, cap: int, out_path: str, max_len: int | None = None,
-        therm_every: int = 12) -> dict:
+        therm_every: int = 12, offset: int = 0) -> dict:
     """reps passes over the prompts (rep-major), one row per call, as bench.nd_stress run; a thermal row every 12 calls."""
-    reqs = [r for r in prompts["requests"] if max_len is None or r["length"] <= max_len]
-    dropped = [r["id"] for r in prompts["requests"] if r not in reqs]
+    kept = [r for r in prompts["requests"] if max_len is None or r["length"] <= max_len]
+    dropped = [r["id"] for r in prompts["requests"] if r not in kept]
+    reqs = ordered(kept, offset)
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     counts = {"ok": 0, "error": 0}
     n = 0
@@ -190,6 +203,7 @@ def main(argv=None) -> int:
     r.add_argument("--session", required=True); r.add_argument("--reps", type=int, required=True)
     r.add_argument("--cap", type=int, required=True); r.add_argument("--out", required=True)
     r.add_argument("--max-len", type=int, default=None)
+    r.add_argument("--offset", type=int, default=0, help="start the prompt list at this position (two-process arm)")
     h = sub.add_parser("hashes"); h.add_argument("model_dir")
     a = ap.parse_args(argv)
     if a.cmd == "prepare":
@@ -215,7 +229,7 @@ def main(argv=None) -> int:
         print(json.dumps(out, indent=1))
     else:
         prompts = json.loads(Path(a.prompts).read_text())
-        print(json.dumps(run(AneLlama(a.model_dir), prompts, a.session, a.reps, a.cap, a.out, a.max_len)))
+        print(json.dumps(run(AneLlama(a.model_dir), prompts, a.session, a.reps, a.cap, a.out, a.max_len, offset=a.offset)))
     return 0
 
 

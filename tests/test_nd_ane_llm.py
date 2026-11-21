@@ -61,6 +61,15 @@ def test_logprobs_are_normalised():
     assert abs(rec["logprob"] - ref) < 1e-4
 
 
+def test_offset_rotates_the_prompt_list_without_dropping_any():
+    from bench.nd_ane_llm import ordered
+    reqs = [{"id": i} for i in range(20)]
+    o = ordered(reqs, 10)
+    assert [r["id"] for r in o[:3]] == [10, 11, 12] and [r["id"] for r in o[-1:]] == [9]
+    assert sorted(r["id"] for r in o) == list(range(20))
+    assert ordered(reqs, 0) == reqs and ordered(reqs, 20) == reqs and ordered([], 3) == []
+
+
 def test_causal_mask_matches_anemll():
     m = causal_mask(4)
     assert m.shape == (1, 1, 4, 4) and m.dtype == np.float16
