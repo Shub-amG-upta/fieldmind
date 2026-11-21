@@ -96,3 +96,50 @@ cool tests) → across runtimes / chips → the 6 % fix); idea 5 as the second p
 build is newer than ours and their DMA bug may be real and separate; perplexity averages many tokens, so a "no effect" reading is
 possible (still useful: the race changes answers without moving average scores). A preprint would protect priority against a
 follow-up by Cai et al., but posting needs Shubham's yes.
+
+## Update 21 Nov 17:00 (G): what happened to each idea, and the track as it stands now
+
+**Status: still a proposal; decisions are Shubham's and Prof. Shukla's.**
+
+### The proposal's four runs
+| run | status | result |
+|---|---|---|
+| 1. Heat without session age | **done**: M9-S103, M9-S86's restart arms, S's review 21 Nov (`reports/nd/review_2026-11-21.md`) | **heat, not session age, on both chips:** the first pass after a restart is clean when cool and varies when hot (v79 23 % of calls < 60 °C, 82 % > 85 °C) |
+| 2. Pauses held hot | **tried, no reading** (M9-S98, M9-S98c) | a CPU heater could not hold the NPU hot; heat vs rest is still not separated cleanly |
+| 3. GSM8K CPU baseline | already existed (m8 / m8b) | – |
+| 4. Genie hot / long | **answered from recorded data** (8.3) | Genie's chip gap looks like temperature (88 of 89 v79 odd calls > 85 °C); Genie's thread knob is not a fix. **Genie 3B on the SM8750 is blocked** (needs a Linux machine for the export, and Meta's licence) |
+
+### The six ideas
+| idea | status |
+|---|---|
+| 1. "The NPU's accuracy cost is partly our race" (the proposed headline) | **tested, not supported.** M9-S108: on both chips and five models, perplexity is the same at the default and with the fix (within 0.3 % of the CPU on v79); Cai et al.'s > 1000 for Phi-3.5 does not reproduce on our builds (`reports/nd/m9_ppl.md`). **Dropped as the headline.** Kept as a finding: the race changes answers without moving average scores, so averaged benchmarks miss it |
+| 2. The track as is | **largely done; stronger than on 20 Nov** (below) |
+| 3. 2 + a bug the llama.cpp developers confirm | the draft exists (`paper_nd/UPSTREAM_ISSUE_DRAFT.md`); **posting needs Shubham's yes** (CLAUDE.md rule); not posted |
+| 4. Heat-only paper | later, separate |
+| 5. Determinism-aware scheduling runtime for agents | later, separate (MobiCom / SenSys 2027) |
+| 6. Stress-testing method | **being built:** ST-1 / ST-2 on both chips. **Intel NPU (ST-1i, 0 / 1,800) and Apple Neural Engine (ST-1a, 0 / 2,100, `reports/nd/st1a_mac.md`) repeat a full LLM exactly.** Maximum-stress versions (ST-1a2 on G's Mac, ST-1i3 on Aarav's laptop) are starting |
+
+### The track now (proposed)
+**Thesis:** on phone NPUs, llama.cpp's answers depend on hidden device state (thread timing and chip heat) that short, cool
+lab tests under-report. It changes answers and benchmark runs without moving average scores; other vendors' NPUs do not do
+it; and a fix costing about 2–6 % removes it on three chip generations.
+
+**What carries it (all measured):**
+1. **The problem, stated honestly** (S's audit, 21 Nov). At the default, 90–94 of 100 agent prompts vary in their
+   **probabilities**, but only **17–18 in their reply text**, plus 10–21 % "@" garbage calls. Quote text-level numbers when
+   comparing runtimes.
+2. **Heat is the stress.** Odd calls rise with temperature on both chips (100 µs build: none < 75 °C, 89 / 480 > 85 °C). A
+   cool first pass is clean.
+3. **The cause:** the HMX output-copy race, with its chain of pre-registered interventions.
+4. **The fix:** the HMX phase on one HVX thread, 1.06–1.10× on v73, v75 and v79. It holds hot: M9-S99, 0 odd at 86–88 °C,
+   about 2 % cost.
+5. **The damage:** GSM8K 13–63 % at the default against 72 % every pass with the fix (M9-41). With the fix, the agent
+   repeats itself (M9-S95: 0 of 3,560 ticks differ).
+6. **It is this engine, not NPUs.** Intel and Apple NPUs repeat a full LLM exactly, even under stress; ST-1a2 / ST-1i3
+   close the "not stressed enough" objection.
+
+**Odds (G's judgement, not statistics):**
+- **Main track:** about 30–35 % if well written. Idea 1 failing removed the strongest single headline; "other makers repeat"
+  and the hot fix added strength. A good workshop: about 80 %.
+- **Would raise it:** the upstream report (Shubham's call); ST-1a2 / ST-1i3 confirming under maximum stress; a clean "heat
+  vs rest" result (the open gap from run 2).
