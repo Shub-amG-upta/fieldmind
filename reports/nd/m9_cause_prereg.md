@@ -4536,3 +4536,61 @@ failed calls stay in the scored file); at most **2 restarts per tier**, then the
 (done); MEDIUM and VERY HARD run again from their cool start, after M9-S122 in G's queue, with `WATCHDOG_C=105.0` (M9-S117
 note 1); the first MEDIUM attempt (49 ok + 6 timeouts) is kept as `MEDIUM_try1_*` and not counted. The hangs themselves are
 reported (count, call, temperature). Tests `tests/test_nd_s118.py` (5; the resume and the streak reset each mutation-checked).
+
+## Amendments M9-S124 – M9-S129 and M9-S120b (registered together, 2026-11-22 03:34 laptop clock, BEFORE any of their calls; S, Shubham: "queue everything", from the ranked list after `full_review_2026-11-22.md`)
+Common to all: pinned build 99b95488c (llama.cpp rows) or M9-S117's LiteRT set (LiteRT rows); `-c 4096 -np 1 --cache-ram 0`
+per server; cool start = ≥ 10 min idle and cpu ≤ 35.1 °C (SM8650) / 36.0 °C (SM8750); first 2 calls of each session set aside;
+odd calls / prompts varying by `bench.nd_stress analyse` (llama.cpp, token record, with the text level also reported) or
+`bench.nd_litert score` (LiteRT, text); watchdog at 95 °C (SM8650) / `WATCHDOG_C` per M9-S117 note 1 (SM8750); M9-S118 note 1's
+hang guard on every llama.cpp client. Each test's driver checks this section before its first call.
+
+**M9-S124 — two llama.cpp NPU processes at once (both chips).** Why: LiteRT varied only in its two-process tier, and M9-S119 A1
+(one process, hotter) held 0 / 598; llama.cpp's `-np 2` (two slots in one server) varies even with the fix (M9-S101g). Two
+separate NPU servers is the matched llama.cpp case. **Design:** Llama 3.2 3B, ST-1's 12 prompts (`nd_stress_ids.json`,
+a3fc2c53…, token ids), 300 calls per client back to back. Arms in order, each a cool start: **D1** default, one server
+(port 8080); **D2** default, two servers (8080 and 8084), two clients at once (second list rotated by 6); **F2** the thread fix
+(SM8650 `GGML_HEXAGON_NHVX=1`, SM8750 `NHVX=3`), two servers, two clients. **Validity:** both servers healthy with every layer on
+HTP0 (else "second NPU process refused", no reading for D2 / F2). **Readings:** (a) D2 vs D1: "two processes raise the variation"
+if D2's odd rate is higher (Fisher exact, one-sided p < 0.05), else "no difference"; (b) F2: **"the fix holds with two
+processes"** (0 odd in both files) / "the fix breaks with two processes" (≥ 1 odd that is not a first-occurrence call).
+Order: SM8650 after M9-S122; SM8750 in G's queue.
+
+**M9-S125 — randomised heat (SM8750, G runs).** Why: every heat claim so far uses temperatures the runs happened to reach.
+**Design:** default (6 threads), Llama 3.2 3B, ST-1's 12 prompts; ONE server for the whole run (session age the same for both
+groups); 30 blocks of 12 calls (one pass each); each block assigned **C** (wait until cpu ≤ 45 °C before the block) or **H**
+(start at once) by `numpy.random.default_rng(125).permutation` of 15 C + 15 H (the list is fixed by that seed now). **Measure:**
+odd calls per block; the block's start temperature. **Reading:** "heat causes it" if H blocks have more odd calls than C blocks
+(Fisher exact on pooled calls, one-sided p < 0.05); "no heat effect" otherwise; secondary: odd share against block start
+temperature (logistic). Limit: C's wait also adds idle time before the block.
+
+**M9-S126 — flag risky replies from their margins (analysis; no new calls).** Post hoc on M9-S116 (v2 law, 22 Nov 03:3x):
+re-asking the 20 % of prompts with the highest predicted change probability would catch 70 % (v75 4 thr) and 82 % (3 thr) of
+changed pairs, 27 % and 49 % on v79 6 / 5 thr (garbage is not margin-driven), against 20 % for a random 20 %. **Registered
+check:** on M9-S122's test passes (both chips, predictions written before the passes), the share of changed pairs caught by
+the top 20 % of prompts by the written prediction; reading "the margin flag works" if ≥ 2× the random 20 % (i.e. ≥ 40 %).
+
+**M9-S127 — does the fix hold under stress for two more models (SM8650; SM8750 optional).** Why: the fix's stress evidence is
+Llama 3B; the six-model sweep (M9-S46) was short prompts. **Design:** Qwen3-1.7B and Llama-3.2-1B (both on the SM8650 board,
+sha256 in `bench.board.CANDIDATES`); prompts = M9-S116's 16 boiler-agent sources cut to 1,400 and 2,500 tokens by each model's
+own server (`bench.nd_length_sweep prepare`); per model arms **D** (default 4 threads) and **T** (`NHVX=1`), each 10 reps
+(320 calls) back to back from a cool start. **Readings per model:** "the fix holds under stress" (T 0 odd, D varies) / "the fix
+breaks" (T ≥ 1 odd that is not a first-occurrence call) / "no stress variation" (D does not vary: no fix reading).
+
+**M9-S128 — the agent at the default under stress (driver to be written; registered design).** The 18 dev episodes through the
+NPU lane as M9-S93, but back to back with no cooling between episodes (hot), default threads, two runs; measures as M9-S93
+(replies, published top cause, actions, plant state differing between the runs). Reading "stress raises the decision changes"
+if top-cause changes exceed M9-S93's default (4 / 3,560 ticks) by Fisher p < 0.05. Runs only after its driver is reviewed.
+
+**M9-S129 — restart on garbage (SM8750, G runs).** Why: garbage arrives in bursts (P(garbage | garbage) 0.74–0.89).
+**Design:** default 6 threads, Llama 3.2 3B, ST-1's 12 prompts, 300 planned calls per arm, cool start each: **N** no action;
+**R** after any garbage call (`bench.nd_stress.garbage`), stop and restart the server before the next planned call. **Measure:**
+garbage share, mean burst length, restarts, time. **Reading:** "a restart breaks the bursts" if R's garbage share is lower than
+N's (Fisher one-sided p < 0.05).
+
+**M9-S120b — LiteRT answers right / wrong under its varying condition (SM8650).** Replaces M9-S120's empty-reply design
+(M9-S120 still scored as registered). Prompts `nd_litert_gsm20.json` (12144d6b…, which LiteRT answers as worked maths in
+LITE), 300-piece answers. **Q2:** LiteRT, two processes, 30 blocks of 20 per process (M9-S119's runner), cool start;
+**QL:** llama.cpp Gemma 3 1B (M9-S118's client), one process, 600 calls, cool start. Measures and readings as M9-S120
+(`bench.nd_litert_s119 answers` + text reading) for each. SM8650 after M9-S124.
+
+**Also queued (not a board test):** a one-command phone checker (`tools/`), TASKS 9.3, before 30 Nov.
