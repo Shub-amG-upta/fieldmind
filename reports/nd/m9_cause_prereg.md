@@ -4595,7 +4595,7 @@ LITE), 300-piece answers. **Q2:** LiteRT, two processes, 30 blocks of 20 per pro
 
 **Also queued (not a board test):** a one-command phone checker (`tools/`), TASKS 9.3, before 30 Nov.
 
-## Amendment M9-S123 (LiteRT on non-Qualcomm phone NPUs: vivo X300 / MediaTek and Google Pixel / Tensor; arriving 30 Nov) (fixed 2026-11-22 04:09 laptop clock, BEFORE any phone call; S, Shubham: "do all of this")
+## Amendment M9-S123 (LiteRT on non-Qualcomm phone NPUs: vivo X300 / MediaTek and Google Pixel / Tensor; arriving 30 Nov) (fixed 2026-11-22 04:08 laptop clock, BEFORE any phone call; S, Shubham: "do all of this")
 **Why.** LiteRT on the Qualcomm NPU varies only in M9-S117's VERY HARD tier (both boards); one process held even hotter
 (M9-S119 A1, interim). The same model and tiers on other vendors' NPUs say whether this is Qualcomm's stack or LiteRT under
 concurrent load. **Phones:** vivo X300 (Dimensity 9500; expected `ro.soc.model` MT6993) and a Google Pixel (only if its Tensor is
