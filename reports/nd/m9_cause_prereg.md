@@ -4110,3 +4110,28 @@ M9-S112 and S's is cited as M9-S112s**. Next free ID: M9-S114.
 calls hit the client's 120 s timeout** (`-np 2` with `GGML_HEXAGON_NHVX=1` on v75 is slower than 120 s per call; the timeout
 was copied from M9-S101g, whose v79 fix runs 3 threads). Registered reading: **no reading**. Not rerun (a longer timeout
 needs > 10 h of board time for a limit already shown on v79). S1_a: 0 / 100 varying.
+
+## Amendment ST-1r (a retail phone and a 4th Hexagon generation: Galaxy S26 Ultra, SM8850 / v81, via Samsung Remote Test Lab) (fixed 2026-11-21 13:16 laptop clock, BEFORE any counted call)
+S (Shubham 21 Nov: "we are going to run st-1 and st-2"). **Why:** every Qualcomm result so far is on dev kits (v75, v79) or one
+OnePlus phone (v73, 1B); a retail flagship on the newest generation (v81) answers "dev boards only" and adds a generation.
+**Device:** Samsung Remote Test Lab session, SM-S948U (Galaxy S26 Ultra, US), `ro.soc.model` SM8850, Android 16, reached
+through Samsung's RDB client (adb serial `localhost:<port>`); the driver stops unless `ro.soc.model` is SM8850.
+**Software:** pin-hmxcap package (commit 29fde96d6, built with the pinned toolchain; v81 HTP library), only `llama-server` and the
+libraries it loads pushed to `/data/local/tmp/nd`; Llama 3.2 **1B** Q4_0 pure / Q8_0 embedding+output (sha256 e98128a58563d115,
+checked on the phone) — the 1B, not the 3B, because the session link uploads ~1 MB/s; `-c 4096 -np 1 --cache-ram 0 -fit off
+-lv 4 --device HTP0 -ngl 99`. With `ND_HMX_NHVX` unset the package behaves as the pinned default (as M9-S85 / S90 / S96 D arms).
+**Prompts:** ST-1's 12 (reports/data/nd_stress_ids.json, sha256 a3fc2c5309dcc5a5; token ids, date fixed by construction).
+**Arms (order fixed; one server start each; 10 min between arms, no temperature threshold because the session is
+time-limited; temperatures logged every 12 calls from the phone's zones, excluding `*trip*` zones, which report the 105 °C
+shutdown threshold):** **D** default threads 300 calls; **C** `ND_HMX_NHVX=1` (the HMX-only cap) 300 calls; **L** default, 600
+calls back to back (ST-2 L, shortened to the session). ST-2's A2, T and B levers are not run (A2: time; T: no thread lever is
+the question here; B: CPU load on a borrowed phone, safety). No arm starts if its estimated end is after the session end.
+- **Measure:** ST-1's `bench.nd_stress analyse` (token record), and the audit's three levels (record / ids / text); failed calls;
+  median call; NPU validity from the lane log (`offloaded N/N layers`, HTP0 buffer > 0, `hwinfo: threads`, and for C the
+  `nd hmxcap` line).
+- **Reading:** 1 **"the race and the fix carry to v81 on a retail phone"**: D varies (≥ 2 prompts at the record level) and C
+  0 at every level; 2 **"no race at the default on v81"**: D and L ≤ 1 prompt varying; 3 **"the fix does not hold on v81"**:
+  C > 0; 4 other / no reading (e.g. the NPU not used, the session ends early).
+- **Expected (a guess):** 1 or 2 (the 1B rarely races on v73 / v75 when cool; v79 1B races hot). **Limits:** one phone, a remote
+  session (unknown ambient and case), the 1B only, short arms, no cooling threshold.
+- Driver `results/nd/run_st1r_s26.py --serial <rdb serial> --deadline "<session end>"`; output `results/nd/st1r_s26/`.
