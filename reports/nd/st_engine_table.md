@@ -18,7 +18,9 @@ SM8550 (8 Gen 2, OnePlus Open). Llama 3.2 3B unless marked 1B; Gemma 3 1B for Li
 | llama.cpp board GPU | holds, 0 / 96 (15.4 s) | holds, 0 / 96 (8.9 s) | holds, 0 / 96 (56.8 s) |
 | Genie (QNN HTP), n-threads 3 | 1 odd (call 251, ~95 °C) + 1 segfault (3B) | **varies**: 3 odd (calls 77 / 267 / 291, 87–95 °C) (1B) | not run (needs the v73 export) |
 | LiteRT CPU (Gemma 3 1B) | – | holds, 0 / 94 | – |
-| Mac Metal / Mac CPU | ST-1 note G6 registered, not yet run | | |
+| Mac Metal / Mac CPU (G6, G7: 3B and 8B) | holds, 0 / 300 Metal, 0 / 96 CPU (Mac M5) | | |
+| **Apple Neural Engine, full Llama 3.2 1B (ST-1a, Core ML / ANEMLL)** | **holds: 0 odd in 2,100 calls at record, token-id and text level** (A 300, L 900, A2 300 with 200-token answers, B 300 with all CPU cores loaded) | | |
+| **Intel Meteor Lake NPU, Llama 3.2 3B (ST-1i, OpenVINO)** | **holds: 0 / 1,800 by token ids** (a 300, b 300, L 900, A2 300) | | |
 
 ## 2. Harsher Genie stress ST-2 (one lever per arm; 1,400-token prompts for A2)
 
@@ -56,6 +58,6 @@ Model size differs between the two columns (3B vs 1B), so chip and model are not
 
 ## Reading across the tables
 
-Only NPU paths change answers. llama.cpp's NPU default varies on all three chips and the HMX-only cap removes it on all three
+Only **Qualcomm** NPU paths change answers: the two other NPU makers tested, Intel (OpenVINO, 1,800 calls) and Apple (Core ML, a full LLM, 2,100 calls), repeat exactly. llama.cpp's NPU default varies on all three chips and the HMX-only cap removes it on all three
 (1.06× on v75 / v79 short runs, ~2 % on v79 at 300 calls, 1.10× on v73). Qualcomm's Genie varies under every lever on v79
 (1B) and almost never on v75 (3B). CPU, GPU and LiteRT CPU hold everywhere tested.
