@@ -4149,3 +4149,8 @@ so the result is a **retail phone vs dev kit on the same chip, model and prompts
 265 / 298, the HMX cap 0). Package: pin-hmxcap 29fde96d6 (v79 HTP library). Arms D / C / L, measures and readings as above,
 with "v81" read as "v79". Driver flags `--soc SM8750 --model 3B` (the driver stops on any other chip or model sha). A 4th
 generation (v81) is not covered; recorded as a limit.
+
+**ST-1r note 3 (S, 21 Nov 14:51, before any counted call):** an India-hosted **Galaxy Z Fold8 (SM8850 / v81)** is also bookable. The run
+uses **whichever of the two is connected — the Fold8 (SM8850) preferred, else the Fold7 (SM8750)** — with the **3B** in both
+cases (note 2); the HTP library matches the chip (v81 or v79). The driver is started with `--soc` equal to the connected chip and
+stops on any other. Design, arms, measures and readings unchanged; the exact device model and chip are logged.
