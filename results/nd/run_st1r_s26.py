@@ -26,13 +26,13 @@ from bench.board import chip_temperature, _NPU_KEYS  # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "nd", "st1r_s26")
 R = "/data/local/tmp/nd"
-MODEL = "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf"
-MODEL_SHA = "e98128a58563d115"
+MODELS = {"1B": ("Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf", "e98128a58563d115"),
+          "3B": ("Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf", "5aa3ece50ab33d09")}   # ST-1r note 2: --model 3B
 PROMPTS = os.path.join(ROOT, "reports", "data", "nd_stress_ids.json")
 PROMPTS_SHA = "a3fc2c5309dcc5a5"
 PORT = 8095
 GAP_S = 600
-ARMS = [("D", "", 25, 15), ("C", "ND_HMX_NHVX=1", 25, 15), ("L", "", 50, 30)]   # (arm, env, reps, estimated minutes)
+ARMS = [("D", "", 25, 20), ("C", "ND_HMX_NHVX=1", 25, 20), ("L", "", 50, 40)]   # estimates sized for the 3B (note 2)   # (arm, env, reps, estimated minutes)
 
 
 def say(msg):
@@ -71,19 +71,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", required=True)
     ap.add_argument("--deadline", required=True, help="session end, laptop clock, 'YYYY-mm-dd HH:MM'")
+    ap.add_argument("--soc", default="SM8850", choices=["SM8850", "SM8750"])   # note 2: SM8750 (Galaxy Z Fold7)
+    ap.add_argument("--model", default="1B", choices=sorted(MODELS))
     a = ap.parse_args()
     s = a.serial
     os.makedirs(OUT, exist_ok=True)
     deadline = dt.datetime.strptime(a.deadline, "%Y-%m-%d %H:%M")
-    say(f"ST-1r driver start; serial {s}; deadline {deadline}")
+    say(f"ST-1r driver start; serial {s}; deadline {deadline}; soc {a.soc}; model {a.model}")
     if "## Amendment ST-1r" not in open(os.path.join(ROOT, "reports", "nd", "m9_cause_prereg.md"), encoding="utf-8").read():
         say("ST-1r not in the pre-registration; stop"); return 1
     import hashlib
     if hashlib.sha256(open(PROMPTS, "rb").read()).hexdigest()[:16] != PROMPTS_SHA:
         say("prompt file sha differs; stop"); return 1
     soc = adb(s, "shell", "getprop ro.soc.model").stdout.strip()
-    if soc != "SM8850":
-        say(f"device is {soc!r}, not SM8850; stop"); return 1
+    MODEL, MODEL_SHA = MODELS[a.model]
+    if soc != a.soc:
+        say(f"device is {soc!r}, not {a.soc}; stop"); return 1
+    say(f"device model {adb(s, 'shell', 'getprop ro.product.model').stdout.strip()}; chip {soc}; model {a.model}")
     msha = adb(s, "shell", f"sha256sum {R}/{MODEL}").stdout[:16]
     if msha != MODEL_SHA:
         say(f"model sha on the phone {msha!r} != {MODEL_SHA}; stop"); return 1

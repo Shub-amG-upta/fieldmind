@@ -4141,3 +4141,11 @@ the question here; B: CPU load on a borrowed phone, safety). No arm starts if it
 `ro.soc.model` is SM8850** (Galaxy Z Fold8 or S26 Ultra), preferably hosted in India (a 10 MB test upload to an India unit took
 9 s, ~1.4 MB/s). Design, arms, measures and readings unchanged; the driver already stops unless the chip is SM8850; the exact
 device model is logged. An Exynos 2400 unit (Z Flip7 FE, s5e9945) was connected for a speed test only (no model, no call).
+
+**ST-1r note 2 (S, 21 Nov 14:43, before any counted call; Shubham: "a option"):** no SM8850 unit is hosted in India (only Vietnam,
+whose upload link ran ~0.3 MB/s), so the run uses an **India-hosted Galaxy Z Fold7 (Snapdragon 8 Elite for Galaxy, SM8750 /
+v79)** — the chip of G's SM8750 dev kit — and the **Llama 3.2 3B** (pure Q4_0, sha256 5aa3ece50ab33d09, as every board run),
+so the result is a **retail phone vs dev kit on the same chip, model and prompts** as ST-1's SM8750 arms (G3: default record
+265 / 298, the HMX cap 0). Package: pin-hmxcap 29fde96d6 (v79 HTP library). Arms D / C / L, measures and readings as above,
+with "v81" read as "v79". Driver flags `--soc SM8750 --model 3B` (the driver stops on any other chip or model sha). A 4th
+generation (v81) is not covered; recorded as a limit.
