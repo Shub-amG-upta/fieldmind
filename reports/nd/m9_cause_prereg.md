@@ -4075,6 +4075,33 @@ every CPU core loaded (`stress-ng --cpu 0` or `yes` per core; as ST-2 B, safe on
   schema hashes identically for identical logits and differently when one logit changes (mutation-checked), and a driver
   `results/nd/run_st1a_mac.sh`; output `results/nd/st1a_mac/`. No board is used, so it can run alongside the board queues.
 
+**ST-1a runner notes (G, 21 Nov 13:01 laptop clock, BEFORE any counted call; only the validity pilot has run):**
+1. **Model build: ANEMLL 0.3.4, not 0.3.5.** The newest build (`anemll/anemll-meta-llama-Llama-3.2-1B-Instruct-ctx1024_0.3.5`,
+   rev a0b1dfef) has `argmax_in_model: true`: its LM head returns only the best token and its logit for each of 8 vocabulary
+   chunks (`argmax_idx`, `argmax_val`), so top-20 log-probabilities cannot be computed. The previous release of the **same
+   model** (`…ctx1024_0.3.4`, rev **394dbf8b2e31ea5cfaa447f1c86ad3c9972867e8**; context 1024, LUT6 FFN and head, batch 64,
+   one FFN chunk) returns the full logits (`logits1`…`logits8`, 8 × 16,032 = 128,256). It is used so the amendment's
+   primary measure (probability level) is possible; the text-only fallback is not needed. Every model file's sha256 is in
+   `results/nd/st1a_mac/model_file_sha256.json` (75 files). ANEMLL's own inference code at that build is the bundled
+   `chat.py` (sha256 9a03fd5a…); the runner follows it step for step (prefill in batches of 64, then one `infer` step per
+   token at position p−1, LM head, logits joined), with a fresh KV-cache state per call.
+2. **Runner file:** `bench/nd_ane_llm.py` + `tests/test_nd_ane_llm.py`, because `bench/nd_ane.py` is M9-52's code.
+   Tests: 6 pass; mutation checks: rounding the stored log-probabilities to 1 decimal fails 2 tests (the one-changed-logit
+   hash test and the normalisation test); to 3 decimals fails the normalisation test. Python 3.13 venv, coremltools 9.0,
+   numpy 2.5.5, tokenizers 0.23.3, jinja2 (for the model's own chat template).
+3. **Prompts:** rendered with the model's own `chat_template`, date string "26 Jul 2024"; `prompt_ids.json` sha256
+   **ed19944413419acbc5c1f59f814187cde534a0b15c346e16964d9796d4cdbce1**; lengths 630–815 tokens, so all 20 prompts fit both
+   caps (60 and 200); none is dropped.
+4. **Validity (deviation):** `sudo powermetrics` cannot run (sudo needs a password; Gagan may run it by hand during an arm).
+   Evidence used instead, from the pilot (`results/nd/st1a_mac/pilot.json`; prompt 0, cap 60, 2 calls each after a warm-up):
+   **CPU_AND_NE median 1.82 s against CPU_ONLY 7.05 s** (3.9×), and different token ids from the 4th token (different
+   arithmetic). CPU_AND_NE excludes the GPU, so the speed-up is the Neural Engine. Read as "on the ANE", not as a power
+   measurement. Both settings repeated their own output in the pilot.
+5. **Thermal:** `pmset -g therm` every 12 calls (no root); no °C (registered limit).
+6. **Arm B load:** `stress-ng` is not installed; one `yes > /dev/null` per core (10 cores), as the amendment allows.
+7. **Reply text:** decoded with the tokenizer, special tokens skipped; generation always runs to the cap (no early stop), so
+   replies may continue past the end-of-turn token.
+
 **Note on M9-S112 (S, 21 Nov 12:42):** two amendments carry this ID: G's 8B on the SM8750 (fixed 04:44) and S's hot perplexity on
 the SM8650 (fixed 04:55). Neither heading is edited (S's driver checks the ID string); in TASKS and reports **G's keeps
 M9-S112 and S's is cited as M9-S112s**. Next free ID: M9-S114.
