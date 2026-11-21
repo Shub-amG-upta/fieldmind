@@ -65,7 +65,10 @@ while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "board not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == $SOC* ]] || { say "board is $soc, not $SOC; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server llama-perplexity genie-t2t-run nd_litert_runner app_process < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a model process is running; waiting"; sleep 30; done
-free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}'); [ "$free" -gt 300 ] || { say "board free ${free} MB < 300; stop"; exit 1; }
+# space: everything that still has to be pushed, plus 300 MB for the two NPU caches and outputs (G, 21 Nov 22:00: 650 MB free
+# on the SM8750 against ~800 MB to push; the old "> 300 MB" check would have stopped mid-push)
+need=300; for k in ${(k)SHA}; do [[ $(bsha $BD/$k) == $SHA[$k] ]] || need=$(( need + $(stat -f %z $LSRC[$k]) / 1048576 + 1 )); done
+free=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}'); [ "$free" -gt "$need" ] || { say "board free ${free} MB < ${need} MB needed (pushes + 300); stop before any push"; exit 1; }
 adb shell mkdir -p $BD/qnn250 $BD/jni $BD/dispatch $BD/out $BD/cache1 $BD/cache2 < /dev/null
 for k in ${(k)SHA}; do
   if [[ $(bsha $BD/$k) != $SHA[$k] ]]; then
