@@ -54,8 +54,10 @@ def genie_requests(doc: dict, lengths=GENIE_LENGTHS) -> dict:
 
 
 def run(doc: dict, url: str, session: str, reps: int, out_path: str, lane: str, temp_every: int = 12,
-        caller=R.call, temp=None) -> dict:
-    """reps passes over the prompts (rep-major); one row per call; a temperature row every temp_every calls."""
+        caller=R.call, temp=None, skip: int = 0, stop_after_fails: int | None = None) -> dict:
+    """reps passes over the prompts (rep-major); one row per call; a temperature row every temp_every calls.
+    M9-S118 note 1 (optional, off by default): `skip` resumes after the first `skip` planned calls; `stop_after_fails`
+    stops after that many non-ok calls in a row (a hung lane) and returns hung = True."""
     if temp is None:
         from bench.board import chip_temperature
 
@@ -64,10 +66,13 @@ def run(doc: dict, url: str, session: str, reps: int, out_path: str, lane: str, 
             return {"cpu_max_c": t.get("cpu_max_c"), "npu_max_c": t.get("npu_max_c")}
     counts = collections.Counter()
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    n = 0
+    n, streak = 0, 0
     with open(out_path, "a") as f, open(out_path.replace(".jsonl", ".temps.jsonl"), "a") as ft:
         for rep in range(reps):
             for req in doc["requests"]:
+                if n < skip:
+                    n += 1
+                    continue
                 if n % temp_every == 0:
                     try:
                         ft.write(json.dumps({"session": session, "call": n} | temp()) + "\n")
@@ -80,6 +85,11 @@ def run(doc: dict, url: str, session: str, reps: int, out_path: str, lane: str, 
                                     "rep": rep, "call": n} | res) + "\n")
                 f.flush()
                 n += 1
+                streak = streak + 1 if res["status"] != "ok" else 0
+                if stop_after_fails and streak >= stop_after_fails:
+                    return dict(counts) | {"hung": True, "attempted_through": n}
+    if stop_after_fails or skip:
+        return dict(counts) | {"hung": False, "attempted_through": n}
     return dict(counts)
 
 
@@ -151,6 +161,7 @@ def main(argv=None) -> int:
     r.add_argument("prompts"); r.add_argument("--url", required=True); r.add_argument("--session", required=True)
     r.add_argument("--reps", type=int, default=25); r.add_argument("--out", required=True)
     r.add_argument("--lane", default="npu"); r.add_argument("--temp-every", type=int, default=12)
+    r.add_argument("--skip", type=int, default=0); r.add_argument("--stop-after-fails", type=int, default=None)
     a_ = sub.add_parser("analyse"); a_.add_argument("rows", nargs="+")
     a = ap.parse_args(argv)
     if a.what == "prepare":
@@ -164,8 +175,10 @@ def main(argv=None) -> int:
         print(len(doc["requests"]), "Genie prompts")
         return 0
     if a.what == "run":
-        print(run(json.load(open(a.prompts)), a.url, a.session, a.reps, a.out, a.lane, a.temp_every))
-        return 0
+        res = run(json.load(open(a.prompts)), a.url, a.session, a.reps, a.out, a.lane, a.temp_every,
+                  skip=a.skip, stop_after_fails=a.stop_after_fails)
+        print(res)
+        return 3 if res.get("hung") else 0
     rows = [json.loads(ln) for p in a.rows for ln in open(p) if ln.strip()]
     print(json.dumps(analyse(rows), indent=1))
     return 0

@@ -70,3 +70,26 @@ def test_run_writes_rows_and_temps(tmp_path):
 def test_prepare_cuts_lengths():
     doc = S.prepare({"sources": [{"source": s, "n_tokens": 2600, "ids": list(range(2600))} for s in range(6)]})
     assert sorted({len(r["ids"]) for r in doc["requests"]}) == [1400, 2500] and len(doc["requests"]) == 12
+
+
+def _doc():
+    return {"requests": [{"id": f"p{k}", "length": 100, "ids": [1, 2, k]} for k in range(4)]}
+
+
+def test_hang_guard_stops_resumes_and_streak_resets(tmp_path):
+    from bench import nd_stress as NS
+    seq = iter(["ok"] * 5 + ["error"] * 3)
+    caller = lambda url, ids: {"status": next(seq), "tokens": []}           # noqa: E731
+    out = tmp_path / "a.jsonl"
+    r1 = NS.run(_doc(), "u", "s", 5, str(out), "npu", caller=caller, temp=lambda: {}, stop_after_fails=3)
+    assert r1 == {"ok": 5, "error": 3, "hung": True, "attempted_through": 8}
+    r2 = NS.run(_doc(), "u", "s", 5, str(out), "npu", caller=lambda u, i: {"status": "ok", "tokens": []}, temp=lambda: {},
+                skip=8, stop_after_fails=3)
+    assert r2 == {"ok": 12, "hung": False, "attempted_through": 20}
+    import json as _j
+    rows = [_j.loads(x) for x in open(out)]
+    assert [r["call"] for r in rows] == list(range(20)) and [r["rep"] for r in rows][8] == 2   # resumed at planned call 8
+    flaky = iter(["ok", "error", "error", "ok", "error", "error", "ok"] + ["ok"] * 13)
+    r3 = NS.run(_doc(), "u", "s", 5, str(tmp_path / "b.jsonl"), "npu", caller=lambda u, i: {"status": next(flaky), "tokens": []},
+                temp=lambda: {}, stop_after_fails=3)
+    assert r3["hung"] is False and r3["attempted_through"] == 20
