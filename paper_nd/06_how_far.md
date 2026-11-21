@@ -1,4 +1,4 @@
-# 6. How far a changed answer travels in an agent (DRAFT v0, 2026-11-13; numbers trace to `reports/nd/`)
+# 6. How far a changed answer travels in an agent (DRAFT v1, S, 2026-11-22: §6.5–6.6 added; §6.1–6.4 unchanged from v0, 13 Nov)
 
 ## 6.1 The agent
 - **What it is:** a multi-agent monitoring agent for an industrial boiler (synthetic plant data).
@@ -57,3 +57,20 @@
 - 18 synthetic episodes and one model pair;
 - the agent ran on a laptop, with only model calls on the board;
 - the m5 saved runs are uncontrolled, and their reply rate is not comparable per pair (Section 8).
+
+## 6.5 The registered agent runs: default vs fixed, both chips (date pinned)
+| run | replies differ | published top cause | top 3 | actions | plant state / escalation | source |
+|---|---|---|---|---|---|---|
+| v75 default (4 threads), 18 episodes × 2, 3,560 ticks | 86 | **4** | – | 4 | 0 | M9-S93 |
+| v75 fixed (1 thread) | **0** | **0** | 0 | 0 | 0 | M9-S93 |
+| v79 default (6 threads), 3,555 ticks | 73 | 0 | 5 | – | 0 | M9-S95 |
+| v79 fixed (3 threads) | **0** | **0** | 0 | 0 | 0 | M9-S95 |
+
+With the fix the agent repeats every decision at every level. At the default the gate, belief and merge rule absorb most reply
+changes (top cause 4 / 3,560 on v75, 0 on v79), but the hardware still reaches the engineer's screen.
+
+## 6.6 Safeguards do not catch changed answers
+On 200 held-out boiler prompts × 3 (v79, M9-S68): the kernel fix alone (3 threads) gives 0 changed decisions and 0 failed calls
+(accuracy 0.6405, 1.08–1.12× time) and the same 598 / 598 decisions as 1 thread at 58 % of its time. Re-ask policies on top of the
+default (retry, cross-check, abstain) still change 1–6 decisions: checks catch failed calls, not answers that are well formed but
+different. [PENDING M9-S128: the agent at the default under stress (hot, back to back).]

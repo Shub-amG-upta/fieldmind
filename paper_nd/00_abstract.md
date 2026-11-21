@@ -1,3 +1,46 @@
+# Abstract DRAFT v3 (S, 2026-11-22; from v2.1 with the corrections of `reports/nd/full_review_2026-11-22.md`; for Gagan and Shubham, not agreed yet; v2.1 and v0 kept below)
+
+**Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
+
+Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
+Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. Three runtimes on the
+Qualcomm NPU change answers under stress: llama.cpp's Hexagon backend at its default settings, Qualcomm's own Genie, and Google's
+LiteRT. In llama.cpp on the 8 Elite, the model's numbers change on 90–94 of 100 agent prompts and the reply text on 17–18;
+identical GSM8K runs score between 13 % and 63 %, and long prompts decay into garbage tokens that arrive in bursts. The CPU and GPU
+of every device repeat exactly, and so do the Apple Neural Engine and Intel's Meteor Lake NPU (Intel's also at a median
+101 °C) [CHECK: Apple hot after ST-1a2]. Heat amplifies
+the variation (odds double every 13 °C on the 8 Elite) but does not start it, and restarting the server does not help; averaged
+metrics hide it, with perplexity agreeing within 0.01 % across runs whose per-chunk values differ. We trace llama.cpp's
+variation to a race in multi-threaded work around the HMX matrix unit: running HMX matrix multiplies on one thread removes it
+on all three chips at a 6–10 % cost, and a monitoring agent then repeats every decision (0 of 3,560 ticks), also under CPU load
+and seeded sampling. A fitted law predicts which settings and which replies change [CHECK after M9-S122]. We release the stress
+protocol and a one-command phone checker.
+
+**What changed from v2.1, and why (each verified, `full_review_2026-11-22.md` §2):** chip named for the 90–94 / GSM8K / garbage
+numbers (all SM8750); "the trigger is heat" → "heat amplifies it but does not start it" (the stock default varies on a cool chip;
+LiteRT's variation does not follow heat); "every non-Qualcomm path" → "the CPU and GPU of every device, and the Apple and Intel
+NPUs" (the boards' CPU / GPU are Qualcomm's); perplexity "identical to four decimals" → "within 0.01 %"; LiteRT added on the
+Qualcomm side (M9-S117, both chips); Intel "including when hot" (ST-1i3 arm H, median 101 °C, 0 / 300); "no fix covers two
+requests" moved to the paper body until M9-S124 (it rests on one chip). **Placeholders before 27 Nov:** M9-S119 / M9-S124 (if
+concurrency is the shared trigger, say "under concurrent load"), M9-S122 (the prediction sentence), ST-1a2 (Apple hot).
+
+**Numbers and sources (v3):**
+| claim | source |
+|---|---|
+| three runtimes on the Qualcomm NPU vary under stress | llama.cpp ST-1 (all chips), Genie ST-1 / ST-2 (v79), LiteRT M9-S117 (v75, v79) |
+| 90–94 of 100 prompts (record), 17–18 (text), 8 Elite | M9-S76; text recount `audit_2026-11-21.md` §1 |
+| GSM8K 13–63 %, 8 Elite | M9-41 |
+| garbage in bursts, 8 Elite | M9-25, ST-1; P(next garbage \| garbage) 0.74–0.89 (`prediction_formulas_v2_2026-11-22.md` §3) |
+| CPU / GPU / Metal / LiteRT CPU repeat | ST-1, M9-S70 / S107, M9-S66 |
+| Apple Neural Engine repeats | ST-1a (2,100 calls); ST-1a2 pending |
+| Intel NPU repeats, also hot | ST-1i (1,800), ST-1i2 (900), ST-1i3 H (300 at median 101 °C) |
+| heat amplifies, does not start; restarts do not help | M9-S103 (×2 per 13 °C; 0.23–0.27 odd at 35–38 °C), M9-5, M9-S84 |
+| perplexity within 0.01 % | M9-S108 (five models v79; SM8650; phone), M9-S112 |
+| HMX on one thread, 6–10 %, three chips | M9-S85 (1.06×), M9-S90 (1.06×), M9-S96 (1.10×) |
+| agent 0 / 3,560; CPU load; seeded sampling | M9-S93 / S95; M9-49, M9-S87, M9-S109; M9-S100, M9-S113 |
+
+---
+
 # Abstract DRAFT v2.1 (S, 2026-11-21; v2 corrected by the audit: "answers" vs numbers, fix cost by prompt length; proposal for Gagan and Shubham; not agreed yet; v0 kept below)
 
 **Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
