@@ -4044,7 +4044,7 @@ Driver `results/nd/run_st1i2_intel.py`; resumable; deletes nothing.
   is one number per answer (llama.cpp gives top-20 per token), so the probability level here is weaker than llama.cpp's
   record level; one model, one laptop; OpenVINO, not llama.cpp.
 
-## Amendment ST-1a (Apple Neural Engine, a full LLM under ST-1 / ST-2 stress; G's Mac M5) (fixed 2026-11-21 05:55 laptop clock, BEFORE any call; design by S, runner by G)
+## Amendment ST-1a (Apple Neural Engine, a full LLM under ST-1 / ST-2 stress; G's Mac M5) (fixed 2026-11-21 12:39 laptop clock, BEFORE any call; design by S, runner by G)
 S (Shubham 21 Nov: "push this task for gagan as most important"). **Why:** M9-52 showed the ANE repeatable on LLM-shaped
 graphs (fp16, 5,720 runs), not on a whole model generating text; every other "holds" row is a full LLM. A full LLM on the ANE
 makes Apple the second non-Qualcomm NPU maker (after Intel, ST-1i) in the "everything else repeats" claim.
