@@ -4135,3 +4135,9 @@ the question here; B: CPU load on a borrowed phone, safety). No arm starts if it
 - **Expected (a guess):** 1 or 2 (the 1B rarely races on v73 / v75 when cool; v79 1B races hot). **Limits:** one phone, a remote
   session (unknown ambient and case), the 1B only, short arms, no cooling threshold.
 - Driver `results/nd/run_st1r_s26.py --serial <rdb serial> --deadline "<session end>"`; output `results/nd/st1r_s26/`.
+
+**ST-1r note 1 (S, 21 Nov 14:37, before any counted call):** the first session (SM-S948U, a US-hosted unit) could not carry the model
+(~0.3 MB/s; transfers stalled), so no call was made on it. The run moves to **any Samsung Remote Test Lab phone whose
+`ro.soc.model` is SM8850** (Galaxy Z Fold8 or S26 Ultra), preferably hosted in India (a 10 MB test upload to an India unit took
+9 s, ~1.4 MB/s). Design, arms, measures and readings unchanged; the driver already stops unless the chip is SM8850; the exact
+device model is logged. An Exynos 2400 unit (Z Flip7 FE, s5e9945) was connected for a speed test only (no model, no call).
