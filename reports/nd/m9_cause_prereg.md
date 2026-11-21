@@ -4617,3 +4617,12 @@ ran; "LiteRT varies across vendors under two processes" if VERY HARD varies and 
 across vendors" if A1 or an earlier tier also varies there. **Validity:** each file ≥ 95 % of its calls as rows; chip id as
 expected. **Driver** `results/nd/run_m9_s123.sh` (to be written before 30 Nov; it checks this section). **Limits:** retail
 phones (background services, vendor thermal policy), the Pixel's 8-bit model, CPU-zone temperatures only.
+
+**M9-S128 note 1 (S, 22 Nov 04:15 laptop clock, BEFORE any M9-S128 call, while writing its driver):** M9-S93 already ran its 18
+episodes back to back; only its arms started cool. So "back to back with no cooling between episodes" alone would repeat M9-S93.
+**Made concrete, nothing else changed:** (1) a warm-up of 120 calls on ST-1's long prompts (`bench.nd_stress run`, not counted)
+immediately before run H_a, so H_a starts hot; (2) run H_b starts straight after H_a with no cooling; (3) chip temperature at
+every episode start is logged (`episodes.tsv`). Arms H_a, H_b at the default (4 threads), date pinned as M9-S93, M9-S93's
+benchmark command and overlay. **Reading as registered:** `bench.nd_decisions` H_a vs H_b; "stress raises the decision changes"
+if the published top cause differs on more ticks than M9-S93's default pair (4 of 3,560) by a one-sided Fisher exact test,
+p < 0.05; else "no measurable rise". Driver `results/nd/run_m9_s128.sh` (SM8650, after M9-S127).
