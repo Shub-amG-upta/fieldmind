@@ -33,7 +33,14 @@ last=$(( $(date +%s) - 600 ))
 for spec in $ARMS; do
   IFS=: read -r arm setting envs thr <<< "$spec"
   for pass in R LA LB; do
-    out=$OUT/${arm}_$pass.jsonl; [ -s $out ] && { say "$arm $pass done before, skipped"; continue; }
+    out=$OUT/${arm}_$pass.jsonl
+    # runner note 1 (G, 21 Nov): on a resume after R, write the missing prediction from the existing R file before any test pass
+    if [[ $pass != R ]] && [ ! -s $OUT/${arm}_pred.json ]; then
+      [ -s $OUT/${arm}_R.jsonl ] || { say "$arm: no R file and no prediction; stop"; exit 1; }
+      "${PY[@]}" bench/nd_hazard/s116.py predict $PRM $setting $OUT/${arm}_R.jsonl --out $OUT/${arm}_pred.json < /dev/null >> $LOG 2>&1 || { say "$arm prediction failed; stop"; exit 1; }
+      say "$arm PREDICTION WRITTEN (on resume) before any test pass: sha256 $(shasum -a 256 $OUT/${arm}_pred.json | cut -c1-64)"
+    fi
+    [ -s $out ] && { say "$arm $pass done before, skipped"; continue; }
     cool $last
     ND_LANE_ENV="$envs" "${PY[@]}" -m bench.board start npu $MODEL < /dev/null > $OUT/${arm}_$pass.start.txt 2>&1 || { say "$arm $pass: start failed; stop"; exit 1; }
     ok=0; for i in {1..150}; do curl -s -m 2 $URL/health | grep -q ok && { ok=1; break; }; sleep 2; done
