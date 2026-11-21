@@ -25,7 +25,26 @@ to the SM8750 stock package).
 
 1B reference values: Mac Metal 17.6267, Mac CPU 17.6505, phone NPU 17.6165, phone CPU 17.6574 (all within 0.23 %).
 
-## SM8750 cell (3B, 1B) — queued after M9-S105. SM8650 cell (Phi-3.5, 3B) — S's addendum.
+## SM8750 cells (v79; 3B, Phi-3.5, 1B, Qwen3-1.7B, Gemma 3 1B) — DONE 21 Nov 04:53–10:10 (notes 4, 5)
+**Registered reading 2, "the race does not move perplexity", in all five cells.** Every NPU run of a model gives the same final PPL;
+default and fix print the same 100-chunk sequence in every cell except Phi-3.5 D_b (sequence differs, final PPL equal to 4 decimals).
+**Phi-3.5 is normal (7.1193), nowhere near Cai et al.'s > 1000.** Validity met in every cell (F_a = F_b; C finite; `hwinfo` 6 / 3).
+
+| model | NPU default (D_a, D_b) | NPU fix (F_a, F_b) | board CPU | NPU vs CPU | chunk sequences |
+|---|---|---|---|---|---|
+| Llama 3.2 3B | 11.8367, 11.8367 | 11.8367, 11.8367 | 11.8393 | −0.02 % | D = F (b6149827) |
+| Phi-3.5-mini | 7.1193, 7.1193 | 7.1193, 7.1193 | 7.1262 | −0.10 % | D_a = F (86c25e71); D_b differs (c59a51bf) |
+| Llama 3.2 1B | 17.6233, 17.6233 | 17.6233, 17.6233 | 17.6574 | −0.19 % | D = F (9c59649a) |
+| Qwen3-1.7B | 20.9641, 20.9641 | 20.9641, 20.9641 | 20.9039 | +0.29 % | D = F (188f49a9) |
+| Gemma 3 1B QAT | 27.8988, 27.8988 | 27.8988, 27.8988 | 27.8782 | +0.07 % | D = F (d2403c2f) |
+
+**What this means for the proposal (20 Nov 22:30):** the "NPU accuracy cost is partly the race" headline is **not supported** on our
+build: perplexity (teacher-forced, 512-row batches, no generation) is the same with and without the race, and the NPU is within 0.3 %
+of the CPU. The race shows in generated text (S's audit: 17–18 / 100 agent prompts at text level; GSM8K 13–63 %), not in this score.
+**Unexplained:** why the default is (nearly) deterministic under perplexity when the same build varies on agent prompts — chat path,
+generation, KV-cache layout and batch shape all differ; not tested. Cai et al.'s > 1000 is not reproduced (their build is newer).
+
+SM8650 cell (Phi-3.5, 3B) — S's addendum.
 
 ## Verification (phone cell)
 | step | result |
