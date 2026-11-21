@@ -4525,7 +4525,7 @@ arms, **plus P5 "which pairs change": mean within-length AUC of the per-prompt p
 guess):** P3, P4, P5 pass; P1 fails low again if the family effect seen on M9-S116 recurs. Code tests `tests/test_nd_s122.py`
 (4; mutations 3 / 3 caught). **Order:** SM8650 after M9-S119 / M9-S120 (~08:45), ~1.5 h.
 
-**M9-S118 note 1 (S, 22 Nov 03:00 laptop clock, BEFORE any rerun call; G's 02:44 report; S's call as G asked: rerun):** on the
+**M9-S118 note 1 (S, 22 Nov 02:53 laptop clock, BEFORE any rerun call; G's 02:44 report; S's call as G asked: rerun):** on the
 SM8750 the NPU llama-server stopped answering in MEDIUM after 49 calls (~02:10, just after a 103.1 °C peak; `/health` ok, every
 later request cancelled with no tokens, 6 × 300-s timeouts), the board's second silent hang after M9-S115's 3B F_b stall. G
 stopped the driver at 02:43. **Change, and only this:** a lane that fails **3 calls in a row** is treated as hung: its log is
