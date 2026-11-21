@@ -69,7 +69,7 @@ def run_ov(py, model, session, reps, out, n_new, lengths, prompts=PROMPTS):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ov-big", required=True)
-    ap.add_argument("--big-name", required=True, choices=["llama3.1-8b", "qwen2.5-7b"])
+    ap.add_argument("--big-name", required=True, choices=["llama3.1-8b", "qwen2.5-7b", "llama3.2-3b"])  # llama3.2-3b: ST-1i3 note 2
     ap.add_argument("--ov-3b", required=True)
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
@@ -84,6 +84,8 @@ def main():
         say("--ov-3b differs from the ST-1i model folder (sha256); stop"); return 1
     big_sha = {n: sha16(os.path.join(a.ov_big, n)) for n in sorted(os.listdir(a.ov_big)) if os.path.isfile(os.path.join(a.ov_big, n))}
     json.dump({"name": a.big_name, "files": big_sha}, open(os.path.join(OUT, "big_model_sha.json"), "w"), indent=1)
+    if a.big_name == "llama3.2-3b" and {n: big_sha.get(n) for n in want} != want:   # ST-1i3 note 2: the ST-1i 3B itself
+        say("--big-name llama3.2-3b but --ov-big differs from the ST-1i model folder (sha256); stop"); return 1
     if not shutil.which("stress-ng"):
         say("stress-ng not installed (sudo dnf install stress-ng); stop"); return 1
     try:

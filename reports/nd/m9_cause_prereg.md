@@ -4297,3 +4297,31 @@ never seen (boiler-agent text, a different domain).
   everything else unchanged.
 - **M9-S109's chain:** it was waiting on the driver's pid, and I stopped it before it started anything. It is re-chained
   behind the resumed driver.
+
+**M9-S101 note 1 (S, 21 Nov 20:55 laptop clock, BEFORE any counted M9-S101 call; Shubham: "do it"):** the registered C runner
+cannot use the published dispatch library (LiteRT-LM C API v0.19.1 asks for `LiteRtDispatchQueryInterface`; Google Maven's
+dispatch 2.3.2 exports the older `LiteRtDispatchGetApi`), so no M9-S101 call was ever made. **Changes, and only these:**
+(1) **runner:** `NdLiteRtNpu` (Java, litertlm-android 0.17.1, which uses the older interface; `~/nd-litert-npu/jrunner`,
+runner.jar sha256 cf23e870…, JNI lib 44f900f3…), run by `app_process` on the board, greedy (`SamplerConfig(1, 1.0, 1.0, 0)`),
+answer cut after 60 pieces, a fresh session per call; the dispatch library is linked into the QNN folder and that folder is
+given as the NPU library dir (smoke 18:21: the dispatch API loads `libQnnSystem.so` from its own folder). **Model (85d2ea51…),
+QNN 2.34.0 libraries and dispatch 2.3.2 (22e2d581…) unchanged**, each checked by sha256 on the board. (2) **Record:** this API
+gives no score, so a call's record is its **reply text only**; probability-only changes are invisible here. (3) **Prompts:**
+because of (2), the agent prompts are replaced by **20 GSM8K questions** (`reports/data/nd_litert_gsm20.json`, sha256 12144d6b…,
+the first 20 of `nd_gsm8k_requests.json`): M9-S66 found Gemma copies the agent prompts' example answer, so their text barely
+varies and a text-only "holds" would be uninformative; free-text working exposes any flip (v79 GSM8K text changed in 63 % of
+pairs). Arms (N_a, N_b, 300 calls = 20 × 15, rep-major), cooling, measure (`bench.nd_litert score`; `prompts_text_varying` is
+now the record), readings, validity (`backend=npu` in each arm's runner log, ≥ 290 rows) **unchanged**. A smoke call (not
+counted) first; the run stops before any counted call if it fails or the log lacks `backend=npu`. The end-of-run model removal
+is dropped (nothing needs the space). Driver `results/nd/run_m9_s101j.sh`, folder `results/nd/m9_litert_npu_java_sm8650/`,
+after M9-S116 and the smoke retry. **Expected (a guess):** holds (LiteRT compiles a fixed graph; no thread knob).
+
+**ST-1i3 note 2 (S, 21 Nov 20:55 laptop clock, BEFORE any ST-1i3 call; Shubham: "do it", after A's 20:50 report):** no usable
+7–8B model (no Intel-published Llama 3.1 8B int4; the published Qwen2.5-7B int4 is asymmetric group-128, not the NPU recipe,
+and would receive Llama token ids from another vocabulary; exporting the 8B needs ~30 GB and root). **The "big" model is
+therefore the ST-1i Llama 3.2 3B OpenVINO export itself** (same files and sha256s as ST-1i; `--big-name llama3.2-3b`).
+Everything else as registered: arms S_a, H, P, L, A, H3, S_b in order (H3 is then a second hot 600 of the same model, kept so
+the arm list is unchanged), heat, watchdog, cooling. **No iGPU heater** (OpenVINO lists no GPU device on this laptop): HOT =
+stress-ng on every core only, logged as a deviation. **Score level:** OpenVINO's greedy NPU pipeline returns score 0.0 on every
+call (A, ST-1i2), so reading 2 ("probability-only wobble") cannot be tested; ST-1i3 reports the **token-id and text levels
+only**, and its score-level numbers are not quoted. Limits as registered, plus: no model-size step; CPU heat only.
