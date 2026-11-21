@@ -2,6 +2,7 @@ import json, itertools, collections, math, os
 AUD=os.environ.get('ND_ROOT', '.')+'/results/nd/'
 SETS = {  # name: (folder, files, chip, threads)
  'v75_t3': ('length_sm8650', ['LA','LB'], 'v75', 3),  # NHVX=3: lane log 'hwinfo: threads 3' (was mislabelled 4 until 21 Nov)
+ 'v75_t4': ('m9_distinct_sm8650', ['D_LA','D_LB'], 'v75', 4),  # M9-S58 default arm (D): distinct-prefix sources, lane log 'threads 4'
  'v75_t2': ('length_sm8650_t2', ['LA','LB'], 'v75', 2),
  'v79_t5': ('length_sm8750', ['LA','LB'], 'v79', 5),
  'v79_t6': ('m9_lengthdistinct_sm8750', ['LA','LB','LC'], 'v79', 6),

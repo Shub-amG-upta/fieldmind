@@ -34,20 +34,21 @@ def tables2(rows, skip=2, maxpairs=None):
                 if ev: break
             pid+=1
     return np.array(noise,float), flips, miss
-out={}
-for name,(folder,files,chip,thr) in SETS.items():
-    rows=[r for f in files for r in load(folder,f)]
-    N,F,miss=tables2(rows)
-    if (N[:,2]!=0).sum()<50: out[name]='no race'; continue
-    par=zit.fit_noise(N); r=zit.evaluate(par,F)
-    out[name]={'nu':round(float(np.exp(par['t'][3])+1),2),'pi':[round(float(x),3) for x in par['pi']],'scale':[round(float(x),3) for x in par['t'][:3]],
-               'pair_pred':r['pair_pred'],'pair_obs':r['pair_obs'],'token_LL':r['token_logloss'],'cell_MAE':r['cell_MAE'],'noise samples':len(N),'missing in top-20':miss}
-for name,path,sw in [('ST1_v79_t6',AUD+'st1_sm8750/D.jsonl','v79_t6'),('ST1_v75_t4',LOCAL+'st1_sm8650/D.jsonl','v75_t3')]:
-    rows=[json.loads(l) for l in open(path)]
-    srcs=sorted(set(r['id'] for r in rows)); half=set(srcs[::2])
-    Ntr,_,_=tables2([r for r in rows if r['id'] not in half],maxpairs=80); _,Fte,_=tables2([r for r in rows if r['id'] in half],maxpairs=80)
-    r1=zit.evaluate(zit.fit_noise(Ntr),Fte)
-    folder,files,_,_=SETS[sw]; Nsw,_,_=tables2([r for f in files for r in load(folder,f)]); _,Fall,_=tables2(rows,maxpairs=80)
-    r2=zit.evaluate(zit.fit_noise(Nsw),Fall)
-    out[name]={'half->half':(r1['pair_pred'],r1['pair_obs'],r1['by_length']),'cool sweep noise->hot':(r2['pair_pred'],r2['pair_obs'],r2['by_length'])}
-for k,v in out.items(): print(k,':',v)
+if __name__ == "__main__":   # analysis only when run; importing gives tables2 without side effects
+    out={}
+    for name,(folder,files,chip,thr) in SETS.items():
+        rows=[r for f in files for r in load(folder,f)]
+        N,F,miss=tables2(rows)
+        if (N[:,2]!=0).sum()<50: out[name]='no race'; continue
+        par=zit.fit_noise(N); r=zit.evaluate(par,F)
+        out[name]={'nu':round(float(np.exp(par['t'][3])+1),2),'pi':[round(float(x),3) for x in par['pi']],'scale':[round(float(x),3) for x in par['t'][:3]],
+                   'pair_pred':r['pair_pred'],'pair_obs':r['pair_obs'],'token_LL':r['token_logloss'],'cell_MAE':r['cell_MAE'],'noise samples':len(N),'missing in top-20':miss}
+    for name,path,sw in [('ST1_v79_t6',AUD+'st1_sm8750/D.jsonl','v79_t6'),('ST1_v75_t4',LOCAL+'st1_sm8650/D.jsonl','v75_t4')]:
+        rows=[json.loads(l) for l in open(path)]
+        srcs=sorted(set(r['id'] for r in rows)); half=set(srcs[::2])
+        Ntr,_,_=tables2([r for r in rows if r['id'] not in half],maxpairs=80); _,Fte,_=tables2([r for r in rows if r['id'] in half],maxpairs=80)
+        r1=zit.evaluate(zit.fit_noise(Ntr),Fte)
+        folder,files,_,_=SETS[sw]; Nsw,_,_=tables2([r for f in files for r in load(folder,f)]); _,Fall,_=tables2(rows,maxpairs=80)
+        r2=zit.evaluate(zit.fit_noise(Nsw),Fall)
+        out[name]={'half->half':(r1['pair_pred'],r1['pair_obs'],r1['by_length']),'cool sweep noise->hot':(r2['pair_pred'],r2['pair_obs'],r2['by_length'])}
+    for k,v in out.items(): print(k,':',v)

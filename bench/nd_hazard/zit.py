@@ -94,7 +94,7 @@ if __name__ == "__main__":
         par=fit_noise(Ntr)
         out[name]={'fit on half the prompts, predict the other half':evaluate(par,Fte)}
         # and the sweep-fitted noise of the same setting (cool) on these hot flips
-        sw={'ST1_v79_t6':'v79_t6','ST1_v75_t4':'v75_t3'}[name]
+        sw={'ST1_v79_t6':'v79_t6','ST1_v75_t4':'v75_t4'}[name]
         folder,files,_,_=SETS[sw]; Nsw,_=tables([r for f in files for r in load(folder,f)])
         out[name]['noise from the cool sweep, predict hot ST-1']=evaluate(fit_noise(Nsw),F)
     print(json.dumps(out,indent=1,default=str))

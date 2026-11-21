@@ -4251,3 +4251,34 @@ default 6 HVX threads, F = 3 threads (the v79 fix, as M9-S108's SM8750 cell), co
 unchanged: `ND_PPL_MODELS="Phi 3B" results/nd/run_m9_s114.sh sm8750`; output `results/nd/m9_ppl128_sm8750/`.
 - **Reading (per model): M9-S114's, unchanged and in its words** (1 / 1a / 2 / 3; the 5 % edge as there).
 - **Expected (a guess):** 2. **Limits:** as M9-S114; one board.
+
+## Amendment M9-S116 (does the answer-change law predict NEW prompts? a pre-registered prediction test), SM8650 (fixed 2026-11-21 18:36 laptop clock, BEFORE any call; S)
+**Why.** `reports/nd/prediction_formulas_2026-11-21.md` states a law, P(two runs differ) = 1 − (1 − γ(n))² · Π_i [1 − π(n) ·
+S_ν(g_i / s(n, g_i))], fitted **post hoc** on the length sweeps (TEP prompts). A law fitted after the fact can be curve fitting; this
+amendment tests it the other way round: parameters frozen now, predictions written before the test passes run, on prompts it has
+never seen (boiler-agent text, a different domain).
+- **Frozen before any call:** parameters `reports/data/nd_s116_params.json` (sha256 e9b47962…; `s116.py params`, noise fitted on
+  clean runs with `zit2.tables2`) for v75_t4 (M9-S58's default arm `m9_distinct_sm8650` D_LA/D_LB, 4 threads), v75_t3
+  (`length_sm8650`, 3 threads), v79_t6, v79_t5; code `bench/nd_hazard/s116.py` (sha256 57f84c54…) and `zit.py` (37909ab3…);
+  sources `reports/data/nd_s116_sources.json` (sha256 b95796cf…: the 100 agent prompts of `nd_requests.json` in file order, joined
+  6 at a time, 16 sources of 13,640–15,952 characters). The driver refuses to run if either data file's sha differs.
+- **Design (per arm):** Llama 3.2 3B Q4_0 (pinned build 99b95488c), lengths 1,400 / 480 / 2,500 / 1,000 / 1,900 tokens (pass-A order;
+  B reverses), 16 sources × 5 lengths = 80 prompts, 16 tokens with top-20 log-probabilities (the length sweep's call). Session **R**
+  (2 reps) → the prediction is computed from R alone and written, with its sha256 and laptop time, to the log **before LA starts**;
+  then **LA** (order A, 5 reps) and **LB** (order B, 5 reps). A new server and a cool start (≤ 35.1 °C, ≥ 600 s since the last
+  session) for every session, as the sweeps the law was fitted on. **Arms (SM8650):** D = default 4 threads (params v75_t4), T3 =
+  `GGML_HEXAGON_NHVX=3` (v75_t3). Driver `results/nd/run_m9_s116.sh sm8650`, output `results/nd/m9_s116_sm8650/`. The same driver
+  runs the v79 twin (`sm8750`: D = 6 threads with the garbage law, T5 = 5 threads) if Gagan runs it.
+- **Prediction (per prompt):** the reference call is the prompt's rep-1 call in R (rep 0 if rep 1 failed or is a garbage run;
+  prompt excluded and listed if both are); p = law at the prompt's length with that call's 16 gaps.
+- **Outcome:** within LA and within LB (each session's first 2 calls set aside), every pair of ok calls to the same prompt; a pair
+  differs if its token ids differ. Rates are per prompt, then averaged over prompts.
+- **Readings per arm:** **P1 rate:** |observed − predicted| ≤ max(0.03, 2 × the observed rate's standard error over prompts) → pass.
+  **P2 shape:** per length, |obs − pred| ≤ max(0.05, 2 SE) in at least 4 of the 5 lengths → pass. **P3 skill:** pair-level Brier
+  score of the law below both baselines frozen in the params file (the fit sweep's pooled rate; the fit sweep's rate at that
+  length) → pass. **Across arms:** **P4 order:** the arm predicted higher is observed higher → pass. **Headline:** P1 passes in every
+  arm → "the law predicts the new prompts' change rate"; in some → "partly"; in none → "does not". Reported whatever it says.
+- **Expected (a guess, not a criterion):** P1 pass on T3, borderline on D (the D fit under-predicted by 0.04 out of sample); P3 fail
+  or narrow (per-pair skill has been near zero).
+- **Limits:** one model, one board; the law's heat dependence is not modelled (matched instead by the cool-start protocol); the
+  agent prompts were written for a JSON-grammar task and are answered here as free text; joined prompts are unnatural text.

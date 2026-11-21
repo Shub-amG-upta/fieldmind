@@ -19,7 +19,7 @@ def glaw(rows):
     f=lambda th: -np.sum(x[:,1]*np.log(np.clip(1/(1+np.exp(-(th[0]+th[1]*x[:,0]))),1e-9,1))+(1-x[:,1])*np.log(np.clip(1-1/(1+np.exp(-(th[0]+th[1]*x[:,0]))),1e-9,1)))
     return minimize(f,[0,0]).x
 out={}
-for name in ('v75_t3','v75_t2','v79_t5','v79_t6'):
+for name in [a for a in sys.argv[1:]] or ('v75_t4','v75_t3','v75_t2','v79_t5','v79_t6'):
     folder,files,chip,thr=SETS[name]
     rows=[r for f in files for r in load(folder,f)]
     srcs=sorted(set(r['id'] for r in rows))

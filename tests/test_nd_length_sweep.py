@@ -242,3 +242,18 @@ def test_first_only_ignores_the_two_calls_set_aside():
     first = (L.LENGTHS[0], 0)                                        # 700, source 0: the session's very first call
     v = L.varying_cells(first_only_rows("P", first_odd={first}), min_len=0)["P"]
     assert v["varying"] == 0 and v["first_only"] == 0
+
+
+def test_run_with_an_explicit_length_list_uses_only_those_lengths_and_b_reverses(tmp_path):
+    prep = {"sources": [{"source": 0, "ids": list(range(3000))}, {"source": 1, "ids": list(range(3000))}]}
+    for name, want in (("A", [1400, 480, 2500]), ("B", [2500, 480, 1400])):
+        seen = []
+
+        def caller(url, ids):
+            seen.append(len(ids))
+            return {"status": "ok", "tokens": []}
+        L.run(prep, "u", "S" + name, name, 2, str(tmp_path / f"{name}.jsonl"), "m", "b", caller=caller,
+              lengths=[1400, 480, 2500])
+        assert seen == [T for _ in range(2) for T in want for _s in range(2)]
+        rows = [json.loads(x) for x in open(tmp_path / f"{name}.jsonl")]
+        assert {r["length"] for r in rows} == {480, 1400, 2500} and {r["rep"] for r in rows} == {0, 1}

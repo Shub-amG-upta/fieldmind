@@ -62,17 +62,18 @@ def prepare(doc: dict, url: str, post=R._post, distinct_within: int | None = Non
     return res
 
 
-def order(name: str) -> list[int]:
-    return list(LENGTHS) if name == "A" else list(LENGTHS)[::-1]
+def order(name: str, lengths: list[int] | None = None) -> list[int]:
+    ls = list(lengths or LENGTHS)        # M9-S116: an explicit length list; default the M9-S38 list
+    return ls if name == "A" else ls[::-1]
 
 
 def run(prep: dict, url: str, session: str, order_name: str, reps: int, out_path: str, model: str, build: str,
-        caller=R.call) -> dict:
+        caller=R.call, lengths: list[int] | None = None) -> dict:
     counts = collections.Counter()
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "a") as f:
         for rep in range(reps):
-            for T in order(order_name):
+            for T in order(order_name, lengths):
                 for s in prep["sources"]:
                     res = caller(url, s["ids"][:T])
                     counts[res["status"]] += 1
@@ -181,6 +182,7 @@ def main(argv=None) -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--model", default="Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf")
     r.add_argument("--build", default="99b95488c")
+    r.add_argument("--lengths", default=None, help="M9-S116: comma-separated lengths in pass-A order (default: LENGTHS)")
     a_ = sub.add_parser("analyse")
     a_.add_argument("rows", nargs="+")
     f_ = sub.add_parser("fixlong", help="M9-S53: per model (one file per pass), varying cells and the reading")
@@ -194,7 +196,8 @@ def main(argv=None) -> int:
         print({s["source"]: s["n_tokens"] for s in prep["sources"]},
               {k: prep[k] for k in ("content_start", "max_shared_after_content_start") if k in prep})
     elif a.what == "run":
-        print(run(json.load(open(a.prepared)), a.url, a.session, a.order, a.reps, a.out, a.model, a.build))
+        ls = [int(x) for x in a.lengths.split(",")] if a.lengths else None
+        print(run(json.load(open(a.prepared)), a.url, a.session, a.order, a.reps, a.out, a.model, a.build, lengths=ls))
     elif a.what == "fixlong":
         per = {}
         for path in a.rows:
