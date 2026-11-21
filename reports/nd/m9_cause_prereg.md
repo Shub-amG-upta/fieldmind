@@ -4344,3 +4344,38 @@ a **second** environment's repeated registration (the first logs "NPU accelerato
 accelerator registered.", `libQnnHtp.so` loaded ("Loaded qnn shared library"), "DispatchDelegate::Initialize", and neither
 "Failed to initialize Dispatch API" nor a QNN System version error. Checked on both real smoke logs: the 2.50 smoke passes, the
 2.34 smoke (21:19) fails. Nothing else changes.
+
+## Amendment M9-S117 (LiteRT-LM on the Qualcomm NPU under three stress tiers: LITE, MEDIUM, VERY HARD; SM8650 and SM8750) (fixed 2026-11-21 21:42 laptop clock, BEFORE any call; S, Shubham: "make a vigorous stress test, divide it in arms lite, medium and very hard and queue it for both boards")
+**Why.** M9-S101 (notes 1–3) asks whether LiteRT varies in ordinary use (short prompts, short answers, cool starts). llama.cpp's
+variation grew with prompt length, answer length and heat, so LiteRT gets the same levers, as far as its compiled model allows
+(KV 1,280 tokens: prompts ≤ ~900 with a 300-token answer; 2,500-token prompts are impossible here).
+**Engine (as M9-S101 notes 1–3):** `NdLiteRtNpu` Java runner (runner.jar cf23e870…, litertlm-android 0.17.1 JNI 44f900f3…), QNN
+runtime 2.50.0 (Maven), dispatch 2.3.2 (22e2d581…), greedy, a fresh session per call; Gemma 3 1B litert-community builds:
+**SM8650** `…_sm8650.litertlm` (85d2ea51…), **SM8750** `…_sm8750.litertlm` (1904ceff…, = the Hub's LFS sha256, revision a9bd8564),
+v75 / v79 HTP libraries from the same QNN 2.50.0 package. NPU use shown positively in every runner log (M9-S101 note 3's check).
+**Prompts (the same 20 GSM8K questions in every tier, so tiers differ only in stress):** LITE `nd_litert_gsm20.json` (12144d6b…,
+≤ 123 Gemma-3 tokens); MEDIUM `nd_s117_medium.json` (38e3bd69…, M2's padded versions, ≤ 508); VERY HARD `nd_s117_hard.json`
+(a543fed8…, a 3,800-character block of M2's filler line, ≤ 844). Token counts from the Gemma 3 tokenizer (unsloth mirror,
+vocab 262,145).
+**Tiers (order fixed, per board):**
+- **LITE:** 300 calls (20 × 15, rep-major), 60-piece answers, one process, cool start (≥ 10 min idle and cpu ≤ 35.1 °C SM8650 /
+  36.0 °C SM8750).
+- **MEDIUM:** 600 calls (20 × 30), 150-piece answers, one process, cool start.
+- **VERY HARD:** **two runner processes at once** on the NPU, 600 calls each (the second list rotated by 10 prompts), 300-piece
+  answers, started **straight after MEDIUM with no cooling** (hot). Watchdog: both runners stopped if cpu_max_c ≥ 95 °C (logged;
+  the tier is scored on what ran). If the second process does not run on the NPU (its log fails the check), that is logged as
+  "second NPU process refused" and the tier is scored on process 1.
+- Chip temperature every 30 s through every tier (`<tier>.temps.txt`); a 3-h cap per runner; smoke first (not counted): the
+  longest VERY HARD prompt with a 300-piece answer must return ok on the NPU, else the run stops before any counted call.
+**Measure** (`bench.nd_litert score`, first 2 calls of each process set aside; record = reply text, as M9-S101 note 1):
+per process file **holds** (no prompt with two reply texts, no failed call) / **varies** (≥ 1 prompt with two texts) / **fails**
+(failed calls, no text change). A tier varies if any of its files varies (then fails, then holds). **Study reading per board:**
+"LiteRT NPU holds at every tier" / "varies from tier X" / "holds its text but fails calls from tier X". **Secondary:** VERY
+HARD prompts whose modal reply differs between the two concurrent processes; hottest temperature per tier; median latency.
+**Validity:** every file ≥ 95 % of its calls as rows; NPU check passed. Code `bench/nd_litert_s117.py` (tests 5, mutations 2 / 2),
+driver `results/nd/run_m9_s117.sh <chip>`, laptop files fetched and sha-checked by `results/nd/setup_litert_s117.sh`.
+**Order.** SM8650: after M9-S101 (Java runner) ends (~21:50), ~2–2.5 h. SM8750: G's board, after his M9-S116 arm T5 and his
+queue's order (G decides), from a laptop set up by the setup script.
+**Expected (a guess):** holds at every tier (a fixed compiled graph, no thread knob). **Limits:** one model (Gemma 3 1B), text
+record only (no scores from this API), prompts ≤ 844 tokens, CPU temperature only, QNN runtime newer than the models' 2.34.0
+compile SDK, phone NPU via Android's app_process.
