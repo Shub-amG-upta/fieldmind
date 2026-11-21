@@ -52,8 +52,18 @@ say "image litert_build_env built"
 $C volume create nd_bazel_root >/dev/null 2>&1 || true
 $C rm -f nd_dispatch_build >/dev/null 2>&1 || true
 say "bazel build $TARGET (jobs $JOBS, ram ${RAM_MB} MB)"
+# Optional (A, 21 Nov): LOCAL_QAIRT=<dir holding qairt/2.50.0.260828> uses a local copy of the pinned QAIRT SDK through
+# LiteRT's own LITERT_QAIRT_SDK switch (third_party/qairt/workspace.bzl), because Bazel restarts its 2.6 GB download from
+# zero on every cut. Unset = unchanged behaviour (Bazel downloads it). The trailing "/" is needed: repo.bzl joins
+# LITERT_QAIRT_SDK + "qairt/2.50.0.260828" without a separator.
+QAIRT_ARGS=()
+if [ -n "${LOCAL_QAIRT:-}" ]; then
+  [ -d "$LOCAL_QAIRT/qairt/2.50.0.260828" ] || { say "LOCAL_QAIRT has no qairt/2.50.0.260828; stop"; exit 1; }
+  QAIRT_ARGS=(-e LITERT_QAIRT_SDK=/qairt_sdk/ -v "$LOCAL_QAIRT":/qairt_sdk:ro,Z)
+  say "using local QAIRT SDK $LOCAL_QAIRT"
+fi
 set +e
-$C run --name nd_dispatch_build --security-opt seccomp=unconfined -e HOME=/bazelroot -e USER=builder \
+$C run --name nd_dispatch_build --security-opt seccomp=unconfined -e HOME=/bazelroot -e USER=builder "${QAIRT_ARGS[@]}" \
   -v nd_bazel_root:/bazelroot -v "$W/LiteRT":/litert_build:Z -w /litert_build litert_build_env \
   bash -c "source /setup_bazel_env.sh && bazel --output_user_root=/bazelroot/out build \
     --http_timeout_scaling=4 --experimental_repository_downloader_retries=6 \
