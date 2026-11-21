@@ -212,3 +212,46 @@ def test_run_logs_chip_temperature_every_12_calls(tmp_path):
     G.run(doc, FakeBoard(), "S1", 3, str(out), temp=lambda: {"cpu_max_c": 50.0, "npu_max_c": 49.0})
     temps = [json.loads(l) for l in open(str(out).replace(".jsonl", ".temps.jsonl"))]
     assert [t["call"] for t in temps] == [0, 12, 24] and temps[1]["cpu_max_c"] == 50.0
+
+
+# M9-S121: the cool hold (every call starts only at cpu_max_c <= hold_c)
+def _temps(seq):
+    it = iter(seq)
+    last = [None]
+
+    def temp():
+        try:
+            last[0] = next(it)
+        except StopIteration:
+            pass
+        return {"cpu_max_c": last[0], "npu_max_c": None}
+    return temp
+
+
+def test_hold_waits_until_the_chip_is_at_or_below_the_limit_and_records_it(tmp_path):
+    out = tmp_path / "c.jsonl"
+    slept = []
+    # call 1 starts at 90 -> waits 3 polls (85, 81, 80.0); the rest start at 79 / 80 (no wait). None counts as "not yet".
+    temps = _temps([60.0, 90.0, 85.0, None, 80.0, 79.0, 80.0, 70.0])   # the first value is the every-N logger's (call 0)
+    doc = {"requests": DOC["requests"][:2]}
+    G.run(doc, FakeBoard(), "C", 2, str(out), temp=temps, temp_every=10**6, hold_c=80.0, sleep=slept.append, poll_s=5.0)
+    rows = _rows(out)
+    assert [r["start_cpu_c"] for r in rows] == [80.0, 79.0, 80.0, 70.0]
+    assert [r["hold_wait_s"] for r in rows] == [15.0, 0.0, 0.0, 0.0] and slept == [5.0, 5.0, 5.0]
+    assert all(r["start_cpu_c"] <= 80.0 for r in rows)
+
+
+def test_no_hold_never_waits_but_can_log_every_start_temperature(tmp_path):
+    out = tmp_path / "b.jsonl"
+    slept = []
+    G.run({"requests": DOC["requests"][:2]}, FakeBoard(), "B", 2, str(out), temp=_temps([60.0, 95.0, 99.0, 101.0, 97.0]),   # 60.0: the every-N logger's reading at call 0
+          temp_every=10**6, temp_each_call=True, sleep=slept.append)
+    rows = _rows(out)
+    assert [r["start_cpu_c"] for r in rows] == [95.0, 99.0, 101.0, 97.0] and slept == []
+    assert all(r["hold_wait_s"] == 0.0 for r in rows)
+
+
+def test_default_rows_are_unchanged_by_the_hold_feature(tmp_path):
+    out = tmp_path / "d.jsonl"
+    G.run({"requests": DOC["requests"][:2]}, FakeBoard(), "D", 1, str(out), temp=_temps([50.0]), temp_every=10**6)
+    assert all("start_cpu_c" not in r and "hold_wait_s" not in r for r in _rows(out))

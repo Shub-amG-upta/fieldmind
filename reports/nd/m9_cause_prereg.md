@@ -4486,3 +4486,22 @@ start, no holds. Temperature logged at every call start. **Measure:** ST-2's (`b
 odd calls and prompts varying per arm. **Readings:** 1 **"staying below 80 °C fixes Genie"**: C 0 odd and B ≥ 5 odd; 2 "heat is
 not the whole cause": C ≥ 1 odd; 3 **no reading**: B < 5 odd (the positive control did not vary). Also reported: C's time cost
 (waiting) against B. **Limits:** one model and chip; CPU temperature only; B is a repeat, not the original ST-2 run.
+
+**M9-S121 runner note 1 (G, 2026-11-22 01:42 laptop clock, BEFORE any M9-S121 call).** Driver `results/nd/run_m9_s121.sh` (mine, as the
+amendment says). It reuses ST-2 G4's arm A2 settings unchanged:
+- **Engine and prompts:** `genie_config_nd_cap200_sm8750.json` (board sha256 319fca35…, checked before the run),
+  `nd_stress_genie_1400.json` (53128df5…) × 50 reps = 300 calls per arm, the same QAIRT library paths.
+- **Arm order and cooling:** C, then B; each starts cool (≥ 10 min idle and ≤ 36.0 °C).
+- **Analysis:** `bench.nd_stress analyse` per arm.
+
+**The hold (new code):** `bench.nd_genie run --hold-c 80`.
+- Before each call it reads `cpu_max_c` (`bench.board`). Until the reading is ≤ 80.0 it sleeps 5 s and reads again; a missing
+  reading counts as "not yet".
+- Each row records `start_cpu_c` and `hold_wait_s`.
+- **B** uses `--temp-each-call` with no hold, so every B row also carries its start temperature.
+- **One difference from ST-2 A2:** ST-2 A2 read the temperature every 12 calls. Here B reads it before every call, which adds about 0.5 s
+  of board query between calls. Recorded; I expect it to be immaterial.
+- **Tests:** `tests/test_nd_genie.py` gains 3 (hold waits until ≤ limit and records it; no hold never waits; default rows unchanged); 18
+  pass. **Mutations 2 / 2 caught:** the hold using `<` instead of `≤`, and the wait loop removed. Each fails the hold test.
+
+**Slot:** on the SM8750 after M9-S118 (the driver waits on its pid).
