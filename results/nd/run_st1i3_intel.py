@@ -3,13 +3,13 @@
     python results/nd/run_st1i3_intel.py --ov-big <OpenVINO int4 Llama 3.1 8B (or Qwen2.5-7B) dir> --big-name llama3.1-8b \
         --ov-3b <the ST-1i OpenVINO 3B dir>
 
-Arms in order (resumable: an arm with an analysis file is skipped). Calls are ST-1's 12 prompts (token ids):
-  S_a  big, cool, 300                          H   big, HOT, 600
-  P    big, HOT, two NPU processes at once, 300 each (second list rotated by 6)
-  L    big, HOT, 1,500 back to back            A   big, HOT, 2,500-token prompts (else 1,400), 400-token answers, 300
-  H3   ST-1i 3B, HOT, 600                      S_b big, cool, 300
+Arms in order (ST-1i3 note 3; resumable: an arm with an analysis file is skipped). Calls are ST-1's 12 prompts (token ids):
+  H   big, HOT, 300                            P   big, HOT, two NPU processes at once, 300 each (second list rotated by 6)
+  A   big, HOT, 2,500-token prompts (else 1,400), 400-token answers, 300
 HOT = stress-ng on every CPU core + the iGPU running the 3B nonstop (if OpenVINO lists a GPU), from 120 s before the arm
-to its end; a watchdog stops both at cpu >= 95 C. Cool arms start after >= 10 min idle and cpu <= 50 C.
+to its end. Note 3 heat hold: the loads are PAUSED (SIGSTOP to their process groups) at cpu >= 95 C and RESUMED (SIGCONT) at
+cpu <= 90 C, never killed mid-arm; an arm whose median cpu during its calls is below 75 C is reported "not hot".
+Every arm starts after >= 10 min idle.
 Each call logs generated ids + exact answer-score bits (bench.nd_intel). Deletes nothing. Output results/nd/st1i3_intel/.
 Expect a long run (an 8B on this NPU is several seconds per call): leave it overnight; rerun the same command to resume.
 """
@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import platform
+import signal
 import shutil
 import subprocess
 import sys
@@ -30,11 +31,12 @@ PROMPTS = os.path.join(ROOT, "reports", "data", "nd_stress_ids.json")
 PROMPTS_SHA = "a3fc2c5309dcc5a5"
 ST1I_MODEL_SHA = os.path.join(ROOT, "results", "nd", "st1_intel", "ov_model_sha.json")
 GAP_S, COOL_MAX_C, SAFETY_C, PREHEAT_S = 600, 50.0, 95.0, 120
+# DESIGN (ST-1i3 note 3): resume the paused loads at <= HOLD_LO_C (5 C below the registered 95 C cut-off; range 85-93, sets
+# how hot the arm sits); an arm is 'hot' if its median cpu during the calls is >= HOT_MIN_C (cool arms read 51 C, ST-1i2).
+HOLD_LO_C, HOT_MIN_C, WATCH_S = 90.0, 75.0, 2
 # (arm, model, hot, reps, n_new, lengths, concurrent)
-ARMS = [("S_a", "big", False, 25, 16, None, False), ("H", "big", True, 50, 16, None, False),
-        ("P", "big", True, 25, 16, None, True), ("L", "big", True, 125, 16, None, False),
-        ("A", "big", True, 50, 400, "2500", False), ("H3", "3b", True, 50, 16, None, False),
-        ("S_b", "big", False, 25, 16, None, False)]
+ARMS = [("H", "big", True, 25, 16, None, False), ("P", "big", True, 25, 16, None, True),
+        ("A", "big", True, 50, 400, "2500", False)]          # ST-1i3 note 3: S_a, L, H3, S_b dropped; H 600 -> 300
 sys.path.insert(0, ROOT)
 
 
@@ -51,6 +53,26 @@ def sha16(p):
         for b in iter(lambda: f.read(1 << 20), b""):
             h.update(b)
     return h.hexdigest()[:16]
+
+
+def hold_action(c, paused):
+    """ST-1i3 note 3 heat hold: 'pause' at c >= SAFETY_C, 'resume' at c <= HOLD_LO_C, else None (c None: no change)."""
+    if c is None:
+        return None
+    if not paused and c >= SAFETY_C:
+        return "pause"
+    if paused and c <= HOLD_LO_C:
+        return "resume"
+    return None
+
+
+def signal_loads(loads, sig):
+    for p in loads:
+        if p.poll() is None:
+            try:
+                os.killpg(p.pid, sig)          # stress-ng's workers are its children: signal the whole group
+            except ProcessLookupError:
+                pass
 
 
 def cpu_c():
@@ -75,8 +97,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     py = sys.executable
     say(f"ST-1i3 driver start; {platform.platform()}; big model {a.big_name}")
-    if "## Amendment ST-1i3" not in open(os.path.join(ROOT, "reports", "nd", "m9_cause_prereg.md"), encoding="utf-8").read():
-        say("ST-1i3 not in the pre-registration; stop"); return 1
+    pre = open(os.path.join(ROOT, "reports", "nd", "m9_cause_prereg.md"), encoding="utf-8").read()
+    if "## Amendment ST-1i3" not in pre or "**ST-1i3 note 3" not in pre:
+        say("ST-1i3 (with note 3) not in the pre-registration; stop"); return 1
     if sha16(PROMPTS) != PROMPTS_SHA:
         say("prompt file sha differs; stop"); return 1
     want = json.load(open(ST1I_MODEL_SHA))
@@ -114,23 +137,35 @@ def main():
             time.sleep(15)
         mdir = a.ov_big if model == "big" else a.ov_3b
         loads, stop = [], threading.Event()
+        hold = {"pauses": 0, "paused_s": 0.0}
         if hot:
-            loads.append(subprocess.Popen(["stress-ng", "--cpu", "0", "--timeout", "0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            loads.append(subprocess.Popen(["stress-ng", "--cpu", "0", "--timeout", "0"], stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL, start_new_session=True))
             if gpu_heater:
                 loads.append(subprocess.Popen([py, "-m", "bench.nd_intel", "run-ov", "--model-dir", a.ov_3b, "--device", "GPU",
                                                "--session", "HEATER", "--reps", "100000", "--out", os.path.join(OUT, "_heater_gpu.jsonl")],
-                                              cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+                                              cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
 
             def watchdog():
+                paused, since = False, 0.0
                 while not stop.is_set():
                     c = cpu_c()
-                    if c is not None and c >= SAFETY_C:
-                        for p in loads:
-                            if p.poll() is None:
-                                p.terminate()
-                        say(f"arm {arm}: cpu {c} C >= {SAFETY_C}: loads stopped by the watchdog")
-                    stop.wait(5)
-            threading.Thread(target=watchdog, daemon=True).start()
+                    act = hold_action(c, paused)
+                    if act == "pause":
+                        signal_loads(loads, signal.SIGSTOP)
+                        paused, since = True, time.time()
+                        hold["pauses"] += 1
+                        say(f"arm {arm}: cpu {c} C >= {SAFETY_C}: loads paused")
+                    elif act == "resume":
+                        signal_loads(loads, signal.SIGCONT)
+                        paused = False
+                        hold["paused_s"] += time.time() - since
+                        say(f"arm {arm}: cpu {c} C <= {HOLD_LO_C}: loads resumed")
+                    stop.wait(WATCH_S)
+                if paused:
+                    hold["paused_s"] += time.time() - since
+            wd = threading.Thread(target=watchdog, daemon=True)
+            wd.start()
             time.sleep(PREHEAT_S)
         say(f"arm {arm} start (model {model}, {'HOT' if hot else 'cool'}, reps {reps}, n_new {n_new}, lengths {lengths or 'all'}"
             f"{', two processes' if conc else ''}); cpu {cpu_c()} C")
@@ -145,10 +180,15 @@ def main():
             procs = [run_ov(py, mdir, arm, reps, outs[0], n_new, "1400")]
             rcs = [p.wait() for p in procs]
         stop.set()
+        if hot:
+            wd.join(30)
+        signal_loads(loads, signal.SIGCONT)      # a stopped process acts on SIGTERM only once continued
+        signal_loads(loads, signal.SIGTERM)
         for p in loads:
-            if p.poll() is None:
-                p.terminate()
+            try:
                 p.wait(30)
+            except subprocess.TimeoutExpired:
+                signal_loads([p], signal.SIGKILL)
         last = time.time()
         from bench import nd_stress, nd_intel
         res = {}
@@ -165,6 +205,8 @@ def main():
             if os.path.exists(tf):
                 temps += [t["cpu_max_c"] for t in map(json.loads, open(tf)) if t.get("cpu_max_c") is not None]
         res["cpu_c_median_max"] = [sorted(temps)[len(temps) // 2], max(temps)] if temps else None
+        res["heat_hold"] = hold | {"paused_s": round(hold["paused_s"], 1)}
+        res["hot"] = bool(temps) and sorted(temps)[len(temps) // 2] >= HOT_MIN_C   # note 3: below 75 C median = "not hot"
         res["rc"] = rcs
         json.dump(res, open(an, "w"), indent=1)
         say(f"arm {arm} end: {json.dumps(res)[:600]}")
