@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper/bench/nd_genie.py", line 286, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper/bench/nd_genie.py", line 268, in main
+    print(run(doc, Board(a.serial, a.bundle, a.config), a.session, a.reps, a.out))
+          ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper/bench/nd_genie.py", line 131, in run
+    if not board.push_prompt(prompt_text(req)):
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/Users/shubhamgupta/Desktop/field-mind/.worktrees/nd-paper/bench/nd_genie.py", line 75, in push_prompt
+    subprocess.run(["adb", "-s", self.serial, "push", local, f"{self.bundle}/{PROMPT_FILE}"],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   capture_output=True, timeout=60, check=True)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.13/3.13.7/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['adb', '-s', 'ab8f6592', 'push', '/var/folders/xy/00gn5b2x6y71y1gcts1kvxjm0000gn/T/tmppaofbe6b.txt', '/data/local/tmp/genie_bundle/_nd_genie_prompt.txt']' returned non-zero exit status 1.
