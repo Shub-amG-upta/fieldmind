@@ -4594,3 +4594,26 @@ LITE), 300-piece answers. **Q2:** LiteRT, two processes, 30 blocks of 20 per pro
 (`bench.nd_litert_s119 answers` + text reading) for each. SM8650 after M9-S124.
 
 **Also queued (not a board test):** a one-command phone checker (`tools/`), TASKS 9.3, before 30 Nov.
+
+## Amendment M9-S123 (LiteRT on non-Qualcomm phone NPUs: vivo X300 / MediaTek and Google Pixel / Tensor; arriving 30 Nov) (fixed 2026-11-22 04:09 laptop clock, BEFORE any phone call; S, Shubham: "do all of this")
+**Why.** LiteRT on the Qualcomm NPU varies only in M9-S117's VERY HARD tier (both boards); one process held even hotter
+(M9-S119 A1, interim). The same model and tiers on other vendors' NPUs say whether this is Qualcomm's stack or LiteRT under
+concurrent load. **Phones:** vivo X300 (Dimensity 9500; expected `ro.soc.model` MT6993) and a Google Pixel (only if its Tensor is
+G5 or G6: Google publishes no LiteRT NPU build for older Tensors). **Engine:** LiteRT-LM Android 0.17.1 via `runner2.jar`
+(`device/litert_jrunner`, the `ND_BACKEND` switch: `npu` with the MediaTek dispatch library, `google_tensor` for the Pixel);
+dispatch libraries `litert-npu-runtime-mediatek` / `-google-tensor` 2.3.2 (Google Maven, sha1 checked); models from
+litert-community/Gemma3-1B-IT at revision a9bd8564: `…_q4_ekv1280_mt6993.litertlm` (4-bit, as the Qualcomm builds) and
+`…_q8_ekv1280_Google_Tensor_G5|G6.litertlm` (**8-bit**: a stated difference for the Pixel). Hashes in
+`reports/data/nd_phone_files.json`. **Order per phone:** `bench.nd_phone_check probe` (read-only) → push + sha check → smoke
+(one call; must show NPU use: the runner's backend line and no "Failed to initialize Dispatch API"; else **"NPU not reachable on
+this phone", no reading**) → the counted tiers. `bench.nd_phone_check run` screening calls are **not counted**.
+**Tiers (counted; exactly M9-S117's prompts, pieces, call counts and order):** LITE (cool start), MEDIUM (cool start), VERY HARD
+(two processes, straight after MEDIUM), then **A1** (one process, VERY HARD prompts, 30 blocks of 20, cool start, as M9-S119).
+Cool start on a phone = ≥ 10 min idle and the hottest CPU-like zone ≤ 40 °C (DESIGN: phones idle warmer than the boards; range
+35–45); temperatures every 30 s (all zones; `nd_phone_check.temps`); a watchdog stops the runners at a CPU-like zone ≥ 95 °C.
+**Measure and readings:** M9-S117's (`bench.nd_litert_s117 read`; text record) per phone and tier, plus A1 by M9-S119's rule.
+**Cross-vendor reading:** "LiteRT varies only on the Qualcomm NPU" if every tier and A1 hold on every non-Qualcomm phone that
+ran; "LiteRT varies across vendors under two processes" if VERY HARD varies and A1 holds on a non-Qualcomm phone; "LiteRT varies
+across vendors" if A1 or an earlier tier also varies there. **Validity:** each file ≥ 95 % of its calls as rows; chip id as
+expected. **Driver** `results/nd/run_m9_s123.sh` (to be written before 30 Nov; it checks this section). **Limits:** retail
+phones (background services, vendor thermal policy), the Pixel's 8-bit model, CPU-zone temperatures only.
