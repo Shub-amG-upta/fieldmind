@@ -4828,3 +4828,12 @@ read** (human decision 14–15 Nov). Llama 3.2 3B; date pinned (`ND_DATE_STRING=
 **M9-S123 note 3 (same time, BEFORE any counted phone call):** on the 30 Nov phones the battery's `current_now` / `voltage_now` are logged
 every ~100 ms during each tier **if readable without root** (a real battery; reported as fuel-gauge readings, used as read, secondary);
 if not readable, the run proceeds without them and says so.
+
+**M9 energy note 1 (S, 2026-11-22 20:40 laptop clock; Shubham: "measure energy on each task"). Continuous fuel-gauge logging, secondary data only.**
+On the SM8650 a background board logger (`results/nd/fg_log_1s.sh`: `fg_log.sh` with one sample per ~1 s instead of ~100 ms; the gauge
+itself updates about every 2 s) runs **from the end of M9-S137 until the end of M9-S143** (`results/nd/fg_continuous.sh`), with a clock
+sync every 10 min, and stops before any registered energy step (M9-S144 onward, which use their own logger as registered). It starts
+only after M9-S137 so that no run has some arms with the logger and some without. **Measure (secondary, reported, not part of any
+reading):** per arm of M9-S135, M9-S139 and M9-S143, gross fuel-gauge J per call over the arm's call window (start / end from the
+driver's log, board time from the nearest syncs). Labelled "fuel-gauge reading (failed validity probe)", used as read. The logger reads
+two sysfs files once a second as root; no change to any design, prompt, setting or reading. G may run the same script on the SM8750.
