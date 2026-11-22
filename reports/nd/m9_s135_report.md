@@ -1,7 +1,7 @@
 # M9-S135 — which HMX matmuls carry the race (SM8650) — report
 
 ## Status
-DONE (report 2026-11-23 01:20 laptop clock; run 2026-11-22 21:52–23:53). Amendments M9-S135 / S136 and M9-S135 note 1, registered
+DONE (report 2026-11-23 00:58 laptop clock; run 2026-11-22 21:52–23:53). Amendments M9-S135 / S136 and M9-S135 note 1, registered
 before any call. Package `pin-hmxsel` (commit 2e37d47f6, equal to the laptop's by sha256 on the board). Llama 3.2 3B Q4_0 (pure,
 embedding Q8_0), the 20 agent prompts × 5, default 4 HVX threads, date pinned, one server per arm, cooling between arms. Synthetic
 plant data. Raw data: `results/nd/m9_s135_sm8650/` (worktree nd-run14). The SM8750 twin (M9-S136) is in G's queue.
