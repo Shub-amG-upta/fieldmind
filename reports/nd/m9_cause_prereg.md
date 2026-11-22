@@ -4708,3 +4708,13 @@ Palindromic arms: **D_a** (no cap), **A_a** (`ND_HMX_NHVX=1 ND_HMX_MATCH=attn`),
 HVX threads (lane check expects 6), the package's `libggml-htp-v79.so`, output `results/nd/m9_s136_sm8750/`. Validity (ii) uses
 M9-S90's v79 cap result (0 / 0). Readings as M9-S135. Driver `results/nd/run_m9_s135.sh sm8750`, after G's M9-S134. Not S's
 run: S may void it or ask for a rerun.
+
+**M9-S123 note 1 (S, 2026-11-22 13:42 laptop clock, BEFORE any phone call, while writing its driver `results/nd/run_m9_s123.sh`).**
+Made concrete, nothing registered changed: (1) one phone per driver call, chip gate MT6993 or Tensor G5 / G6 (anything else stops
+before a push); (2) LITE, MEDIUM, VERY HARD run one runner per process for the whole tier, as M9-S117; A1 restarts the runner per
+block of 20, as M9-S119, its 30 blocks cut from VERY HARD's process-1 list; (3) the watchdog (≥ 95 °C, hottest CPU-like zone,
+`nd_phone_check temps`) covers every tier and A1; (4) a file whose laptop sha256 is not in `reports/data/nd_phone_files.json`
+stops the run, so **the Pixel's 8-bit model must be downloaded and its hash recorded there before its run** (not done: which
+Pixel is still open); (5) scoring `bench.nd_s123 phone` (tiers by `bench.nd_litert_s117`'s rules, A1 by M9-S119's, files
+< 95 % of their calls → "no reading"), then `bench.nd_s123 cross` over the phones. Dry runs against a stub `adb` (no phone):
+the MT6993 path reached the smoke and stopped with "NPU not reachable on this phone" as designed; an MT6879 stopped at the chip gate.
