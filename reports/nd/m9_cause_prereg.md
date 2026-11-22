@@ -4655,3 +4655,18 @@ on the CPU lane answering a continuous loop) **with the NPU lane at the default 
 record differs (m9 baselines), so the **primary measure is the reply text**: odd calls by text (first 2 calls of a session
 aside) per arm; secondary the record level. **Reading:** "load raises the variation" if pooled L odd-by-text > pooled Q
 (Fisher one-sided p < 0.05), else "no load effect". Driver `results/nd/run_m9_s131.sh`, after M9-S130.
+
+## Amendments M9-S132, M9-S133, M9-S134 (SM8750 twins of M9-S119, M9-S128, M9-S131) (fixed 2026-11-22 13:18 laptop clock, BEFORE any call; S, Shubham: "shouldn't we run it on 8750 also"; G runs)
+Each is its SM8650 original **unchanged except the board and its settings** (SM8750, serial from `ANDROID_SERIAL`, cool start
+≤ 36.0 °C, default 6 HVX threads where llama.cpp runs). Readings exactly as the originals.
+- **M9-S132 = M9-S119 on the SM8750** (LiteRT lever split): arms **A1** (one process, back to back), **A3** (one process, each
+  block at cpu ≤ 50 °C), **A2** (two processes); M9-S117's SM8750 files (model 1904ceff…, QNN 2.50 v79 libraries); **no Q arm**
+  (M9-S120's chat-marked prompts give empty replies). Watchdog **105 °C** (M9-S117 note 1: LiteRT took this chip to 105 °C in
+  LITE). Reading `bench.nd_litert_s119 lever` as M9-S119. Driver `results/nd/run_m9_s132.sh`.
+- **M9-S133 = M9-S128 (with note 1) on the SM8750** (the agent under stress): warm-up 120 ST-1 calls, H_a then H_b at the
+  default, no cooling, temperature per episode; reference **M9-S95's default pair** (`results/nd/m9_agent_sm8750/ticks_D_a_D_b.json`);
+  reading `bench.nd_s128` ("stress raises the decision changes" if the published top cause differs on more ticks than M9-S95's
+  default pair by one-sided Fisher p < 0.05). No watchdog, as M9-S95. Driver `results/nd/run_m9_s133.sh`.
+- **M9-S134 = M9-S131 on the SM8750** (CPU load at the default): arms Q_a, L_a, L_b, Q_b, text level primary, reading
+  `bench.nd_s131`; no watchdog, as M9-49 (whose load arms reached 108 °C). Driver `results/nd/run_m9_s134.sh`.
+**Order (G's queue, proposed):** M9-S132 → M9-S133 → M9-S134, then 11.10 (8B) if it is still open.
