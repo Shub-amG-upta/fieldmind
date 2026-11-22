@@ -65,6 +65,19 @@ templog() {   # every 30 s: laptop time + hottest CPU-like zone; the watchdog st
   while true; do c=$(temp); echo "$(date '+%F %T') $c" >> $OUT/$1.temps.txt
     if [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c >= $WD_C)}"; then say "WATCHDOG: $c >= $WD_C C, stopping the runners"; adb shell pkill -f NdLiteRtNpu < /dev/null; touch $OUT/$1.watchdog; fi
     sleep 30; done; }
+# M9-S123 note 3 (11.44): the phone's real battery, read without root if the phone allows it; one sample per ~1 s from the laptop,
+# laptop epoch as the time column, so bench.nd_energy_cut reads it with an identity sync file. Fuel-gauge readings, used as read.
+BAT=/sys/class/power_supply/battery
+bat_ok() { adb shell "cat $BAT/current_now $BAT/voltage_now" < /dev/null 2>/dev/null | tr -d '\r' | grep -cE '^-?[0-9]+$' | grep -q '^2$'; }
+batlog() {   # $1 tier: <tier>.battery/fg.csv (time,current,voltage) + syncs.csv (identity), every ~1 s until killed
+  local d=$OUT/$1.battery; mkdir -p $d; : > $d/fg.csv
+  while true; do
+    local t=$(python3 -c 'import time; print(f"{time.time():.3f}")')
+    local iv=($(adb shell "cat $BAT/current_now $BAT/voltage_now" < /dev/null 2>/dev/null | tr -d '\r'))
+    [ ${#iv} -eq 2 ] && echo "$t,${iv[1]},${iv[2]}" >> $d/fg.csv
+    printf "laptop_before,board_uptime,laptop_after\n%s,%s,%s\n" $t $t $t > $d/syncs.csv
+    sleep 1; done; }
+if bat_ok; then BATTERY=1; say "battery current / voltage readable without root: logged during every tier"; else BATTERY=0; say "battery current / voltage NOT readable without root: no energy readings on this phone"; fi
 while adb shell "ps -A -o ARGS" < /dev/null 2>/dev/null | grep -q NdLiteRtNpu; do say "a runner is already running on the phone; waiting"; sleep 60; done
 # stage the prompts exactly as M9-S117 (registered files checked by sha256), VERY_HARD's second process rotated by 10
 typeset -A PSHA; PSHA=(reports/data/nd_litert_gsm20.json 12144d6b554a715308e392c2496eb85ea778b9a66ce17eec67f6dcbe37863f8d
@@ -99,13 +112,13 @@ for spec in "LITE 60 cool 1" "MEDIUM 150 cool 1" "VERY_HARD 300 hot 2"; do
   [ -s $OUT/$T.done ] && { say "$T done before, skipped"; continue; }
   [[ $MODE == cool ]] && cool $last
   say "$T start ($NP process(es), $PIECES-piece answers, $MODE) cpu_max_c=$(temp)"
-  templog $T & tl=$!
+  templog $T & tl=$!; bl=""; [ $BATTERY = 1 ] && { batlog $T & bl=$!; }
   pids=()
   for i in $(seq 1 $NP); do
     adb shell "rm -f $BD/out/s123_${T}_$i.jsonl; $RUN $BD/s123_$T/calls$i.tsv $BD/out/s123_${T}_$i.jsonl $PIECES $BD/cache$i" < /dev/null > $OUT/${T}_$i.runner.log 2>&1 &
     pids+=($!); sleep 5
   done
-  wait $pids; kill $tl 2>/dev/null; wait $tl 2>/dev/null; last=$(date +%s)
+  wait $pids; kill $tl 2>/dev/null; wait $tl 2>/dev/null; [ -n "$bl" ] && { kill $bl 2>/dev/null; wait $bl 2>/dev/null; }; last=$(date +%s)
   for i in $(seq 1 $NP); do
     adb pull $BD/out/s123_${T}_$i.jsonl $OUT/${T}_$i.jsonl < /dev/null > /dev/null 2>&1
     npu_ok $OUT/${T}_$i.runner.log || say "$T process $i: WARNING runner log does not show NPU use (invalid)"
@@ -117,7 +130,7 @@ done
 if [ ! -s $OUT/A1.done ]; then
   cool $last; rm -f $OUT/A1_1.jsonl $OUT/A1.watchdog
   say "A1 start (one process, 30 blocks of 20, 300 pieces) cpu_max_c=$(temp)"
-  templog A1 & tl=$!; n=0
+  templog A1 & tl=$!; n=0; bl=""; [ $BATTERY = 1 ] && { batlog A1 & bl=$!; }
   for b in $(ls $OUT/blocks | grep "^c1_"); do
     [ -e $OUT/A1.watchdog ] && { say "A1: watchdog tripped, stop"; break; }
     n=$((n+1))
@@ -126,10 +139,21 @@ if [ ! -s $OUT/A1.done ]; then
     cat $OUT/A1_1_b$n.jsonl >> $OUT/A1_1.jsonl 2>/dev/null
     npu_ok $OUT/A1_1_b$n.runner.log || say "A1 block $n: WARNING runner log does not show NPU use"
   done
-  kill $tl 2>/dev/null; wait $tl 2>/dev/null; echo done > $OUT/A1.done
+  kill $tl 2>/dev/null; wait $tl 2>/dev/null; [ -n "$bl" ] && { kill $bl 2>/dev/null; wait $bl 2>/dev/null; }; echo done > $OUT/A1.done
   say "A1 end: rows $(wc -l < $OUT/A1_1.jsonl 2>/dev/null | tr -d ' '); hottest $(sort -k3 -n $OUT/A1.temps.txt 2>/dev/null | tail -1 | awk '{print $3}') C"
 fi
 "${PY[@]}" -m bench.nd_s123 phone $OUT > $OUT/phone.json 2>&1
+if [ $BATTERY = 1 ]; then   # M9-S123 note 3: gross J over each tier's logged span (bench.nd_energy_cut's integration), per ok call
+  "${PY[@]}" -c "
+import json,sys; sys.path.insert(0,'.'); from pathlib import Path; from bench import nd_energy_cut as E
+L='fuel-gauge reading (phone battery), used as read'; out={}
+for d in sorted(Path('$OUT').glob('*.battery')):
+    t=d.name[:-8]; s=E.samples((d/'fg.csv').read_text(), E.offsets((d/'syncs.csv').read_text()))
+    calls=sum(sum(json.loads(x).get('status')=='ok' for x in open(f)) for f in Path('$OUT').glob(t+'_*.jsonl') if '_b' not in f.stem[len(t):] or t!='A1')
+    out[t]=E.cut(s,{t:(s[0][0],s[-1][0])} if len(s)>1 else {},{t:calls}).get(t,{'why':'too few samples'}); out[t]['label']=L
+json.dump({'label':L,'tiers':out},open('$OUT/battery_energy.json','w'),indent=1)" 2>&1 | tail -2
+  say "battery energy: $(tr -d '\n ' < $OUT/battery_energy.json | grep -o '"gross_J_per_call":[-0-9.]*' | tr '\n' ' ')"
+fi
 say "M9-S123 done ($NAME): $(.venv/bin/python -c "import json; d=json.load(open('$OUT/phone.json')); print(d['reading'], {t: v['reading'] for t, v in d['tiers'].items()})" 2>&1)"
 say "after both phones: python -m bench.nd_s123 cross results/nd/m9_s123_*/phone.json"
 
