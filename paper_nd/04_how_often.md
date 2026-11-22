@@ -101,7 +101,7 @@ passes (M9-S122, both chips):
 | **order of the settings** (which changes more) | correct | correct | **P4 pass, both chips** |
 | **which prompts change** (AUC within a length, ≥ 0.70) | 0.72 / 0.88 | D fail, T5 pass | **P5 pass 3 / 4 arms** |
 | **flag the riskiest 20 %** (catch ≥ 40 % of changed pairs) | **42 % / 91 %** | 25 % / 35 % | **works on v75, not on v79** (M9-S126) |
-| the change rate itself | D over-predicted (0.125 vs 0.076), T passes (0.053 vs 0.078) | D under-predicted (0.356 vs 0.471), T5 passes (0.062 vs 0.049) | P1 pass 2 / 4 |
+| the change rate itself (predicted vs observed) | D over-predicted (0.125 vs 0.076), T passes (0.078 vs 0.053) | D under-predicted (0.356 vs 0.471), T5 passes (0.062 vs 0.049) | P1 pass 2 / 4 |
 
 **Reading.** The law is useful as a **ranking and flagging tool**: it orders settings correctly and, where changes come from
 near-ties (v75, and v79 below the default), it points at the replies most likely to change. It does **not** give the rate

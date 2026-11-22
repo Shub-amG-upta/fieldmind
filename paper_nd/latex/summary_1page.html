@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Paper summary</title>
+<style>
+@page { size: A4; margin: 9mm 10mm; }
+* { box-sizing: border-box; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 7.8pt; line-height: 1.33; color: #111; margin: 0; background: #fff; }
+h1 { font-size: 13.5pt; margin: 0 0 1mm 0; }
+.sub { color: #555; font-size: 7.4pt; margin-bottom: 2mm; }
+.idea { background: #eaf2fb; border-left: 2.2pt solid #1f5fae; padding: 1.6mm 2.4mm; margin: 0 0 2.2mm 0; }
+.cols { column-count: 2; column-gap: 5mm; column-fill: balance; }
+h2 { break-after: avoid; font-size: 9.4pt; margin: 2.2mm 0 1mm 0; padding-bottom: 0.4mm; border-bottom: 1pt solid #1f5fae; }
+p { margin: 0 0 1.1mm 0; }
+ul { margin: 0 0 1.1mm 0; padding-left: 3.6mm; } li { margin: 0 0 0.45mm 0; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 0.6mm 0 1.4mm 0; font-size: 7.2pt; break-inside: avoid; }
+th, td { border: 0.4pt solid #bbb; padding: 0.6mm 1mm; vertical-align: top; text-align: left; }
+th { background: #f0f0f0; }
+.g { color: #1b7a32; font-weight: bold; } .r { color: #b3261e; font-weight: bold; } .b { color: #1f5fae; font-weight: bold; }
+.fig { break-inside: avoid; margin: 0.6mm 0 1.2mm 0; } .cap { font-size: 6.8pt; color: #444; }
+.foot { border: 0.4pt solid #bbb; padding: 1.4mm 2mm; margin-top: 2.2mm; font-size: 7.4pt; }
+</style></head><body>
+<h1>Same Prompt, Different Answer, Hotter Chip — one-page summary</h1>
+<div class="sub">Gagan Adithya Reddy and Shubham Gupta · MobiSys 2027 submission draft (22 Nov 2026) · abstract registration 27 Nov AoE, paper 4 Dec ·
+all numbers from registered runs unless marked post hoc · synthetic plant data</div>
+
+<div class="idea"><b>The point.</b> Apps and benchmarks assume that a language model run with greedy decoding gives the same answer to the
+same prompt. On Qualcomm's phone NPU it does not, silently: three runtimes change answers, while every CPU, GPU and two other vendors'
+NPUs repeat exactly. In llama.cpp we trace it to a <b>data race around the HMX matrix unit</b>, locate it mainly at the hand-off of
+dequantized weights, and remove it with a <b>one-line fix (6–10 % slower)</b> that returns the model's own answer bit for bit.</div>
+
+<div class="cols">
+
+<h2>What we measured</h2>
+<ul>
+<li>Three Snapdragon generations (8 Gen 2 phone, 8 Gen 3 and 8 Elite boards); three NPU runtimes (llama.cpp, Qualcomm Genie, Google
+LiteRT); controls on CPUs, GPUs, Apple's Neural Engine and Intel's NPU.</li>
+<li>Agent prompts of an industrial monitoring agent, GSM8K, MMLU, perplexity, and a released stress protocol (12 long prompts, 300
+calls back to back).</li>
+<li>Every run registered (arms, measure, reading rule) before its first call; negative and void results kept.</li>
+</ul>
+
+<h2>How often</h2>
+<table>
+<tr><th>condition</th><th>8 Gen 3</th><th>8 Elite</th></tr>
+<tr><td>ordinary agent use (reply text)</td><td>2.4 %</td><td>2.1 %</td></tr>
+<tr><td>GSM8K accuracy, identical passes</td><td>0.64–0.67</td><td class="r">0.13–0.63</td></tr>
+<tr><td>stress (text changes)</td><td>14 %</td><td class="r">31 %</td></tr>
+<tr><td>with the fix</td><td class="g">0</td><td class="g">0</td></tr>
+</table>
+<div class="fig"><svg viewBox="0 0 330 118" width="100%" role="img" aria-label="Text changes under stress by runtime">
+<style>.l{font:7px Helvetica,Arial,sans-serif;fill:#222}.v{font:bold 7px Helvetica,Arial,sans-serif;fill:#222}</style>
+<line x1="128" y1="2" x2="128" y2="116" stroke="#999" stroke-width="0.5"/>
+<text class="l" x="124" y="10" text-anchor="end">llama.cpp, 8 Elite</text><rect x="128" y="3" width="152.5" height="9" fill="#1f5fae" rx="2"/><text class="v" x="284" y="10">30.5 %</text>
+<text class="l" x="124" y="24" text-anchor="end">llama.cpp, 8 Gen 3</text><rect x="128" y="17" width="70.5" height="9" fill="#1f5fae" rx="2"/><text class="v" x="202" y="24">14.1 %</text>
+<text class="l" x="124" y="38" text-anchor="end">Genie, 8 Elite (hot)</text><rect x="128" y="31" width="21" height="9" fill="#1f5fae" rx="2"/><text class="v" x="153" y="38">≈ 4 %</text>
+<text class="l" x="124" y="52" text-anchor="end">LiteRT (2 processes)</text><rect x="128" y="45" width="17.5" height="9" fill="#1f5fae" rx="2"/><text class="v" x="149" y="52">3–3.5 %</text>
+<text class="l" x="124" y="66" text-anchor="end">llama.cpp, 8 Gen 2</text><rect x="128" y="59" width="1.5" height="9" fill="#1f5fae"/><text class="v" x="133" y="66">0.3 %</text>
+<text class="l" x="124" y="80" text-anchor="end">CPUs, GPUs, Metal</text><text class="v" x="131" y="80">0</text>
+<text class="l" x="124" y="94" text-anchor="end">Apple Neural Engine</text><text class="v" x="131" y="94">0 of 8,072</text>
+<text class="l" x="124" y="108" text-anchor="end">Intel NPU (incl. 101 °C)</text><text class="v" x="131" y="108">0 of 3,900</text>
+</svg><div class="cap">Calls whose reply text changes under each runtime's hardest stress. Blue: Qualcomm NPU runtimes.</div></div>
+
+<h2>What triggers it</h2>
+<ul>
+<li><b>llama.cpp:</b> the HVX thread count around HMX (adding threads never helps), only in the prompt pass, only on HMX.</li>
+<li><b>Heat is causal</b> (randomised hot/cool blocks): 85 % vs 73 % odd calls on the 8 Elite (p = 0.005), 90 % vs 83 % on the 8 Gen 3
+(p = 0.04); pooled odds ratio 1.94 (95 % CI 1.30–2.90).</li>
+<li><b>Genie:</b> mostly heat (88 of 89 odd calls above 85 °C). <b>LiteRT:</b> a second process on the NPU (one process 0 / 598 on both
+chips; two processes vary), which an app can neither prevent nor detect.</li>
+</ul>
+
+<h2>Why: a race, not rounding</h2>
+<ul>
+<li>The thread count only splits element-wise stages around HMX; it cannot legitimately change the arithmetic.</li>
+<li><b>The fix returns the default's own race-free answer bit for bit:</b> 38–40 % of default calls equal it; <b>1,342 of 1,344</b>
+changed calls are one-offs (post hoc). Changes are tiny (0.0004 nats) and flip text only at near-ties.</li>
+<li><b>Which stage:</b> running weight dequantization on one thread lifts clean answers from 20 % to 84 %; the output copy to 53 %;
+activation conversion barely matters. Fits a cross-thread read of DMA / HMX results.</li>
+</ul>
+
+<h2>The fix and what it means</h2>
+<ul>
+<li><b>HMX multiplies on one thread:</b> 0 variation on all three chips at 1.06–1.10×; the fixes hold under CPU load, sampling, long
+prompts, stress (three models), a second NPU server.</li>
+<li><b>Benchmarks:</b> one pass can be off by ±0.2 accuracy; ~15 passes per side to resolve a 1-point difference.</li>
+<li><b>Silent errors:</b> two identical calls answered 560 (right) and 280 (wrong) to the same question, both fluent.</li>
+<li><b>Agents:</b> top cause changed on 4 of 3,560 ticks by default, 0 with the fix; checked layers absorb most changes; letting the
+model's answer win lets them flip correctness.</li>
+</ul>
+
+<h2>New vs known</h2>
+<ul>
+<li>GPU nondeterminism is attributed to batching ("fixed shape ⇒ deterministic"); <b>contradicted on the NPU</b>.</li>
+<li>llama.cpp reports an HMX race in its op checker (#26759) and stale copies on v81 (#29977/#30067); we show answer-level variation
+on three generations, its location, a fix with its cost, and two vendor runtimes with other triggers.</li>
+</ul>
+
+<h2>Status</h2>
+<ul>
+<li>Draft: ACM format, 10 pages, 14 figures, 16 tables; abstract final (v4.1).</li>
+<li><b>Running:</b> pairs of stages and long prompts (mechanism), an 8 B model with a pre-registered prediction (1–7 % clean), the
+fix's energy. <b>30 Nov:</b> MediaTek and Google Tensor phones.</li>
+<li><b>Limits:</b> mostly Qualcomm until 30 Nov; small models (≤ 3.8 B); one board per chip; instruction-level cause open.</li>
+</ul>
+</div>
+
+<div class="foot"><b>In one line:</b> phone NPUs today do not give repeatable answers under realistic stress; for llama.cpp we found
+where and why, and a cheap fix that restores the model's own answer — so benchmarks and agents on phone NPUs should test repeatability
+and report spread, not single passes.</div>
+</body></html>
