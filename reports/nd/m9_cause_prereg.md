@@ -4837,3 +4837,64 @@ only after M9-S137 so that no run has some arms with the logger and some without
 reading):** per arm of M9-S135, M9-S139 and M9-S143, gross fuel-gauge J per call over the arm's call window (start / end from the
 driver's log, board time from the nearest syncs). Labelled "fuel-gauge reading (failed validity probe)", used as read. The logger reads
 two sysfs files once a second as root; no change to any design, prompt, setting or reading. G may run the same script on the SM8750.
+
+## Amendments M9-S152 and M9-S153 (task 11.41, run now: is the race a work-queue worker re-running a task?) (fixed 2026-11-23 01:17 laptop clock, BEFORE any call; S, Shubham: "yes" to running 11.41 without waiting for M9-S148)
+**Why.** 11.41 was registered in outline as a consumer-side barrier build, conditional on M9-S148. Shubham asked for it now. Reading
+the pinned thread pool (`htp/work-queue.c`, 99b95488c, unchanged on master ccd360f06 of 11 Nov apart from a refactor) while writing it
+gave a sharper candidate, which this amendment tests alongside the barrier:
+- A worker reads `q->seqn`, then `q->idx_read` / `q->idx_write`. If the task published with that seqn finishes **without** this worker
+  (the worker is not one of its n threads) and the main thread pushes the next task before the worker reads the indices, the worker
+  runs the next task, returns with a stale `prev_seqn`, re-reads `idx_read` (not advanced yet: main still waits on the barrier) and
+  **runs the same task again**, decrementing its barrier twice. Main can then continue while another thread is still inside the task;
+  if main never sees the barrier at 0, it waits forever.
+- In an HMX matmul, main's next steps overwrite exactly what the workers read: the DMA refills the raw weight buffer right after
+  dequantization, and HMX writes the output buffer right after the output copy (`matmul-ops.c` pipelined loop). A re-run there reads
+  overwritten data. Activation conversion re-fetches its own input, so a re-run there is harmless, matching M9-S137's pattern.
+- **Laptop simulation (post hoc, before this registration; `paper_nd/patches/s152_wqonce/sim/`, `tests/test_wqsim.py`):** the pinned
+  `work-queue.c` compiled unchanged with stub OS calls, 4 or 6 threads, tasks alternating 2 threads / all threads, **no injected delay**:
+  in 10 runs of 200,000 tasks every finished run showed tasks run twice (2–19) and main continuing early, and **6 of 10 runs hung**; with
+  every task on all threads: 0 in 2,000,000 tasks; with the once-only change: 0 repeats, 0 early, 0 hangs in 10 runs.
+- **Not explained yet:** the host-side solver gives every 3B matmul all 4 activation threads, and the dequantization and output-copy
+  tasks use all threads at these shapes, so the partial-thread tasks the mechanism needs must come from other ops; why the ffn matmuls
+  carry it (M9-S135) and attention does not is open. The counter below says whether repeats happen on the NPU at all.
+
+**Build `pin-wqonce`:** `pin-hmxinl`'s patches (s83, s135, s137) plus `paper_nd/patches/s152_wqonce/` (commit 55dba780e on 99b95488c,
+branch `nd-wqonce`; tree efae0ed9ab52 = the chain applied to 99b95488c, checked). Unset env = `pin-hmxinl`'s behaviour plus a counter:
+- each task carries the seqn it was published with; a worker remembers the last one it visited;
+- `ND_WQ_ONCE=1` (bit 8 of the HMX matmul kernel field already used by S137): a worker skips a task it has already visited;
+- `ND_WQ_CBAR=1` (bit 16): `syncht` at the start of every worker's share of weight dequantization and of the output copy (the 11.41
+  consumer-side barrier as first outlined);
+- cumulative counters (re-runs as one of the task's threads; any repeated visit) return in the batch response field used only by
+  tracing (off in our lanes); the host prints `nd wqdup: run N any M` when they change, and `nd wq: ... bits=B` once per server.
+Built by G (Docker rule) with `bench/nd_build_m3.sh`; build record `results/nd/m9_s152_build.txt` (first line: commit), package and
+`MANIFEST.sha256` in `~/nd-m3-build/pin-wqonce/` on S's laptop; the package must print that commit.
+
+**M9-S152 (SM8650, S).** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts of `reports/data/nd_m9_first20.json` × 5, first 2
+calls of a session set aside, all arms on `pin-wqonce` at the default 4 HVX threads, one server per arm, cooling to ≤ 35.1 °C and
+≥ 10 min between arms, date pinned, no arm starts 20:20–21:00. Palindromic arms: **D_a** (nothing set), **W_a** (`ND_WQ_ONCE=1`),
+**B_a** (`ND_WQ_CBAR=1`), **C_a** (`ND_HMX_NHVX=1`), **C_b**, **B_b**, **W_b**, **D_b**.
+- **Measures (as M9-S135):** varying prompts (of 20) per arm, bit-identical share, reply-text varying prompts, median call; the last
+  `nd wqdup` line per arm (cumulative over the server's life).
+- **Validity:** (i) D varies (≥ 10 / 20 in each D arm); (ii) C fixes it (≤ 1 in each C arm); (iii) every lane log shows
+  "hwinfo: threads 4"; (iv) every arm's `nd wq:` line shows its bits (D, C 0; W 8; B 16). (i)–(iii), or (iv) failing in a D or C arm
+  → **no reading**; (iv) failing in a W or B arm → that class is void.
+- **Readings.** Per class X ∈ {W, B}: "fixes it" if ≤ 1 prompt varies in both passes; "does not fix it" if share < 0.95 in both
+  passes; else "partly". Counter: R = the D arms' final `run` counts summed; **R > 0** "workers re-run tasks at the default", **R = 0**
+  "no re-run counted". Combined (W):
+  - W fixes it and R > 0 → "**the race is a work-queue worker re-running a finished task (work-queue.c): line-level cause**";
+  - W fixes it and R = 0 → "W removes it but no re-run was counted: a timing effect; the cause is not shown";
+  - W does not fix it and R > 0 → "re-runs happen but are not the cause (or not the only one)";
+  - W does not fix it and R = 0 → "the work-queue re-run hypothesis is refuted";
+  - otherwise "partly".
+  B: "a consumer-side barrier removes it / does not / partly".
+- **Secondary (reported):** calls equal to C's answer per arm (`bench.nd_clean`); W and B median call vs D (cost; a fix at about 1.0×
+  would be an upstream-ready fix); W's `any` counter (skips taken).
+- **Expected (a guess, not a test):** W fixes it with R > 0; B does not fix it (as M9-16's producer-side barriers did not).
+- **Limits:** one model, short prompts, one chip per run; the counter counts repeated visits, not which op they hit; a re-run can only
+  be counted, not shown to corrupt a given call.
+- Scorer `bench.nd_s152` (tests + mutations caught, 23 Nov). Driver `results/nd/run_m9_s152.sh sm8650`, called by
+  `results/nd/chain_s_sm8650_v2.sh` at the first step boundary after the package arrives (the chain then continues M9-S144 → S146 →
+  S148 → S150 as before).
+**M9-S153 = M9-S152 on the SM8750 (G runs).** Unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (lane
+check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s153_sm8750/`; validity (ii) uses M9-S90's v79 cap result as reference.
+Driver `results/nd/run_m9_s152.sh sm8750`, placed by G in his queue as soon as the build exists (before his energy chain). Not S's run.

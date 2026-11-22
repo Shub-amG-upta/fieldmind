@@ -234,3 +234,13 @@ def test_device_override_only_two_npu_sessions():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_args=["--device", bad])
     assert "HTP0,HTP1" not in board.lane_command("npu", "x.gguf")
+
+
+def test_wq_env_allowed_only_as_one():
+    from bench import board
+    import pytest
+    for ok in ("ND_WQ_ONCE=1", "ND_WQ_CBAR=1"):
+        assert ok + " " in board.lane_command("npu", "x.gguf", nd_env=[ok])
+    for bad in ("ND_WQ_ONCE=0", "ND_WQ_ONCE=", "ND_WQ_CBAR=2", "ND_WQ_ONCE=1;rm", "ND_WQ_CBAR=on", "ND_WQ_ONCE=11"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])

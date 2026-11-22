@@ -195,6 +195,8 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^ND_HMX_MATCH=(attn|ffn)$"
                          # M9-S137 (11.5b, pin-hmxinl only): run these HMX-matmul stages with one thread
                          r"|^ND_HMX_INLINE=(act|deq|out)(\+(act|deq|out)){0,2}$"
+                         # M9-S152 / S153 (11.41, pin-wqonce only): a worker never re-visits a task; consumer-side syncht
+                         r"|^ND_WQ_ONCE=1$|^ND_WQ_CBAR=1$"
                          r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
                          r"|^ND_READ_NHVX=[1-8]$")
