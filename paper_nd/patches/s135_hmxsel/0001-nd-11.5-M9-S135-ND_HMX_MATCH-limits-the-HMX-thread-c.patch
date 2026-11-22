@@ -1,0 +1,38 @@
+From 2e37d47f66a323e5a16357292d19051e5908bd6d Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Sun, 22 Nov 2026 13:25:54 +0530
+Subject: [PATCH] nd 11.5 (M9-S135): ND_HMX_MATCH limits the HMX thread cap to
+ weights whose name contains it (attn / ffn); unset = S83 behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 55b82f00c..d3a5a1cda 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5171,9 +5171,18 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+     // nd #67 (M9-S83): cap the HVX threads of HMX matmuls only (the prompt pass, >= 5 rows); every other op keeps the
+     // session's thread count. Cap from ND_HMX_NHVX (unset or 0 = no cap, i.e. 99b95488c's behaviour).
+     static const int nd_hmx_cap = [] { const char * e = getenv("ND_HMX_NHVX"); return e ? atoi(e) : 0; }();
+-    const int n_threads = (nd_hmx_cap > 0) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads;
++    // nd 11.5 (M9-S135): ND_HMX_MATCH (optional) limits the cap to HMX matmuls whose weight tensor (src0, the first
++    // weight of a fused MUL_MAT_NX) has a name containing it, e.g. "attn" (attn_q/k/v/output) or "ffn" (gate/up/down).
++    // Unset = the S83 behaviour (cap every HMX matmul). Parameters are computed per op (no shape cache), so the name
++    // decides each op on its own.
++    static const char * nd_hmx_match = [] { const char * e = getenv("ND_HMX_MATCH"); return (e && *e) ? e : (const char *) nullptr; }();
++    const bool nd_hmx_hit = (nd_hmx_match == nullptr) || (strstr(src0->name, nd_hmx_match) != nullptr);
++    const int n_threads = (nd_hmx_cap > 0 && nd_hmx_hit) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads;
+     static bool nd_hmx_logged = false;
+-    if (!nd_hmx_logged) { nd_hmx_logged = true; fprintf(stderr, "nd hmxcap: HMX matmuls use %d HVX threads (session %d, ND_HMX_NHVX=%d)\n", n_threads, (int) sess->n_threads, nd_hmx_cap); }
++    if (!nd_hmx_logged) { nd_hmx_logged = true; fprintf(stderr, "nd hmxcap: HMX matmuls use %d HVX threads (session %d, ND_HMX_NHVX=%d, ND_HMX_MATCH=%s)\n", (nd_hmx_cap > 0) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads, (int) sess->n_threads, nd_hmx_cap, nd_hmx_match ? nd_hmx_match : "(all)"); }
++    // the first 48 HMX decisions are logged, so the board log shows which weights were capped and which were not
++    static int nd_hmx_nlog = 0;
++    if (nd_hmx_match != nullptr && nd_hmx_nlog < 48) { nd_hmx_nlog++; fprintf(stderr, "nd hmxsel: %s rows=%d threads=%d %s\n", src0->name, ne11, n_threads, nd_hmx_hit ? "capped" : "uncapped"); }
+     const int ne10 = src1->ne[0];
+ 
+     const bool is_batched_val = is_matmul_id ? false : is_batched;
+-- 
+2.50.1 (Apple Git-155)
+
