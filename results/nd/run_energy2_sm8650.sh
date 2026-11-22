@@ -6,6 +6,9 @@ set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=ab8f6592
 OUT=$1; TAG=$2; shift 2; mkdir -p $OUT; LOG=$OUT/run.log; D=/data/local/tmp/llm/energy
+# Optional (M9-S144..S151, 22 Nov; unset = the M9-34 / M9-36 behaviour, unchanged): ENERGY_REQ (requests file), ENERGY_REPS (passes),
+# ENERGY_CLIENT (probs = bench.nd_probs on prompt text; stress = bench.nd_stress on saved token ids), WAIT_FOR (driver names to wait for).
+REQ=${ENERGY_REQ:-reports/data/nd_m9_first20.json}; REPS=${ENERGY_REPS:-3}; CLIENT=${ENERGY_CLIENT:-probs}; WAIT_FOR=${WAIT_FOR:-none-xyz}
 cp results/nd/energy_fuelgauge_sm8750/fg_log.sh $OUT/fg_log.sh
 PY=(env -u PYTHONPATH .venv/bin/python)
 MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
@@ -23,7 +26,8 @@ cool() {
     sleep 30
   done
 }
-say "$TAG energy driver start"
+say "$TAG energy driver start (requests $REQ, reps $REPS, client $CLIENT); waiting for: $WAIT_FOR"
+while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc, not SM8650; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 30; done
@@ -44,8 +48,13 @@ for spec in "$@"; do
   adb shell "su 0 sh -c 'nohup sh $D/fg_log.sh $D/$arm.csv $D/$arm.stop > /dev/null 2>&1 &'" < /dev/null
   sleep 1; i0=$(lt); sleep 30; c0=$(lt)
   say "arm $arm: calls"
-  "${PY[@]}" -m bench.nd_probs run reports/data/nd_m9_first20.json --url http://localhost:${PORT[$lane]} --lane $lane \
-     --model $MODEL --build ${${pkg:t}:-99b95488c} --session $arm --reps 3 --out $OUT/$arm.jsonl > $OUT/$arm.client.txt 2>&1 < /dev/null; rc=$?
+  if [[ $CLIENT == stress ]]; then
+    "${PY[@]}" -m bench.nd_stress run $REQ --url http://localhost:${PORT[$lane]} --lane $lane --session $arm --reps $REPS \
+       --out $OUT/$arm.jsonl > $OUT/$arm.client.txt 2>&1 < /dev/null; rc=$?
+  else
+    "${PY[@]}" -m bench.nd_probs run $REQ --url http://localhost:${PORT[$lane]} --lane $lane \
+       --model $MODEL --build ${${pkg:t}:-99b95488c} --session $arm --reps $REPS --out $OUT/$arm.jsonl > $OUT/$arm.client.txt 2>&1 < /dev/null; rc=$?
+  fi
   c1=$(lt); sleep 30; i1=$(lt)
   adb shell "su 0 sh -c 'touch $D/$arm.stop'" < /dev/null; sleep 1
   s2=$(sync_clock)

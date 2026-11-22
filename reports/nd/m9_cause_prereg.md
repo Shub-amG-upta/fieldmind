@@ -4794,3 +4794,37 @@ commit in `results/nd/m9_s137_build.txt`; arms D_a Ia_a Id_a Io_a I7_a C_a C_b I
   unchanged (≤ 1 prompt varying in both passes; share < 0.95 in both = "does not fix it"). Secondary: clean share against C per arm.
 - **Expected (a guess):** the same pattern as M9-S137 (whatever it reads); longer prompts may make single stages fix it less often.
 - **Limits:** one model; the TEP source texts only. Driver `results/nd/run_m9_s143.sh`, after M9-S135 / S137 / S139 (~03:15).
+
+## Amendments M9-S144 to M9-S151 (energy and weakness fixes 11.23, 11.25, 11.31, 11.35, 11.36) (fixed 2026-11-22 20:37 laptop clock, BEFORE any call; S, Shubham: "queue them wisely by importance and take energy readings also")
+**Energy method (all eight):** `reports/nd/energy_fuelgauge_prereg.md` unchanged, through `results/nd/run_energy2_sm8650.sh` /
+`run_energy2_sm8750.sh` (M9-34 / M9-36's drivers; new optional settings `ENERGY_REQ`, `ENERGY_REPS`, `ENERGY_CLIENT`, `WAIT_FOR`, unset =
+unchanged): 2 warm-up calls, 30 s idle, the calls, 30 s idle, the board logger `fg_log.sh` as root, clock sync at both ends;
+`analysis.py --arms` gives gross J per call. **Every energy figure is labelled "fuel-gauge reading (failed validity probe)" and used as
+read** (human decision 14–15 Nov). Llama 3.2 3B; date pinned (`ND_DATE_STRING="26 Jul 2024"`) or saved token ids; cooling ≤ 35.1 °C
+(SM8650) / 36.0 °C (SM8750) and ≥ 10 min before every arm. Packages checked by sha256 on the board before each step.
+- **M9-S144 (SM8650) / M9-S145 (SM8750): E1, the paper's fix.** `pin-hmxsel`; arms D_a C_a C_b D_b (D default threads, C `ND_HMX_NHVX=1`);
+  20 agent prompts × 3 = 60 calls per arm. **Reading:** C / D gross J per call (magnitudes) per pass; "the fix costs more energy per call"
+  if > 1 in both passes, "less" if < 1 in both, else "no consistent difference"; reported with the median-call ratio. Secondary: clean
+  share of D against C (`bench.nd_clean`).
+- **M9-S146 (SM8650) / M9-S147 (SM8750): E2, under stress.** As M9-S144 / S145 with ST-1's 12 prompts as saved token ids (1,400 / 2,500
+  tokens, `ENERGY_CLIENT=stress`) × 5 = 60 calls per arm. Reading as M9-S144.
+- **M9-S148 (SM8650) / M9-S151 (SM8750): pairs of stages inline (11.23), with energy.** `pin-hmxinl`; arms D_a Pad_a Pdo_a Pao_a C_a C_b
+  Pao_b Pdo_b Pad_b D_b (Pad `ND_HMX_INLINE=act+deq`, Pdo `deq+out`, Pao `act+out`); 20 agent prompts × 3 per arm. **Readings:**
+  `bench.nd_s148` (M9-S137's rules: a pair "fixes it" if ≤ 1 prompt varies in both passes; "does not fix it" if share < 0.95 in both;
+  validity: D ≥ 10 / 20 prompts varying in each pass, C fixes it, every lane log shows the pair's mask and the default threads).
+  Secondary: gross J per call per arm.
+- **M9-S149 (SM8750): energy and time per correct answer (11.25).** `pin-hmxsel`; GSM8K's 100 questions (`nd_gsm8k100_requests.json`,
+  as M9-41) × 1 pass per arm, arms D_a F_a F_b D_b (F `ND_HMX_NHVX=1`). **Reading** (`bench.nd_energy_correct`): per side, accuracy and
+  gross J (and seconds) per correct answer; "the default costs more energy per correct answer" if D / F > 1, else "the fix costs more".
+- **M9-S150 (SM8650): a second randomised heat run (11.31).** M9-S130's driver copied with a new output folder (`run_m9_s150.sh`),
+  design, block order and reading unchanged ("heat causes it" if H > C odd calls, one-sided Fisher p < 0.05); the fuel gauge logged over
+  the whole session. Secondary: fuel-gauge J per call in H vs C blocks (block windows from `blocks.tsv`, board time from the two syncs).
+- **Order (S, by importance):** SM8650 after M9-S143: S144 → S146 → S148 → S150 (`results/nd/chain_s_energy_sm8650.sh`). SM8750 (G's
+  call): S145 → S149 → S147 → S151 (`results/nd/chain_g_energy_sm8750.sh`), proposed after M9-S138.
+- **Expected (guesses):** the cap costs ~1.05–1.1× energy per call (as its time); per correct GSM8K answer the default costs more on
+  v79 (garbage runs); pairs: dequantization + output copy fixes it.
+- **Limits:** fuel-gauge readings as read; one model; 60 calls per energy arm.
+
+**M9-S123 note 3 (same time, BEFORE any counted phone call):** on the 30 Nov phones the battery's `current_now` / `voltage_now` are logged
+every ~100 ms during each tier **if readable without root** (a real battery; reported as fuel-gauge readings, used as read, secondary);
+if not readable, the run proceeds without them and says so.
