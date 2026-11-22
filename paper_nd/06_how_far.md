@@ -77,3 +77,12 @@ different. **Under stress the agent does not change more** (v75, registered M9-S
 18-episode runs back to back with no cooling): the published top cause differs on 1 / 3,560 ticks against M9-S93's 4 (one-sided
 Fisher p = 0.97); replies 81, actions 1, plant state 0. Heat raises the model's variation, and the gate and the bounded merge rule
 still absorb almost all of it.
+
+### Design lesson (11.28, 23 Nov)
+- Three properties kept the NPU's variation away from the engineer: (1) the model sees facts, not raw numbers, and answers with fact
+  IDs that the gate checks, so a changed answer can rank causes differently but cannot cite evidence that does not exist; (2) the
+  model moves belief by a bounded amount instead of replacing it; (3) plant state and escalation come from facts alone and did not
+  change on a single tick in any run (both chips, cool or hot).
+- **No accuracy cost:** over 791 scored ticks (m6, three runs), group top-1 accuracy 0.546 under the deployed hybrid rule in all three
+  runs, 0.491–0.497 when the model's answer wins, 0.446 with no model. The model adds accuracy; letting it decide alone adds error and
+  variation. Agents on phone NPUs should treat a model answer as evidence to weigh, not as the decision.

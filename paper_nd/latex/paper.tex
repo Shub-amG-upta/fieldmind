@@ -900,6 +900,15 @@ belief only (no model) & 0 & 0 \\
 cross-check, abstain) still changed 1--6 decisions in 600: checks catch failed calls, not answers that are well formed but
 different.
 
+\textbf{Design lesson.} Three properties kept the NPU's variation away from the engineer. First, the model sees facts, not raw
+numbers, and answers only with identifiers that a gate checks against what the code emitted, so a changed answer can rank causes differently
+but cannot cite evidence that does not exist. Second, the model moves the belief by a bounded amount instead of replacing it, so one changed reply shifts a
+ranking only when causes are already close. Third, the plant state and escalation are derived from facts alone, and they did not
+change on a single tick in any run (both chips, cool or hot; Table~\ref{tab:agentfix}). The bounded rule did not trade accuracy for stability: over 791
+scored ticks the deployed hybrid rule reached a group top-1 accuracy of 0.546 in all three runs, against 0.491--0.497 when the
+model's answer wins and 0.446 with no model at all. The model adds accuracy; letting it decide alone adds both error and
+variation. Agents on phone NPUs should treat a model answer as evidence to weigh, not as the decision.
+
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
