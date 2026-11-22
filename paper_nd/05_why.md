@@ -54,7 +54,9 @@ cover two requests served at once in one server:** with `-np 2` and the 3-thread
 prompts, M9-S101g; the v75 twin was void, M9-S106). **Two separate NPU servers with the fix stay exact** (v79, 0 odd in 2 × 300,
 M9-S124; the v75 twin was stopped by the watchdog, no reading). **Under stress for two more models** (1,400- and 2,500-token
 prompts back to back, 92–94 °C, v79): Qwen3-1.7B default 286 / 318 odd → fix 0; Llama 3.2 1B 207 / 318 → 0, no garbage with the
-fix (M9-S127) [PENDING M9-S127 v75].
+fix (M9-S127); on v75 the same: Qwen3-1.7B 227 / 318 → 0, Llama 3.2 1B 199 / 318 → 0, every prompt varying at the default and none
+with the fix (M9-S127, v75). **CPU load at the default does not raise it** (v75, reply text 103 / 596 odd under load vs 99 / 596
+quiet, p = 0.41, M9-S131).
 
 ## 5.4 Genie and LiteRT
 Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. **Genie:** its only thread knob does not fix it
@@ -72,12 +74,12 @@ mitigation is one NPU user at a time, which an app cannot enforce from inside Li
 | 4 | capping only the HVX threads that feed HMX is enough | **shown** (3 chips) | `pin-hmxcap` cap 1: 0 / 0 varying on v75, v79, v73 (M9-S85, S90, S96); holds under load, sampling, other models, two servers, stress (§5.3) |
 | 5 | it starts in the prompt pass | **shown** | 99.5 % of first differences in prefill (`review_recheck_2026-11-19.md`) |
 | 6 | it needs a full graph, not one operation | **shown** (negative) | 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies; short chains rarely, never reproducibly (M9-30, M9-40, M9-S49) |
-| 7 | it is timing-dependent: when threads reach HMX's results | **inferred** | a 100 µs wait before the output copy fixes v75 up to ~1,400 tokens with a sharp 80 µs threshold (M9-22, S42); a probe of every tile finds 0 wrong copies in 793,810 while the share still falls (M9-43, S47); host-side per-layer hashing hides it in short sessions only (M9-S75 vs S78) |
-| 8 | heat amplifies it | **shown** (v79) / observed (v75) | randomised blocks p = 0.005 (M9-S125); odds × 2 per 13 °C (M9-S103) [PENDING M9-S130 v75] |
+| 7 | it is a data race, not floating-point reordering | **supported by three lines** | (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading, 13 Nov, `NOVELTY_REVIEW.md` §6b); (b) data: the fix returns the default's own race-free answer bit for bit (38–40 % of default calls equal it; 1,342 / 1,344 changed calls are one-offs; `clean_answer_2026-11-22.md`, post hoc); (c) timing: a 100 µs wait before the output copy fixes v75 up to ~1,400 tokens (M9-22, S42), and a tile probe finds 0 wrong copies while the share falls (M9-43, S47), so observing it moves it |
+| 8 | heat amplifies it | **shown** (both chips) | randomised blocks: v79 p = 0.005 (M9-S125), v75 p = 0.042 (M9-S130); odds × 2 per 13 °C (M9-S103) |
 | 9 | which HMX matmuls carry it (attention projections or feed-forward) | **open, registered** | [PENDING M9-S135 v75, M9-S136 v79: cap only one class] |
-| 10 | the instruction-level mechanism (which load or write races) | **open** | not reachable without a probe that does not move the race (step 7); the kernels' HMX hand-off code is the place to look |
+| 10 | where exactly: which stage, which hand-off | **hypothesis, registered tests running** | barriers at every producer-side hand-off do not help (M9-16), but they never sat on the threads that *read* data written by the DMA engine or by HMX; the race matches the two stages where completion is observed on one thread and the data read on others (weight dequantization, output copy), not activation conversion, where each thread fetches and reads its own data (`barrier_reading_2026-11-22.md`) [PENDING M9-S137 (one stage inline), M9-S143 (long prompts), M9-S148 / S151 (pairs)] |
 | 11 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
 
 **How to read it.** Steps 1–6 rest on registered contrasts with the opposite outcome on the same files, so they are the paper's
-mechanism claims. Step 7 is the best explanation that fits all of them but is not proven, because every probe that could prove it
-moves the race. Steps 9–10 are what remains; 9 is a thread-count contrast that observes nothing inside the kernels.
+mechanism claims. Step 7 now rests on three independent lines (code, bit-level data, timing); it is still not an instruction-level proof,
+because every probe that could show the racing load moves the race. Steps 9–10 are what remains; 9 is a thread-count contrast that observes nothing inside the kernels.

@@ -266,7 +266,7 @@ on 20 Nov, before 21 Nov.
 | 11.42 | W11 (old pin) → **newest llama.cpp master re-check** near submission (default and the HMX cap, 20 prompts × 5, both chips) | high | G builds ~1 Dec; board ~1.5 h per chip | ⏳ |
 | 11.43 | W10 → **per-arm energy tool** for the continuous logs (cut each arm's window from its driver log; J per call; selftest) | high | laptop | ✅ `bench/nd_energy_cut.py` (3 tests, mutations caught; matches analysis.py on M9-S36 within 5e-5) |
 | 11.44 | W4 / W10 → **phone battery logging in `run_m9_s123.sh`** (M9-S123 note 3: `current_now` / `voltage_now` if readable without root), tested against the stub adb | high | laptop, before 30 Nov | ✅ phone driver logs battery current / voltage every ~1 s per tier if readable without root, energy per call at the end (`battery_energy.json`); dry-run vs a fake phone: −5.106 J computed = expected |
-| 11.45 | W13 (writing) → fill the paper's [PENDING] markers from M9-S127 v75, S128, S130, S131, S132 and write their reports | very high | laptop | ⏳ S, tomorrow |
+| 11.45 | W13 (writing) → fill the paper's [PENDING] markers from M9-S127 v75, S128, S130, S131, S132 and write their reports | very high | laptop | 🟡 PENDINGs filled for M9-S127 v75, S128, S130, S131, S132; §5.5 steps 7 and 10 updated (13 Nov code reading credited); left: 30 Nov phones, M9-S135/S136; the per-run reports still to write |
 | 11.20 | W8 / W2 → **forward test of the per-token race hazard** (laws A: length only; B: length × heat; frozen) | high | board ~2.5 h per chip | ⏳ **M9-S139** (SM8650, queued after M9-S135/S137) + **M9-S140** (G) |
 
 ### 2b. Done (merged)

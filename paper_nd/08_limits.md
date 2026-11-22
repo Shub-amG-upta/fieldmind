@@ -6,13 +6,13 @@
    (ST-1i3 H); Apple repeated at maximum load (ST-1a2), but macOS gives no temperature without sudo, so Apple's "hot" is load,
    not a measured temperature.
 3. **One model family carries most numbers** (Llama 3.2 3B). Six more models are covered at short prompts (M9-S46) and to 2,500
-   tokens with the fix (M9-S53); the fix holds under stress for Qwen3-1.7B and Llama 3.2 1B on v79 (M9-S127) [PENDING the v75 twin].
+   tokens with the fix (M9-S53); the fix holds under stress for Qwen3-1.7B and Llama 3.2 1B on both chips (M9-S127).
 4. **The mechanism is located, not proven** (§5.5). HMX, the thread count and the prefill pass are established; the timing race is
    inferred, because every probe that could show it moves it. Which HMX matmuls carry it is [PENDING M9-S135 / S136]; the
    instruction-level cause is open. The fix is robust.
 5. **Heat is set by scheduling, not by a heater.** M9-S125 assigned hot and cool blocks at random (v79, p = 0.005), but "hot"
-   means "no cooling wait", so heat and idle time differ together (an independent heater did not work, M9-S98). [PENDING M9-S130:
-   the v75 twin.] Perplexity was never measured on a hot chip.
+   means "no cooling wait", so heat and idle time differ together (an independent heater did not work, M9-S98). On v75 the effect
+   is smaller and p = 0.042 (M9-S130); a second v75 run is queued (M9-S150). Perplexity was never measured on a hot chip.
 6. **LiteRT is compared on different weights and partly different content.** Google's q4 litertlm vs our Q4_0 GGUF of the QAT
    checkpoint; given raw filler prompts the two models do different things. On prompts both answer (M9-S120b) LiteRT still varies
    with two processes, so the confound does not explain it, but answer-level consequences are untested (10 % of replies finish),

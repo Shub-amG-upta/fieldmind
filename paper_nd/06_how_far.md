@@ -73,4 +73,7 @@ changes (top cause 4 / 3,560 on v75, 0 on v79), but the hardware still reaches t
 On 200 held-out boiler prompts × 3 (v79, M9-S68): the kernel fix alone (3 threads) gives 0 changed decisions and 0 failed calls
 (accuracy 0.6405, 1.08–1.12× time) and the same 598 / 598 decisions as 1 thread at 58 % of its time. Re-ask policies on top of the
 default (retry, cross-check, abstain) still change 1–6 decisions: checks catch failed calls, not answers that are well formed but
-different. [PENDING M9-S128: the agent at the default under stress (hot, back to back).]
+different. **Under stress the agent does not change more** (v75, registered M9-S128: after 120 long-prompt warm-up calls, two
+18-episode runs back to back with no cooling): the published top cause differs on 1 / 3,560 ticks against M9-S93's 4 (one-sided
+Fisher p = 0.97); replies 81, actions 1, plant state 0. Heat raises the model's variation, and the gate and the bounded merge rule
+still absorb almost all of it.

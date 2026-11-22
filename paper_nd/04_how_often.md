@@ -39,7 +39,10 @@ garbage rate from 0.255 to 0.030 (mean burst 1.27 → 1.0, 9 restarts).
   random order fixed before the run: hot blocks 151 / 178 odd calls (85 %) vs cool blocks 132 / 180 (73 %), one-sided Fisher
   p = 0.005. Heat raises a high base rate rather than creating it. Two recording notes: the logged start temperature of 8 of
   15 cool blocks is 45.3–46.9 °C (a second reading ~1 s after the ≤ 45 °C gate passed), and block 0 (hot) began cool (39.9 °C).
-  [PENDING M9-S130: the v75 twin.]
+- **Heat is causal on v75 too (registered, M9-S130, same design):** hot blocks 160 / 178 odd calls (90 %) vs cool 147 / 177 (83 %),
+  one-sided Fisher p = 0.042 (re-derived from raw rows; a power cut rebooted the board at block 25 and the registered hang guard
+  restarted the server; 3 calls failed; the blocks before the cut alone give p = 0.042). A smaller effect than on v79, from a
+  higher cool base rate. [A second run, M9-S150, is queued.]
 - **v75:** with the partly fixed 75 µs build the chip is clean below ~58 °C and varies above ~60 °C (M9-S84); the stock default
   varies on a cool chip too (m9 baselines, M9-S116 first passes at ~38 °C).
 - Within a temperature band, the share does not grow with passes since the restart (post hoc, `review_2026-11-21.md` A).
@@ -51,7 +54,7 @@ garbage rate from 0.255 to 0.030 (mean burst 1.27 → 1.0, 9 restarts).
 | Genie, cool hold (each call starts ≤ 80 °C) vs back to back | – | **2 / 300** odd (started at 67 and 75 °C) vs **10 / 300** (all started above 90 °C): holding the chip below 80 °C cuts it 5× but does not remove it | M9-S121 |
 | **Google LiteRT** (Gemma 3 1B q4) LITE / MEDIUM | 0 / 20, 0 / 20 | 0 / 20, 0 / 20 | M9-S117 |
 | LiteRT **VERY HARD** (2 processes, long, 300 pieces) | **11 and 12 / 20 prompts; 22 + 20 odd of 1,192 (3.5 %)** | **14 and 11 / 20; 20 + 16 of 1,196 (3.0 %)** | M9-S117 |
-| LiteRT, which lever (registered, M9-S119) | **one process** back to back (median 82.6 °C) **0 / 598**; one process held ≤ 50 °C **0 / 598**; **two processes from a cool start 65 and 49 odd of 598 (18 / 20 prompts)** → "two processes at once" | [PENDING M9-S132] | M9-S119 |
+| LiteRT, which lever (registered, M9-S119) | **one process** back to back (median 82.6 °C) **0 / 598**; one process held ≤ 50 °C **0 / 598**; **two processes from a cool start 65 and 49 odd of 598 (18 / 20 prompts)** → "two processes at once" | **same reading (M9-S132):** one process 0 / 598 at up to 104 °C; two processes 16 and 14 / 598 (9 / 20 prompts each); the held arm could not hold (105 °C in 2.6 min), not counted | M9-S119, M9-S132 |
 | llama.cpp, Gemma 3 1B, LiteRT's tiers (one process) | LITE / MEDIUM 0; VERY HARD 1 / 598 odd | LITE 0 / 298; **MEDIUM 245 / 598 (19 / 20 prompts)**; VERY HARD void (watchdog after 10 calls) | M9-S118 |
 
 LiteRT's VERY HARD changes do not follow heat (flat by thirds of the session; the SM8750 is 17 °C hotter at the same rate; post
