@@ -47,12 +47,15 @@ def test_pinned_repeats_under_window(bins):
 
 
 def test_counter_equals_repeats_seen(bins):
-    for _ in range(8):                                 # hangs are frequent in this mode; need one finished run
+    seen = []
+    for _ in range(12):                                # hangs are frequent in this mode; some finished runs hit no repeat
         r = run(bins / "sim_patched", 0, *WINDOW)
         if r != "hang":
-            assert r[0] > 0 and r[2] == r[0], r       # the DSP-side counter equals the second runs the task saw
-            return
-    pytest.fail("no finished run in 8 tries")
+            assert r[2] == r[0], r                     # every finished run: the DSP-side counter equals the second runs seen
+            seen.append(r[0])
+            if r[0] > 0:
+                return
+    pytest.fail(f"no finished run with a repeat in 12 tries: {seen}")
 
 
 def test_full_thread_tasks_never_repeat(bins):
