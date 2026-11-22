@@ -4724,3 +4724,54 @@ measure, reported and not part of the reading:** per arm, the share of calls who
 prompt, and the number of off-C calls that recur (`bench.nd_clean check C_a,C_b <arm>`; `reports/nd/clean_answer_2026-11-22.md`).
 Under the race reading of that report, A and F arms that do not fix it should still show C's answer as their stable record. The
 design, readings and driver are unchanged (the measure is computed after the run from its files).
+
+## Amendments M9-S137 to M9-S141 (from `reports/nd/clean_answer_2026-11-22.md`) (fixed 2026-11-22 14:32 laptop clock, BEFORE any call; S, Shubham: "queue it")
+All use the "clean" measure of that report: a call is clean if its full record equals the HMX-cap answer for the same prompt
+(`bench.nd_clean`). Date pinned (`ND_DATE_STRING="26 Jul 2024"`, or saved token ids), cooling ≤ 35.1 °C (SM8650) / 36.0 °C (SM8750)
+and ≥ 10 min before every server start, no arm starts 20:20–21:00 laptop time.
+
+**M9-S137 (SM8650) and M9-S138 (SM8750, G): which stage of an HMX matmul carries the race.** Build `pin-hmxinl` = 99b95488c + the
+patches in `paper_nd/patches/` s83_hmxcap, s135_hmxsel, s137_hmxinl, applied in that order (`git am`; checked to reproduce S's source
+exactly); `ND_HMX_INLINE` (`act`, `deq`, `out`, joined by `+`) makes those stages of every HMX matmul run with one thread (inline on the
+calling thread); the mask travels to the DSP in `kparams->vtcm_src3_size` (never set or read for HMX matmuls at the pin) and the lane log
+prints "nd hmxinline: … mask=N". **Built by Gagan** (Shubham, 22 Nov: "give the docker build to gagan"; S's laptop hung with the Docker VM
+at 6.2 GB of 8 GB); his commit id and the package's sha256 go to `results/nd/m9_s137_build.txt`; the package must print that commit and
+carry the v75 and v79 libraries. Llama 3.2 3B, the 20 agent prompts × 5, first 2 calls aside, default threads (4 / 6), palindromic arms
+**D_a Ia_a Id_a Io_a I7_a C_a C_b I7_b Io_b Id_b Ia_b D_b** (D nothing inline; Ia / Id / Io one stage inline; I7 all three inline;
+C `ND_HMX_NHVX=1`, the paper's fix).
+- **Validity:** D varies (≥ 10 / 20 prompts in each D pass); C fixes it and **I7 fixes it** (≤ 1 prompt varying in both passes; I7 is the
+  check that the mask reaches the DSP); every lane log shows the arm's mask and the default thread count. Otherwise **no reading**.
+- **Reading per stage X:** "fixes it" if ≤ 1 prompt varies in both X passes; "does not fix it" if the bit-identical share < 0.95 in both;
+  else "partly". Then: one stage fixes it → **"the race is in the <stage>"**; several → "any one of these stages inline removes it";
+  none, while I7 does → **"no single stage: it needs two or more stages inline"**; else "partly …" (`bench.nd_s137`).
+- **Secondary (reported):** clean share against C per arm; whether I7's records equal C's (the report's finding 4 predicts yes: chunk
+  sizes do not change the arithmetic).
+- **Expected (a guess):** the output copy (the 100 µs wait before it fixed v75 to ~1,400 tokens, M9-22). **Limits:** one model, short
+  prompts. Driver `results/nd/run_m9_s137.sh sm8650|sm8750`; SM8650 after M9-S135, SM8750 after M9-S136.
+
+**M9-S139 (SM8650) and M9-S140 (SM8750, G): a forward test of the per-token race hazard.** Prompts: M9-S38's six sources' saved token
+ids cut at **250, 500, 1,000, 2,000** tokens (24 prompts; `reports/data/nd_s139_prompts.json`, sha256 14774cec…). Laws frozen in
+`reports/data/nd_s139_laws.json` (sha256 d35ccced…): **A** P(clean) = exp(−λ L / 1000) (λ 1.347 v75, 1.276 v79, from the agent runs);
+**B** P(clean) = exp(−a L 2^((T − 60)/d)) (v75 a = 2.13e-3, d = 11.7 °C; v79 a = 0.70e-3, d = 21.4 °C, from ST-1), T = the call's start
+temperature. Package `pin-hmxsel` for every arm. Arms: **R** (reference, `ND_HMX_NHVX=1`, 2 reps; must not vary), **K_a, K_b** (default
+threads, each call starts only when cpu_max_c ≤ 45.0 °C, 5 reps), **W_a, W_b** (default threads, 60 ST-1 warm-up calls not counted, then
+5 reps back to back; temperature read before every call). Order R, K_a, W_a, W_b, K_b. `bench.nd_s139`.
+- **Readings per law:** "holds" if ≥ 7 of the 8 cells (4 lengths × K / W) have their clean count inside the central 95 % binomial
+  interval of the law's prediction; else "ranks the cells" if Spearman(prediction, observed) ≥ 0.8; else "fails". **P1** clean share
+  falls with length in each of K and W; **P2** W ≤ K at every length.
+- **Validity:** R never varies; ≥ 95 % of calls per arm ok; K calls that waited past the 15-min cap are counted and reported.
+- **Expected:** A fails on W (heat); B ranks the cells. **Limits:** the M9-S38 TEP sources only; temperature is CPU-zone where no NPU zone.
+  Driver `results/nd/run_m9_s139.sh sm8650|sm8750`; SM8650 after M9-S137 (or after M9-S135 if pin-hmxinl is not on the laptop yet);
+  SM8750 after M9-S138.
+
+**M9-S141 (SM8750, G): the 8B at the answer level, with its clean share predicted now.** M9-S112's agent design for Llama 3.1 8B
+(`Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf`, sha256 cc8f3ba7…; the space step by Gagan by hand; the load test choosing one or two
+NPU sessions), arms **D_a F_a F_b D_b** (D default 6 threads, F `ND_HMX_NHVX=1`), 20 agent prompts × 5, date pinned. It renews M9-S112,
+whose no-start time (2026-11-22 12:00) has passed; **no step starts after 2026-12-03 12:00**. M9-S112's perplexity cell is not part of it.
+- **Prediction (frozen now):** the 3B's hazard on v79 (λ = 1.276 per 1k tokens, M9-S90) × (8.03 / 3.21)^β, β = 1.17–1.73 (1B → 3B under
+  ST-1 stress: v79 hazard ratio 3.05, v75 5.2, size ratio 2.59) → λ = 3.73–6.24 per 1k; at the agent prompts' median 722 tokens the 8B's
+  **D clean share = 0.011–0.068** (the 3B's: 0.404, 69 / 171).
+- **Readings:** M9-S112's readings 1–4 unchanged (does the race and the fix carry to the 8B); **R1** "the 8B hits it more often than the
+  3B" if its pooled D clean share is below 69 / 171 (one-sided Fisher p < 0.05); **R2** "the size law holds" if the 95 % interval of the
+  8B's D clean share overlaps 0.011–0.068, "too low" / "too high" otherwise.
+- **Limits:** a two-session split (if the load test needs it) is a different path; one 8B. Driver `results/nd/run_m9_s141.sh`.

@@ -1,0 +1,81 @@
+From 111e4cdbfa08d29fb4705d710dcf87237b38db18 Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Sun, 22 Nov 2026 14:23:31 +0530
+Subject: [PATCH] nd 11.5b (M9-S137): ND_HMX_INLINE runs chosen HMX-matmul
+ stages (act / deq / out) with one thread (inline), mask carried in
+ kparams->vtcm_src3_size
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp |  9 +++++++++
+ ggml/src/ggml-hexagon/htp/matmul-ops.c | 10 +++++++++-
+ 2 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index d3a5a1cda..cd4fa0567 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5231,6 +5231,15 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+     } else {
+         kparams->kernel_type = HTP_MM_KERNEL_HMX_2D;
+     }
++    // nd 11.5b (M9-S137): ND_HMX_INLINE = any of "act", "deq", "out" joined by "+" (e.g. "out", "act+deq+out"); the named
++    // stages of every HMX matmul run with one thread (inline). Carried to the DSP in vtcm_src3_size (unused for HMX matmuls).
++    static const int nd_inline = [] {
++        const char * e = getenv("ND_HMX_INLINE"); int m = 0;
++        if (e) { if (strstr(e, "act")) m |= 1; if (strstr(e, "deq")) m |= 2; if (strstr(e, "out")) m |= 4; }
++        fprintf(stderr, "nd hmxinline: ND_HMX_INLINE=%s mask=%d (1 act, 2 deq, 4 out)\n", e ? e : "(unset)", m);
++        return m;
++    }();
++    kparams->vtcm_src3_size = nd_inline;
+     return true;
+ 
+     GGML_UNUSED(src0);
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 9dfd35649..f2a9436d9 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -139,10 +139,16 @@ struct htp_mm_context {
+     uint32_t vtcm_dst_size_per_thread;
+ };
+ 
++// nd 11.5b (M9-S137): ND_HMX_INLINE on the host -> a bit mask carried in kparams->vtcm_src3_size (never set or read for HMX
++// matmuls at 99b95488c). Bit 1: activation conversion, 2: weight dequantization, 4: output copy -> that stage runs with one
++// thread, i.e. inline on the calling thread, while the other stages keep the op's thread count. 0 = unchanged.
++static int32_t nd_inline_mask = 0;
++
+ static int htp_mm_init_context(
+     struct htp_ops_context * octx,
+     const struct htp_mm_kernel_params * kparams
+ ) {
++    nd_inline_mask = kparams->n_hmx ? (kparams->vtcm_src3_size & 7) : 0;
+     if (!htp_ops_context_set_n_threads(octx, (uint32_t) kparams->n_threads)) {
+         return HTP_STATUS_INVAL_PARAMS;
+     }
+@@ -2446,6 +2452,7 @@ static void dequantize_tiled_weight_chunk_to_fp16_tiles(
+         int n_k_tiles, struct fastdiv_values n_k_tiles_div,
+         worker_callback_t dequant_worker_fn, int n_threads) {
+ 
++    if (nd_inline_mask & 2) { n_threads = 1; }   // nd M9-S137
+     assert(n_cols  % HTP_MM_HMX_TILE_N_COLS == 0);
+     assert(k_block % HTP_MM_HMX_TILE_N_COLS == 0);
+ 
+@@ -2527,6 +2534,7 @@ static void transfer_output_chunk_col_chunk_worker_fn(unsigned int n, unsigned i
+ 
+ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst, const float *src2, const __fp16 *vtcm_src,
+                                               int n_rows, int n_cols, int dst_stride, uint32_t src2_stride, int dst_cols, int n_threads) {
++    if (nd_inline_mask & 4) { n_threads = 1; }   // nd M9-S137
+     assert(n_cols % HTP_MM_HMX_TILE_N_COLS == 0);
+ 
+     if (n_rows <= 0) return;
+@@ -2599,7 +2607,7 @@ static void transfer_activation_chunk_threaded(const struct activation_transfer_
+     int                           n_rows             = params->n_rows;
+     int                           k_block            = params->k_block;
+     int                           k_stride           = params->k_stride;
+-    int                           n_threads          = params->n_threads;
++    int                           n_threads          = (nd_inline_mask & 1) ? 1 : params->n_threads;   // nd M9-S137
+     const struct fastdiv_values * act_threads_div    = params->act_threads_div;
+     const struct fastdiv_values * k_div              = params->k_div;
+     int                           k_valid            = params->k_valid;
+-- 
+2.50.1 (Apple Git-155)
+

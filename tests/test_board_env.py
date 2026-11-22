@@ -151,6 +151,16 @@ def test_hmx_match_env_allowed_only_as_attn_or_ffn():
             board.lane_command("npu", "x.gguf", nd_env=bad.split())
 
 
+def test_hmx_inline_env_allowed_only_as_stage_names():
+    from bench import board
+    import pytest
+    for ok in ("ND_HMX_INLINE=out", "ND_HMX_INLINE=act+deq+out", "ND_HMX_INLINE=deq+act"):
+        assert ok + " " in board.lane_command("npu", "x.gguf", nd_env=[ok])
+    for bad in ("ND_HMX_INLINE=", "ND_HMX_INLINE=all", "ND_HMX_INLINE=out;rm", "ND_HMX_INLINE=out+", "ND_HMX_INLINE=act+deq+out+act"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
 def test_read_cap_env_allowed_only_as_a_small_integer():
     from bench import board
     import pytest
