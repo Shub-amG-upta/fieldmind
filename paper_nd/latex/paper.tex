@@ -87,7 +87,7 @@ single benchmark pass can be off by $\pm 0.2$ in accuracy, and resolving a one-p
 them. Averaged metrics hide the problem entirely: perplexity agrees to within 0.01\,\% between runs whose per-chunk values differ.
 
 On GPUs, run-to-run variation is explained by batching: the order of floating-point additions depends on what else is in the
-batch, and a fixed-shape kernel is deterministic~\cite{tm2025}. On the Hexagon NPU we see one request, fixed shapes, one
+batch, and a typical fixed-shape kernel is deterministic~\cite{tm2025}. On the Hexagon NPU we see one request, fixed shapes, one
 configuration, and still a different answer, controlled by the number of HVX threads that work around the HMX matrix unit. We show
 that this is a data race rather than legitimate reordering: the fixed configuration returns the default's own race-free answer
 bit for bit, every changed answer is a unique corruption of it, and running individual stages of the matrix multiply on one
@@ -143,9 +143,10 @@ Blue: engines whose completion is observed on one thread before other threads re
 \end{figure}
 
 \textbf{Why greedy decoding can differ.} Floating-point addition is not associative, so a different order gives different bits.
-On GPUs the order changes with batch composition, and fixed-shape kernels are run-to-run deterministic~\cite{tm2025}. Yuan et
-al.~\cite{yuan2025} show that changing batch size, GPU count or GPU type changes generated outputs; their spread is across
-configurations, not across repeated runs of one configuration. Cloud APIs also vary across identical requests~\cite{atil2024}.
+On GPUs the order changes with batch composition, and typical fixed-shape kernels are run-to-run deterministic~\cite{tm2025}. Yuan et
+al.~\cite{yuan2025} show that in BF16 with greedy decoding, changing batch size, GPU count or GPU type changes generated outputs; their
+spread is across configurations, not across repeated runs of one configuration. Cloud APIs also vary across identical
+requests~\cite{atil2024}.
 None of these explains variation at a fixed shape, one request at a time.
 
 \textbf{Running LLMs on a phone NPU.} Three routes reach Qualcomm's NPU today. llama.cpp's open-source Hexagon backend runs GGUF
@@ -1022,19 +1023,28 @@ interaction, the pooled heat test, model size) are labelled as such, and the mai
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
 \textbf{Nondeterminism in LLM inference.} Thinking Machines~\cite{tm2025} attribute GPU serving nondeterminism to batch-size
-dependence and argue that fixed-shape kernels are run-to-run deterministic; our NPU results contradict that premise for this
-hardware. Yuan et al.~\cite{yuan2025} show that configuration changes (batch size, GPU count, GPU type) alter reasoning outputs;
-Atil et al.~\cite{atil2024} report accuracy changes across identical requests to cloud APIs. Neither studies repeated runs of one
-fixed configuration on a phone NPU, nor locates a cause in the accelerator's runtime.
+dependence rather than to concurrency, and note that typical fixed-shape kernels are run-to-run deterministic (with batch-invariant
+kernels, 1,000 of 1,000 completions agreed); on the Hexagon NPU a single fixed-shape request still varies. Yuan et
+al.~\cite{yuan2025} show that in BF16, configuration changes (batch size, GPU count, GPU type) change greedy outputs and reasoning
+accuracy, while FP32 is nearly reproducible; they do not repeat one configuration. Atil et al.~\cite{atil2024} find accuracy
+varying by up to 15\,\% across identical temperature-0 requests to cloud APIs, while a local GPU run was deterministic. Fu et
+al.~\cite{fu2026} measure token-probability spread over 50 repeated runs on server GPUs and an Ascend NPU with batched requests.
+None studies a phone NPU, a single unbatched request, or locates a cause in an accelerator runtime.
 
-\textbf{LLMs on phone NPUs.} Cai et al.~\cite{cai2026} evaluate LLM support on mobile NPUs and report more than 1,000 perplexity
-failures in llama.cpp's Hexagon path, traced to an out-of-bounds DMA read; they repeat runs for throughput, not for answer
-repeatability. Our perplexity runs never approach such failures.
+\textbf{LLMs on phone NPUs.} Cai et al.~\cite{cai2026} measure five frameworks on four Snapdragon phones; they report perplexity
+above 1,000 for some 4-bit llama.cpp NPU configurations, attributed to numerical failures in its Hexagon path, and up to 35\,\%
+performance variance from host thread placement. Li et al.~\cite{li2026} analyse llama.cpp's NPU path stage by stage on an 8 Gen 3.
+Both repeat configurations for throughput; neither tests whether answers repeat. Our perplexity runs never approach such values.
 
-\textbf{Reports on this hardware.} llama.cpp issue \#26759 reported a changing failing set for the HMX fused-attention kernel in the
-operation checker on v75, partly fixed by PR \#27042 (in our build). PR \#29977 reported logits that differ from run to run on v81,
-attributed to stale data in memory copies and closed by PR \#30067; in our measurements that change does not remove the
-variation. We add variation at the answer level in full models at default settings on three generations, its location, a fix with
+\textbf{Reports on this hardware.} llama.cpp issue \#26759 reported nondeterministic wrong results from the HMX flash-attention
+kernel on v75; PR \#27042 (in our build) fixed its queue ordering. PR \#29977 reported logits that differ from run to run on v81,
+traced to stale cache data after DMA buffer reuse in copies, and was closed in favour of PR \#30067; in our measurements on a
+build containing that change the variation remains. PR \#29606 described a race in the HTP work queue in which a worker can run a
+task twice, letting the main thread return early or wait forever; it was superseded by PR \#29785 (in our build), which changed
+which word the workers sleep on but not the path \#29606 described. A laptop simulation of the post-\#29785 code still runs tasks
+twice; whether this happens on the device and changes answers is our registered test \pending{M9-S152 / S153}. Aborts with the same
+DSP queue error and hangs in the same call are reported for larger models and long sessions (\#26123, \#30309, GenieX
+\#1649)~\cite{llamacpp,geniex}, without an established cause. We add variation at the answer level in full models at default settings on three generations, its location, a fix with
 its cost, the triggers in two other runtimes, and the consequences for agents and benchmarks.
 
 \section{Conclusion}
@@ -1047,10 +1057,13 @@ deterministic layers own their decisions. We release the stress protocol and the
 a day.
 
 \begin{thebibliography}{9}
-\bibitem{atil2024} Berk Atil et al. 2024. LLM Stability: A Detailed Analysis with Some Surprises. arXiv:2408.04667. [title to verify]
-\bibitem{cai2026} Cai et al. 2026. Is Your NPU Ready for LLMs? arXiv:2607.05475.
-\bibitem{tm2025} Horace He and Thinking Machines Lab. 2025. Defeating Nondeterminism in LLM Inference. Thinking Machines Lab: Connectionism (blog).
-\bibitem{yuan2025} Yuan et al. 2025. NeurIPS 2025. arXiv:2506.09501. [full title to verify before submission]
-\bibitem{llamacpp} ggml-org. llama.cpp: issue \#26759; pull requests \#27042, \#29977, \#30067. \url{https://github.com/ggml-org/llama.cpp}.
+\bibitem{atil2024} Berk Atil, Sarp Aykent, Alexa Chittams, Lisheng Fu, Rebecca J. Passonneau, Evan Radcliffe, Guru Rajan Rajagopal, Adam Sloan, Tomasz Tudrej, Ferhan Ture, Zhe Wu, Lixinyu Xu, and Breck Baldwin. 2024. Non-Determinism of ``Deterministic'' LLM Settings. arXiv:2408.04667 (v1: ``LLM Stability: A Detailed Analysis with Some Surprises'').
+\bibitem{cai2026} Guanyu Cai, Ruiming Tian, Lang Yang, Zhouhong Ren, Jinliang Yuan, Lingkun Li, and Jiliang Wang. 2026. Is Your NPU Ready for LLMs? Dissecting the Hidden Efficiency Bottlenecks in Mobile LLM Inference. Proc. ACM Meas. Anal. Comput. Syst. (SIGMETRICS 2027), to appear. arXiv:2607.05475.
+\bibitem{fu2026} Tairan Fu, Gonzalo Mart\'inez, Javier Conde, Carlos Arriaga, Pedro Reviriego, Xiuyuan Qi, and Shanshan Liu. 2026. Beyond Reproducibility: Token Probabilities Expose Large Language Model Nondeterminism. IEEE Transactions on Computers. arXiv:2601.06118.
+\bibitem{geniex} Qualcomm. GenieX issue \#1649: llama.cpp NPU serve hangs in flush\_pending. \url{https://github.com/qualcomm/GenieX}.
+\bibitem{li2026} Pu Li, Jiawen Qi, and Qinyu Chen. 2026. When NPUs Are Not Always Faster: A Stage-Level Analysis of Mobile LLM Inference. arXiv:2605.27435.
+\bibitem{tm2025} Horace He and Thinking Machines Lab. 2025. Defeating Nondeterminism in LLM Inference. Thinking Machines Lab: Connectionism (blog), 10 September 2025.
+\bibitem{yuan2025} Jiayi Yuan, Hao Li, Xinheng Ding, Wenya Xie, Yu-Jhe Li, Wentian Zhao, Kun Wan, Jing Shi, Xia Hu, and Zirui Liu. 2025. Understanding and Mitigating Numerical Sources of Nondeterminism in LLM Inference. In Advances in Neural Information Processing Systems (NeurIPS), oral. arXiv:2506.09501.
+\bibitem{llamacpp} ggml-org. llama.cpp: issues \#26123, \#26759, \#30309; pull requests \#27042, \#29606, \#29785, \#29977, \#30067. \url{https://github.com/ggml-org/llama.cpp}.
 \end{thebibliography}
 \end{document}
