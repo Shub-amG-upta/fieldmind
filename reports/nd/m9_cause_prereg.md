@@ -4626,3 +4626,17 @@ every episode start is logged (`episodes.tsv`). Arms H_a, H_b at the default (4 
 benchmark command and overlay. **Reading as registered:** `bench.nd_decisions` H_a vs H_b; "stress raises the decision changes"
 if the published top cause differs on more ticks than M9-S93's default pair (4 of 3,560) by a one-sided Fisher exact test,
 p < 0.05; else "no measurable rise". Driver `results/nd/run_m9_s128.sh` (SM8650, after M9-S127).
+
+**M9-S127 runner note 1 (G, 2026-11-22 10:36 laptop clock, BEFORE any SM8750 M9-S127 call).** The amendment allows the SM8750 ("SM8750
+optional"). The board's queue was empty, so I run it under the keep-the-board-busy rule, deciding conservatively.
+- **Driver:** `results/nd/run_m9_s127_sm8750.sh`, a copy of S's `run_m9_s127.sh` that changes **only the chip values**, as every
+  earlier SM8750 twin did:
+  - serial 1d9c8f40; SOC SM8750; cool start ≤ 36.0 °C;
+  - **D = the default 6 threads; T = `GGML_HEXAGON_NHVX=3`** (the validated v79 thread fix, M9-35 / M9-39; the v75 fix is 1);
+  - the lane check expects 6 / 3 threads;
+  - **watchdog 105 °C** (as M9-S117 note 1 and M9-S118 / S124 / S125 / S129 on this board; 95 °C trips here within a minute);
+  - output `results/nd/m9_s127_sm8750/`.
+- **Unchanged:** models, prompts, reps, the hang guard, the scorer (`bench.nd_s127 read`) and the readings.
+- **One reading term:** "a first-occurrence call" is the 1-thread quirk (M9-S55's T1). With a 3-thread fix it is reported as
+  counted, not set aside.
+- Not S's run: S may void it or ask for a rerun.
