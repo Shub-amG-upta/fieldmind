@@ -4718,3 +4718,9 @@ stops the run, so **the Pixel's 8-bit model must be downloaded and its hash reco
 Pixel is still open); (5) scoring `bench.nd_s123 phone` (tiers by `bench.nd_litert_s117`'s rules, A1 by M9-S119's, files
 < 95 % of their calls → "no reading"), then `bench.nd_s123 cross` over the phones. Dry runs against a stub `adb` (no phone):
 the MT6993 path reached the smoke and stopped with "NPU not reachable on this phone" as designed; an MT6879 stopped at the chip gate.
+
+**M9-S135 note 1 (S, 2026-11-22 14:16 laptop clock, BEFORE any M9-S135 call; the driver is waiting behind M9-S131).** Adds one **secondary
+measure, reported and not part of the reading:** per arm, the share of calls whose full record equals C's answer for the same
+prompt, and the number of off-C calls that recur (`bench.nd_clean check C_a,C_b <arm>`; `reports/nd/clean_answer_2026-11-22.md`).
+Under the race reading of that report, A and F arms that do not fix it should still show C's answer as their stable record. The
+design, readings and driver are unchanged (the measure is computed after the run from its files).
