@@ -68,7 +68,7 @@ for gemma on v79), not run-to-run variation.
 | – | **a cheap fix with measured cost** on three chips (1.06–1.10×) holding under load, sampling, other models, two processes |
 | – | **three runtimes, three triggers** on the same NPU; heat shown causal by randomisation |
 | – | **consequences for agents and benchmarks**, level by level |
-| – | a released **stress protocol and phone checker**; a margin-based flag that catches 42–91 % of changes at a 20 % re-ask budget (forward-tested) |
+| – | a released **stress protocol and phone checker**; a margin-based flag that catches 42–91 % of changes at a 20 % re-ask budget on v75 (forward-tested; 25–35 % on v79, where garbage dominates: it fails the registered bar there, M9-S126) |
 
 ## Verification
 | step | result |
