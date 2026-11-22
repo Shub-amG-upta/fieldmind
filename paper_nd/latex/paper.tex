@@ -91,7 +91,7 @@ batch, and a fixed-shape kernel is deterministic~\cite{tm2025}. On the Hexagon N
 configuration, and still a different answer, controlled by the number of HVX threads that work around the HMX matrix unit. We show
 that this is a data race rather than legitimate reordering: the fixed configuration returns the default's own race-free answer
 bit for bit, every changed answer is a unique corruption of it, and running individual stages of the matrix multiply on one
-thread locates most of the race at the hand-off of dequantized weights.
+thread, or only some multiplies, locates most of the race at the hand-off of dequantized weights in the feed-forward layers.
 
 \smallskip\noindent\textbf{Contributions.}
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
@@ -99,9 +99,9 @@ thread locates most of the race at the hand-off of dequantized weights.
 three runtimes on the same NPU, and controls on CPUs, GPUs, Apple's Neural Engine and Intel's NPU (\S\ref{sec:method},
 \S\ref{sec:often}).
 \item The mechanism of the llama.cpp variation: HMX, the HVX thread count and the prompt pass decide it; it is a data race that
-corrupts one well-defined answer; it sits mainly in the weight-dequantization stage (\S\ref{sec:why}).
+corrupts one well-defined answer; it sits in the feed-forward multiplies, mainly in their weight-dequantization stage (\S\ref{sec:why}).
 \item A one-line fix that removes it on all three chips at 1.06--1.10$\times$, returns the model's own answer bit for bit, and holds
-under CPU load, sampling, long prompts, heat, three models and a second NPU process (\S\ref{sec:fix}).
+under CPU load, sampling, long prompts, heat, models from 1B to 8B and a second NPU process (\S\ref{sec:fix}).
 \item The triggers across runtimes: heat is causal, shown by randomisation on both chips; for LiteRT, a second process on the NPU
 (\S\ref{sec:often}).
 \item Consequences for benchmarks, silent answer changes and agent decisions, with concrete advice (\S\ref{sec:conseq},
@@ -161,7 +161,7 @@ users and benchmarks assume it.
 (tag b11371, our own clean 4-bit models: every matrix Q4\_0, embeddings and output Q8\_0, because published ``Q4\_0'' files contain
 other types that silently fall back to the CPU), Qualcomm Genie with AI Hub exports, and Google LiteRT-LM with Google's Gemma 3 1B
 NPU builds. Every llama.cpp server runs with one request at a time and a fixed context; NPU use is accepted only when the startup
-log shows every layer offloaded. Models: Llama 3.2 3B (main), Llama 3.2 1B, Qwen3-1.7B, Phi-3.5-mini and five further small models.
+log shows every layer offloaded. Models: Llama 3.2 3B (main), Llama 3.2 1B, Qwen3-1.7B, Phi-3.5-mini, five further small models, and Llama 3.1 8B.
 
 \begin{table}[t]
 \caption{Devices. The QIDK boards are Qualcomm developer kits; the others are retail devices.}
@@ -618,6 +618,7 @@ instruction-level cause remains open.
 2 & it needs HMX & shown, both chips & micro-batch 4 (no HMX) bit-identical, 5 (HMX) varies on every call; HMX off removes it on v79 \\
 3 & it needs more than a chip- and model-specific number of HVX threads & shown & registered thread sweeps, two passes each (Figure~\ref{fig:threads}) \\
 4 & capping only the threads around HMX is enough & shown, three chips & HMX on one thread: 0 prompts vary on v75, v79, v73 (Table~\ref{tab:fix}) \\
+4b & capping only the feed-forward multiplies is enough & shown, v75 & attention-only cap: 20 / 20 vary; feed-forward-only: 0 / 0 (Table~\ref{tab:which}) \\
 5 & it starts in the prompt pass & shown & 99.5\,\% of first differences \\
 6 & it needs a full graph & shown (negative) & 0 / 5,250 single-operation cases; 0 / 4,000 repeated multiplies; short chains rarely and never reproducibly \\
 7 & it is a data race, not reordering & three lines & code (\S\ref{sec:background}); the fix returns the race-free answer, changes never recur (Table~\ref{tab:clean}); a wait before the output copy fixes v75, a probe moves it \\
@@ -680,8 +681,38 @@ race strikes. On the agent prompts (630--815 tokens) that share fits $\exp(-\lam
 1,000 prompt tokens on the 8 Gen 3 and 1.28 on the 8 Elite, close to each other. Heat raises the rate: in the stress runs, calls
 that start below 70\,\textdegree C are clean far more often than hotter ones. Larger models are hit more often: under the same
 1,400--2,500-token stress on the 8 Gen 3, 37\,\% of Llama 3.2 1B calls, 27\,\% of Qwen3-1.7B calls and only 1--2\,\% of Llama 3.2 3B calls
-return the clean answer. These relations were found after the fact; a registered forward test of the length-and-heat law and an
-8\,B run with its clean share predicted in advance (1--7\,\%) are \pending{running}.
+return the clean answer. These relations were found after the fact, so we tested the size relation forward: before any call we
+registered that Llama 3.1 8B on the agent prompts would return the clean answer on 1.1--6.8\,\% of default calls on the 8 Elite. It did
+so on none of 156 (95\,\% interval 0--2.4\,\%), against 40\,\% for the 3B on the same prompts and chip ($p<10^{-20}$). The interval
+overlaps the prediction, so the registered reading is that the law holds; the point value lies just below the predicted band. With the
+fix, the 8B gave one answer per prompt in both passes, at about 5\,\% extra time. A forward test of the length-and-heat law is
+\pending{running}.
+
+\subsection{Which multiplies}
+\label{sec:which}
+A second registered build applies the one-thread fix only to multiplies whose weight name matches a class (Table~\ref{tab:which}).
+Fixing the feed-forward multiplies alone (gate, up, down) removes the variation entirely: 0 of 20 prompts vary in either pass, and all
+196 calls equal the full fix's answer bit for bit, while the attention projections and the output head still run on four threads.
+Fixing the attention projections alone leaves every prompt varying. The race therefore sits in the feed-forward multiplies, the
+largest in the model (3072\,$\times$\,8192 against 3072\,$\times$\,3072 or 1024 for attention); why size matters is not tested.
+Fixing attention alone does raise the clean share from 17\,\% to 31\,\% (post hoc, $p=0.003$), which we cannot yet explain. The
+feed-forward-only fix cost 2\,\% against 5\,\% for the full fix in this run (medians, not a registered cost measure).
+
+\begin{table}[t]
+\caption{Which multiplies carry the race (8 Gen 3, registered; Llama 3.2 3B, 20 agent prompts $\times$ 5, two passes).}
+\label{tab:which}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+on one thread & prompts varying & equal to fix & median call \\
+\midrule
+none (default) & 20, 20 & 17\,\% & 2.90\,s \\
+attention projections & 20, 20 & 31\,\% & 2.88\,s \\
+\textbf{feed-forward} & \textbf{0, 0} & \textbf{100\,\%} & 2.97\,s \\
+every HMX multiply (the fix) & 0, 0 & -- & 3.04\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Which stage}
 \label{sec:stage}
@@ -735,6 +766,7 @@ condition & fix & result \\
 agent prompts, 3 chips & HMX on 1 thread & 0 prompts vary \\
 300-call sessions (v79) & HMX on 1 thread & 0 / 600 \\
 ST-1 stress, 3 chips & HMX on 1 thread & 0 odd \\
+Llama 3.1 8B, agent (v79) & HMX on 1 thread & 0 prompts vary \\
 background CPU load & HMX cap (v79); 1 thr. (v75) & 0 / 596; 4 $\times$ 0 / 298 \\
 seeded sampling & HMX cap & 0 odd \\
 agent, 3,560 ticks, both chips & fewest threads & 0 decisions change \\
@@ -975,9 +1007,8 @@ bounded merge rule absorbed almost all changes, while letting the model's answer
 \textbf{Mostly Qualcomm.} We measured three Hexagon generations on two developer boards and one retail phone. The non-Qualcomm NPUs
 so far are Apple's and Intel's, which run their own software stacks; MediaTek and Google Tensor phones are \pending{30 Nov}. Apple
 was tested at maximum load, but macOS reports no temperature without administrator rights. \textbf{Small models.} Most numbers come
-from Llama 3.2 3B, with six more models up to 3.8\,B parameters; under stress, larger models hit the race more often (post hoc), and
-a registered 8\,B test with a prediction written in advance is \pending{running}. \textbf{Mechanism.} We locate the race (HMX, the
-thread count, the prompt pass, mainly dequantization) but do not prove the instruction-level cause, because every probe that could
+from Llama 3.2 3B, with seven more models from 1\,B to 8\,B parameters; the 8\,B was run once, on one chip, at agent prompts only. \textbf{Mechanism.} We locate the race (HMX, the
+thread count, the prompt pass, the feed-forward multiplies, mainly dequantization) but do not prove the instruction-level cause, because every probe that could
 observe the racing load moves it. \textbf{Heat} is assigned by scheduling (cooling waits), not by an external heater. \textbf{Runtime
 comparisons} use each vendor's own model files. \textbf{Setting.} The agent's plant data are synthetic, and the agent runs on a laptop
 with only model calls on the devices. One board per chip: board-to-board variation is not measured.
@@ -1009,7 +1040,7 @@ its cost, the triggers in two other runtimes, and the consequences for agents an
 \section{Conclusion}
 Greedy decoding on today's phone NPUs is not a function of the prompt. On three Snapdragon generations, three runtimes change
 answers under conditions a phone meets in normal use, silently, while CPUs, GPUs and two other vendors' NPUs repeat exactly. In
-llama.cpp the cause is a data race around the HMX matrix unit, located mainly at the hand-off of dequantized weights, and a
+llama.cpp the cause is a data race around the HMX matrix unit, located in the feed-forward multiplies, mainly at the hand-off of dequantized weights, and a
 one-line change removes it at 6--10\,\% cost while returning the model's own answer bit for bit. Until runtimes guarantee
 repeatable answers, benchmarks on phone NPUs should report spread over repeated passes, and agents should let checked,
 deterministic layers own their decisions. We release the stress protocol and the phone checker so that any device can be tested in

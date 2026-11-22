@@ -25,7 +25,7 @@ all numbers from registered runs unless marked post hoc · synthetic plant data<
 <div class="idea"><b>The point.</b> Apps and benchmarks assume that a language model run with greedy decoding gives the same answer to the
 same prompt. On Qualcomm's phone NPU it does not, silently: three runtimes change answers, while every CPU, GPU and two other vendors'
 NPUs repeat exactly. In llama.cpp we trace it to a <b>data race around the HMX matrix unit</b>, locate it mainly at the hand-off of
-dequantized weights, and remove it with a <b>one-line fix (6–10 % slower)</b> that returns the model's own answer bit for bit.</div>
+dequantized weights in the feed-forward layers, and remove it with a <b>one-line fix (6–10 % slower)</b> that returns the model's own answer bit for bit.</div>
 
 <div class="cols">
 
@@ -73,6 +73,8 @@ chips; two processes vary), which an app can neither prevent nor detect.</li>
 <li>The thread count only splits element-wise stages around HMX; it cannot legitimately change the arithmetic.</li>
 <li><b>The fix returns the default's own race-free answer bit for bit:</b> 38–40 % of default calls equal it; <b>1,342 of 1,344</b>
 changed calls are one-offs (post hoc). Changes are tiny (0.0004 nats) and flip text only at near-ties.</li>
+<li><b>Which multiplies:</b> the fix on the feed-forward layers alone removes it (0 of 20 prompts vary, answers equal the full fix);
+on attention alone every prompt still varies.</li>
 <li><b>Which stage:</b> running weight dequantization on one thread lifts clean answers from 20 % to 84 %; the output copy to 53 %;
 activation conversion barely matters. Fits a cross-thread read of DMA / HMX results.</li>
 </ul>
@@ -80,7 +82,8 @@ activation conversion barely matters. Fits a cross-thread read of DMA / HMX resu
 <h2>The fix and what it means</h2>
 <ul>
 <li><b>HMX multiplies on one thread:</b> 0 variation on all three chips at 1.06–1.10×; the fixes hold under CPU load, sampling, long
-prompts, stress (three models), a second NPU server.</li>
+prompts, stress (three models), a second NPU server, and on Llama 3.1 8B.</li>
+<li><b>8B, predicted in advance:</b> 0 of 156 default calls clean (registered prediction 1–7 %; interval 0–2.4 % overlaps), against 40 % for the 3B.</li>
 <li><b>Benchmarks:</b> one pass can be off by ±0.2 accuracy; ~15 passes per side to resolve a 1-point difference.</li>
 <li><b>Silent errors:</b> two identical calls answered 560 (right) and 280 (wrong) to the same question, both fluent.</li>
 <li><b>Agents:</b> top cause changed on 4 of 3,560 ticks by default, 0 with the fix; checked layers absorb most changes; letting the
@@ -96,10 +99,9 @@ on three generations, its location, a fix with its cost, and two vendor runtimes
 
 <h2>Status</h2>
 <ul>
-<li>Draft: ACM format, 10 pages, 14 figures, 16 tables; abstract final (v4.1).</li>
-<li><b>Running:</b> pairs of stages and long prompts (mechanism), an 8 B model with a pre-registered prediction (1–7 % clean), the
-fix's energy. <b>30 Nov:</b> MediaTek and Google Tensor phones.</li>
-<li><b>Limits:</b> mostly Qualcomm until 30 Nov; small models (≤ 3.8 B); one board per chip; instruction-level cause open.</li>
+<li>Draft: ACM format, 10 pages, 14 figures, 17 tables; abstract final (v4.1).</li>
+<li><b>Running:</b> pairs of stages and long prompts (mechanism), the length-and-heat law forward test, the fix's energy. <b>30 Nov:</b> MediaTek and Google Tensor phones.</li>
+<li><b>Limits:</b> mostly Qualcomm until 30 Nov; models 1–8 B (8 B once, one chip); one board per chip; instruction-level cause open.</li>
 </ul>
 </div>
 
