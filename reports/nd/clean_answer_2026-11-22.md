@@ -92,7 +92,7 @@ back-to-back 1,400 / 2,500-token stress on v75, clean share Llama-3.2-1B 0.37, Q
 - New registered runs that would turn findings 4–5 into tests (proposed, not registered): (a) **per-stage inline build** — run only
   one of the three stages inline (activation / dequantization / output copy) at the default threads, to see which hand-off
   carries the race; (b) a **length × held-temperature grid** with the cap answer as reference, to test the hazard law forward;
-  (c) an **answer-level 8B run with a predicted clean share** written before it (the registered M9-S112-8B is perplexity only).
+  (c) an **answer-level 8B run with a predicted clean share** written before it (M9-S112 had the right D / F design, but its no-start time passed; correction, 22 Nov 14:3x: an earlier line here said it was perplexity only, which was wrong). All three were registered as M9-S137 to M9-S141 (Shubham: "queue it").
 - **Framing (W1 cuts both ways):** finding 4 locates llama.cpp's variation in llama.cpp's own HVX / HMX orchestration, which makes
   it look more like a llama.cpp bug; Genie and LiteRT still vary by other triggers. Which framing to lead with is Shubham's and
   Gagan's call.

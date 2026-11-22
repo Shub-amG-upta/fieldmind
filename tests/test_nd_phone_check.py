@@ -24,3 +24,23 @@ def test_npu_used_needs_the_backend_line_and_no_dispatch_failure():
     assert P.npu_used("... backend=npu(/x) loaded ...", "npu")
     assert not P.npu_used("... backend=npu(/x) ... Failed to initialize Dispatch API", "npu")
     assert P.npu_used("backend=google_tensor loaded", "google_tensor") and not P.npu_used("backend=npu(/x)", "google_tensor")
+
+
+HAL = """Cached temperatures:
+\tTemperature{mValue=84.007, mType=0, mName=CPU, mStatus=0}
+\tTemperature{mValue=82.296, mType=9, mName=NPU, mStatus=0}
+HAL Ready: true
+Current temperatures from HAL:
+\tTemperature{mValue=39.672, mType=0, mName=CPU, mStatus=0}
+\tTemperature{mValue=39.059, mType=9, mName=NPU, mStatus=0}
+\tTemperature{mValue=32.9, mType=2, mName=BATTERY, mStatus=0}
+Current cooling devices from HAL:
+\tCoolingDevice{mValue=0, mType=2, mName=battery}
+"""
+
+
+def test_hal_temps_reads_only_the_live_block():
+    z = P.hal_temps(HAL)
+    assert z == [("CPU", 39.672), ("NPU", 39.059), ("BATTERY", 32.9)]
+    t = P.temps(z)
+    assert t["cpu_max_c"] == 39.672 and t["npu_max_c"] == 39.059
