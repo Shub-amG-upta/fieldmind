@@ -4898,3 +4898,16 @@ calls of a session set aside, all arms on `pin-wqonce` at the default 4 HVX thre
 **M9-S153 = M9-S152 on the SM8750 (G runs).** Unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (lane
 check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s153_sm8750/`; validity (ii) uses M9-S90's v79 cap result as reference.
 Driver `results/nd/run_m9_s152.sh sm8750`, placed by G in his queue as soon as the build exists (before his energy chain). Not S's run.
+
+**M9-S152 note 1 (S, 2026-11-23 02:00 laptop clock, BEFORE any M9-S152 / S153 call; no build exists yet). Prior art, found in the 11.40
+related-work pass:** llama.cpp **PR #29606** (flyingdoog, opened 28 Sep 2026, closed unmerged 1 Oct) describes the same mechanism this
+amendment tests: a worker reads seqn before a task is published, sees the task through the indices, and runs it again on its next
+pass; the extra barrier decrement lets the producer return early or miss zero and wait forever; on a OnePlus 13T (v79) with a
+wakeup-delay hook the host aborted with `dspqueue_read` 0x2e (the error of G's M9-S141 D_b abort). Its fix tracks a publication
+counter per worker (our `ND_WQ_ONCE` is the same idea). **PR #29785** (Qualcomm, merged 1 Oct 2026, commit 3aa0ce9bc, an ancestor of our
+pin 99b95488c) superseded it as "a better fix": seqn no longer doubles as the futex word (wake-ups no longer increment it); the
+publish-time path and the barrier code are unchanged. Our laptop simulation runs the post-#29785 pinned file unchanged and still
+shows double runs, early returns and hangs, so the merged fix does not close the path #29606 described (master ccd360f06 has the
+same logic). Neither PR mentions changed outputs or logits. **Nothing registered changes** (design, readings, driver); the paper
+credits #29606 for the mechanism; what M9-S152 can add is (a) that it persists after #29785 on the device and (b) whether it is
+what changes answers.
