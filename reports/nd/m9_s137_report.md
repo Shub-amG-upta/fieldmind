@@ -25,10 +25,10 @@ Off-reference records that recur: 0 in every arm (as in `clean_answer_2026-11-22
    (`barrier_reading_2026-11-22.md`). All three inline removes it at the fix's cost (3.03 s vs 3.04 s).
 2. **I7's records equal C's bit for bit (98 / 98 in both passes)** although the two arms chunk the multiply differently: the registered
    secondary prediction ("chunk sizes do not change the arithmetic") holds, so the fix changes timing, not maths.
-3. **Post hoc:** the stages are not independent. If each stage contributed an independent chance of corruption, clean(D) would equal
-   clean(Ia) × clean(Id) × clean(Io) / clean(D)² terms; with pooled shares D 0.20, Ia 0.31, Id 0.84, Io 0.53 that model predicts a
-   much lower D (≈ 0.06). Inlining one stage helps more than independence allows, which fits a race that needs several threads busy at
-   once. Not tested; recorded.
+3. **Post hoc:** the stages are not independent. If each stage alone set a chance q of escaping corruption, D = q_act · q_deq · q_out
+   and each single-inline arm drops one factor, so D = √(Ia · Id · Io); with the pooled clean shares (Ia 0.31, Id 0.84, Io 0.53)
+   that predicts D ≈ 0.37, but D is 0.20. Inlining one stage helps more than independence allows, which fits a race that needs
+   several threads busy at once. Not tested; recorded (corrected 22 Nov: an earlier line here gave a wrong prediction, 0.06).
 4. **Next tests already queued:** M9-S148 / S151 (pairs: the reading predicts dequantization + output copy removes it), M9-S143 (the
    same stages on long prompts), M9-S138 (the SM8750).
 
