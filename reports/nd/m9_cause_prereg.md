@@ -4640,3 +4640,18 @@ optional"). The board's queue was empty, so I run it under the keep-the-board-bu
 - **One reading term:** "a first-occurrence call" is the 1-thread quirk (M9-S55's T1). With a 3-thread fix it is reported as
   counted, not set aside.
 - Not S's run: S may void it or ask for a rerun.
+
+## Amendments M9-S130 and M9-S131 (weakness fixes 11.9 and 11.15, SM8650) (fixed 2026-11-22 13:10 laptop clock, BEFORE any call; S, Shubham: "lets do this then … queue things for board")
+**M9-S130 — randomised heat on the SM8650 (the v75 twin of M9-S125).** Why: M9-S125 made heat causal on v79 only (H 151 / 178
+vs C 132 / 180 odd, p = 0.005). **Design exactly M9-S125** (ST-1's 12 prompts, ONE server for the whole run, 30 blocks of 12
+in the seed-125 order H H C H C H C H H C C C C H H H C C H H C H C C C C C H H H, C = wait until cpu ≤ 45 °C before the block,
+H = at once, block start temperatures logged, `bench.nd_s125_129 score125`), **only differences:** SM8650, default 4 HVX
+threads, watchdog 95 °C. **Reading as M9-S125:** "heat causes it" if H blocks have more odd calls than C (Fisher one-sided
+p < 0.05), else "no heat effect". Limit as M9-S125 (C's wait adds idle time). Driver `results/nd/run_m9_s130.sh`, after M9-S128.
+
+**M9-S131 — CPU load at the default threads (SM8650).** Why: load was only ever tested with the fix (M9-49, M9-S87, M9-S109).
+**Design exactly M9-S87** (20 agent prompts × 15, arms Q_a quiet, L_a load, L_b load, Q_b quiet, load = a second llama-server
+on the CPU lane answering a continuous loop) **with the NPU lane at the default (4 HVX threads)**. At the default nearly every
+record differs (m9 baselines), so the **primary measure is the reply text**: odd calls by text (first 2 calls of a session
+aside) per arm; secondary the record level. **Reading:** "load raises the variation" if pooled L odd-by-text > pooled Q
+(Fisher one-sided p < 0.05), else "no load effect". Driver `results/nd/run_m9_s131.sh`, after M9-S130.
