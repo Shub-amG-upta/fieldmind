@@ -4641,7 +4641,7 @@ optional"). The board's queue was empty, so I run it under the keep-the-board-bu
   counted, not set aside.
 - Not S's run: S may void it or ask for a rerun.
 
-## Amendments M9-S130 and M9-S131 (weakness fixes 11.9 and 11.15, SM8650) (fixed 2026-11-22 13:10 laptop clock, BEFORE any call; S, Shubham: "lets do this then … queue things for board")
+## Amendments M9-S130 and M9-S131 (weakness fixes 11.9 and 11.15, SM8650) (fixed 2026-11-22 13:08 laptop clock, BEFORE any call; S, Shubham: "lets do this then … queue things for board")
 **M9-S130 — randomised heat on the SM8650 (the v75 twin of M9-S125).** Why: M9-S125 made heat causal on v79 only (H 151 / 178
 vs C 132 / 180 odd, p = 0.005). **Design exactly M9-S125** (ST-1's 12 prompts, ONE server for the whole run, 30 blocks of 12
 in the seed-125 order H H C H C H C H H C C C C H H H C C H H C H C C C C C H H H, C = wait until cpu ≤ 45 °C before the block,
