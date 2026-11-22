@@ -1,4 +1,4 @@
-# Abstract DRAFT v4 (S, 2026-11-22 evening; v3 with its three [CHECK]s resolved by M9-S119–S129 and ST-1a2; for Gagan and Shubham, not agreed yet; v3 kept below)
+# Abstract DRAFT v4.1 (S, 2026-11-22 16:5x: heat sentence now both chips, M9-S130 "heat causes it" on the 8 Gen 3, re-derived from raw rows; v4 (S, 2026-11-22 evening; v3 with its three [CHECK]s resolved by M9-S119–S129 and ST-1a2; for Gagan and Shubham, not agreed yet; v3 kept below)
 
 **Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
 
@@ -9,7 +9,8 @@ hot, and Google's LiteRT when two processes share the NPU. In llama.cpp on the 8
 100 agent prompts and the reply text on 17–18; identical GSM8K runs score between 13 % and 63 %, and long prompts decay into
 garbage tokens that arrive in bursts. The CPU and GPU of every device repeat exactly, and so do the Apple Neural Engine at
 maximum load and Intel's Meteor Lake NPU at a median 101 °C. In randomised hot and cool blocks, heat raises the variation on
-the 8 Elite (85 % vs 73 % of calls, p = 0.005), but a cool chip varies too; averaged metrics hide it, with perplexity agreeing
+both chips tested (8 Elite 85 % vs 73 % of calls, p = 0.005; 8 Gen 3 90 % vs 83 %, p = 0.04), but a cool chip varies too;
+averaged metrics hide it, with perplexity agreeing
 within 0.01 % across runs whose per-chunk values differ. We trace llama.cpp's variation to a race in multi-threaded work around
 the HMX matrix unit: running HMX matrix multiplies on one thread removes it on all three chips at a 6–10 % cost, the fixes hold
 under CPU load, seeded sampling, long prompts and a second NPU process, and a monitoring agent then repeats every decision
@@ -23,7 +24,7 @@ to change where garbage runs do not dominate. We release the stress protocol and
 breaks garbage bursts, M9-S129: 0.255 → 0.030); fixes "hold … a second NPU process" (M9-S124: two servers with the 3-thread fix,
 0 / 600, 8 Elite) and "long prompts" (M9-S53, M9-S127); the prediction sentence from the forward test (M9-S122 P4 both chips,
 P5 3 / 4 arms; M9-S126 flag works on the 8 Gen 3, fails on the 8 Elite's default). 287 words (MobiSys: ≥ 100, no placeholders).
-**Still to check before 27 Nov:** M9-S130 (v75 heat), M9-S123 (phones, 30 Nov: if MediaTek or Tensor vary, the "only
+**Still to check before 27 Nov:** M9-S132's one-process arm (LiteRT on the 8 Elite), M9-S123 (phones, 30 Nov: if MediaTek or Tensor vary, the "only
 Qualcomm" framing changes).
 
 **Numbers and sources (v4, new or changed rows):**
@@ -32,7 +33,7 @@ Qualcomm" framing changes).
 | Genie mostly when hot | M9-S121 (v79: B 10 / 300 all above 90 °C; C 2 / 300); ST-1 / ST-2 88 of 89 above 85 °C |
 | LiteRT when two processes share the NPU | M9-S119 (v75), M9-S117 (both chips, two processes); M9-S120b (also on plain GSM8K prompts); [PENDING M9-S132 v79] |
 | Apple Neural Engine at maximum load | ST-1a (2,100), ST-1a2 (5,972; all cores + Metal server) |
-| heat raises it, randomised | M9-S125 (v79: H 151 / 178, C 132 / 180, p = 0.005) |
+| heat raises it, randomised | M9-S125 (v79: H 151 / 178, C 132 / 180, p = 0.005); M9-S130 (v75: H 160 / 178, C 147 / 177, p = 0.042; 3 calls lost to a power cut, same p without the blocks after it) |
 | fixes hold with a second NPU process | M9-S124 (v79 F2 0 odd, 2 × 300; v75 no valid reading) |
 | fixes hold on long prompts | M9-S53 (6 models to 2,500 tokens, 3 threads, v79), M9-S57 (v75, 1 thread), M9-S127 (two more models under stress, v79) |
 | law ranks settings, flags replies where garbage does not dominate | M9-S122 (P4 pass both chips; P5 3 / 4), M9-S126 (v75 42 % / 91 %; v79 25 % / 35 %, fails) |
