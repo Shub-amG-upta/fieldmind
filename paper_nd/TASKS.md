@@ -231,33 +231,33 @@ on 20 Nov, before 21 Nov.
 | 11.6 | W2 → mechanism section as an **evidence chain** (proven / inferred / open) | high | writing ~1 h | ✅ §5.5 evidence chain (11 steps: shown / inferred / open), 22 Nov |
 | 11.7 | W3 dev boards → **retail Snapdragon flagship** via Samsung Remote Test Lab (ST-1r retry, India SM8850 unit), short ST-1 with the phone checker / llama.cpp package | high | a few hours | ⏳ **Shubham** opens a Samsung RTL session; S runs ST-1r |
 | 11.8 | W3 → M9-S123 (vivo X300, Pixel) | high | 30 Nov | ⏳ 30 Nov: **driver ready** `results/nd/run_m9_s123.sh <serial>` + scorer `bench.nd_s123` (dry-run vs a stub adb; note 1 registered); the Pixel model hash must be added once the Pixel model is known |
-| 11.9 | W7 heat causal on one chip → **M9-S125 twin on the SM8650** | high | board ~3 h; register first | ⏳ queued: **M9-S130** on the SM8650 after M9-S128 |
+| 11.9 | W7 heat causal on one chip → **M9-S125 twin on the SM8650** | high | board ~3 h; register first | ✅ M9-S130 done (v75 randomised heat: 160 / 178 vs 147 / 177, p = 0.042); second run M9-S150 queued (11.31) |
 | 11.10 | W5 small models → **an 8B model on the SM8750** (7.6; check M9-S112-8B status first) | medium–high | SM8750 idle now; ~3 h + space | ✅ **M9-S141 done (G, SM8750):** race and fix carry to the 8B (D 20 / 20, F 0 / 0); D clean 0 / 156 (0–0.024), size law "holds" (point value below the band); scorer tests hardened 23 Nov (PRED mutation now caught) |
 | 11.11 | W1 / W2 → **upstream report to llama.cpp** (maintainer confirmation) | high | Shubham's yes + pre-filing check | ⏸ decision |
-| 11.12 | W4 → M9-S128, the agent under stress | high | SM8650 tonight | ⏳ queued: M9-S128 (SM8650) + **M9-S133** twin (G) |
+| 11.12 | W4 → M9-S128, the agent under stress | high | SM8650 tonight | 🟡 M9-S128 done (SM8650): no measurable rise (top cause 1 / 3,560 vs 4, p = 0.97); M9-S133 twin rerun queued (G) |
 | 11.13 | W8 prediction weak → **reframe** as a forward-tested ranking + flagging tool (P4 4 / 4 arms, P5 3 / 4, margin flag 2 / 2); exact-rate law to the appendix | medium | writing | ✅ §4.7 rewritten as a forward-tested ranking + flagging tool; **correction: the M9-S126 flag works on v75 (42 % / 91 %) but FAILS on v79 (25 % / 35 %)**; abstract v4 says "where garbage runs do not dominate" |
 | 11.14 | W6 LiteRT setup → **justify two NPU processes as realistic** (two apps using on-device AI at once) + the post hoc last-number re-score of M9-S120b (numbers change on 9 / 20 questions, 0 right / wrong flips, accuracy 0.10) | medium | writing + done analysis | ✅ §4.4 paragraph (two processes share the NPU, each ~2× slower; the API gives no NPU option or signal) + M9-S120b re-score; §8 item 6 |
-| 11.15 | W9 small gaps → CPU load at the default threads (2.9) | medium | board ~1.5 h | ⏳ queued: **M9-S131** (SM8650) + **M9-S134** twin (G) |
+| 11.15 | W9 small gaps → CPU load at the default threads (2.9) | medium | board ~1.5 h | ✅ M9-S131 (SM8650, p = 0.41) and M9-S134 (SM8750, p = 0.485): no load effect on both chips |
 | 11.16 | W3 → the OnePlus (retail v73) hot: ST-1 back to back without cooling | medium | phone ~2 h | ⏳ **G** (OnePlus, if he has it) |
 | 11.17 | W9 → two slots on v75 with a longer client timeout (M9-S106 was void) | low–medium | board ~5 h | ⏳ open |
 | 11.18 | W9 → hot perplexity: perplexity right after a hot generation block, both chips | low | board ~1 h | ⏳ open |
 | 11.19 | W6 → 8.7 own LiteRT Llama build (matched model) | low (high risk) | laptop + board | 🔄 **feasibility asked of A** (MediaTek compile for the Moto edge 60 pro, MT6897; Linux x86 only), S→A row 2026-11-22 14:52 |
 | 11.21 | W2 / W4 → **the fix returns the default’s own race-free answer** (post hoc, `reports/nd/clean_answer_2026-11-22.md`): 38–40 % of default calls bit-identical to it; 1,342 / 1,344 changed calls are one-offs; fewest-threads fixes give a different answer | very high | done (laptop) | ✅ done 22 Nov |
 | 11.22 | W3 (mechanism) → **explain the barrier result**: where M9-16's extra `syncht` barriers sit relative to the three HMX stages (activation / dequantization / output copy); a barrier that skips the dequant hand-off would explain why it did not help | very high | laptop, code + M9-16 patch | ✅ done (`reports/nd/barrier_reading_2026-11-22.md`): M9-16 covered the dequant hand-off; hypothesis: **cross-thread consumption of DMA / HMX output** (dequant, output copy), which producer-side barriers miss |
-| 11.23 | W3 → **pairs of stages inline** (act+deq, deq+out, act+out), if M9-S137 reads "no single stage" | high | board ~3 h per chip (`pin-hmxinl` already built) | ⏳ register after M9-S137 |
+| 11.23 | W3 → **pairs of stages inline** (act+deq, deq+out, act+out), if M9-S137 reads "no single stage" | high | board ~3 h per chip (`pin-hmxinl` already built) | ⏳ registered M9-S148 (SM8650, energy chain step 3) / M9-S151 (SM8750, G chain step 4) |
 | 11.24 | W3 / W6 / W9 → **hand-off count per model from the HMX parameter solver** (host-side, code at the pin): does the race hazard follow the number of HMX hand-offs per token? Must explain Qwen2.5-0.5B repeatable at 6 threads (smallest matrices) | high | laptop | ⏳ S |
-| 11.25 | W5 (so what) → **energy and time per correct answer** (GSM8K, v79 default vs fix; fuel gauge as read) | high | SM8750 ~3 h | ⏳ needs registration |
+| 11.25 | W5 (so what) → **energy and time per correct answer** (GSM8K, v79 default vs fix; fuel gauge as read) | high | SM8750 ~3 h | ⏳ registered M9-S149 (SM8750, G energy chain step 2) |
 | 11.26 | W5 → **leaderboard flips**: how often a single pass ranks two models / settings wrongly, from existing GSM8K / MMLU passes | high | laptop | ⏳ S |
 | 11.27 | W5 → **silent-change examples** for the paper (right → wrong replies with text, both chips) | medium | laptop | ⏳ S |
 | 11.28 | W5 → write the agent result as a design lesson ("a checked gate and a bounded merge absorb it"), with the m6 merge-rule numbers | medium | writing | ⏳ S |
-| 11.29 | W6 (small models) → **size law across 1B / 1.7B / 3B / 3.8B / 8B** after M9-S141 (clean share vs parameters, both chips) | high | laptop after M9-S141 | ⏳ |
+| 11.29 | W6 (small models) → **size law across 1B / 1.7B / 3B / 3.8B / 8B** after M9-S141 (clean share vs parameters, both chips) | high | laptop after M9-S141 | ⏳ unblocked 23 Nov (M9-S141 done); S on the laptop |
 | 11.30 | W7 (one board / stats) → **pooled heat test across both chips** (stratified, M9-S125 + M9-S130) and exact intervals for every headline number | high | laptop | 🟡 pooled heat done (post hoc): Mantel–Haenszel OR 1.94 (1.30–2.90), one-sided p = 0.0006; Fisher / Stouffer 0.002 / 0.001; in §4.3 and §8. Intervals for the other headline numbers still to do |
-| 11.31 | W7 → **second randomised heat run on v75** (M9-S130 was p = 0.04) | medium | SM8650 ~1 h | ⏳ needs registration |
+| 11.31 | W7 → **second randomised heat run on v75** (M9-S130 was p = 0.04) | medium | SM8650 ~1 h | ⏳ registered M9-S150 (SM8650, energy chain step 4) |
 | 11.32 | W7 → **void / interrupted runs ledger** for the paper (every void run, why, what replaced it) | medium | writing | ⏳ S |
 | 11.33 | W7 → a second unit of either chip (ask the professor, 9.1) | low (feasibility) | hardware | ⏳ Shubham |
 | 11.34 | W9 (prediction) → **after M9-S139 / S140**: law in the main text if it holds, appendix if not | medium | writing | ⏳ after the runs |
-| 11.35 | W10 energy (fuel gauge, as read) → **E1: the HMX-cap fix's energy, both boards** (default vs cap, palindromic, 60 calls per arm) | very high | ~1.5 h per board | ⏳ needs registration |
-| 11.36 | W10 → **E2: energy under stress** (ST-1 long prompts, default vs cap, both boards) | high | ~2 h per board | ⏳ needs registration |
+| 11.35 | W10 energy (fuel gauge, as read) → **E1: the HMX-cap fix's energy, both boards** (default vs cap, palindromic, 60 calls per arm) | very high | ~1.5 h per board | ⏳ registered M9-S144 (SM8650, after M9-S143) / M9-S145 (SM8750, G chain step 1) |
+| 11.36 | W10 → **E2: energy under stress** (ST-1 long prompts, default vs cap, both boards) | high | ~2 h per board | ⏳ registered M9-S146 (SM8650) / M9-S147 (SM8750) |
 | 11.37 | W10 → **E3: mitigation costs from per-call J** (re-ask the riskiest 20 %, restart after garbage, fewest threads) | medium | laptop (no runs) | ⏳ S after E1 |
 | 11.38 | W10 → **E4: retail phones' real batteries**: fuel gauge on the OnePlus (default vs cap) and, as a registered note before any call, on the 30 Nov phones (LiteRT one vs two processes) | medium | phones | ⏳ |
 | 11.39 | W10 → E5: other models' fix energy (Qwen3-1.7B, Llama-1B, the 8B) | low–medium | ~1 h per model per board | ⏳ |
@@ -267,7 +267,7 @@ on 20 Nov, before 21 Nov.
 | 11.43 | W10 → **per-arm energy tool** for the continuous logs (cut each arm's window from its driver log; J per call; selftest) | high | laptop | ✅ `bench/nd_energy_cut.py` (3 tests, mutations caught; matches analysis.py on M9-S36 within 5e-5) |
 | 11.44 | W4 / W10 → **phone battery logging in `run_m9_s123.sh`** (M9-S123 note 3: `current_now` / `voltage_now` if readable without root), tested against the stub adb | high | laptop, before 30 Nov | ✅ phone driver logs battery current / voltage every ~1 s per tier if readable without root, energy per call at the end (`battery_energy.json`); dry-run vs a fake phone: −5.106 J computed = expected |
 | 11.45 | W13 (writing) → fill the paper's [PENDING] markers from M9-S127 v75, S128, S130, S131, S132 and write their reports | very high | laptop | 🟡 PENDINGs filled for M9-S127 v75, S128, S130, S131, S132; §5.5 steps 7 and 10 updated (13 Nov code reading credited); left: 30 Nov phones, M9-S135/S136; the per-run reports still to write |
-| 11.20 | W8 / W2 → **forward test of the per-token race hazard** (laws A: length only; B: length × heat; frozen) | high | board ~2.5 h per chip | ⏳ **M9-S139** (SM8650, queued after M9-S135/S137) + **M9-S140** (G) |
+| 11.20 | W8 / W2 → **forward test of the per-token race hazard** (laws A: length only; B: length × heat; frozen) | high | board ~2.5 h per chip | 🔄 M9-S139 running on the SM8650 (arms R and K_a done, W_a 00:51); M9-S140 queued (G) |
 
 ### 2b. Done (merged)
 
