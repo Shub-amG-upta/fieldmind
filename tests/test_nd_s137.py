@@ -37,3 +37,9 @@ def test_d_min_for_twelve_prompt_sets():
     st = {a: arm_stats(rows(12, base[a.split("_")[0]])) for a in S.ARMS}
     assert S.read(st)["reading"] == "no reading"                       # 7 < 10: the 20-prompt rule
     assert S.read(st, d_min=6)["reading"] == "the race is in the output copy"
+
+
+def test_fix_edge_is_one_prompt():
+    """The registered rule is <= 1 varying prompt in both passes (M9-S138 read exactly 1 / 1 for the output copy, G 23 Nov)."""
+    assert S.read(stats(Io=1))["reading"] == "the race is in the output copy"
+    assert S.read(stats(Io=2))["reading"].startswith("partly")        # 2 varying, share 0.99: neither fixes nor fails
