@@ -4783,3 +4783,14 @@ zone is readable, `bench.nd_phone_check` uses the thermal service's live block (
 `dumpsys thermalservice`; the "Cached temperatures" block is skipped); CPU-like names give `cpu_max_c` as before, and an NPU / TPU /
 APU-named reading is now also reported (`npu_max_c`, logged only). Test `test_hal_temps_reads_only_the_live_block` (mutation: reading
 the cached block, caught).
+
+## Amendment M9-S143 (SM8650, S): M9-S137 on ST-1's long prompts (fixed 2026-11-22 20:12 laptop clock, BEFORE any call; Shubham: "don't let the board be idle, queue something")
+**Why.** M9-S137 locates the race by running one HMX-matmul stage inline, on ~720-token agent prompts. Longer prompts give more row chunks
+per matmul and more hand-offs; this asks whether the same stage pattern holds there. **Design exactly M9-S137** (package `pin-hmxinl`,
+commit in `results/nd/m9_s137_build.txt`; arms D_a Ia_a Id_a Io_a I7_a C_a C_b I7_b Io_b Id_b Ia_b D_b; default 4 threads; cooling
+≤ 35.1 °C and ≥ 10 min before every arm) **except the prompts:** ST-1's 12 prompts as saved token ids (`reports/data/nd_stress_ids.json (sha256 a3fc2c5309dcc5a5cf07a72b243f16b9720fe85db7cb6bbbeb7ae9be718016a5`),
+1,400 and 2,500 tokens; the date is fixed by construction) × 5 per arm, back to back (`bench.nd_stress run`), first 2 calls aside.
+- **Readings as M9-S137** (`bench.nd_s137`) with the D validity scaled to 12 prompts: **D must vary on ≥ 6 of 12 in each pass**; fix rules
+  unchanged (≤ 1 prompt varying in both passes; share < 0.95 in both = "does not fix it"). Secondary: clean share against C per arm.
+- **Expected (a guess):** the same pattern as M9-S137 (whatever it reads); longer prompts may make single stages fix it less often.
+- **Limits:** one model; the TEP source texts only. Driver `results/nd/run_m9_s143.sh`, after M9-S135 / S137 / S139 (~03:15).

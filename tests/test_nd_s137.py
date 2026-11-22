@@ -28,3 +28,12 @@ def test_mask_line():
     log = "nd hmxinline: ND_HMX_INLINE=out mask=4 (1 act, 2 deq, 4 out)"
     assert S.mask_ok(log, "Io_b") and not S.mask_ok(log, "Ia_a") and not S.mask_ok("", "D_a")
     assert S.mask_ok("nd hmxinline: ND_HMX_INLINE=(unset) mask=0 (1 act, 2 deq, 4 out)", "C_a")
+
+
+def test_d_min_for_twelve_prompt_sets():
+    from tests.test_nd_s135 import rows
+    from bench.nd_s135 import arm_stats
+    base = {"D": 7, "Ia": 7, "Id": 7, "Io": 0, "I7": 0, "C": 0}
+    st = {a: arm_stats(rows(12, base[a.split("_")[0]])) for a in S.ARMS}
+    assert S.read(st)["reading"] == "no reading"                       # 7 < 10: the 20-prompt rule
+    assert S.read(st, d_min=6)["reading"] == "the race is in the output copy"

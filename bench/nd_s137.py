@@ -35,11 +35,12 @@ def _fixes(a: dict, b: dict) -> str:
     return "partly"
 
 
-def read(stats: dict, masks: dict | None = None, threads: dict | None = None) -> dict:
+def read(stats: dict, masks: dict | None = None, threads: dict | None = None, d_min: int = D_MIN_VARYING) -> dict:
+    """d_min: prompts that must vary in each D pass (M9-S137: 10 of 20; M9-S143 on ST-1's 12 prompts: 6)."""
     masks, threads = masks or {}, threads or {}
     out: dict = {"arms": stats}
     bad = [a for a in ARMS if (a in masks and not masks[a]) or (a in threads and not threads[a])]
-    d_ok = all(stats[a]["varying"] >= D_MIN_VARYING for a in ("D_a", "D_b"))
+    d_ok = all(stats[a]["varying"] >= d_min for a in ("D_a", "D_b"))
     c_ok = _fixes(stats["C_a"], stats["C_b"]) == "fixes it"
     i7_ok = _fixes(stats["I7_a"], stats["I7_b"]) == "fixes it"
     out["validity"] = {"D_varies": d_ok, "C_fixes": c_ok, "I7_fixes": i7_ok, "invalid_arms": bad}
@@ -60,7 +61,7 @@ def read(stats: dict, masks: dict | None = None, threads: dict | None = None) ->
     return out
 
 
-def read_dir(d: Path, want_threads: int) -> dict:
+def read_dir(d: Path, want_threads: int, d_min: int = D_MIN_VARYING) -> dict:
     from bench import nd_clean
     stats, masks, thr = {}, {}, {}
     rows = {}
@@ -70,7 +71,7 @@ def read_dir(d: Path, want_threads: int) -> dict:
         log = (d / f"{a}.lane.log").read_text(errors="replace") if (d / f"{a}.lane.log").exists() else ""
         masks[a] = mask_ok(log, a)
         thr[a] = threads_ok(log, want_threads)
-    r = read(stats, masks, thr)
+    r = read(stats, masks, thr, d_min)
     try:
         ref = nd_clean.reference([rows["C_a"], rows["C_b"]])
         r["clean_vs_C"] = {a: nd_clean.signature(rows[a], ref) for a in ARMS if not a.startswith("C")}
@@ -81,6 +82,7 @@ def read_dir(d: Path, want_threads: int) -> dict:
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "read":
-        print(json.dumps(read_dir(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 4), indent=1))
+        print(json.dumps(read_dir(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 4,
+                                  int(sys.argv[4]) if len(sys.argv) > 4 else D_MIN_VARYING), indent=1))
     else:
         print(__doc__)
