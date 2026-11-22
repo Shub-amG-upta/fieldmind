@@ -23,7 +23,7 @@ to change where garbage runs do not dominate. We release the stress protocol and
 (M9-S125, 8 Elite only until M9-S130); "restarting the server does not help" dropped (it does not lower the rate, M9-S84, but it
 breaks garbage bursts, M9-S129: 0.255 → 0.030); fixes "hold … a second NPU process" (M9-S124: two servers with the 3-thread fix,
 0 / 600, 8 Elite) and "long prompts" (M9-S53, M9-S127); the prediction sentence from the forward test (M9-S122 P4 both chips,
-P5 3 / 4 arms; M9-S126 flag works on the 8 Gen 3, fails on the 8 Elite's default). 287 words (MobiSys: ≥ 100, no placeholders).
+P5 3 / 4 arms; M9-S126 flag works on the 8 Gen 3, fails on the 8 Elite's default). 300 words in v4.1 (MobiSys: ≥ 100, no placeholders).
 **Still to check before 27 Nov:** M9-S132's one-process arm (LiteRT on the 8 Elite), M9-S123 (phones, 30 Nov: if MediaTek or Tensor vary, the "only
 Qualcomm" framing changes).
 
