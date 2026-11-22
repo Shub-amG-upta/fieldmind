@@ -4,7 +4,7 @@
    token record, not only the text (one record difference in six to seven reaches the text, and the text changes more with
    longer answers). Our stress protocol (12 long prompts, 300 calls back to back) and the one-command phone checker do this.
 2. **On llama.cpp's Hexagon backend, cap the threads that touch HMX.** HMX matrix multiplies on one thread fix all three chips at
-   1.06–1.10× (short prompts); fewer HVX threads overall also work (v75: 1; v79: 3) at a higher cost on v75. A delay before the
+   1.06–1.10× (short prompts) and, unlike the other fixes, return the model's own race-free answer bit for bit; fewer HVX threads overall also work (v75: 1; v79: 3) at a higher cost on v75. A delay before the
    output copy is not a fix on v79 and not on long prompts on v75.
 3. **Serve one request at a time per server, and expect other NPU users.** Two parallel slots in one llama.cpp server vary even
    with the fix (v79); two separate servers with the fix stay exact (M9-S124). On LiteRT a second process is the trigger

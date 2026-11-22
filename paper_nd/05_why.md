@@ -77,9 +77,29 @@ mitigation is one NPU user at a time, which an app cannot enforce from inside Li
 | 7 | it is a data race, not floating-point reordering | **supported by three lines** | (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading, 13 Nov, `NOVELTY_REVIEW.md` §6b); (b) data: the fix returns the default's own race-free answer bit for bit (38–40 % of default calls equal it; 1,342 / 1,344 changed calls are one-offs; `clean_answer_2026-11-22.md`, post hoc); (c) timing: a 100 µs wait before the output copy fixes v75 up to ~1,400 tokens (M9-22, S42), and a tile probe finds 0 wrong copies while the share falls (M9-43, S47), so observing it moves it |
 | 8 | heat amplifies it | **shown** (both chips) | randomised blocks: v79 p = 0.005 (M9-S125), v75 p = 0.042 (M9-S130); odds × 2 per 13 °C (M9-S103) |
 | 9 | which HMX matmuls carry it (attention projections or feed-forward) | **open, registered** | [PENDING M9-S135 v75, M9-S136 v79: cap only one class] |
-| 10 | where exactly: which stage, which hand-off | **hypothesis, registered tests running** | barriers at every producer-side hand-off do not help (M9-16), but they never sat on the threads that *read* data written by the DMA engine or by HMX; the race matches the two stages where completion is observed on one thread and the data read on others (weight dequantization, output copy), not activation conversion, where each thread fetches and reads its own data (`barrier_reading_2026-11-22.md`) [PENDING M9-S137 (one stage inline), M9-S143 (long prompts), M9-S148 / S151 (pairs)] |
+| 10 | where exactly: which stage, which hand-off | **located mainly at dequantization (registered M9-S137); the hand-off hypothesis under test** | barriers at every producer-side hand-off do not help (M9-16), but they never sat on the threads that *read* data written by the DMA engine or by HMX; the race matches the two stages where completion is observed on one thread and the data read on others (weight dequantization, output copy), not activation conversion, where each thread fetches and reads its own data (`barrier_reading_2026-11-22.md`) M9-S137 (§5.6): no single stage removes it, weight dequantization carries most of it [PENDING M9-S143 (long prompts), M9-S148 / S151 (pairs)] |
 | 11 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
 
 **How to read it.** Steps 1–6 rest on registered contrasts with the opposite outcome on the same files, so they are the paper's
 mechanism claims. Step 7 now rests on three independent lines (code, bit-level data, timing); it is still not an instruction-level proof,
 because every probe that could show the racing load moves the race. Steps 9–10 are what remains; 9 is a thread-count contrast that observes nothing inside the kernels.
+
+## 5.6 Which stage of the HMX multiply (registered, M9-S137, v75)
+`pin-hmxinl` runs one stage of every HMX multiply on a single thread (inline) while the others keep the default 4 threads; Llama
+3.2 3B, 20 agent prompts × 5, two passes per arm.
+
+| inline on one thread | prompts varying (of 20), pass a / b | reply text varying | calls equal to the fix's answer |
+|---|---|---|---|
+| nothing (default) | 20 / 20 | 8 / 5 | 20 % |
+| activation conversion | 20 / 20 | 8 / 6 | 31 % |
+| **weight dequantization** | **11 / 13** | **1 / 1** | **84 %** |
+| output copy | 18 / 20 | 4 / 5 | 53 % |
+| all three | 0 / 0 | 0 / 0 | 100 % |
+| the fix (HMX on one thread) | 0 / 0 | 0 / 0 | – |
+
+**Reading (registered): no single stage removes it; it needs two or more inline.** Weight dequantization carries most of it, the
+output copy about half of the rest, activation conversion very little, which matches the two stages where one thread observes that
+the DMA engine or HMX has finished and other threads read the result. With all three stages inline the answers equal the fix's bit
+for bit (98 / 98 in both passes) although the two settings split the work differently: the fix changes timing, not arithmetic.
+Post hoc, the stages are not independent (one stage inline helps more than independence allows). [PENDING M9-S143: long prompts;
+M9-S148 / S151: pairs of stages; M9-S138: the 8 Elite.]

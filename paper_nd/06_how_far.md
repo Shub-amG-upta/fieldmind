@@ -1,4 +1,4 @@
-# 6. How far a changed answer travels in an agent (DRAFT v1, S, 2026-11-22: §6.5–6.6 added; §6.1–6.4 unchanged from v0, 13 Nov)
+# 6 How far a changed answer travels in an agent (DRAFT v1, S, 2026-11-22: §6.5–6.6 added; §6.1–6.4 unchanged from v0, 13 Nov)
 
 ## 6.1 The agent
 - **What it is:** a multi-agent monitoring agent for an industrial boiler (synthetic plant data).

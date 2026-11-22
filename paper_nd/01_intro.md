@@ -1,49 +1,41 @@
-# 1. Introduction (DRAFT v0, 2026-11-13; numbers trace to `reports/nd/`)
+# 1 Introduction (DRAFT v1, S, 2026-11-22; replaces v0 of 13 Nov; numbers trace to `reports/nd/`)
 
-## The assumption
-Language models now run on the NPUs of phones and embedded boards, close to the data and offline. Practitioners compare
-models and settings on these devices by running a benchmark once at temperature 0, and they build agents that act on the
-answers. Both habits rest on one assumption: **the same prompt gives the same answer.**
+Small language models now run on the NPUs of phones, and the agents built on them make a quiet assumption: at temperature 0, the
+same prompt gives the same answer. Benchmarks assume it when they report one pass; agents assume it when they log, replay or
+cross-check a decision; engineers assume it when they debug.
 
-## What we find
-On Qualcomm's Hexagon NPU, with llama.cpp's Hexagon backend and one request at a time, the assumption fails.
-- **How often:** for Llama 3.2 3B, 18% of repeated calls with an identical prompt return different text (Section 4).
-- **Benchmarks:** identical GSM8K runs score between 69% and 73%.
-- **CPU:** the CPU is repeatable within a boot, but not across reboots.
+**On Qualcomm's Hexagon NPU the assumption fails, and nothing reports an error.** With llama.cpp's Hexagon backend at its
+default settings on the Snapdragon 8 Elite, the model's numbers change on 90–94 of 100 agent prompts across three identical
+calls and the reply text on 17–18; identical GSM8K passes score between 13 % and 63 %. In ordinary use about one agent reply in 40
+changes on both the 8 Gen 3 and the 8 Elite; long prompts, long sessions, heat and a second process raise it 5–15×. Qualcomm's
+own runtime (Genie) varies when the chip is hot and Google's LiteRT when two processes share the NPU, while the CPU and GPU of
+every device, the Apple Neural Engine and Intel's NPU repeat exactly under the same stress.
 
-## Why it happens
-This is not the batching effect known from data-centre GPUs [Thinking Machines; Yuan et al.], because there is no
-batching. It is not reduced precision either, because the number formats never change.
+**Why it matters.** The changes are silent: well-formed answers, no error code, no garbage on the 8 Gen 3. A single benchmark
+pass can be off by ±0.2 in accuracy, and comparing two settings needs about 15 passes per side. In a monitoring agent the
+changes reach the engineer's screen (the published top cause changed on 4 of 3,560 ticks), although checked, deterministic
+layers absorb most of them. Averaged metrics hide it entirely: perplexity agrees within 0.01 % between runs whose per-chunk values
+differ.
 
-Changing one backend setting at a time on two NPU generations (Section 5):
-- **One or two HVX threads** make every repeated call bit-identical. The variation comes from how the backend shares work
-  on the matrix unit (HMX) between threads.
-- **Not temperature:** two threads stay bit-identical on a hot chip.
-- **The operation that carries it changes** with the chip generation and the model.
-- **Prior kernel-level report:** a report against llama.cpp already noted nondeterministic HMX attention kernels on one
-  generation [llama.cpp #26759]. We show that the variation survives the fix that followed, reaches answers and benchmark
-  scores, and moves to the matrix multiply on the next generation.
+**Why it happens.** On GPUs, run-to-run variation is explained by batching: a fixed-shape kernel is deterministic. On the Hexagon
+NPU it is not: one request, fixed shapes, and the answer still changes, controlled by the number of HVX threads around the HMX
+matrix unit. We show that it is a data race, not legitimate reordering of floating-point sums: the fixed configuration returns the
+default's own race-free answer bit for bit, every changed answer is a unique corruption of it, and running one stage of the
+matrix multiply on a single thread locates most of it at the hand-off of dequantized weights.
 
-## How far it travels (Section 6)
-Inside a multi-agent industrial monitoring agent (synthetic plant data), the model's reply changed on 87 of 3,559 ticks
-between identical runs. The top cause shown to the engineer changed on 7, and right-versus-wrong never. How much reaches the
-engineer depends on the merge rule: letting the model's answer win lets the variation flip correctness, and bounded rules
-remove it.
+**Contributions.**
+1. **A controlled, pre-registered measurement** of run-to-run repeatability of LLMs on phone NPUs: three Hexagon generations
+   (8 Gen 2, 8 Gen 3, 8 Elite), three runtimes on the same NPU (llama.cpp, Qualcomm Genie, Google LiteRT), and controls on the
+   boards' CPU and GPU, Apple's GPU and Neural Engine, and Intel's NPU (§3, §4).
+2. **The mechanism of the llama.cpp variation:** HMX, the HVX thread count and the prompt pass decide it; it is a data race that
+   corrupts one well-defined answer; it sits mainly in the weight-dequantization stage, with the output copy second (§5).
+3. **A one-line fix** (HMX matrix multiplies on one thread) that removes it on all three chips at 1.06–1.10×, returns the model's
+   own answer bit for bit, and holds under CPU load, seeded sampling, long prompts, long sessions, heat, three models and a second
+   NPU process (§5).
+4. **What triggers it across runtimes:** heat is causal (randomised hot and cool blocks on both chips, pooled odds ratio 1.94);
+   for LiteRT, a second process on the NPU (§4).
+5. **Consequences** for benchmarks, silent answer changes and agent decisions, and design advice for agents (§6, §7).
+6. **A released stress protocol and one-command phone checker** (§3, §7).
 
-## Other failure modes
-We also record two rarer failures, the more dangerous ones because they are silent:
-- **Bursts of a degenerate token** on the newer NPU. With a long prompt, one server session stayed in this state for the
-  rest of its calls.
-- **A phone NPU** whose output is meaningless while the runtime reports full NPU offload.
-
-## Contributions
-1. **The measurement:** the first measurement of temperature-0 run-to-run variation on a mobile NPU: how often, on which
-   models, and with which consequences for benchmarks (about 15 runs per configuration to resolve a one-point difference).
-2. **The cause and the switch:** the cause narrowed to multithreaded HMX work, by one-setting-at-a-time experiments with
-   pre-registered rules on two NPU generations and two models, with temperature controlled; and a switch that removes it,
-   with its cost (two threads, 1.28×).
-3. **The agent:** how far hardware variation reaches an agent's decisions, and which design keeps it out.
-4. **The advice:** practical advice for benchmarking and deploying LLMs on mobile NPUs (Section 7), and released tools.
-
----
-**To do:** citations; check every number against the reports before final; tighten to about 1 page.
+Section 2 gives background and related work, §3 the setup, §4 how often and where the answers change, §5 why and the fix, §6 how
+far a changed answer travels in an agent, §7 advice, §8 limitations.
