@@ -1,7 +1,7 @@
 # 11.40 related-work pass — report
 
 ## Status
-PARTIAL → DONE for the cited sources (2026-11-23 02:05 laptop clock). Every source the paper cites was read in full (web pages,
+PARTIAL → DONE for the cited sources (2026-11-23 01:53 laptop clock). Every source the paper cites was read in full (web pages,
 arXiv abstract + HTML / PDF, GitHub issue and PR pages with all comments, PR diffs), plus searches for missed work. Long arXiv HTML
 pages were cut at ~40k characters by the reader; claims that rest only on the reader's summary of the rest are marked. Paper
 updated (`paper_nd/latex/paper.tex` §2, §Related Work, bibliography; `paper_nd/02_background.md`).
