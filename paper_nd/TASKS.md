@@ -251,7 +251,7 @@ on 20 Nov, before 21 Nov.
 | 11.27 | W5 → **silent-change examples** for the paper (right → wrong replies with text, both chips) | medium | laptop | ⏳ S |
 | 11.28 | W5 → write the agent result as a design lesson ("a checked gate and a bounded merge absorb it"), with the m6 merge-rule numbers | medium | writing | ⏳ S |
 | 11.29 | W6 (small models) → **size law across 1B / 1.7B / 3B / 3.8B / 8B** after M9-S141 (clean share vs parameters, both chips) | high | laptop after M9-S141 | ⏳ |
-| 11.30 | W7 (one board / stats) → **pooled heat test across both chips** (stratified, M9-S125 + M9-S130) and exact intervals for every headline number | high | laptop | ⏳ S |
+| 11.30 | W7 (one board / stats) → **pooled heat test across both chips** (stratified, M9-S125 + M9-S130) and exact intervals for every headline number | high | laptop | 🟡 pooled heat done (post hoc): Mantel–Haenszel OR 1.94 (1.30–2.90), one-sided p = 0.0006; Fisher / Stouffer 0.002 / 0.001; in §4.3 and §8. Intervals for the other headline numbers still to do |
 | 11.31 | W7 → **second randomised heat run on v75** (M9-S130 was p = 0.04) | medium | SM8650 ~1 h | ⏳ needs registration |
 | 11.32 | W7 → **void / interrupted runs ledger** for the paper (every void run, why, what replaced it) | medium | writing | ⏳ S |
 | 11.33 | W7 → a second unit of either chip (ask the professor, 9.1) | low (feasibility) | hardware | ⏳ Shubham |

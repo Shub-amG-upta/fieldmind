@@ -43,6 +43,9 @@ garbage rate from 0.255 to 0.030 (mean burst 1.27 → 1.0, 9 restarts).
   one-sided Fisher p = 0.042 (re-derived from raw rows; a power cut rebooted the board at block 25 and the registered hang guard
   restarted the server; 3 calls failed; the blocks before the cut alone give p = 0.042). A smaller effect than on v79, from a
   higher cool base rate. [A second run, M9-S150, is queued.]
+- **Both chips pooled (post hoc, stratified by chip):** Mantel–Haenszel odds ratio hot vs cool **1.94 (95 % CI 1.30–2.90)**,
+  one-sided p = 0.0006; the chips agree (2.03 and 1.81); Fisher's and Stouffer's combinations of the two registered p-values give
+  0.002 and 0.001.
 - **v75:** with the partly fixed 75 µs build the chip is clean below ~58 °C and varies above ~60 °C (M9-S84); the stock default
   varies on a cool chip too (m9 baselines, M9-S116 first passes at ~38 °C).
 - Within a temperature band, the share does not grow with passes since the restart (post hoc, `review_2026-11-21.md` A).

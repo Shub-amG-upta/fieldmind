@@ -12,7 +12,7 @@
    instruction-level cause is open. The fix is robust.
 5. **Heat is set by scheduling, not by a heater.** M9-S125 assigned hot and cool blocks at random (v79, p = 0.005), but "hot"
    means "no cooling wait", so heat and idle time differ together (an independent heater did not work, M9-S98). On v75 the effect
-   is smaller and p = 0.042 (M9-S130); a second v75 run is queued (M9-S150). Perplexity was never measured on a hot chip.
+   is smaller and p = 0.042 (M9-S130); pooled over both chips (post hoc) OR 1.94, 95 % CI 1.30–2.90; a second v75 run is queued (M9-S150). Perplexity was never measured on a hot chip.
 6. **LiteRT is compared on different weights and partly different content.** Google's q4 litertlm vs our Q4_0 GGUF of the QAT
    checkpoint; given raw filler prompts the two models do different things. On prompts both answer (M9-S120b) LiteRT still varies
    with two processes, so the confound does not explain it, but answer-level consequences are untested (10 % of replies finish),
