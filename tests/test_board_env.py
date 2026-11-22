@@ -140,6 +140,17 @@ def test_hmx_cap_env_allowed_only_as_a_small_integer():
             board.lane_command("npu", "x.gguf", nd_env=[bad])
 
 
+def test_hmx_match_env_allowed_only_as_attn_or_ffn():
+    from bench import board
+    import pytest
+    cmd = board.lane_command("npu", "x.gguf", nd_env=["ND_HMX_NHVX=1", "ND_HMX_MATCH=ffn"])
+    assert "ND_HMX_NHVX=1 " in cmd and "ND_HMX_MATCH=ffn " in cmd
+    assert "ND_HMX_MATCH=attn " in board.lane_command("npu", "x.gguf", nd_env=["ND_HMX_MATCH=attn"])
+    for bad in ("ND_HMX_MATCH=", "ND_HMX_MATCH=output", "ND_HMX_MATCH=ffn;rm", "ND_HMX_MATCH=attn ffn", "ND_HMX_MATCH=ATTN"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=bad.split())
+
+
 def test_read_cap_env_allowed_only_as_a_small_integer():
     from bench import board
     import pytest

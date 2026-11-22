@@ -1,3 +1,42 @@
+# Abstract DRAFT v4 (S, 2026-11-22 evening; v3 with its three [CHECK]s resolved by M9-S119–S129 and ST-1a2; for Gagan and Shubham, not agreed yet; v3 kept below)
+
+**Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
+
+Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
+Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. Three runtimes on the
+Qualcomm NPU change answers: llama.cpp's Hexagon backend at its default settings, Qualcomm's own Genie mostly when the chip is
+hot, and Google's LiteRT when two processes share the NPU. In llama.cpp on the 8 Elite, the model's numbers change on 90–94 of
+100 agent prompts and the reply text on 17–18; identical GSM8K runs score between 13 % and 63 %, and long prompts decay into
+garbage tokens that arrive in bursts. The CPU and GPU of every device repeat exactly, and so do the Apple Neural Engine at
+maximum load and Intel's Meteor Lake NPU at a median 101 °C. In randomised hot and cool blocks, heat raises the variation on
+the 8 Elite (85 % vs 73 % of calls, p = 0.005), but a cool chip varies too; averaged metrics hide it, with perplexity agreeing
+within 0.01 % across runs whose per-chunk values differ. We trace llama.cpp's variation to a race in multi-threaded work around
+the HMX matrix unit: running HMX matrix multiplies on one thread removes it on all three chips at a 6–10 % cost, the fixes hold
+under CPU load, seeded sampling, long prompts and a second NPU process, and a monitoring agent then repeats every decision
+(0 of 3,560 ticks). A margin-based law, tested on prompts it had not seen, ranks settings correctly and flags the replies likely
+to change where garbage runs do not dominate. We release the stress protocol and a one-command phone checker.
+
+**What changed from v3, and why:** Genie "mostly when hot" (M9-S121: 10 / 300 back to back, 2 / 300 held below 80 °C); LiteRT
+"when two processes share the NPU" (M9-S119 registered reading: one process 0 / 598 hot and 0 / 598 cool, two processes 65 and
+49 / 598); Apple "at maximum load" (ST-1a2, 0 / 5,972; no temperature on macOS); heat "raises" with the randomised numbers
+(M9-S125, 8 Elite only until M9-S130); "restarting the server does not help" dropped (it does not lower the rate, M9-S84, but it
+breaks garbage bursts, M9-S129: 0.255 → 0.030); fixes "hold … a second NPU process" (M9-S124: two servers with the 3-thread fix,
+0 / 600, 8 Elite) and "long prompts" (M9-S53, M9-S127); the prediction sentence from the forward test (M9-S122 P4 both chips,
+P5 3 / 4 arms; M9-S126 flag works on the 8 Gen 3, fails on the 8 Elite's default). 287 words (MobiSys: ≥ 100, no placeholders).
+**Still to check before 27 Nov:** M9-S130 (v75 heat), M9-S123 (phones, 30 Nov: if MediaTek or Tensor vary, the "only
+Qualcomm" framing changes).
+
+**Numbers and sources (v4, new or changed rows):**
+| claim | source |
+|---|---|
+| Genie mostly when hot | M9-S121 (v79: B 10 / 300 all above 90 °C; C 2 / 300); ST-1 / ST-2 88 of 89 above 85 °C |
+| LiteRT when two processes share the NPU | M9-S119 (v75), M9-S117 (both chips, two processes); M9-S120b (also on plain GSM8K prompts); [PENDING M9-S132 v79] |
+| Apple Neural Engine at maximum load | ST-1a (2,100), ST-1a2 (5,972; all cores + Metal server) |
+| heat raises it, randomised | M9-S125 (v79: H 151 / 178, C 132 / 180, p = 0.005) |
+| fixes hold with a second NPU process | M9-S124 (v79 F2 0 odd, 2 × 300; v75 no valid reading) |
+| fixes hold on long prompts | M9-S53 (6 models to 2,500 tokens, 3 threads, v79), M9-S57 (v75, 1 thread), M9-S127 (two more models under stress, v79) |
+| law ranks settings, flags replies where garbage does not dominate | M9-S122 (P4 pass both chips; P5 3 / 4), M9-S126 (v75 42 % / 91 %; v79 25 % / 35 %, fails) |
+
 # Abstract DRAFT v3 (S, 2026-11-22; from v2.1 with the corrections of `reports/nd/full_review_2026-11-22.md`; for Gagan and Shubham, not agreed yet; v2.1 and v0 kept below)
 
 **Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**

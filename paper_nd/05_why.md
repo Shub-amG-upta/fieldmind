@@ -1,4 +1,4 @@
-# 5 Why the answers change, and the fix (DRAFT v1, S, 2026-11-22; replaces v0 of 13 Nov)
+# 5 Why the answers change, and the fix (DRAFT v1.1, S, 2026-11-22: M9-S119–S129 results in; §5.5 evidence chain, 11.6)
 
 ## 5.1 What it is not
 - **Not precision or the model format.** With the same weights, formats and graph, one HVX thread is bit-identical on both
@@ -9,7 +9,8 @@
   variation needs a full graph.
 - **Not the obvious memory-ordering fix:** a full `syncht` at every HVX / HMX hand-off (29 → 58 in the binary) changes nothing
   (M9-16); neither does a read-back or a poll before returning (M9-23, M9-24), nor turning off operator fusion or batching (M9-31).
-- **Not session age:** restarting the server does not reset it (M9-S84, M9-S103).
+- **Not session age:** restarting the server does not reset the record-level rate (M9-S84, M9-S103); it does break garbage
+  bursts (M9-S129, §4.2).
 - **Not the prompt template:** the template's date line is a separate effect (one reply in five), pinned in every run since 19 Nov.
 
 ## 5.2 What decides it
@@ -49,12 +50,34 @@ level mechanism (§8).
 
 The fixes hold under background CPU load (v79 0 / 596 at 108 °C, M9-49; cap 0 / 596, M9-S109; v75 4 × 0 / 298, M9-S87), with
 seeded sampling (M9-S100, M9-S113), for Phi-3.5 (M9-S74, S81), for 8-bit (M9-S72), and on the newest master (M9-S59). **They do not
-cover two requests served at once:** with `-np 2` and the 3-thread fix, v79 varies again (20 / 20 and 7 / 8 prompts, M9-S101g;
-the v75 twin was void, M9-S106). [PENDING M9-S124: two separate NPU processes, both chips, with and without the fix.]
-[PENDING M9-S127: the fix under stress for Qwen3-1.7B and Llama-1B.]
+cover two requests served at once in one server:** with `-np 2` and the 3-thread fix, v79 varies again (20 / 20 and 7 / 8
+prompts, M9-S101g; the v75 twin was void, M9-S106). **Two separate NPU servers with the fix stay exact** (v79, 0 odd in 2 × 300,
+M9-S124; the v75 twin was stopped by the watchdog, no reading). **Under stress for two more models** (1,400- and 2,500-token
+prompts back to back, 92–94 °C, v79): Qwen3-1.7B default 286 / 318 odd → fix 0; Llama 3.2 1B 207 / 318 → 0, no garbage with the
+fix (M9-S127) [PENDING M9-S127 v75].
 
 ## 5.4 Genie and LiteRT
-Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. Genie's only thread knob does not fix it (n-threads 1:
-7 odd, ST-2); its variation sits above 85 °C (post hoc) but a cool hold still left 2 / 300 odd [PENDING M9-S121 B]. LiteRT exposes
-no NPU setting through its Android API (checked); its variation appeared only with two processes on the NPU and not in one hotter
-process (interim) [PENDING M9-S119 A2 / A3, M9-S124].
+Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. **Genie:** its only thread knob does not fix it
+(n-threads 1: 7 odd, ST-2); holding every call below 80 °C cuts it 5× (10 → 2 / 300) but does not remove it (M9-S121), so the
+usable mitigation is cooling, not a fix. **LiteRT:** no NPU setting is exposed through its Android API (checked); its trigger is
+a second process on the NPU (M9-S119: one process 0 / 598 hot and 0 / 598 cool; two processes 65 and 49 / 598), so the
+mitigation is one NPU user at a time, which an app cannot enforce from inside LiteRT (§4.4).
+
+## 5.5 The evidence chain (11.6): what is shown, what is inferred, what is open
+| step | claim | status | evidence |
+|---|---|---|---|
+| 1 | the variation is in the NPU path, not the model or the prompt | **shown** | board CPU, Adreno GPU, Mac Metal, LiteRT CPU 0 everywhere on the same files (ST-1, M9-S70, S107, S66); 8-bit varies like 4-bit (M9-S72) |
+| 2 | it needs HMX | **shown** (both chips) | micro-batch 4 (no HMX) bit-identical, 5 (HMX) varies on every call (M9-37, M9-S48); moving the multiply off HMX removes it on v79 |
+| 3 | it needs more than a chip- and model-specific number of HVX threads | **shown** | registered thread sweeps, two passes each (§5.2 table) |
+| 4 | capping only the HVX threads that feed HMX is enough | **shown** (3 chips) | `pin-hmxcap` cap 1: 0 / 0 varying on v75, v79, v73 (M9-S85, S90, S96); holds under load, sampling, other models, two servers, stress (§5.3) |
+| 5 | it starts in the prompt pass | **shown** | 99.5 % of first differences in prefill (`review_recheck_2026-11-19.md`) |
+| 6 | it needs a full graph, not one operation | **shown** (negative) | 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies; short chains rarely, never reproducibly (M9-30, M9-40, M9-S49) |
+| 7 | it is timing-dependent: when threads reach HMX's results | **inferred** | a 100 µs wait before the output copy fixes v75 up to ~1,400 tokens with a sharp 80 µs threshold (M9-22, S42); a probe of every tile finds 0 wrong copies in 793,810 while the share still falls (M9-43, S47); host-side per-layer hashing hides it in short sessions only (M9-S75 vs S78) |
+| 8 | heat amplifies it | **shown** (v79) / observed (v75) | randomised blocks p = 0.005 (M9-S125); odds × 2 per 13 °C (M9-S103) [PENDING M9-S130 v75] |
+| 9 | which HMX matmuls carry it (attention projections or feed-forward) | **open, registered** | [PENDING M9-S135 v75, M9-S136 v79: cap only one class] |
+| 10 | the instruction-level mechanism (which load or write races) | **open** | not reachable without a probe that does not move the race (step 7); the kernels' HMX hand-off code is the place to look |
+| 11 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
+
+**How to read it.** Steps 1–6 rest on registered contrasts with the opposite outcome on the same files, so they are the paper's
+mechanism claims. Step 7 is the best explanation that fits all of them but is not proven, because every probe that could prove it
+moves the race. Steps 9–10 are what remains; 9 is a thread-count contrast that observes nothing inside the kernels.

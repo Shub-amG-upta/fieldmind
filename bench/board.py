@@ -191,6 +191,8 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^GGML_HEXAGON_PROFILE=3$|^GGML_HEXAGON_OPTRACE=[0-9]{1,5}$"
                          # M9-S83 (#67, pin-hmxcap only): cap the HVX threads of HMX matmuls
                          r"|^ND_HMX_NHVX=[1-8]$"
+                         # M9-S135 (11.5, pin-hmxsel only): limit that cap to weights named attn* or ffn*
+                         r"|^ND_HMX_MATCH=(attn|ffn)$"
                          r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
                          r"|^ND_READ_NHVX=[1-8]$")

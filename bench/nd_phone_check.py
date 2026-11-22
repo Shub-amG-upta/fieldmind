@@ -199,11 +199,21 @@ def run(serial: str, calls: int) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["probe", "plan", "run"]); ap.add_argument("serial")
+    ap.add_argument("what", choices=["probe", "plan", "run", "temps", "files"]); ap.add_argument("serial")
     ap.add_argument("--calls", type=int, default=60)
     a = ap.parse_args(argv)
     if a.what == "run":
         return run(a.serial, a.calls)
+    if a.what == "temps":   # M9-S123 driver: hottest zone and hottest CPU-like zone, one line of JSON
+        print(json.dumps(temps(parse_zones(adb(a.serial, "shell", "for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done")))))
+        return 0
+    if a.what == "files":   # M9-S123 driver: the plan, then "<board path>\t<laptop path>" per file
+        p = plan(probe(a.serial)["props"])
+        print(json.dumps(p))
+        if p.get("model"):
+            for k, v in local_files(p).items():
+                print(f"{k}\t{v}")
+        return 0
     pr = probe(a.serial)
     print(json.dumps(pr if a.what == "probe" else {"props": pr["props"], "plan": plan(pr["props"])}, indent=1))
     return 0
