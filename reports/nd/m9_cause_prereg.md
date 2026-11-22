@@ -4670,3 +4670,41 @@ Each is its SM8650 original **unchanged except the board and its settings** (SM8
 - **M9-S134 = M9-S131 on the SM8750** (CPU load at the default): arms Q_a, L_a, L_b, Q_b, text level primary, reading
   `bench.nd_s131`; no watchdog, as M9-49 (whose load arms reached 108 °C). Driver `results/nd/run_m9_s134.sh`.
 **Order (G's queue, proposed):** M9-S132 → M9-S133 → M9-S134, then 11.10 (8B) if it is still open.
+
+## Amendments M9-S135 and M9-S136 (weakness fix 11.5: which HMX matmuls carry the race) (fixed 2026-11-22 13:28 laptop clock, BEFORE any call; S, Shubham: "queue 11.5 … to whoever will do it", "start")
+**Why.** The HMX-only cap (M9-S83 / S85 / S90) fixes the variation on every chip, but the paper can say only "multi-threaded
+HMX work" (weakness 2, §8 item 4). This splits the HMX matmuls by the weight they multiply: attention projections
+(`attn_q/k/v/output`) vs feed-forward (`ffn_gate/up/down`). Nothing is observed inside the kernels (M9-S61 / S47: probes
+move the race), only thread counts change.
+**Build `pin-hmxsel`:** `pin-hmxcap`'s patch (`paper_nd/patches/s83_hmxcap/`) plus one change: `ND_HMX_MATCH` (optional;
+the board whitelist allows only `attn` or `ffn`) limits the `ND_HMX_NHVX` cap to HMX matmuls whose weight tensor (`src0`;
+the first weight of a fused MUL_MAT_NX) has a name containing it. Unset = M9-S83's behaviour; `ND_HMX_NHVX` unset = 99b95488c's.
+Kernel parameters are computed per op (no shape cache; checked in the source), so the name decides each op on its own. The
+first 48 HMX decisions are printed ("nd hmxsel: <weight> rows=… threads=… capped|uncapped"). Commit 2e37d47f6 on 99b95488c
+(branch `nd-hmxsel`), built in the pinned toolchain image by `bench/nd_build_m3.sh` (UI assets b11371); the commit and the
+diff check against S83's patch go to `results/nd/m9_s135_build.txt`; the package must print that commit.
+**M9-S135 (SM8650, S).** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts of `reports/data/nd_m9_first20.json` × 5, first
+2 calls of a session set aside, all arms on the `pin-hmxsel` package at the default 4 HVX threads, one server per arm, cooling
+to ≤ 35.1 °C and ≥ 10 min between arms; the template date pinned (`ND_DATE_STRING="26 Jul 2024"`); no arm starts 20:20–21:00.
+Palindromic arms: **D_a** (no cap), **A_a** (`ND_HMX_NHVX=1 ND_HMX_MATCH=attn`), **F_a** (`ND_HMX_NHVX=1 ND_HMX_MATCH=ffn`),
+**C_a** (`ND_HMX_NHVX=1`, every HMX matmul), **C_b**, **F_b**, **A_b**, **D_b**.
+- **Measures (as M9-S85):** per arm, the record-level bit-identical share and the number of prompts (of 20) whose record varies;
+  odd calls; text-level varying prompts; median call time.
+- **Validity:** (i) D varies (≥ 10 of 20 prompts varying in each D arm; M9-S85's D: 20 / 20); (ii) C fixes it (≤ 1 prompt varying in
+  both C arms; M9-S85's C: 0 / 0); (iii) every lane log shows "hwinfo: threads 4"; (iv) in A and F arms the "nd hmxsel" lines
+  show both capped and uncapped weights, and every capped weight's name contains the match. If (i) or (ii) fails the run gives
+  **no reading**; if (iv) fails for an arm, that arm is void.
+- **Reading, per class X ∈ {attn, ffn}:** "**X alone fixes it**" if X's arms have ≤ 1 prompt varying in both passes; "**X alone
+  does not fix it**" if X's share < 0.95 in both passes; else "**partly**". Then: exactly one class fixes it → "the race sits in
+  that class's HMX matmuls"; both fix it → "capping either class removes it (contention between concurrent HMX work, not one
+  operation)"; neither fixes it → "it needs both capped (or lies in the remaining HMX matmuls: output head, KV products)". The
+  "nd hmxsel" lines list what the remaining HMX matmuls are.
+- **Cost:** A and F median call vs C and D (M9-S85: C 1.06× D).
+- **Expected (a guess, not a hypothesis test):** FFN alone fixes it (the largest multiplies, most tiles per thread).
+- **Limits:** one model, short prompts (≤ ~1 k tokens), one cap value; name matching depends on GGUF tensor names (Llama's
+  standard names; checked in the log). A "fixes it" here is not tested under stress (a follow-up would be ST-1).
+- Driver `results/nd/run_m9_s135.sh`, after M9-S131 on the SM8650.
+**M9-S136 = M9-S135 on the SM8750 (G runs).** Unchanged except: serial 1d9c8f40, SOC SM8750, cool start ≤ 36.0 °C, default **6**
+HVX threads (lane check expects 6), the package's `libggml-htp-v79.so`, output `results/nd/m9_s136_sm8750/`. Validity (ii) uses
+M9-S90's v79 cap result (0 / 0). Readings as M9-S135. Driver `results/nd/run_m9_s135.sh sm8750`, after G's M9-S134. Not S's
+run: S may void it or ask for a rerun.
