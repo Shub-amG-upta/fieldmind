@@ -47,9 +47,9 @@ def probe(serial: str) -> dict:
     props = {k: adb(serial, "shell", "getprop", k).strip() for k in PROPS}
     df = adb(serial, "shell", "df", "-k", "/data/local/tmp").strip().splitlines()
     free_mb = int(df[-1].split()[3]) // 1024 if len(df) > 1 and df[-1].split()[3].isdigit() else None
-    zones = adb(serial, "shell", "for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done")
+    zones = phone_zones(serial)
     libs = adb(serial, "shell", "ls /vendor/lib64 /vendor/lib64/hw /system/lib64 2>/dev/null")
-    return {"props": props, "free_mb": free_mb, "zones": parse_zones(zones),
+    return {"props": props, "free_mb": free_mb, "zones": zones,
             "npu_libs": sorted({x for x in libs.split() if NPU_LIB.search(x)})[:60],
             "app_process": bool(adb(serial, "shell", "ls /system/bin/app_process64").strip())}
 
@@ -64,12 +64,37 @@ def parse_zones(text: str) -> list[tuple[str, float]]:
     return out
 
 
+def hal_temps(text: str) -> list[tuple[str, float]]:
+    """Retail phones often hide /sys/class/thermal from adb (Moto edge 60 pro, Android 17: permission denied). The thermal service
+    still lists the HAL's live readings ("Current temperatures from HAL:"; the "Cached temperatures:" block above it holds old
+    values and is skipped)."""
+    out, live = [], False
+    for ln in text.splitlines():
+        if ln.strip().startswith("Current temperatures from HAL"):
+            live = True
+            continue
+        if live and not ln.startswith(("\t", " ")):
+            break
+        m = re.search(r"mValue=([-0-9.]+), mType=\d+, mName=([^,]+),", ln) if live else None
+        if m:
+            out.append((m.group(2), float(m.group(1))))
+    return out
+
+
+def phone_zones(serial: str) -> list[tuple[str, float]]:
+    """Thermal zones if readable, else the thermal service's live HAL readings."""
+    z = parse_zones(adb(serial, "shell", "for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done"))
+    return z or hal_temps(adb(serial, "shell", "dumpsys thermalservice"))
+
+
 def temps(zones: list[tuple[str, float]]) -> dict:
     """Vendors name zones differently (Qualcomm cpu-*, MediaTek cpu_big*/soc_max, Pixel BIG/MID/LITTLE/TPU): report the hottest
     plausible zone and the hottest CPU-like one."""
     ok = [(n, t) for n, t in zones if -20.0 < t < 150.0]
     cpu = [t for n, t in ok if re.search(r"cpu|big|mid|little|soc|cluster", n, re.I)]
-    return {"max_c": max((t for _, t in ok), default=None), "cpu_max_c": max(cpu, default=None)}
+    npu = [t for n, t in ok if re.search(r"npu|tpu|apu|mdla|vpu", n, re.I)]
+    return {"max_c": max((t for _, t in ok), default=None), "cpu_max_c": max(cpu, default=None),
+            "npu_max_c": max(npu, default=None)}
 
 
 def plan(props: dict) -> dict:
@@ -190,7 +215,7 @@ def run(serial: str, calls: int) -> int:
         sc = [nd_litert.score(rs) for rs in files_rows if rs]
         verdict[phase] = {"reading": nd_litert_s117.tier_reading([nd_litert_s117.file_reading(s) for s in sc]),
                           "odd": [s["odd"] for s in sc], "prompts_text_varying": [s["prompts_text_varying"] for s in sc],
-                          "temps": temps(parse_zones(adb(serial, "shell", "for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done")))}
+                          "temps": temps(phone_zones(serial))}
         say(f"{phase}: {verdict[phase]}")
     json.dump(verdict, open(f"{out}/verdict.json", "w"), indent=1)
     say("screening done (NOT a registered result): " + ", ".join(f"{k} {v['reading']}" for k, v in verdict.items()))
@@ -205,7 +230,7 @@ def main(argv=None) -> int:
     if a.what == "run":
         return run(a.serial, a.calls)
     if a.what == "temps":   # M9-S123 driver: hottest zone and hottest CPU-like zone, one line of JSON
-        print(json.dumps(temps(parse_zones(adb(a.serial, "shell", "for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done")))))
+        print(json.dumps(temps(phone_zones(a.serial))))
         return 0
     if a.what == "files":   # M9-S123 driver: the plan, then "<board path>\t<laptop path>" per file
         p = plan(probe(a.serial)["props"])

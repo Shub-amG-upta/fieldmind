@@ -4775,3 +4775,11 @@ whose no-start time (2026-11-22 12:00) has passed; **no step starts after 2026-1
   3B" if its pooled D clean share is below 69 / 171 (one-sided Fisher p < 0.05); **R2** "the size law holds" if the 95 % interval of the
   8B's D clean share overlaps 0.011–0.068, "too low" / "too high" otherwise.
 - **Limits:** a two-session split (if the load test needs it) is a different path; one 8B. Driver `results/nd/run_m9_s141.sh`.
+
+**M9-S123 note 2 (S, 2026-11-22 14:47 laptop clock, BEFORE any counted phone call).** A read-only probe of a Moto edge 60 pro (MediaTek MT6897,
+Android 17) showed `/sys/class/thermal` is hidden from adb on a retail phone ("Permission denied", 0 zones), so the driver's cool-start
+and watchdog readings would be empty and the cool wait would never end. **Made concrete, nothing registered changed:** when no thermal
+zone is readable, `bench.nd_phone_check` uses the thermal service's live block ("Current temperatures from HAL" in
+`dumpsys thermalservice`; the "Cached temperatures" block is skipped); CPU-like names give `cpu_max_c` as before, and an NPU / TPU /
+APU-named reading is now also reported (`npu_max_c`, logged only). Test `test_hal_temps_reads_only_the_live_block` (mutation: reading
+the cached block, caught).
