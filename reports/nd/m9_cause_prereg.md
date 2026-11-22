@@ -4899,7 +4899,7 @@ calls of a session set aside, all arms on `pin-wqonce` at the default 4 HVX thre
 check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s153_sm8750/`; validity (ii) uses M9-S90's v79 cap result as reference.
 Driver `results/nd/run_m9_s152.sh sm8750`, placed by G in his queue as soon as the build exists (before his energy chain). Not S's run.
 
-**M9-S152 note 1 (S, 2026-11-23 02:00 laptop clock, BEFORE any M9-S152 / S153 call; no build exists yet). Prior art, found in the 11.40
+**M9-S152 note 1 (S, 2026-11-23 01:47 laptop clock, BEFORE any M9-S152 / S153 call; no build exists yet). Prior art, found in the 11.40
 related-work pass:** llama.cpp **PR #29606** (flyingdoog, opened 28 Sep 2026, closed unmerged 1 Oct) describes the same mechanism this
 amendment tests: a worker reads seqn before a task is published, sees the task through the indices, and runs it again on its next
 pass; the extra barrier decrement lets the producer return early or miss zero and wait forever; on a OnePlus 13T (v79) with a
