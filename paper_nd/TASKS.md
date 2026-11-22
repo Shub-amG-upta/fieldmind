@@ -227,18 +227,18 @@ on 20 Nov, before 21 Nov.
 | 11.2 | W4 "so what" → **consequences analysis** from existing data: runs needed to resolve a benchmark difference, config A/B comparisons that flip, silent vs visible failures, worst-case decision changes | very high | laptop ~2 h | ✅ done 22 Nov (`reports/nd/weakness_fixes_analysis_2026-11-22.md`) |
 | 11.3 | W1 "just a llama.cpp bug" → **one cross-runtime table in matched units** (text-level odd rate, trigger, fix) for llama.cpp / Genie / LiteRT / CPU / GPU / Apple / Intel | very high | laptop ~1 h | ✅ done 22 Nov (`reports/nd/weakness_fixes_analysis_2026-11-22.md`) |
 | 11.4 | W1 → **novelty table**: what llama.cpp issues (#26759, #29977 / #30067, …) and papers already say vs what we add | very high | laptop ~2 h (web) | ✅ done 22 Nov (`reports/nd/weakness_fixes_analysis_2026-11-22.md`) |
-| 11.5 | W2 mechanism → **first-divergence op map**: per-op output hashes over two runs (the M9-S61 eval-callback tool), default vs HMX cap, both chips: which op and shape diverges first | high | board ~3 h per chip; register first | ⏳ open |
-| 11.6 | W2 → mechanism section as an **evidence chain** (proven / inferred / open) | high | writing ~1 h | ⏳ open |
-| 11.7 | W3 dev boards → **retail Snapdragon flagship** via Samsung Remote Test Lab (ST-1r retry, India SM8850 unit), short ST-1 with the phone checker / llama.cpp package | high | a few hours | ⏳ open |
-| 11.8 | W3 → M9-S123 (vivo X300, Pixel) | high | 30 Nov | ⏳ queued |
-| 11.9 | W7 heat causal on one chip → **M9-S125 twin on the SM8650** | high | board ~3 h; register first | ⏳ open (SM8650 after M9-S128) |
-| 11.10 | W5 small models → **an 8B model on the SM8750** (7.6; check M9-S112-8B status first) | medium–high | SM8750 idle now; ~3 h + space | ⏳ open |
+| 11.5 | W2 mechanism → **first-divergence op map**: per-op output hashes over two runs (the M9-S61 eval-callback tool), default vs HMX cap, both chips: which op and shape diverges first | high | board ~3 h per chip; register first | ⏳ **S**: build selective-cap variants, register M9-S135, then both boards |
+| 11.6 | W2 → mechanism section as an **evidence chain** (proven / inferred / open) | high | writing ~1 h | ⏳ **S** (writing) |
+| 11.7 | W3 dev boards → **retail Snapdragon flagship** via Samsung Remote Test Lab (ST-1r retry, India SM8850 unit), short ST-1 with the phone checker / llama.cpp package | high | a few hours | ⏳ **Shubham** opens a Samsung RTL session; S runs ST-1r |
+| 11.8 | W3 → M9-S123 (vivo X300, Pixel) | high | 30 Nov | ⏳ queued (M9-S123, 30 Nov) |
+| 11.9 | W7 heat causal on one chip → **M9-S125 twin on the SM8650** | high | board ~3 h; register first | ⏳ queued: **M9-S130** on the SM8650 after M9-S128 |
+| 11.10 | W5 small models → **an 8B model on the SM8750** (7.6; check M9-S112-8B status first) | medium–high | SM8750 idle now; ~3 h + space | ⏳ **G** (SM8750; after M9-S132–S134) |
 | 11.11 | W1 / W2 → **upstream report to llama.cpp** (maintainer confirmation) | high | Shubham's yes + pre-filing check | ⏸ decision |
-| 11.12 | W4 → M9-S128, the agent under stress | high | SM8650 tonight | ⏳ queued |
-| 11.13 | W8 prediction weak → **reframe** as a forward-tested ranking + flagging tool (P4 4 / 4 arms, P5 3 / 4, margin flag 2 / 2); exact-rate law to the appendix | medium | writing | ⏳ open |
-| 11.14 | W6 LiteRT setup → **justify two NPU processes as realistic** (two apps using on-device AI at once) + the post hoc last-number re-score of M9-S120b (numbers change on 9 / 20 questions, 0 right / wrong flips, accuracy 0.10) | medium | writing + done analysis | 🟡 re-score done |
-| 11.15 | W9 small gaps → CPU load at the default threads (2.9) | medium | board ~1.5 h | ⏳ open |
-| 11.16 | W3 → the OnePlus (retail v73) hot: ST-1 back to back without cooling | medium | phone ~2 h | ⏳ open |
+| 11.12 | W4 → M9-S128, the agent under stress | high | SM8650 tonight | ⏳ queued: M9-S128 (SM8650) + **M9-S133** twin (G) |
+| 11.13 | W8 prediction weak → **reframe** as a forward-tested ranking + flagging tool (P4 4 / 4 arms, P5 3 / 4, margin flag 2 / 2); exact-rate law to the appendix | medium | writing | ⏳ **S** (writing) |
+| 11.14 | W6 LiteRT setup → **justify two NPU processes as realistic** (two apps using on-device AI at once) + the post hoc last-number re-score of M9-S120b (numbers change on 9 / 20 questions, 0 right / wrong flips, accuracy 0.10) | medium | writing + done analysis | 🟡 re-score done; ⏳ **S** writing |
+| 11.15 | W9 small gaps → CPU load at the default threads (2.9) | medium | board ~1.5 h | ⏳ queued: **M9-S131** (SM8650) + **M9-S134** twin (G) |
+| 11.16 | W3 → the OnePlus (retail v73) hot: ST-1 back to back without cooling | medium | phone ~2 h | ⏳ **G** (OnePlus, if he has it) |
 | 11.17 | W9 → two slots on v75 with a longer client timeout (M9-S106 was void) | low–medium | board ~5 h | ⏳ open |
 | 11.18 | W9 → hot perplexity: perplexity right after a hot generation block, both chips | low | board ~1 h | ⏳ open |
 | 11.19 | W6 → 8.7 own LiteRT Llama build (matched model) | low (high risk) | laptop + board | ⏳ open |
