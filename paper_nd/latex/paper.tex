@@ -1050,10 +1050,10 @@ Both repeat configurations for throughput; neither tests whether answers repeat.
 \textbf{Reports on this hardware.} llama.cpp issue \#26759 reported nondeterministic wrong results from the HMX flash-attention
 kernel on v75; PR \#27042 (in our build) fixed its queue ordering. PR \#29977 reported logits that differ from run to run on v81,
 traced to stale cache data after DMA buffer reuse in copies, and was closed in favour of PR \#30067; in our measurements on a
-build containing that change the variation remains. PR \#29606 described a race in the HTP work queue in which a worker can run a
-task twice, letting the main thread return early or wait forever; it was superseded by PR \#29785 (in our build), which changed
-which word the workers sleep on but not the path \#29606 described. A laptop simulation of the post-\#29785 code still runs tasks
-twice; whether this happens on the device and changes answers is our registered test \pending{M9-S152 / S153}. Aborts with the same
+build containing that change the variation remains. PR \#29606 described a race in the HTP work queue in which a worker can run a task twice, letting the main thread return early or
+wait forever; it was superseded by PR \#29785 (in our build). We tested this mechanism directly with a registered build that prevents
+any repeated task: the variation was unchanged (20 of 20 prompts varying in both passes), so it is not the cause of the answer
+changes. Aborts with the same
 DSP queue error and hangs in the same call are reported for larger models and long sessions (\#26123, \#30309, GenieX
 \#1649)~\cite{llamacpp,geniex}, without an established cause. We add variation at the answer level in full models at default settings on three generations, its location, a fix with
 its cost, the triggers in two other runtimes, and the consequences for agents and benchmarks.

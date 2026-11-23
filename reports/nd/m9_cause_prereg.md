@@ -4911,3 +4911,36 @@ shows double runs, early returns and hangs, so the merged fix does not close the
 same logic). Neither PR mentions changed outputs or logits. **Nothing registered changes** (design, readings, driver); the paper
 credits #29606 for the mechanism; what M9-S152 can add is (a) that it persists after #29785 on the device and (b) whether it is
 what changes answers.
+
+## Amendments M9-S154 and M9-S155 (why are agent prompts more exposed? content vs micro-batch) (written 2026-11-23 03:01, committed 10:54 laptop clock, BEFORE any call; S, Shubham: "do it and yes", including the -ub 1024 exception for this run)
+**Why.** M9-S139: TEP prompts started cool are clean 98–100 % at 250–2,000 tokens while the 630–815-token agent prompts are clean
+~20 % (v75). Laptop analyses (`reports/nd/agent_vulnerability_2026-11-23.md`): reply length rejected (L3); a small final micro-batch
+not supported within agent prompts (L1, L2); HMX flash-attention softmax issues partial-thread tasks for agent lengths and not for
+the TEP lengths at the default threads (L4, code-based). Left open: content, pacing / heat, micro-batch shape. This run holds length,
+pacing, client and session fixed and changes only (R1) the prompt content and (R2) the micro-batch size.
+**Prompts** `reports/data/nd_s154_prompts.json` (sha256 f47394370e61f3c178ffa7df424cb2bc7b1ec1a36133180bbc04c9176c729408): the 20 agent prompts of `nd_m9_first20.json` as token ids (chat
+template, date 26 Jul 2024; rendered and tokenized by llama-server 99b95488c on the laptop with Llama-3.2-1B-Instruct, the same
+tokenizer and template as the 3B; all 20 lengths equal the board's logged task.n_tokens), each paired with an M9-S38 TEP source
+(pair index mod 6, also chat-templated) cut to the same length; 40 prompts alternating agent / TEP.
+**M9-S154 (SM8650, S).** `pin-hmxsel`, Llama 3.2 3B Q4_0, default 4 threads, raw client `bench.nd_s139 run` (16-token replies), back
+to back, rep-major; one server per arm, cooling to ≤ 35.1 °C and ≥ 10 min between arms; no arm starts 20:20–21:00. Arms, palindromic:
+**D512_a** (default), **D1024_a** (`-ub 1024`), **C512_a** (`ND_HMX_NHVX=1`), **C1024_a** (cap and `-ub 1024`), **C1024_b**, **C512_b**,
+**D1024_b**, **D512_b**. D arms 5 reps (200 calls), C arms 2 reps (80). First 2 calls of a session set aside.
+- **Clean:** the call's full record equals its reference arm's record (C512 for D512, C1024 for D1024) for that prompt.
+- **Validity:** each C arm ≤ 1 of 40 prompts varying; each D512 pass ≥ 10 of 20 agent prompts varying; "hwinfo: threads 4" in every
+  lane log; every 512 arm's lane log shows n_ubatch = 512 and every 1024 arm's 1024 (a C or D512 arm failing this → no reading; a
+  D1024 arm failing it → R2 void).
+- **R1 (content):** pooled D512, agent clean < TEP clean by one-sided Fisher p < 0.01 → "**agent content is more exposed at equal
+  length and pacing**"; else "**no content effect at equal length and pacing**" (then the M9-S139 gap came from length, pacing or heat).
+- **R2 (micro-batch):** agent prompts, pooled D1024 vs D512 clean, two-sided Fisher p < 0.01 → "the micro-batch size changes the
+  exposure" (direction reported); else "no micro-batch effect".
+- **Secondary (reported, not part of a reading):** the L4 prediction — at 512 the agent lengths 630 and 706–726 issue partial
+  softmax tasks, at 1024 none do — compared with per-length clean shares; TEP clean per pair; temperatures.
+- **Expected (a guess):** R1 "agent content is more exposed"; R2 "no micro-batch effect".
+- **Limits:** one model, one chip per run, 20 lengths in 630–815; TEP sources reused across pairs (6 sources); the 1-B-rendered token
+  ids are taken as the 3B's (equal lengths checked, token identity not).
+- Scorer `bench.nd_s154` (4 tests; mutations of ALPHA (both directions), the test side and the C rule caught; one ALPHA mutation first
+  missed, boundary test added). Driver `results/nd/run_m9_s154.sh sm8650`, started on its own after the current SM8650 chain (chain v2: M9-S148, then M9-S150)
+  finishes; chain v3 was never started.
+**M9-S155 = M9-S154 on the SM8750 (G runs).** Unchanged except serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** threads (lane check
+6). Driver `results/nd/run_m9_s154.sh sm8750`; placed by G after M9-S153. Not S's run.
