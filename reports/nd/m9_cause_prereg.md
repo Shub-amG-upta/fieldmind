@@ -4985,3 +4985,45 @@ default 4 threads, raw client, back to back; arms D_a (5 reps), C_a, C_b (`ND_HM
   reported); else "**no template effect: the agent text itself carries it**".
 - **Expected (a guess):** "no template effect". **Limit:** plain prompts are 33 tokens shorter. Scorer `bench.nd_s159` (2 tests; 2 mutations
   caught). Driver `results/nd/run_m9_s159.sh`, after M9-S156.
+
+## Amendments M9-S160 to M9-S163 (items 1.4 redo, 2.7 redo, 1.5, 1.6) (fixed 2026-11-23 11:31 laptop clock, BEFORE any call; S, Shubham: "yes and build all queue all 3 na chase missing results")
+**Why the redo.** M9-S105 (1.4) and M9-S111 (2.7) both read **no reading (validity)** because their garbage measure was "a null log-prob",
+and with the grammar on the "@" garbage is a rejected piece, an **HTTP 500** ("Unexpected empty grammar stack after accepting piece: @",
+the lane log; S111's report). M9-S105: 0 null-log-prob garbage in 400 first tries, but **10 failed calls (G_a 9, G_b 1), all HTTP 500**, so its
+restart guard never fired. M9-S111: 0 null-log-prob garbage, post hoc failed calls N 7 vs E 67 (`reports/nd/m9_erase_sm8750.md`). M9-S131
+(SM8650, CPU load at the default): read **"no load effect"** (text odd L 103 / 596, Q 99 / 596, one-sided Fisher p 0.408; `results/nd/m9_s131_sm8650/reading.json`).
+**Garbage, from here on (S160, S161):** a call is garbage if any token has a null log-prob **or** its status is not "ok". Both rules are
+read from the rows (`status`, `tokens[].logprob`); nothing else changes.
+**M9-S160 (1.4 redo, SM8750, G runs): does a restart clear the "@" garbage?** M9-S105's design unchanged except (a) the garbage rule above
+(a failed call is retried once after a server stop + start, like a null-log-prob call) and (b) **four arms G_a G_b G_c G_d** (S105 pooled
+10 garbage in 2 arms, exactly the validity floor; 4 arms is a guess at what clears it). Measures, validity and reading as M9-S105
+(g1 first tries, g2 retries; "a restart clears it" g2 <= g1/4; "does not help" g2 >= g1/2; else "partial"; validity >= 10 garbage first tries pooled).
+Expected (a guess): partial. Limit: restarts cool the chip a little (M9-S86 R). Driver `results/nd/run_m9_s160.sh`, after M9-S155.
+**M9-S161 (2.7 redo, SM8750, G runs): is the garbage carried in the slot's KV?** M9-S111's design unchanged except the garbage rule above,
+**30 reps (600 calls) per arm** instead of 15 (post hoc n was 7 over two N arms of 300; the validity floor is 10) and per-arm counts reported
+(S111's E_b alone had 62: sessions differ a lot, so a pooled ratio can hide it). Arms N_a E_a E_b N_b; reading as M9-S111 on pooled
+garbage calls n (N) and e (E): "the KV carries it" e <= n/4; "not the KV" e >= n/2; else partial. Expected: "not the KV" (S111 post hoc).
+Driver `results/nd/run_m9_s161.sh`, after M9-S160.
+**M9-S162 (1.5, SM8650, S): adaptive determinism.** Question: can a runtime check find the race and switch the fix on by itself? No build:
+`pin-hmxsel` is on the board (M9-S154); the switch is a server restart with `ND_HMX_NHVX=1` (the paper's fix). Policy: before every block of
+20 calls (one pass of `nd_m9_first20.json`) send a canary, the first prompt of that file, **twice**; if the two token records differ, restart the
+server with `ND_HMX_NHVX=1` and re-run the canary pair there (a pair that differs there too is logged, no further action); else go on.
+Llama 3.2 3B Q4_0 (pure, emb Q8), default 4 threads, 5 blocks (100 calls + 10 canary calls) per arm, **2 warm-up calls of the canary prompt after every server start, sent and not used** (so no canary is a server's first call; added before any call), date
+pinned, cooling to <= 35.1 C and >= 10 min between arms. Arms (palindromic): **AD_a** (starts at the default), **AC_a** (starts already capped),
+**AC_b**, **AD_b**. **Measures:** switches per arm; calls until the first switch; prompts varying (of 20) in the blocks after a switch vs AC;
+median call time per arm. **Validity:** every lane log shows threads 4; AC arms' lane logs show the cap line. **Reading:** "**adaptive works**" if
+in both AD arms the switch happens at the first or second canary pair and, after it, <= 1 prompt varies; "**adaptive does not work**" if an AD
+arm never switches or >= 3 prompts still vary after it; else "**partial**". **False alarms:** AC arms switch 0 times (any switch is reported).
+Expected (a guess): works (the default varies on 20 / 20 prompts, M9-S135 D arms). Limits: one canary prompt, one model, one chip, 4 blocks
+after the first; the check costs 2 calls per block. Driver `results/nd/run_m9_s162.sh`, after M9-S158.
+**M9-S163 (1.6, SM8650, S): server pinned to fixed cores.** The cores' max frequencies (read from the board 23 Nov): cpu0-1 2.27 GHz, cpu2-4
+3.15 GHz, cpu5-6 2.96 GHz, cpu7 3.30 GHz. Question: does fixing where the server's host threads run remove or change the variation?
+`pin-hmxsel`, default 4 threads, 20 agent prompts x 5, first 2 calls set aside, date pinned, one server per arm, cooling as M9-S162. Arms
+(palindromic): **D_a** (nothing), **P2_a** (`ND_TASKSET=1c`: the whole server process under `taskset 1c`, cores 2-4), **P1_a** (`ND_TASKSET=03`, cores 0-1), **C_a** (`ND_HMX_NHVX=1`),
+**C_b**, **P1_b**, **P2_b**, **D_b** (`ND_TASKSET` whitelisted for these two masks only; test + mutation; changed before any call from llama-server's `-C`, which pins only its compute threadpool, to `taskset`, which pins every thread). **Validity:** D >= 10 / 20 prompts
+varying in each pass; C <= 1; threads 4; in P arms every server thread's `Cpus_allowed_list` (read from /proc on the board while the arm runs)
+lies inside the mask. **Reading, per mask:** "**pinning fixes it**" <= 1 prompt varying in both passes; "**does not fix it**" share < 0.95 in both;
+else "**partly**"; the masks differing from each other (one fixes, one not) is reported as "**the core class matters**". Expected (a guess): does
+not fix it (the race is on the DSP side). Limit: only two masks; the prime core 7 is not tested. Driver `results/nd/run_m9_s163.sh`, after M9-S162.
+**1.6 second half (delays set in time, not work): not queued.** It needs a llama.cpp change (a time-based wait in the HMX / work-queue path)
+that does not exist yet; a build request goes to G (TASKS log). It is registered as a run only when its patch and package exist.

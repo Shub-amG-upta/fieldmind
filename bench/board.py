@@ -199,7 +199,10 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^ND_WQ_ONCE=1$|^ND_WQ_CBAR=1$|^ND_WQ_SELFTEST=1$"
                          r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
-                         r"|^ND_READ_NHVX=[1-8]$")
+                         r"|^ND_READ_NHVX=[1-8]$"
+                         # M9-S163 (1.6, S 23 Nov): pin the whole server process (every thread) with taskset; masks = the SM8650's
+                         # cpu0-1 (2.27 GHz) and cpu2-4 (3.15 GHz), cpuinfo_max_freq read from the board 23 Nov
+                         r"|^ND_TASKSET=(03|1c)$")
 # "-c": only 2048, for M9-S79 (Shubham 18 Nov 22:22: the context exception for the Phi -c 2048 control run only;
 # the human rule keeps -c 4096 everywhere else). Appended after the default -c 4096, and llama-server keeps the last.
 # "-np": only 2, for 7.3 (Shubham 20 Nov 20:59: two parallel slots as an exception to the -np 1 rule, for 7.3 only).
@@ -261,8 +264,10 @@ def lane_command(lane: str, model_file: str, threads: int = 6,
         raise ValueError(f"unknown lane {lane!r}")
     check_pkg(pkg)
     nd_env, nd_args = nd_knobs(" ".join(nd_env), " ".join(nd_args))
+    ts = [e.split("=", 1)[1] for e in nd_env if e.startswith("ND_TASKSET=")]
+    nd_env = [e for e in nd_env if not e.startswith("ND_TASKSET=")]
     return (f"cd {pkg} && LD_LIBRARY_PATH={pkg}/lib "
-            f"ADSP_LIBRARY_PATH={pkg}/lib " + "".join(e + " " for e in nd_env) + "./bin/llama-server "
+            f"ADSP_LIBRARY_PATH={pkg}/lib " + "".join(e + " " for e in nd_env) + (f"taskset {ts[0]} " if ts else "") + "./bin/llama-server "
             f"-m {DEVICE_MODELS}/{model_file} --host 0.0.0.0 --port {LANE_PORT[lane]} "
             f"-c {CTX_SIZE} -np {N_PARALLEL} {offload} -fit off --cache-ram 0"
             + (f" -lv {log_level}" if log_level is not None else "")

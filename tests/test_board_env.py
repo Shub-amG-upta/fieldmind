@@ -255,3 +255,16 @@ def test_wqsel2_env():
                 "ND_HMX_MATCH=ffn;rm"):
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_taskset_only_the_two_core_classes_and_before_the_binary():
+    """1.6 (M9-S163): ND_TASKSET allows only 03 (cpu0-1) and 1c (cpu2-4) of the SM8650; it becomes a taskset prefix on the server."""
+    from bench import board
+    import pytest
+    for m in ("03", "1c"):
+        cmd = board.lane_command("npu", "x.gguf", nd_env=[f"ND_TASKSET={m}"])
+        assert f"taskset {m} ./bin/llama-server" in cmd and "ND_TASKSET" not in cmd
+    for bad in ("80", "ff", "0x1c", "1C", "00", ""):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[f"ND_TASKSET={bad}"])
+    assert "taskset" not in board.lane_command("npu", "x.gguf")
