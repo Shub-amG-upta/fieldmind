@@ -7,7 +7,8 @@ set -u
 cd "${0:A:h}/../.."
 CHIP=sm8650; export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592}; COOL_C=35.1; DEF=4; FIX=1; MODELS=(3B)
 WAIT_FOR=${WAIT_FOR:-"run_m9_s156.sh"}; HOT_C=65.5; HEAT_MAX_S=900
-IDS=reports/data/nd_stress_ids.json; SMODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.ggufOUT=results/nd/m9_s164_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
+IDS=reports/data/nd_stress_ids.json; SMODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
+OUT=results/nd/m9_s164_$CHIP; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 PKG=/data/local/tmp/llm/llama.cpp; TXT=$HOME/nd-data/wikitext2/wikitext-2-raw/wiki.test.raw; BT=/data/local/tmp/llm/nd_data/wiki.test.raw
 TSHA=173c87a53759e0201f33e0ccf978e510c2042d7f2cb78229d9a50d79b9e7dd08
@@ -38,16 +39,17 @@ for m in $MODELS; do
       while true; do t=$(temp | cut -d' ' -f1); [[ $t != None ]] && [ $(( $(date +%s) - last )) -ge 600 ] && awk "BEGIN{exit !($t <= $COOL_C)}" && break; say "cool cpu_max_c=$t waited=$(( $(date +%s) - last ))s"; sleep 30; done
     else   # heat phase: generation on the stock NPU lane until HOT_C or HEAT_MAX_S, then stop the server
       t0=$(date +%s); k=0
-      "${PY[@]}" -m bench.board start npu $SMODEL $PKG < /dev/null > $f.heat_start.txt 2>&1 || { "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; say "$run: heat server start failed; stop"; exit 1; }
+      "${PY[@]}" -m bench.board start npu $SMODEL $PKG < /dev/null > $f.heat_start.txt 2>&1 && ! grep -q '"ready_after_s": null' $f.heat_start.txt || { "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; say "$run: heat server start failed; stop"; exit 1; }
       while true; do
         t=$(temp | cut -d' ' -f1)
         [[ $t != None ]] && awk "BEGIN{exit !($t >= 95)}" && { "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; say "$run heat: cpu $t C >= 95: safety stop"; exit 1; }
         [[ $t != None ]] && awk "BEGIN{exit !($t >= $HOT_C)}" && break
         [ $(( $(date +%s) - t0 )) -ge $HEAT_MAX_S ] && break
-        "${PY[@]}" -m bench.nd_stress run $IDS --url http://127.0.0.1:8080 --session ${run}_heat$k --reps 1 --out $f.heat.jsonl --lane npu < /dev/null >> $f.heat_client.txt 2>&1
+        "${PY[@]}" -m bench.nd_stress run $IDS --url http://127.0.0.1:8080 --session ${run}_heat$k --reps 1 --out $f.heat.jsonl --lane npu --stop-after-fails 3 < /dev/null >> $f.heat_client.txt 2>&1
         k=$((k + 1))
       done
       "${PY[@]}" -m bench.board log npu < /dev/null > $f.heat_lane.log 2>&1; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1
+      for i in {1..30}; do [[ -z "$(adb shell pidof llama-server < /dev/null 2>/dev/null | tr -d '\r')" ]] && break; sleep 2; done   # NPU session released
       say "$run heat phase: $k passes of 12, $(( $(date +%s) - t0 )) s, cpu $(temp)"
     fi
     case $run in C_*|H_*) E=""; O="--device HTP0 -ngl 99";; HF_*) E="GGML_HEXAGON_NHVX=$FIX"; O="--device HTP0 -ngl 99";; esac
