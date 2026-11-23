@@ -5027,3 +5027,22 @@ else "**partly**"; the masks differing from each other (one fixes, one not) is r
 not fix it (the race is on the DSP side). Limit: only two masks; the prime core 7 is not tested. Driver `results/nd/run_m9_s163.sh`, after M9-S162.
 **1.6 second half (delays set in time, not work): not queued.** It needs a llama.cpp change (a time-based wait in the HMX / work-queue path)
 that does not exist yet; a build request goes to G (TASKS log). It is registered as a run only when its patch and package exist.
+
+## Amendment M9-S164 (11.18 redo, SM8650, S): does perplexity move when the chip is really hot? (fixed 2026-11-23 12:34 laptop clock, BEFORE any call; Shubham: "yes")
+**Why.** M9-S112 (21 Nov) never got hot: its default runs peaked at 51.9 °C, because NPU-only perplexity heats less than generation, so
+limitation 5 still says perplexity was never measured hot. **Design:** M9-S112's tool, text (sha 173c87a5…), flags (`-c 512 --chunks 100
+-fit off -lv 4`), stock package 99b95488c and Llama 3.2 3B (5aa3ece5…) on the SM8650. Runs, in order: **C_a** (cooled to <= 35.1 °C and
+>= 10 min), **H_a**, **HF_a** (`GGML_HEXAGON_NHVX=1`), **H_b**, **C_b** (cooled again). **Heat phase before every H / HF run:** the NPU lane
+(`bench.board start npu`, stock package) serves ST-1's 12 prompts (`reports/data/nd_stress_ids.json`, `bench.nd_stress run`, one rep at a
+time) back to back until cpu_max_c >= 65.5 °C or 15 min have passed; the server is stopped and the perplexity run starts at once.
+**65.5 °C** is the lower of the median H-block start temperatures of this chip's two randomised heat runs (M9-S130 65.5, M9-S150 66.3,
+from their `blocks.tsv`), so "hot" means as hot as the hot blocks that test heat. Safety: no run or heat step starts at cpu >= 95 °C.
+- **Measure:** final PPL, the 100 chunk values, non-finite chunks, cpu / npu °C at the start of each run and after it.
+- **Validity:** an H / HF run counts only if it started at cpu_max_c >= 65.5 °C and its log shows its thread count (H 4, HF 1); C runs show 4.
+  No reading if no H run is valid or a C run is missing.
+- **Reading:** "**heat moves perplexity**" if a valid H run's PPL differs from the mean of C_a and C_b by >= 1 % (ASSUMED edge, range
+  0.5–2 %, as M9-S108) or has a non-finite chunk; else "**no perplexity change when hot**". Reported, not part of the reading: chunks that
+  differ from C_a's per run, and HF against C.
+- **Expected (a guess):** no perplexity change when hot (M9-S108 / S112 agree within 0.01 %). **Limits:** the chip cools during the ~3.3 min
+  run (start temperature only is controlled); one model, one text; the heat phase heats with generation, not perplexity.
+- Scorer `bench.nd_s164` (8 tests; 4 mutations caught). Driver `results/nd/run_m9_s164.sh`, after M9-S156 (last in the SM8650 queue).
