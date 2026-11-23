@@ -4944,3 +4944,44 @@ to back, rep-major; one server per arm, cooling to ≤ 35.1 °C and ≥ 10 min b
   finishes; chain v3 was never started.
 **M9-S155 = M9-S154 on the SM8750 (G runs).** Unchanged except serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** threads (lane check
 6). Driver `results/nd/run_m9_s154.sh sm8750`; placed by G after M9-S153. Not S's run.
+
+## Amendment M9-S156 (11.17, SM8650, S): two slots in one server with the paper's fix (fixed 2026-11-23 11:08 laptop clock, BEFORE any call; Shubham: "queue everything")
+**Why.** M9-S106 (two slots on v75) was void: with the fewest-threads fix (1 thread for every op) every two-slot call exceeded the client's
+120 s timeout. The paper's fix is now the HMX-only cap (about 1.06× time), so this retries the question with it. **Design exactly
+M9-S106** (= G's M9-S101g: Llama 3.2 3B, 20 agent prompts × 5 per client, date pinned; arms S1_a S2_a S2_b S1_b; S2 = `-np 2` with two
+clients at once, client B's list rotated by 10; the 7.3 exception for `-np 2`), **except:** package `pin-hmxsel` with
+`ND_HMX_NHVX=1` in every arm (in place of `GGML_HEXAGON_NHVX=1`), no deadline, output `results/nd/m9_s156_sm8650/`, after M9-S154.
+- **Reading:** valid if both S1 arms have ≤ 1 of 20 prompts varying and every S2 client returned at least 90 % of its calls; then
+  "**the fix holds with two slots**" if every S2 client in both passes has ≤ 1 prompt varying, else "**two slots break the fix**".
+- **Expected (a guess):** "two slots break the fix" (as v79's three-thread fix with two slots, M9-S101g). Driver `results/nd/run_m9_s156.sh`.
+
+## Amendments M9-S157 and M9-S158 (fixed 2026-11-23 11:08 laptop clock, BEFORE any call; Shubham: "queue everything")
+**Build `pin-wqsel2`:** `pin-wqonce` + `paper_nd/patches/s157_wqsel2/` (commit 2080f56cc; the chain s83 + s135 + s137 + s152 + s157 on
+99b95488c gives tree c1ef951b3a71, checked). Two host-side switches, unset = `pin-wqonce`: `ND_HMX_MATCH` accepts name parts joined by
+'+' (a weight is capped if its name contains any part); `ND_WQ_SELFTEST=1` (bit 32) adds 1 to each repeat counter once per DSP
+session. Built by G; record `results/nd/m9_s157_build.txt`; package in `~/nd-m3-build/pin-wqsel2/` on S's laptop for M9-S158 (SM8650).
+**M9-S157 (SM8750, G): is M9-S136's remainder the output head?** M9-S136: ffn-only cap left 4 / 2 prompts varying (clean 94–96 / 98),
+and `token_embd.weight` (tied output head) was in neither class. Llama 3.2 3B, 20 agent prompts × 5, default 6 threads, date pinned,
+one server per arm, cooling ≤ 36.0 °C. Arms, palindromic: **D_a** (nothing), **O_a** (`ND_HMX_NHVX=1 ND_HMX_MATCH=token_embd`), **FO_a**
+(`ND_HMX_NHVX=1 ND_HMX_MATCH=ffn+token_embd`), **C_a** (`ND_HMX_NHVX=1`), C_b, FO_b, O_b, D_b; then arm T (M9-S158).
+- **Validity:** D ≥ 10 / 20 varying in each pass; C ≤ 1; threads 6; in O / FO arms the "nd hmxsel" lines show capped and uncapped
+  weights, every capped name contains a part, no uncapped one does (else that class is void).
+- **Readings** (per class: ≤ 1 varying both passes "fixes it", share < 0.95 both "does not fix it", else "partly"): O fixes it →
+  "the output head alone carries it"; else FO fixes it → "the remainder is the output head, together with the ffn matmuls"; FO does
+  not fix it → "the remainder lies outside the ffn and output-head matmuls"; otherwise "partly".
+- **Expected (a guess):** "the remainder is the output head, together with the ffn matmuls".
+**M9-S158 (both chips): does the counter path work on the device?** One arm T (`ND_WQ_SELFTEST=1`, default threads, 20 agent calls):
+"**the counter path works**" if its lane log has an `nd wqdup` line with run ≥ 1, else "**the counter path does not report**". If it
+does not report, M9-S152 / S153's "R = 0" says nothing; their W readings stand either way. SM8650 part after M9-S156 (runs only if
+the package is on the laptop). Scorer `bench.nd_s157` (3 tests; 3 mutations caught). Driver `results/nd/run_m9_s157.sh sm8750 | sm8650`.
+
+## Amendment M9-S159 (SM8650, S): does the chat template carry the agent prompts' exposure? (fixed 2026-11-23 11:08 laptop clock, BEFORE any call; Shubham: "queue everything")
+**Runs only if M9-S154 reads "agent content is more exposed at equal length and pacing"**; otherwise the driver logs "not run" and
+nothing is counted. Prompts `reports/data/nd_s159_prompts.json` (sha256 f6786af7f740e2bc128e4963f154e404cd9932bb53f8e05ace6dc715dbbad02c): the 20 agent prompts with the chat template (the token
+ids of `nd_s154_prompts.json`) and as plain text (BOS + the prompt text; 597–782 tokens, 33 shorter each), alternating. `pin-hmxsel`,
+default 4 threads, raw client, back to back; arms D_a (5 reps), C_a, C_b (`ND_HMX_NHVX=1`, 2 reps), D_b; first 2 calls aside.
+- **Validity:** each C arm ≤ 1 of 40 prompts varying; each D pass ≥ 10 of 20 templated prompts varying.
+- **Reading:** pooled D, templated vs plain clean, two-sided Fisher p < 0.01 → "**the chat template changes the exposure**" (direction
+  reported); else "**no template effect: the agent text itself carries it**".
+- **Expected (a guess):** "no template effect". **Limit:** plain prompts are 33 tokens shorter. Scorer `bench.nd_s159` (2 tests; 2 mutations
+  caught). Driver `results/nd/run_m9_s159.sh`, after M9-S156.

@@ -244,3 +244,14 @@ def test_wq_env_allowed_only_as_one():
     for bad in ("ND_WQ_ONCE=0", "ND_WQ_ONCE=", "ND_WQ_CBAR=2", "ND_WQ_ONCE=1;rm", "ND_WQ_CBAR=on", "ND_WQ_ONCE=11"):
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
+def test_wqsel2_env():
+    from bench import board
+    import pytest
+    for ok in ("ND_HMX_MATCH=token_embd", "ND_HMX_MATCH=ffn+token_embd", "ND_HMX_MATCH=attn+ffn", "ND_WQ_SELFTEST=1"):
+        assert ok + " " in board.lane_command("npu", "x.gguf", nd_env=[ok])
+    for bad in ("ND_HMX_MATCH=ffn+", "ND_HMX_MATCH=ffn+output", "ND_HMX_MATCH=ffn+attn+token_embd+ffn", "ND_WQ_SELFTEST=2",
+                "ND_HMX_MATCH=ffn;rm"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])

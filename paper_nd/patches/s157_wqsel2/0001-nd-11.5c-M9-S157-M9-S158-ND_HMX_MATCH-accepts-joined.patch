@@ -1,0 +1,72 @@
+From 2080f56cc12fdfcc9551242465aa5c60c789109a Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Mon, 23 Nov 2026 11:05:25 +0530
+Subject: [PATCH] nd 11.5c / M9-S157 / M9-S158: ND_HMX_MATCH accepts '+'-joined
+ name parts (e.g. ffn+token_embd); ND_WQ_SELFTEST adds 1 to each repeat
+ counter once (positive control of the DSP-to-host counter path). Unset =
+ pin-wqonce behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 19 ++++++++++++++++---
+ ggml/src/ggml-hexagon/htp/matmul-ops.c |  8 ++++++++
+ 2 files changed, 24 insertions(+), 3 deletions(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index e69748e6f..759ae7725 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5184,7 +5184,18 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+     // Unset = the S83 behaviour (cap every HMX matmul). Parameters are computed per op (no shape cache), so the name
+     // decides each op on its own.
+     static const char * nd_hmx_match = [] { const char * e = getenv("ND_HMX_MATCH"); return (e && *e) ? e : (const char *) nullptr; }();
+-    const bool nd_hmx_hit = (nd_hmx_match == nullptr) || (strstr(src0->name, nd_hmx_match) != nullptr);
++    // nd 11.5c (M9-S157): ND_HMX_MATCH may list several name parts joined by '+' (e.g. "ffn+token_embd"); a weight is capped if its
++    // name contains any of them. A single part behaves exactly as before.
++    const bool nd_hmx_hit = (nd_hmx_match == nullptr) || [&] {
++        const char * m = nd_hmx_match;
++        while (*m) {
++            const char * e = strchr(m, '+'); size_t n = e ? (size_t) (e - m) : strlen(m);
++            if (n > 0 && n < 64) { char part[64]; memcpy(part, m, n); part[n] = 0; if (strstr(src0->name, part) != nullptr) return true; }
++            if (!e) break;
++            m = e + 1;
++        }
++        return false;
++    }();
+     const int n_threads = (nd_hmx_cap > 0 && nd_hmx_hit) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads;
+     static bool nd_hmx_logged = false;
+     if (!nd_hmx_logged) { nd_hmx_logged = true; fprintf(stderr, "nd hmxcap: HMX matmuls use %d HVX threads (session %d, ND_HMX_NHVX=%d, ND_HMX_MATCH=%s)\n", (nd_hmx_cap > 0) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads, (int) sess->n_threads, nd_hmx_cap, nd_hmx_match ? nd_hmx_match : "(all)"); }
+@@ -5251,8 +5262,10 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+     // (syncht at the start of every worker's share of weight dequantization and output copy). Unset = unchanged.
+     static const int nd_wq = [] {
+         const char * a = getenv("ND_WQ_ONCE"); const char * b = getenv("ND_WQ_CBAR");
+-        int m = ((a && atoi(a) == 1) ? 8 : 0) | ((b && atoi(b) == 1) ? 16 : 0);
+-        fprintf(stderr, "nd wq: ND_WQ_ONCE=%s ND_WQ_CBAR=%s bits=%d (8 once, 16 cbar)\n", a ? a : "(unset)", b ? b : "(unset)", m);
++        const char * t = getenv("ND_WQ_SELFTEST");   // nd M9-S158: positive control of the counter path (bit 32)
++        int m = ((a && atoi(a) == 1) ? 8 : 0) | ((b && atoi(b) == 1) ? 16 : 0) | ((t && atoi(t) == 1) ? 32 : 0);
++        fprintf(stderr, "nd wq: ND_WQ_ONCE=%s ND_WQ_CBAR=%s ND_WQ_SELFTEST=%s bits=%d (8 once, 16 cbar, 32 selftest)\n",
++                a ? a : "(unset)", b ? b : "(unset)", t ? t : "(unset)", m);
+         return m;
+     }();
+     kparams->vtcm_src3_size = nd_inline | nd_wq;
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 0cea5fee8..e9c9a8680 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -158,6 +158,14 @@ static int htp_mm_init_context(
+     if (kparams->n_hmx) {   // nd 11.41: set by every HMX matmul; constant for a session (one env per server)
+         nd_cbar = (kparams->vtcm_src3_size >> 4) & 1;
+         atomic_store_explicit(&nd_wq_once, (kparams->vtcm_src3_size >> 3) & 1, memory_order_relaxed);
++        // nd M9-S158: with bit 32, add exactly 1 to each repeat counter, once per DSP session, so the host must print
++        // "nd wqdup: run 1 any 1" if the DSP-to-host counter path works.
++        static int nd_selftest_done = 0;
++        if (((kparams->vtcm_src3_size >> 5) & 1) && !nd_selftest_done) {
++            nd_selftest_done = 1;
++            atomic_fetch_add_explicit(&nd_wq_dup_run, 1, memory_order_relaxed);
++            atomic_fetch_add_explicit(&nd_wq_dup_any, 1, memory_order_relaxed);
++        }
+     }
+     if (!htp_ops_context_set_n_threads(octx, (uint32_t) kparams->n_threads)) {
+         return HTP_STATUS_INVAL_PARAMS;
+-- 
+2.50.1 (Apple Git-155)
+
