@@ -71,3 +71,14 @@ def test_read_dir_needs_every_server_start_at_four_threads(tmp_path):
     assert s.read_dir(tmp_path)["arms"]["AD_a"]["threads_ok"] is True
     (tmp_path / "AD_a.seg1.lane.log").write_text("hwinfo: threads 6")
     assert s.read_dir(tmp_path)["arms"]["AD_a"]["threads_ok"] is False
+
+
+def test_read_dir_sm8750_twin_wants_six_threads(tmp_path):
+    """M9-S170: the SM8750 twin passes threads=6; four-thread logs then fail and six-thread logs pass."""
+    import json
+    for a in s.ARMS:
+        (tmp_path / f"{a}.events.jsonl").write_text(json.dumps(ev(True, False)[0]) + "\n")
+        (tmp_path / f"{a}.jsonl").write_text("")
+        (tmp_path / f"{a}.seg0.lane.log").write_text("hwinfo: threads 6")
+    assert s.read_dir(tmp_path, 6)["arms"]["AD_a"]["threads_ok"] is True
+    assert s.read_dir(tmp_path)["arms"]["AD_a"]["threads_ok"] is False

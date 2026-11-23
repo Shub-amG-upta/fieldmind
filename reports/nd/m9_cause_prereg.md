@@ -5107,3 +5107,52 @@ HMW_b ACT_b DMA_b DEQ_b OUT_b D_b**. D: nothing set; C: `ND_HMX_NHVX=1`; DO: `ND
 **M9-S166 = M9-S165 on the SM8750 (G runs).** Unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (lane
 check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s166_sm8750/`. Driver `results/nd/run_m9_s165.sh sm8750`; S asks G to
 run it first after M9-S155, ahead of M9-S160 / S161. Not S's run.
+
+## Amendment M9-S167 (weakness #6: a powered randomised heat run on the SM8650) (fixed 2026-11-23 20:00 laptop clock, BEFORE any call; S, Shubham: "queue the heat one")
+**Why.** The two randomised heat runs on the 8 Gen 3 gave p = 0.042 (M9-S130) and p = 0.116 (M9-S150, registered reading "no heat
+effect"). With 178 calls per condition at an ~85 % cool baseline, a run has about 0.44 power for the effect both runs point to, so
+a miss is expected half the time. This run is sized to answer the question on its own.
+- **Design:** M9-S150 unchanged (default 4 threads, Llama 3.2 3B, ST-1's 12 prompts, one server, blocks of 12 calls; C = wait until
+  cpu_max_c ≤ 45 °C before the block, H = start at once; hang guard; watchdog 95 °C), except **80 blocks (40 C + 40 H)** in the order
+  of `bench.nd_s167 plan` (seed 167; first 12: H C H H C C H H H C C H).
+- **Why 80 (chosen before any call, by simulation, not tuned to an outcome):** effect assumed = the pooled M9-S130 + M9-S150 rates
+  (C 0.854, H 0.910, OR 1.73); one-sided Fisher at 0.05, 2,000 draws: 30 blocks 0.44, 60 → 0.73, 70 → 0.78, **80 → 0.84**.
+- **Primary (the only reading):** M9-S125's test on THIS run's rows alone (`bench.nd_s167 score` = `nd_s125_129.score125`): one-sided
+  Fisher, H odd share > C odd share; p < 0.05 → "heat causes it", else "no heat effect". A run that stops early is scored on the
+  blocks it ran and marked incomplete.
+- **Secondary (reported, labelled post hoc):** the stratified pool of M9-S125, S130, S150 and S167.
+- **Limits:** one chip, one model, short prompts; heat is set by blocks, not by a heater; the ceiling (~85–90 % odd) limits the size
+  of any difference.
+- Scorer `bench.nd_s167` (3 tests; 4 mutations, 3 caught at first, the seed mutation caught after pinning the registered order).
+  Driver `results/nd/run_m9_s167.sh sm8650` (copy of run_m9_s150.sh), queued right after M9-S165 on the SM8650 (~2 h).
+
+## Amendments M9-S168 and M9-S169 (prediction option 2, weakness #7: forward test of the size law on two new models) (fixed 2026-11-23 20:00 laptop clock, BEFORE any build was finished or any call; S, Shubham: "lets do both for prediction 1 and 2")
+**Why.** The size law (11.29, `reports/nd/handoff_sizelaw_2026-11-23.md`) was fitted post hoc on 7 models per chip (Spearman 0.96 /
+0.89). The per-token law failed both forward tests (M9-S139 / S140). A model-level prediction made before the run is the honest test.
+- **Models (never run on either board; revision pinned):** `allenai/OLMo-2-0425-1B-Instruct` @ 48d788eca847 and
+  `ibm-granite/granite-3.3-2b-instruct` @ 707f574c6205, built by `bench/build_s168_models.sh` (copy of the sweep script, Phase 0b
+  recipe, host llama.cpp 99b95488c; record per model in `results/nd/m9_s168_models/`). Each name goes into `bench.board.CANDIDATES`
+  with its build sha256 (mechanical). Granite's build needs ~13 GiB free on this laptop (10 GiB now): if it cannot be built, it is
+  reported as not built and not replaced.
+- **Prediction rule (`bench.nd_s168`, fixed now):** P = the GGUF's tensor-element count (as `nd_handoff.params`); the band is the
+  interval between the clean shares of the two fitted models of that chip whose sizes bracket P, widened by **MARGIN 0.10** each
+  side (a choice, not derived) and clipped to [0, 1]; outside the fitted range → not tested. Expected from the model cards (to be
+  replaced by the GGUF count, mechanically): OLMo 1.48 B → 8 Gen 3 [0.90, 1.00], 8 Elite [0.754, 1.00]; Granite 2.53 B → 8 Gen 3
+  [0.737, 1.00], 8 Elite [0.349, 0.733]. `predictions.json` (bands from the GGUF count) is **committed before any call**; the driver
+  refuses to start otherwise.
+- **Measure (M9-S46's):** one arm D per model and chip (default threads: 4 on the SM8650, 6 on the SM8750), pinned 99b95488c, NPU lane,
+  `reports/data/nd_m9_first20.json` × 5, date pinned (the only difference from M9-S46, which ran before the date rule); clean share by
+  `nd_clean.signature` with no reference (mode method, first 2 calls aside).
+- **Readings:** per cell "holds" (inside the band) or "fails (above / below)"; per run "holds forward" (every tested cell holds), "fails
+  forward" (at least half fail), else "mixed". **Validity:** lane log shows the default thread count and all layers offloaded; the board
+  file's sha256 equals the build's.
+- **Limits:** two models, one arm each; the mode method undercounts when clean calls are rare (report, reference check); the bands
+  are wide where the fitted neighbours disagree (8 Elite, SmolLM2 vs gemma).
+- Scorer `bench.nd_s168` (5 tests incl. the fitted points against the report table; 5 mutations caught). Driver
+  `results/nd/run_m9_s168.sh sm8650|sm8750` (copy of run_m9_s46.sh, D arm only; deletes only the model file it pushed). M9-S168 on
+  the SM8650 after M9-S167; **M9-S169 = the same on the SM8750, G runs**, after M9-S166.
+
+## Amendment M9-S170 (prediction option 1: M9-S162's adaptive determinism on the SM8750) (fixed 2026-11-23 20:00 laptop clock, BEFORE any call; S)
+M9-S162 unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (scorer `bench.nd_s162 read <dir> 6`,
+test added), `libggml-htp-v79.so`, output `results/nd/m9_s170_sm8750/`. Driver `results/nd/run_m9_s162.sh sm8750` (the no-argument
+form is M9-S162 exactly as registered). Readings, validity and limits as M9-S162. G runs it, after M9-S166 and M9-S169.

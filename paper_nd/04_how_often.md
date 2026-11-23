@@ -91,7 +91,34 @@ per-chunk sequences differ (e.g. in 4–14 of 100 chunks, M9-S112); no run comes
 All perplexity runs were cool or warm (≤ 60 °C on the default), so hot perplexity is untested. GSM8K's pass-to-pass accuracy
 spread on v79 is 5× what independent answer changes would give (one pass can be off by ±0.2) (v1 §5).
 
-## 4.7 Can it be predicted? A ranking and flagging tool, forward-tested (11.13)
+## 4.7 Detect it, don't predict it (v2, S, 2026-11-23 evening; weakness #7; replaces v1 "a ranking and flagging tool", kept in the appendix)
+Per-reply prediction does not carry over to new conditions: the per-token hazard law (prompt length, and length × heat) failed both
+registered forward tests (M9-S139 v75, M9-S140 v79: both laws failed on both chips), and the margin flag works on the 8 Gen 3 but not
+on the 8 Elite's default (M9-S126). Two things that do not need a per-reply prediction take its place.
+
+**(a) Detection at run time (M9-S162, registered, 8 Gen 3).** Before every block of 20 calls the server answers one canary prompt
+twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the
+default, two start already fixed:
+
+| | starts at the default (AD_a / AD_b) | starts fixed (AC_a / AC_b) |
+|---|---|---|
+| canary pair that triggered the switch | 2nd / 3rd (≈ 20–40 calls in) | never (0 false alarms in 10 checks) |
+| prompts varying after the switch (of 20) | 0 / 0 (over 4 / 3 blocks) | – |
+
+Registered reading **"partial"**: the rule asked for a switch by the 2nd canary pair in both runs, and AD_b switched at the 3rd. In
+plain words, a two-call check every 20 calls found the race in both runs, the fix then held, and it never fired on a server that was
+already fixed; the cost is 2 extra calls per 20 (10 %) plus one restart. **Pending:** the 8 Elite twin (M9-S170, G).
+
+**(b) Which models are at risk (size law, forward test pending).** Across 7 models per chip the share of clean replies falls with
+model size (Spearman 0.96 on the 8 Gen 3, 0.89 on the 8 Elite; post hoc, `handoff_sizelaw_2026-11-23.md`). Bands for two models
+never run on these boards (OLMo-2 1B, Granite-3.3 2B) are fixed before their runs (M9-S168 / S169); [PENDING: "holds / fails forward"].
+
+**What stays from v1:** the frozen margin law ordered settings correctly on unseen GSM8K prompts on both chips (M9-S122 P4) and
+found the changing prompts in 3 of 4 arms (P5); it is reported as a ranking aid in the appendix, with its rate predictions (P1 2 / 4)
+and the failed flag on the 8 Elite. It is not a law of the rate.
+
+## Appendix A.4.7 (v1 of §4.7, kept)
+### v1: Can it be predicted? A ranking and flagging tool, forward-tested (11.13)
 A two-mechanism law (garbage runs, plus near-tie flips where run-to-run noise exceeds a token's top-1 / top-2 margin) was frozen
 and then tested on a prompt family it had not seen (GSM8K questions joined into long prompts), predictions written before the
 passes (M9-S122, both chips):

@@ -72,18 +72,18 @@ def read(arms: dict[str, dict]) -> dict:
     return out
 
 
-def read_dir(d: Path) -> dict:
+def read_dir(d: Path, threads: int = 4) -> dict:   # threads: 4 (M9-S162, SM8650) or 6 (M9-S170, SM8750)
     arms = {}
     for a in ARMS:
         ev = [json.loads(x) for x in open(d / f"{a}.events.jsonl")]
         rows = [json.loads(x) for x in open(d / f"{a}.jsonl")]
         logs = [x.read_text(errors="replace") for x in sorted(d.glob(f"{a}.seg*.lane.log"))]   # one log per server start
-        arms[a] = arm_summary(ev, rows, bool(logs) and all("hwinfo: threads 4" in t for t in logs))
+        arms[a] = arm_summary(ev, rows, bool(logs) and all(f"hwinfo: threads {threads}" in t for t in logs))
     return read(arms)
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "read":
-        print(json.dumps(read_dir(Path(sys.argv[2])), indent=1))
+        print(json.dumps(read_dir(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 4), indent=1))
     else:
         print(__doc__)

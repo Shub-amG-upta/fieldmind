@@ -6,9 +6,15 @@
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s162.sh > results/nd/m9_s162_sm8650.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592} ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"; COOL_C=35.1; DEF=4; V=v75; ID=M9-S162
+CHIP=${1:-sm8650}   # M9-S170 (G): the same design on the SM8750 with `run_m9_s162.sh sm8750`; no argument = M9-S162 exactly as registered
+case $CHIP in
+  sm8650) export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592}; COOL_C=35.1; DEF=4; V=v75; ID=M9-S162; SOC=SM8650 ;;
+  sm8750) export ANDROID_SERIAL=${ANDROID_SERIAL:-1d9c8f40}; COOL_C=36.0; DEF=6; V=v79; ID=M9-S170; SOC=SM8750 ;;
+  *) echo "usage: run_m9_s162.sh [sm8650|sm8750]"; exit 2 ;;
+esac
+export ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
 # M9-S158 runs inside run_m9_s157.sh (there is no run_m9_s158.sh), so that driver is in the wait list
-WAIT_FOR=${WAIT_FOR:-"run_m9_s157.sh|run_m9_s159.sh|run_m9_s156.sh|run_m9_s154.sh"}; OUT=results/nd/m9_s162_sm8650
+WAIT_FOR=${WAIT_FOR:-"run_m9_s157.sh|run_m9_s159.sh|run_m9_s156.sh|run_m9_s154.sh"}; OUT=results/nd/m9_s162_sm8650; [[ $CHIP == sm8750 ]] && OUT=results/nd/m9_s170_sm8750
 mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
@@ -19,8 +25,8 @@ grep -q "^## Amendments M9-S160 to M9-S163" reports/nd/m9_cause_prereg.md || { s
 while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
 [ -s $BT ] && [ -e $L/lib/libggml-htp-$V.so ] || { say "not run: pin-hmxsel is not on this laptop; queue moves on"; exit 0; }
 LC=$(head -1 $BT | cut -c1-9)
-[[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
-soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650* ]] || { say "board is $soc; stop"; exit 1; }
+[[ "$(adb get-state 2>/dev/null)" == device ]] || { say "$SOC not connected; stop"; exit 1; }
+soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == $SOC* ]] || { say "board is $soc; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server llama-eval-callback test-backend-ops genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a board process is running; waiting"; sleep 60; done
 ls_=$(cd $L && { find ./lib -type f; echo ./bin/llama-server; } | sort | xargs shasum -a 256 | tr -s ' ')
 bs=$(adb shell "cd $P 2>/dev/null && find . -type f | sort | xargs sha256sum" < /dev/null 2>/dev/null | tr -d '\r' | tr -s ' ')
@@ -69,5 +75,5 @@ with open('$OUT/$arm.jsonl','a') as f:
   done
   stop; last=$(date +%s); echo done > $OUT/$arm.done
 done
-"${PY[@]}" -m bench.nd_s162 read $OUT > $OUT/reading.json 2>&1
+"${PY[@]}" -m bench.nd_s162 read $OUT $DEF > $OUT/reading.json 2>&1
 say "$ID done: $("${PY[@]}" -c "import json; r=json.load(open('$OUT/reading.json')); print(r.get('false_alarms'), r.get('reading'))" 2>&1)"
