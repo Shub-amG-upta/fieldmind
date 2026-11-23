@@ -1,4 +1,4 @@
-# 5 Why the answers change, and the fix (DRAFT v1.1, S, 2026-11-22: M9-S119–S129 results in; §5.5 evidence chain, 11.6)
+# 5 Why the answers change, and the fix (DRAFT v1.2, S, 2026-11-24: §5.5 evidence chain updated to M9-S173 pass a; 11.47)
 
 ## 5.1 What it is not
 - **Not precision or the model format.** With the same weights, formats and graph, one HVX thread is bit-identical on both
@@ -75,14 +75,20 @@ mitigation is one NPU user at a time, which an app cannot enforce from inside Li
 | 5 | it starts in the prompt pass | **shown** | 99.5 % of first differences in prefill (`review_recheck_2026-11-19.md`) |
 | 6 | it needs a full graph, not one operation | **shown** (negative) | 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies; short chains rarely, never reproducibly (M9-30, M9-40, M9-S49) |
 | 7 | it is a data race, not floating-point reordering | **supported by three lines** | (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading, 13 Nov, `NOVELTY_REVIEW.md` §6b); (b) data: the fix returns the default's own race-free answer bit for bit (38–40 % of default calls equal it; 1,342 / 1,344 changed calls are one-offs; `clean_answer_2026-11-22.md`, post hoc); (c) timing: a 100 µs wait before the output copy fixes v75 up to ~1,400 tokens (M9-22, S42), and a tile probe finds 0 wrong copies while the share falls (M9-43, S47), so observing it moves it |
-| 8 | heat amplifies it | **shown** (both chips) | randomised blocks: v79 p = 0.005 (M9-S125), v75 p = 0.042 (M9-S130); odds × 2 per 13 °C (M9-S103) |
-| 9 | which HMX matmuls carry it (attention projections or feed-forward) | **open, registered** | [PENDING M9-S135 v75, M9-S136 v79: cap only one class] |
-| 10 | where exactly: which stage, which hand-off | **located mainly at dequantization (registered M9-S137); the hand-off hypothesis under test** | barriers at every producer-side hand-off do not help (M9-16), but they never sat on the threads that *read* data written by the DMA engine or by HMX; the race matches the two stages where completion is observed on one thread and the data read on others (weight dequantization, output copy), not activation conversion, where each thread fetches and reads its own data (`barrier_reading_2026-11-22.md`) M9-S137 (§5.6): no single stage removes it, weight dequantization carries most of it [PENDING M9-S143 (long prompts), M9-S148 / S151 (pairs)] |
-| 11 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
+| 8 | heat amplifies it | **shown on v79; v75 replicated in direction** | randomised blocks: v79 p = 0.005 (M9-S125); v75 p = 0.042 (M9-S130), then p = 0.116 (M9-S150, registered "no heat effect"). Post hoc, the "cool" blocks stay cool for only ~4 long prompts: on those calls cool vs hot is 0.52 vs 0.84, 0.47 vs 0.83, 0.63 vs 0.90 odd (p 0.0001, 0.00006, 0.0007), and the odds rise × 1.9–2.8 per 10 °C (`rawdata_review_2026-11-23.md` §2). [PENDING M9-S167: powered v75 run with this as a registered secondary] |
+| 9 | which HMX matmuls carry it | **shown, chip-specific** | v75: the feed-forward matmuls (M9-S135); v79: both classes are needed and the remainder lies outside the ffn and the output head (M9-S136, M9-S157: token_embd 20 / 20, ffn + token_embd 5 / 6 varying) |
+| 10 | which stage of the multiply | **shown (pairs)** | one stage on one thread: v75 none (M9-S137, S143), v79 the output copy (M9-S138); **dequantization + output copy together on one thread remove it on both chips** (M9-S148, M9-S151; on v79 also activation + output, not activation + dequantization) |
+| 11 | which hand-off | **shown by placement** | one 100 µs wait per arm (M9-S165 v75, M9-S166 v79): **before the output copy 0 / 0 on both chips**; after the DMA and after dequantization 1–3 prompts on v75, 0–1 on v79; on the HMX thread before `done` 4 / 2 on v75, 0 / 0 on v79; once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 "one hand-off: output"; v79 "several hand-offs: a timing effect" |
+| 12 | what it is not | **refuted (registered)** | a work-queue worker running a task twice (M9-S152 / S153 W arms; the counter works on both chips, M9-S158); a missing barrier on the producer side (M9-16) or the consumer side (M9-S152 / S153 B arms); the pipelined overlap of HMX and HVX work as the sole cause (M9-S171: synchronous loop 2 / 4 varying on v75, 17 / 16 on v79; over 300 warm calls on v75 16 / 20, M9-S173 pass a); the idle HMX thread's HVX release (M9-S171, 20 / 20 both chips); an HMX unlock (M9-S165 / S166); overlapping buffers (the layout code allocates every live buffer separately) |
+| 13 | it is a timing margin that heat erodes | **inferred, forward test registered** | a fresh session on a cool chip gives the race-free answer on 75–100 % of its first 20 calls, then it switches on within 20–60 calls (both chips, 10 arms); shorter waits fail earlier as the chip warms (wait sweep M9-S42); 100 µs held over 300 calls on v75 (M9-S55) but not on the hotter v79 (M9-44) (post hoc, `rawdata_review_2026-11-23.md`). [PENDING M9-S172: P(changed) = σ(a + b·T − c·wait), fitted on one pass, predicting the other] |
+| 14 | the instruction | **open** | which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules (task 11.49); every probe that could observe the late write moves the race |
+| 15 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
 
-**How to read it.** Steps 1–6 rest on registered contrasts with the opposite outcome on the same files, so they are the paper's
-mechanism claims. Step 7 now rests on three independent lines (code, bit-level data, timing); it is still not an instruction-level proof,
-because every probe that could show the racing load moves the race. Steps 9–10 are what remains; 9 is a thread-count contrast that observes nothing inside the kernels.
+**How to read it (v2, S, 2026-11-24 ~04:00).** Steps 1–6 and 9–12 rest on registered contrasts with the opposite outcome on the same files. Together they
+locate the race at the **cross-thread hand-offs inside the HMX chunk loop**: an HVX thread reads data that the DMA engine, HMX or another HVX thread
+wrote moments earlier, and the answer depends on whether that write has landed. Every working fix either adds time at a hand-off (a wait) or leaves
+fewer threads to consume at once (one thread, the cap), and heat shortens the time available (step 13, inferred). What is not shown is the
+instruction (step 14): the mechanism is **located and characterised, inferred at the level of "late-landing write", open at the instruction level**.
 
 ## 5.6 Which stage of the HMX multiply (registered, M9-S137, v75)
 `pin-hmxinl` runs one stage of every HMX multiply on a single thread (inline) while the others keep the default 4 threads; Llama
@@ -101,5 +107,6 @@ because every probe that could show the racing load moves the race. Steps 9–10
 output copy about half of the rest, activation conversion very little, which matches the two stages where one thread observes that
 the DMA engine or HMX has finished and other threads read the result. With all three stages inline the answers equal the fix's bit
 for bit (98 / 98 in both passes) although the two settings split the work differently: the fix changes timing, not arithmetic.
-Post hoc, the stages are not independent (one stage inline helps more than independence allows). [PENDING M9-S143: long prompts;
-M9-S148 / S151: pairs of stages; M9-S138: the 8 Elite.]
+Post hoc, the stages are not independent (one stage inline helps more than independence allows). Since then: on long prompts v75 still
+has no single stage (M9-S143); on v79 the output copy alone removes it (M9-S138); dequantization + output copy together remove it on both chips
+(M9-S148, M9-S151), see §5.5 steps 10–12.
