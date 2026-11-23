@@ -1,3 +1,50 @@
+# Abstract DRAFT v5 (S, 2026-11-23 evening: weaknesses #4 "so what", #2 "just a llama.cpp bug", #6 heat statistics; for Gagan and Shubham, not agreed yet; v4.1 kept below; `latex/paper.tex` unchanged until agreed)
+
+**Title, option A (recommended):** **Same Prompt, Different Answer: Silent Run-to-Run Variation of LLMs on Phone NPUs**
+**Title, option B (v4.1, keeps heat):** Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs
+(Why A: heat is shown at p < 0.05 on one chip and replicated only in direction on the other, so it should not lead the title; the
+abstract still reports it.)
+
+Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
+Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. The variation is not one
+runtime's bug: llama.cpp's Hexagon backend varies at its default settings, on both a pinned and a current master build; Qualcomm's
+own Genie varies mostly when the chip is hot; and Google's LiteRT varies when two processes share the NPU. The CPU and GPU of every
+device repeat exactly, and so do the Apple Neural Engine at maximum load and Intel's Meteor Lake NPU at a median 101 °C. It changes
+conclusions: in llama.cpp on the 8 Elite, the model's numbers change on 90–94 of 100 agent prompts, identical GSM8K runs score
+between 13 % and 63 %, and a single pass orders two configurations 10 points apart the wrong way 37 % of the time; on the 8 Gen 3,
+gaps of 1–2 points, the usual size of a leaderboard gap, come out reversed in 6–32 % of comparisons. Averaged metrics hide it:
+perplexity agrees within 0.01 % across runs whose per-chunk values differ. Heat raises the variation in randomised hot and cool
+blocks on the 8 Elite (85 % vs 73 % of calls, p = 0.005); on the 8 Gen 3 two randomised runs agree in direction (p = 0.04 and
+0.12), and a cool chip varies too. We trace llama.cpp's variation to a race in the multi-threaded hand-offs around the HMX matrix
+unit: running HMX matrix multiplies on one thread removes it on all three chips at a 6–10 % cost, the fix holds under CPU load,
+seeded sampling, long prompts and a second NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). We
+release the stress protocol and a one-command phone checker.
+
+**What changed from v4.1, and why:**
+- **#6 heat:** "heat raises the variation on both chips (… 8 Gen 3 p = 0.04)" → 8 Elite p = 0.005 stated as before; 8 Gen 3 "two
+  randomised runs agree in direction (p = 0.04 and 0.12)", because the registered replication M9-S150 read "no heat effect"
+  (H 164 / 178, C 158 / 180, p = 0.116). The pooled test (MH OR 1.86, p = 0.0003) is post hoc, so it stays out of the abstract and
+  goes in the body labelled post hoc. Title option A drops "Hotter Chip".
+- **#4 so what:** added the leaderboard-flip numbers (`reports/nd/leaderboard_flips_2026-11-23.md`, post hoc on existing passes,
+  verified by a Monte Carlo re-derivation 0.366 vs 0.3667): 8 Elite default, 10-point gap reversed 37 % of single passes; 8 Gen 3,
+  1–2-point gaps reversed 6–32 %. The 17–18 reply-text count was dropped to make room (it stays in §4).
+- **#2 not just llama.cpp:** the cross-runtime sentence moved up front as "not one runtime's bug"; "on both a pinned and a current
+  master build" added (M9-S59, master a49db739f of 17 Nov, SM8750: "persists on the newest master"). **Before 27 Nov the wording
+  says only what M9-S59 tested;** the 11.42 re-check (~1 Dec) is after registration, so if it disagrees the full paper changes.
+- **Dropped:** the margin-based-law sentence (weakness #7: the per-token law failed both forward tests, M9-S139 / S140; the ranking
+  result M9-S122 stays in §4.7). Restore it if you want it; it costs ~35 words.
+- **Pending:** the cause sentence ("a race in the multi-threaded hand-offs around the HMX matrix unit") is updated after M9-S165 /
+  S166 (tomorrow morning): if one hand-off reads, it becomes "at the hand-off between …".
+316 words (MobiSys registration: ≥ 100, no placeholders).
+
+**Numbers and sources (v5, new or changed rows):**
+| claim | source |
+|---|---|
+| reversed 37 % at 10 points (8 Elite default); 6–32 % at 1–2 points (8 Gen 3) | `leaderboard_flips_2026-11-23.md` (M9-41, M9-36, m8b passes; post hoc) |
+| current master build also varies | M9-S59 (#46, SM8750, a49db739f, 17 Nov): default 18 and 19 of 20 prompts varying in its two passes |
+| 8 Gen 3 two randomised runs, p = 0.04 and 0.12 | M9-S130 (160 / 178 vs 147 / 177, p = 0.042); M9-S150 (164 / 178 vs 158 / 180, p = 0.116) |
+| 8 Elite randomised, p = 0.005 | M9-S125 (151 / 178 vs 132 / 180) |
+
 # Abstract DRAFT v4.1 (S, 2026-11-22 16:5x: heat sentence now both chips, M9-S130 "heat causes it" on the 8 Gen 3, re-derived from raw rows; v4 (S, 2026-11-22 evening; v3 with its three [CHECK]s resolved by M9-S119–S129 and ST-1a2; for Gagan and Shubham, not agreed yet; v3 kept below)
 
 **Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs**
