@@ -257,6 +257,16 @@ def test_wqsel2_env():
             board.lane_command("npu", "x.gguf", nd_env=[bad])
 
 
+def test_line_env_one_or_two_named_handoffs():
+    from bench import board
+    import pytest
+    for ok in ("ND_LINE=out", "ND_LINE=deq", "ND_LINE=dma", "ND_LINE=act", "ND_LINE=unl", "ND_LINE=hmw", "ND_LINE=deq+out"):
+        assert ok + " " in board.lane_command("npu", "x.gguf", nd_env=[ok])
+    for bad in ("ND_LINE=", "ND_LINE=out+", "ND_LINE=copy", "ND_LINE=deq+out+dma", "ND_LINE=out;rm -rf /", "ND_LINE=OUT"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
 def test_taskset_only_the_two_core_classes_and_before_the_binary():
     """1.6 (M9-S163): ND_TASKSET allows only 03 (cpu0-1) and 1c (cpu2-4) of the SM8650; it becomes a taskset prefix on the server."""
     from bench import board

@@ -1,0 +1,142 @@
+From 8c6372eb83cff7b6fff35d4378c2fb7c3334a88f Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Mon, 23 Nov 2026 18:46:03 +0530
+Subject: [PATCH] nd 11.46 (M9-S165 / M9-S166): ND_LINE adds one 100 us wait at
+ a single HMX-matmul hand-off (dma / deq / out / act) or, on the HMX queue
+ thread before done, an HMX release + re-take (unl) or the same wait (hmw);
+ bits 64..2048 of kparams->vtcm_src3_size. Unset = pin-wqsel2 behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 13 ++++++++++++-
+ ggml/src/ggml-hexagon/htp/hmx-queue.c  | 11 +++++++++++
+ ggml/src/ggml-hexagon/htp/matmul-ops.c | 21 +++++++++++++++++++++
+ 3 files changed, 44 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 759ae7725..26c74e293 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5268,7 +5268,18 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+                 a ? a : "(unset)", b ? b : "(unset)", t ? t : "(unset)", m);
+         return m;
+     }();
+-    kparams->vtcm_src3_size = nd_inline | nd_wq;
++    // nd 11.46 (M9-S165): ND_LINE = any of "dma", "deq", "out", "act", "unl", "hmw" joined by "+": one 100 us wait (or, for
++    // "unl", an HMX release + re-take) at that hand-off of every HMX matmul. Bits 64..2048 of the same field. Unset = unchanged.
++    static const int nd_line = [] {
++        const char * e = getenv("ND_LINE"); int m = 0;
++        if (e) {
++            if (strstr(e, "dma")) m |= 64;  if (strstr(e, "deq")) m |= 128; if (strstr(e, "out")) m |= 256;
++            if (strstr(e, "act")) m |= 512; if (strstr(e, "unl")) m |= 1024; if (strstr(e, "hmw")) m |= 2048;
++        }
++        fprintf(stderr, "nd line: ND_LINE=%s bits=%d (64 dma, 128 deq, 256 out, 512 act, 1024 unl, 2048 hmw)\n", e ? e : "(unset)", m);
++        return m;
++    }();
++    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line;
+     return true;
+ 
+     GGML_UNUSED(src0);
+diff --git a/ggml/src/ggml-hexagon/htp/hmx-queue.c b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+index c369d3dd2..de7af75ea 100644
+--- a/ggml/src/ggml-hexagon/htp/hmx-queue.c
++++ b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+@@ -9,11 +9,17 @@
+ #include <qurt_hvx.h>
+ 
+ #include <HAP_compute_res.h>
++#include <HAP_perf.h>
++#include <stdatomic.h>
+ 
+ #include "hmx-queue.h"
+ 
+ #define QURT_LOWEST_PRIO (254)
+ 
++// nd 11.46 (M9-S165): set by every HMX matmul from ND_LINE (matmul-ops.c); bit 1024 = release and re-take HMX after each job,
++// bit 2048 = 100 us busy-wait after each job; both before the job's `done` is set. 0 = unchanged.
++atomic_uint nd_hmx_line = 0;
++
+ static inline void hmx_lock(hmx_queue_t q)
+ {
+     if (!q->hmx_locked) {
+@@ -49,6 +55,11 @@ static inline void hmx_queue_process(hmx_queue_t q, bool* killed) {
+                     htp_trace_event_start(q->trace, HTP_TRACE_EVT_HMX_COMP, ir);
+                     d->func(d->data);
+                     htp_trace_event_stop(q->trace, HTP_TRACE_EVT_HMX_COMP, ir);
++                    {   // nd 11.46 (M9-S165)
++                        const unsigned nd_l = atomic_load_explicit(&nd_hmx_line, memory_order_relaxed);
++                        if (nd_l & 1024) { hmx_unlock(q); hmx_lock(q); }
++                        if (nd_l & 2048) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < 100) { } }
++                    }
+                     break;
+             }
+ 
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index e9c9a8680..d1f67353a 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -150,6 +150,21 @@ static int32_t nd_inline_mask = 0;
+ static int32_t nd_cbar = 0;
+ #define ND_CBAR() do { if (nd_cbar) { asm volatile ("syncht" : : : "memory"); } } while (0)
+ 
++// nd 11.46 (M9-S165): ND_LINE on the host -> bits 64..2048 of the same field. Each bit adds one 100 us busy-wait (M9-21's
++// value) at exactly one hand-off, on the calling thread, after the producer has finished and before the consumer starts:
++//   64 dma : entry of dequantize_tiled_weight_chunk_to_fp16_tiles (DMA -> HVX dequant workers)
++//  128 deq : end of dequantize_tiled_weight_chunk_to_fp16_tiles, after the workers joined (HVX stores -> HMX weight loads)
++//  256 out : entry of transfer_output_chunk_threaded (HMX :after stores -> HVX output-copy workers; M9-21's W location)
++//  512 act : end of transfer_activation_chunk_threaded (HVX stores -> HMX activation loads)
++// 1024 unl : hmx-queue.c, after each job and before `done`: release and re-take the HMX resource
++// 2048 hmw : hmx-queue.c, after each job and before `done`: the same 100 us busy-wait on the HMX queue thread
++// 0 = unchanged (pin-wqsel2 behaviour).
++static int32_t nd_line = 0;
++extern atomic_uint nd_hmx_line;   // defined in hmx-queue.c
++static inline void nd_line_wait(int32_t bit) {
++    if (nd_line & bit) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < 100) { } }
++}
++
+ static int htp_mm_init_context(
+     struct htp_ops_context * octx,
+     const struct htp_mm_kernel_params * kparams
+@@ -157,6 +172,8 @@ static int htp_mm_init_context(
+     nd_inline_mask = kparams->n_hmx ? (kparams->vtcm_src3_size & 7) : 0;
+     if (kparams->n_hmx) {   // nd 11.41: set by every HMX matmul; constant for a session (one env per server)
+         nd_cbar = (kparams->vtcm_src3_size >> 4) & 1;
++        nd_line = kparams->vtcm_src3_size & (64 | 128 | 256 | 512 | 1024 | 2048);   // nd 11.46 (M9-S165)
++        atomic_store_explicit(&nd_hmx_line, (unsigned) (nd_line & (1024 | 2048)), memory_order_relaxed);
+         atomic_store_explicit(&nd_wq_once, (kparams->vtcm_src3_size >> 3) & 1, memory_order_relaxed);
+         // nd M9-S158: with bit 32, add exactly 1 to each repeat counter, once per DSP session, so the host must print
+         // "nd wqdup: run 1 any 1" if the DSP-to-host counter path works.
+@@ -2473,6 +2490,7 @@ static void dequantize_tiled_weight_chunk_to_fp16_tiles(
+         worker_callback_t dequant_worker_fn, int n_threads) {
+ 
+     if (nd_inline_mask & 2) { n_threads = 1; }   // nd M9-S137
++    nd_line_wait(64);                            // nd M9-S165: dma
+     assert(n_cols  % HTP_MM_HMX_TILE_N_COLS == 0);
+     assert(k_block % HTP_MM_HMX_TILE_N_COLS == 0);
+ 
+@@ -2505,6 +2523,7 @@ static void dequantize_tiled_weight_chunk_to_fp16_tiles(
+         int n_tasks = hex_smin((int) state.n_tasks, n_threads);
+         worker_pool_run_func(ctx->worker_pool, dequant_worker_fn, &state, n_tasks);
+     }
++    nd_line_wait(128);                           // nd M9-S165: deq
+ }
+ 
+ typedef struct {
+@@ -2556,6 +2575,7 @@ static void transfer_output_chunk_col_chunk_worker_fn(unsigned int n, unsigned i
+ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst, const float *src2, const __fp16 *vtcm_src,
+                                               int n_rows, int n_cols, int dst_stride, uint32_t src2_stride, int dst_cols, int n_threads) {
+     if (nd_inline_mask & 4) { n_threads = 1; }   // nd M9-S137
++    nd_line_wait(256);                           // nd M9-S165: out
+     assert(n_cols % HTP_MM_HMX_TILE_N_COLS == 0);
+ 
+     if (n_rows <= 0) return;
+@@ -2713,6 +2733,7 @@ static void transfer_activation_chunk_threaded(const struct activation_transfer_
+     } else {
+         worker_pool_run_func(ctx->worker_pool, transfer_activation_chunk_worker_fn, &state, active_threads);
+     }
++    nd_line_wait(512);                           // nd M9-S165: act
+ }
+ // --- Async HMX matmul job (for pipeline overlap) ---
+ 
+-- 
+2.50.1 (Apple Git-155)
+

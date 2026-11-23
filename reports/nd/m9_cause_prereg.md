@@ -5048,3 +5048,62 @@ from their `blocks.tsv`), so "hot" means as hot as the hot blocks that test heat
 - Scorer `bench.nd_s164` (8 tests; 4 mutations caught). Driver `results/nd/run_m9_s164.sh`, after M9-S156 (last in the SM8650 queue).
 
 **Energy note for the SM8650 queue M9-S154 to M9-S164 (S, 2026-11-23 12:45 laptop clock, logger started 12:44, before any arm of M9-S156 to M9-S164; M9-S154's first arm D512_a and the start of D1024_a were not covered; Shubham: "we are measuring energy for each run right, if not measure it").** One continuous fuel-gauge log over the whole queue (`results/nd/fg_session_sm8650.sh`: board logger every ~100 ms, laptop / board clock syncs every 15 min, csv pulled every 15 min; stops 10 min after the last queue driver ends), cut per arm afterwards with `bench.nd_energy_cut` from each driver's own log (windows: M9-S154 / S156 / S159 / S157-S158 "arm X start" to "X done:"; M9-S162 arm start to its block 4 line; M9-S163 nd_queue run / done; M9-S164 the perplexity run only, not its heat phase). **Secondary, reported, never part of a reading.** Every figure is a fuel-gauge reading used as read (`energy_fuelgauge_prereg.md` method, unchanged); gross J per call is not a per-call energy of the model alone (windows include each driver's overheads). The logger is a shell loop on the board's CPU; M9-S131 / S134 read no CPU-load effect on the race. Not logged: the SM8750 (G's board).
+
+## Amendments M9-S165 and M9-S166 (task 11.46: at which hand-off of the HMX matmul is the race?) (fixed 2026-11-23 18:50 laptop clock, BEFORE any build or call; S, Shubham: "right now focus only on finding the cause line, queue those at the top")
+**Why.** The pair dequantization + output copy run inline removes the variation on both chips (M9-S148 v75, M9-S151 v79). No single
+stage inline does it (M9-S137). A consumer-side `syncht` did not help (M9-S152 / S153 B arms), and the work-queue re-run is refuted
+(W arms). On v79 the remainder lies outside the ffn and head matmuls (M9-S157). The cause is localised to the HMX matmul's
+hand-offs but not to a line. Reading the pipelined loop at the pin (`matmul-ops.c` ~2900–2960) shows no host-ordering hazard: every
+buffer is reused only after a synchronous worker join or a FIFO `hmx_queue_pop`. What remains is a write that lands late at one of
+the hand-offs between the DMA, the HVX workers and the HMX unit (spec `reports/nd/spec_11_46_2026-11-23.md`). The HMX programmer's
+reference that would settle the `:after` store question is not available here (searched this laptop, 23 Nov), so this test uses
+placement instead: one wait at one hand-off per arm.
+
+**Build `pin-line`:** `pin-wqsel2`'s chain (99b95488c + s83, s135, s137, s152, s157; tree c1ef951b3a71) plus
+`paper_nd/patches/s165_line/` (commit 8c6372eb8 on 2080f56cc, branch `nd-line`, tree 36bda1ba71d5). Unset env = `pin-wqsel2`.
+`ND_LINE` (host, `+`-joined, whitelisted in `bench/board.py`, test) sets bits 64..2048 of the HMX-matmul kernel field already used by
+S137 / S152, and the server prints `nd line: ND_LINE=… bits=N` once:
+- `dma` (64): 100 µs busy-wait at the entry of `dequantize_tiled_weight_chunk_to_fp16_tiles` (weight DMA → HVX dequantization);
+- `deq` (128): 100 µs at its end, after the workers joined (HVX weight stores → HMX weight loads, before `hmx_queue_push`);
+- `out` (256): 100 µs at the entry of `transfer_output_chunk_threaded` (HMX output stores → HVX output copy; M9-21's W location);
+- `act` (512): 100 µs at the end of `transfer_activation_chunk_threaded` (HVX activation stores → HMX activation loads);
+- `unl` (1024): in `hmx_queue_process` (`hmx-queue.c`), after each job and before `done`: `hmx_unlock(q); hmx_lock(q);`
+  (release and re-take the HMX resource; assumption, not verified in documentation: release waits for the unit to drain);
+- `hmw` (2048): the same place, a 100 µs busy-wait on the HMX queue thread before `done`.
+- **Why 100 µs (cited, not tuned):** M9-21's value (about 10⁵ cycles); the waits are placement probes, and their time cost is
+  reported, not read as a fix's cost.
+Built by G (Docker rule) with `bench/nd_build_m3.sh`; build record `results/nd/m9_s165_build.txt` (first line: commit), package and
+`MANIFEST.sha256` in `~/nd-m3-build/pin-line/` on S's laptop; the package must print that commit. Not compiled before registration
+(no Hexagon toolchain on S's laptop); a compile failure fixed only by a transcription correction is recorded and does not change the design.
+
+**M9-S165 (SM8650, S).** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts of `reports/data/nd_m9_first20.json` × 5, first 2
+calls of a session set aside, all arms on `pin-line` at the default 4 HVX threads, one server per arm, cooling to ≤ 35.1 °C and
+≥ 10 min between arms, date pinned. 18 palindromic arms: **D_a OUT_a DEQ_a DMA_a ACT_a HMW_a UNL_a DO_a C_a | C_b DO_b UNL_b
+HMW_b ACT_b DMA_b DEQ_b OUT_b D_b**. D: nothing set; C: `ND_HMX_NHVX=1`; DO: `ND_LINE=deq+out`; the rest `ND_LINE=<name>`.
+- **Measures (as M9-S152):** varying prompts (of 20) per arm, bit-identical share, reply-text varying prompts, median call.
+- **Validity (as M9-S152):** (i) D varies (≥ 10 / 20 in each D arm); (ii) C fixes it (≤ 1 in each C arm); (iii) every lane log shows
+  "hwinfo: threads 4"; (iv) every arm's `nd line:` shows its bits (D, C 0; OUT 256; DEQ 128; DMA 64; ACT 512; HMW 2048; UNL 1024; DO
+  384). (i)–(iii), or (iv) failing in a D or C arm → **no reading**; (iv) failing in another arm → "void: <class>".
+- **Per class** X: "fixes it" if ≤ 1 prompt varies in both passes; "does not fix it" if share < 0.95 in both; else "partly".
+- **Hand-off groups:** output = {OUT, HMW}; weights = {DEQ}; dma = {DMA}; activation = {ACT}. **Readings, in this order:**
+  1. UNL fixes it → "**releasing the HMX unit before `done` removes it: HMX work is still in flight when hmx-queue.c sets `done`
+     (`atomic_fetch_add(&d->done, 1)` after `d->func`): line-level cause**";
+  2. exactly one group fixes it → "**one hand-off: <group>**" (the hand-off and its lines named as above);
+  3. more than one group → "a wait at several hand-offs removes it: a timing effect; the line is not shown";
+  4. no group, DO fixes it → "only the weight and output hand-offs together (as the inline pair); no single line";
+  5. every class "does not fix it" → "no wait at these hand-offs removes it: not a late-landing write at any of these lines";
+  6. otherwise "partly: …".
+- **Secondary (reported, not read):** median call per arm (cost of each wait); calls equal to C's answer per arm.
+- **Expected (a guess, not a test):** OUT fixes it on v75 (M9-S55: 100 µs at this place, 0 / 596 odd), so the open questions are
+  whether HMW and UNL (the producer side, before `done`) also do, and whether DEQ / DMA / ACT do. If OUT and HMW fix it and the
+  rest do not, the reading is "one hand-off: output", which names the line pair `done` / output copy but is still a placement
+  result: the fix at that line (an HMX completion wait) is a follow-up build.
+- **Limits:** a wait shows where extra time removes the race, not which instruction is missing; one model, short prompts; 100 µs at
+  one place also shifts the timing of everything after it, so reading 3 is a real possibility; UNL depends on an undocumented
+  property of `HAP_compute_res_hmx_unlock`.
+- Scorer `bench.nd_s165` (9 tests incl. the driver's arm order and env; 8 mutations caught, 23 Nov). Driver
+  `results/nd/run_m9_s165.sh sm8650`, run by `results/nd/chain_s_sm8650_cause.sh` at the first arm-driver boundary after the
+  package arrives (it jumps ahead of every other SM8650 item).
+**M9-S166 = M9-S165 on the SM8750 (G runs).** Unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (lane
+check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s166_sm8750/`. Driver `results/nd/run_m9_s165.sh sm8750`; S asks G to
+run it first after M9-S155, ahead of M9-S160 / S161. Not S's run.
