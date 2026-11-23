@@ -5163,3 +5163,60 @@ H blocks no longer differ (calls 5–12: C 1.00 vs H 0.93 on v75, 0.84 vs 0.85 o
 runs (post hoc p 0.0001, 0.00006, 0.0007). **Added, as a pre-registered SECONDARY (reported, not the reading):** the same one-sided Fisher on
 only the first 4 calls of each block (`bench.nd_s167 score_first`, k = 4, test added, mutation caught). **The primary test and reading are
 unchanged** (the more conservative choice); the design (80 blocks of 12, C hold 45 °C) is unchanged.
+
+## Amendment M9-S171 (cause: does the race need the pipelined HMX/HVX overlap, or the HMX thread's HVX release?) (fixed 2026-11-23 22:12 laptop clock, BEFORE any build or call; S, Shubham: "yes do it")
+**Why.** Post hoc (`reports/nd/rawdata_review_2026-11-23.md` §3–4): in M9-S165's first pass every 100 µs wait inside the per-chunk loop
+removed most of the variation (OUT 0, DMA 1, DEQ 3, HMW 4 of 20 prompts varying) while the one wait outside the loop (ACT, 20) and the HMX
+release (UNL, 20) did nothing; the M9-S42 wait sweep shows shorter waits failing earlier as the chip warms. Together: a timing margin
+inside the **pipelined** chunk loop, where HMX job C_i runs while the HVX workers dequantize A_{i+1} and copy out C_{i-1}. llama.cpp
+already has a **synchronous** loop (used for small batches) with no such overlap. Separately, reading the HMX queue thread
+(`hmx-queue.c`): it calls `qurt_hvx_unlock()` when idle and nothing in the backend locks HVX again, while `n_threads` is forced equal to
+the number of HVX units (`main.c`). **Against that second idea (recorded before the run):** M9-S83 (v79 HMX cap 3 of 6) left contexts
+free and still varied.
+**Build `pin-nopipe`:** `pin-line`'s chain (tree 36bda1ba71d5, re-made on 99b95488c from the committed patches s83 … s165, tree checked
+equal) plus `paper_nd/patches/s171_nopipe/` (commit 387bfd52b, tree f569e1d60e84). Unset env = `pin-line`. `ND_NOPIPE=1`: the host
+solves and runs every HMX matmul with `pipeline = false` (the synchronous loop); `ND_HMX_KEEPHVX=1` (bit 4096): the HMX queue thread
+skips its idle `qurt_hvx_unlock()`; `ND_LINE_US=1..255` (bits 16–23): length of the ND_LINE waits (unset = 100 µs; for M9-S172). Lines
+`nd pipe: …` and `nd s171: …` printed once per server. Whitelisted (test, mutation caught). Built by G; record
+`results/nd/m9_s171_build.txt` (first line the commit; `# Tarball` line then its sha256); tarball `pin-nopipe-<commit9>-pkg.tar.gz`
+in S's Downloads. Not compiled before registration (no Hexagon toolchain here).
+**Design (each chip; S the SM8650, G the SM8750):** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts × 5, first 2 calls aside, all
+arms on `pin-nopipe` at the default threads (4 / 6), one server per arm, cooling (≤ 35.1 / 36.0 °C, ≥ 10 min), date pinned. Arms
+(palindromic): **D_a NP_a KH_a C_a | C_b KH_b NP_b D_b** (D nothing; NP `ND_NOPIPE=1`; KH `ND_HMX_KEEPHVX=1`; C `ND_HMX_NHVX=1`).
+- **Validity (as M9-S152):** D ≥ 10 / 20 varying in each D pass; C ≤ 1 in each C pass; lane logs show the default threads; each arm's
+  `nd pipe:` / `nd s171:` lines show its switches (D, C: as solved, bits 0; NP: forced off; KH: bits 4096). D or C failing → no reading;
+  NP or KH flags failing → that class void.
+- **Classes (M9-S152's rule).** **Readings, in order:** KH fixes it → "**the HVX release while idle (hmx-queue.c) is the line-level
+  cause**" (+ "the synchronous loop also removes it" if NP also does); else NP fixes it → "**the race needs an HMX job overlapping
+  multi-threaded HVX work on the neighbouring chunks (matmul-ops.c pipelined loop)**"; both "does not fix it" → "both hypotheses
+  refuted"; else "partly".
+- **Secondary (reported):** median call per arm (NP's and KH's cost vs D and vs C: a fix near D's speed would beat the thread cap).
+- **Expected (a guess, not a test):** NP fixes it; KH does not.
+- **Limits:** one model, short prompts; NP also changes the VTCM layout the solver picks; the KH arm assumes the idle release matters
+  only through HVX availability.
+- Scorer `bench.nd_s171` (4 tests incl. the driver's arms and env; 4 mutations caught). Driver `results/nd/run_m9_s171.sh sm8650|sm8750`.
+  Queue: on each board **first after the running cause-line run** once the package is there.
+
+## Amendment M9-S172 (prediction with a mechanism: does a wait buy a timing margin that heat erodes?) (fixed 2026-11-23 22:12 laptop clock, BEFORE any build or call; S)
+**Why.** Post hoc (`rawdata_review_2026-11-23.md` §1–3): the race switches on as a session warms; shorter waits fail earlier; a model in
+call count fails at 300 calls (M9-S55: 100 µs, 0 / 596), so temperature, which plateaus, is the candidate variable; per-call odds rise
+~2–2.8× per 10 °C in M9-S125 / S130 / S150.
+**Design (each chip; S the SM8650, G the SM8750):** `pin-nopipe`, default threads, Llama 3.2 3B, the 20 agent prompts, date pinned, one
+server per arm from a cool start (≤ 35.1 / 36.0 °C, ≥ 10 min). Arms (palindromic): **C_a** (`ND_HMX_NHVX=1`, 5 reps = 100 calls), **W0_a
+W30_a W60_a W100_a** (15 reps = 300 calls each; Wn = `ND_LINE=out ND_LINE_US=n`, W0 nothing set) | **W100_b W60_b W30_b W0_b**, **C_b**.
+A background sampler logs CPU max temperature every 2 s (epoch seconds) to `temps.tsv`.
+- **Changed** = a call's full token record differs from the fix's record for that prompt (C_a ∪ C_b; they must agree, else no reading).
+  Each call's time = its arm's first-call time (the queue's `run` line) + the cumulative latencies; its temperature = the nearest sample
+  within 10 s (else set aside).
+- **Model (frozen now):** logit P(changed) = a + b·(T − 60)/10 − c·wait/100, fitted by maximum likelihood on the four **_a** W arms only.
+- **Forward test:** predict each **_b** W arm's number of changed calls from its own calls' temperatures and wait; an arm is predicted if
+  |observed − predicted| ≤ max(2·sd, **15 calls**) (15 = 5 % of an arm, a choice, not derived). **Reading:** "**the margin law holds
+  forward**" if b > 0, c > 0 and ≥ 3 of 4 _b arms are predicted; "**fails forward**" if a sign is wrong or ≤ 1 arm is predicted; else
+  "partly".
+- **Validity:** C ≤ 1 prompt varying in each C arm and C_a = C_b per prompt; W0 ≥ 10 / 20 varying in each W0 arm; default threads; each
+  arm's `nd line:` / `nd s171:` lines show its wait (W0 and C: bits 0; Wn: ND_LINE bits 256 and wait_us = n); ≥ 90 % of W calls with a
+  temperature.
+- **Secondary (reported):** changed share per arm.
+- **Limits:** CPU-zone temperature at 2-s resolution, not the NPU's own; the wait sits at one hand-off (the output copy); one model.
+- Scorer `bench.nd_s172` (8 tests on synthetic calls from a known law incl. the driver's arms; 5 mutations caught after one test was
+  added). Driver `results/nd/run_m9_s172.sh sm8650|sm8750` (~4 h per chip), after M9-S168 on the SM8650; G after M9-S171 and M9-S169.

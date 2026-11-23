@@ -1,0 +1,94 @@
+From 387bfd52b8a33dc4e08cf410809aeb98c356716f Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Mon, 23 Nov 2026 22:07:55 +0530
+Subject: [PATCH] nd M9-S171 / M9-S172: ND_NOPIPE (force the synchronous HMX
+ loop), ND_HMX_KEEPHVX (HMX thread keeps its HVX context while idle),
+ ND_LINE_US (length of the ND_LINE waits, 1-255 us; unset = 100). Unset =
+ pin-line behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 17 +++++++++++++++--
+ ggml/src/ggml-hexagon/htp/hmx-queue.c  |  3 ++-
+ ggml/src/ggml-hexagon/htp/matmul-ops.c |  8 +++++---
+ 3 files changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 26c74e293..0eb5a2a8b 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5175,7 +5175,11 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+     struct htp_mm_kernel_params * kparams
+ ) {
+     const int aligned_tile_size = htp_mm_get_weight_aligned_tile_size(wtype);
+-    const bool pipeline = is_matmul_id ? false : htp_mm_hmx_pipeline(ne11);
++    // nd M9-S171: ND_NOPIPE=1 forces the synchronous HMX loop (no overlap of an HMX job with HVX work on the neighbouring chunks),
++    // the path llama.cpp already takes for small batches. Unset = unchanged.
++    static const bool nd_nopipe = [] { const char * e = getenv("ND_NOPIPE"); bool v = e && atoi(e) == 1;
++        fprintf(stderr, "nd pipe: ND_NOPIPE=%s (pipeline %s)\n", e ? e : "(unset)", v ? "forced off" : "as solved"); return v; }();
++    const bool pipeline = (is_matmul_id || nd_nopipe) ? false : htp_mm_hmx_pipeline(ne11);
+     // nd #67 (M9-S83): cap the HVX threads of HMX matmuls only (the prompt pass, >= 5 rows); every other op keeps the
+     // session's thread count. Cap from ND_HMX_NHVX (unset or 0 = no cap, i.e. 99b95488c's behaviour).
+     static const int nd_hmx_cap = [] { const char * e = getenv("ND_HMX_NHVX"); return e ? atoi(e) : 0; }();
+@@ -5279,7 +5283,16 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+         fprintf(stderr, "nd line: ND_LINE=%s bits=%d (64 dma, 128 deq, 256 out, 512 act, 1024 unl, 2048 hmw)\n", e ? e : "(unset)", m);
+         return m;
+     }();
+-    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line;
++    // nd M9-S171 / S172: ND_HMX_KEEPHVX=1 -> bit 4096 (the HMX queue thread keeps its HVX context while idle); ND_LINE_US=1..255 ->
++    // bits 16..23, the length of every ND_LINE wait in microseconds (unset or 0 = 100, pin-line's value). Unset = unchanged.
++    static const int nd_s171 = [] {
++        const char * k = getenv("ND_HMX_KEEPHVX"); const char * u = getenv("ND_LINE_US");
++        int us = u ? atoi(u) : 0; if (us < 0 || us > 255) us = 0;
++        int m = ((k && atoi(k) == 1) ? 4096 : 0) | (us << 16);
++        fprintf(stderr, "nd s171: ND_HMX_KEEPHVX=%s ND_LINE_US=%s wait_us=%d bits=%d\n", k ? k : "(unset)", u ? u : "(unset)", us ? us : 100, m);
++        return m;
++    }();
++    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line | nd_s171;
+     return true;
+ 
+     GGML_UNUSED(src0);
+diff --git a/ggml/src/ggml-hexagon/htp/hmx-queue.c b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+index de7af75ea..4823bffa4 100644
+--- a/ggml/src/ggml-hexagon/htp/hmx-queue.c
++++ b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+@@ -84,7 +84,8 @@ static void hmx_queue_thread(void * arg) {
+         unsigned int seqn = atomic_load(&q->seqn);
+         if (seqn == prev_seqn) {
+             // drop HVX context while spinning
+-            if (poll_cnt > 1 && poll_cnt == HMX_QUEUE_POLL_COUNT) {
++            if (poll_cnt > 1 && poll_cnt == HMX_QUEUE_POLL_COUNT &&
++                !(atomic_load_explicit(&nd_hmx_line, memory_order_relaxed) & 4096)) {   // nd M9-S171: ND_HMX_KEEPHVX keeps it
+                 qurt_hvx_unlock();
+             }
+             if (--poll_cnt) { hex_pause(); continue; }
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index d1f67353a..97a93a834 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -160,9 +160,10 @@ static int32_t nd_cbar = 0;
+ // 2048 hmw : hmx-queue.c, after each job and before `done`: the same 100 us busy-wait on the HMX queue thread
+ // 0 = unchanged (pin-wqsel2 behaviour).
+ static int32_t nd_line = 0;
++static int32_t nd_line_us = 100;  // nd M9-S172: ND_LINE_US (bits 16..23); 0 = 100 us as in pin-line
+ extern atomic_uint nd_hmx_line;   // defined in hmx-queue.c
+ static inline void nd_line_wait(int32_t bit) {
+-    if (nd_line & bit) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < 100) { } }
++    if (nd_line & bit) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < (uint64_t) nd_line_us) { } }
+ }
+ 
+ static int htp_mm_init_context(
+@@ -172,8 +173,9 @@ static int htp_mm_init_context(
+     nd_inline_mask = kparams->n_hmx ? (kparams->vtcm_src3_size & 7) : 0;
+     if (kparams->n_hmx) {   // nd 11.41: set by every HMX matmul; constant for a session (one env per server)
+         nd_cbar = (kparams->vtcm_src3_size >> 4) & 1;
+-        nd_line = kparams->vtcm_src3_size & (64 | 128 | 256 | 512 | 1024 | 2048);   // nd 11.46 (M9-S165)
+-        atomic_store_explicit(&nd_hmx_line, (unsigned) (nd_line & (1024 | 2048)), memory_order_relaxed);
++        nd_line = kparams->vtcm_src3_size & (64 | 128 | 256 | 512 | 1024 | 2048 | 4096);   // nd 11.46 (M9-S165); 4096 M9-S171
++        { const int32_t us = (kparams->vtcm_src3_size >> 16) & 0xFF; nd_line_us = us ? us : 100; }   // nd M9-S172
++        atomic_store_explicit(&nd_hmx_line, (unsigned) (nd_line & (1024 | 2048 | 4096)), memory_order_relaxed);
+         atomic_store_explicit(&nd_wq_once, (kparams->vtcm_src3_size >> 3) & 1, memory_order_relaxed);
+         // nd M9-S158: with bit 32, add exactly 1 to each repeat counter, once per DSP session, so the host must print
+         // "nd wqdup: run 1 any 1" if the DSP-to-host counter path works.
+-- 
+2.50.1 (Apple Git-155)
+

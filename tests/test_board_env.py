@@ -267,6 +267,18 @@ def test_line_env_one_or_two_named_handoffs():
             board.lane_command("npu", "x.gguf", nd_env=[bad])
 
 
+def test_nopipe_keephvx_and_wait_length():
+    from bench import board
+    import pytest
+    for ok in ("ND_NOPIPE=1", "ND_HMX_KEEPHVX=1", "ND_LINE_US=1", "ND_LINE_US=30", "ND_LINE_US=100", "ND_LINE_US=255"):
+        assert ok + " " in board.lane_command("npu", "x.gguf", nd_env=[ok])
+    cmd = board.lane_command("npu", "x.gguf", nd_env=["ND_LINE=out", "ND_LINE_US=60"])
+    assert "ND_LINE=out " in cmd and "ND_LINE_US=60 " in cmd
+    for bad in ("ND_NOPIPE=0", "ND_NOPIPE=2", "ND_HMX_KEEPHVX=yes", "ND_LINE_US=0", "ND_LINE_US=256", "ND_LINE_US=030", "ND_LINE_US=1000"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
 def test_taskset_only_the_two_core_classes_and_before_the_binary():
     """1.6 (M9-S163): ND_TASKSET allows only 03 (cpu0-1) and 1c (cpu2-4) of the SM8650; it becomes a taskset prefix on the server."""
     from bench import board
