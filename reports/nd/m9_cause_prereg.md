@@ -5220,3 +5220,28 @@ A background sampler logs CPU max temperature every 2 s (epoch seconds) to `temp
 - **Limits:** CPU-zone temperature at 2-s resolution, not the NPU's own; the wait sits at one hand-off (the output copy); one model.
 - Scorer `bench.nd_s172` (8 tests on synthetic calls from a known law incl. the driver's arms; 5 mutations caught after one test was
   added). Driver `results/nd/run_m9_s172.sh sm8650|sm8750` (~4 h per chip), after M9-S168 on the SM8650; G after M9-S171 and M9-S169.
+
+## Amendment M9-S173 (cause / fix: is the synchronous HMX loop, alone or with the output wait, race-free over 300 warm calls?) (fixed 2026-11-24 02:30 laptop clock, BEFORE any call of M9-S173; S, Shubham: "ok do it")
+**Why (from the first pass of M9-S171, SM8650, read at 01:50 before this registration; pass b was not yet in):** with the pipeline off
+(`ND_NOPIPE=1`) 2 of 20 prompts varied and 96 of 98 calls equalled the fix's answer; the 2 odd calls were call 75 and call 82, both late
+(warm), none in the first 60 calls; median call 2.95 s vs 2.93 s for the default and about 3.08 s for the fix. The HVX-context arm
+(`ND_HMX_KEEPHVX=1`) behaved like the default (20 / 20). So the residual may be heat-sensitive; 100-call arms barely reach the warm
+plateau. This run tests that with 300-call arms, and with the output wait added (`ND_LINE=out`, which runs inside the synchronous loop too).
+**Build:** `pin-nopipe` (G's d0449474e, sha256 5485c826…); nothing new to build. The two switches combine in `ND_LANE_ENV`.
+**Design (each chip; S the SM8650, G the SM8750):** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts, first 2 calls aside, default
+threads (4 / 6), one server per arm, cooling (≤ 35.1 / 36.0 °C, ≥ 10 min), date pinned. Arms (palindromic): **D_a** (nothing, 5 reps = 100
+calls) **NP_a** (`ND_NOPIPE=1`, 15 reps = 300) **NPO_a** (`ND_NOPIPE=1 ND_LINE=out`, 300) **C_a** (`ND_HMX_NHVX=1`, 100) | **C_b NPO_b NP_b D_b**.
+- **Measure:** an **odd** call = its full token record differs from the fix's record for that prompt (C_a ∪ C_b must agree, else no reading).
+  Per NP / NPO arm: **clean** if ≤ **2** odd calls of its 298 counted calls (a choice, not derived: 0.7 %; the fix had 0 / 596 in M9-S55
+  under another design and the NP arm of M9-S171 had 2 in 98), else **leaks**; a class is clean / leaks if both passes are, else partly.
+- **Readings:** NP clean → "**the synchronous loop alone is race-free over 300 warm calls**" (fix candidate; cost reported); else NPO clean →
+  "**the synchronous loop plus the output wait removes the residual**"; NP and NPO both leaking → "**a residual remains with the overlap off and
+  the wait on: not the overlap hand-off alone**"; else "partly" with both classes.
+- **Validity:** D ≥ 10 / 20 varying in each D pass; C ≤ 1 in each C pass; lane logs show the default threads; each arm's `nd pipe:` /
+  `nd line:` lines show its switches (D, C: as solved, bits 0; NP: forced off, bits 0; NPO: forced off, bits 256). D or C failing → no reading;
+  NP or NPO flags failing → that class void.
+- **Secondary (reported):** median call per arm (the cost of NP and NPO vs D and C); where in the arm the odd calls fall.
+- **Expected (a guess, not a test):** NP leaks a few warm calls; NPO is clean.
+- **Limits:** one model; short prompts; 300 calls reach the warm plateau only on the SM8650 (the SM8750 runs hotter); the clean threshold is a choice.
+- Scorer `bench.nd_s173` (5 tests incl. the driver's arms; 6 mutations caught). Driver `results/nd/run_m9_s173.sh sm8650|sm8750` (~3 h per chip).
+  Queue: right after M9-S171 on each board.
