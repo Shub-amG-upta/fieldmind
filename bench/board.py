@@ -161,6 +161,8 @@ CANDIDATES = {
     # (allenai/OLMo-2-0425-1B-Instruct @ 48d788eca847; record results/nd/m9_s168_models/OLMo-2-0425-1B-Instruct.json)
     "OLMo-2-0425-1B-Instruct-Q4_0-pure-embq8.gguf":
         "39a4c7b5c5a29626b42eaf4b8c405aa35173d7c6478017301693ec2580f7f4ac",
+    "granite-3.3-2b-instruct-Q4_0-pure-embq8.gguf":   # ibm-granite/granite-3.3-2b-instruct @ 707f574c6205
+        "2c5388bda39d9c9a4be34476a5c36741b25d9abcf2740dc8da90e0e09870143a",
 }
 
 
