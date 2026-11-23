@@ -5000,7 +5000,7 @@ read from the rows (`status`, `tokens[].logprob`); nothing else changes.
 (g1 first tries, g2 retries; "a restart clears it" g2 <= g1/4; "does not help" g2 >= g1/2; else "partial"; validity >= 10 garbage first tries pooled).
 Expected (a guess): partial. Limit: restarts cool the chip a little (M9-S86 R). Driver `results/nd/run_m9_s160.sh`, after M9-S155.
 **M9-S161 (2.7 redo, SM8750, G runs): is the garbage carried in the slot's KV?** M9-S111's design unchanged except the garbage rule above,
-**30 reps (600 calls) per arm** instead of 15 (post hoc n was 7 over two N arms of 300; the validity floor is 10) and per-arm counts reported
+**30 reps (600 calls) per arm** (a choice, not derived: sized so the validity floor of 10 is likely met) instead of 15 (post hoc n was 7 over two N arms of 300; the validity floor is 10) and per-arm counts reported
 (S111's E_b alone had 62: sessions differ a lot, so a pooled ratio can hide it). Arms N_a E_a E_b N_b; reading as M9-S111 on pooled
 garbage calls n (N) and e (E): "the KV carries it" e <= n/4; "not the KV" e >= n/2; else partial. Expected: "not the KV" (S111 post hoc).
 Driver `results/nd/run_m9_s161.sh`, after M9-S160.
@@ -5014,9 +5014,9 @@ pinned, cooling to <= 35.1 C and >= 10 min between arms. Arms (palindromic): **A
 median call time per arm. **Validity:** every lane log shows threads 4; AC arms' lane logs show the cap line. **Reading:** "**adaptive works**" if
 in both AD arms the switch happens at the first or second canary pair and, after it, <= 1 prompt varies; "**adaptive does not work**" if an AD
 arm never switches or >= 3 prompts still vary after it; else "**partial**". **False alarms:** AC arms switch 0 times (any switch is reported).
-Expected (a guess): works (the default varies on 20 / 20 prompts, M9-S135 D arms). Limits: one canary prompt, one model, one chip, 4 blocks
-after the first; the check costs 2 calls per block. Driver `results/nd/run_m9_s162.sh`, after M9-S158.
-**M9-S163 (1.6, SM8650, S): server pinned to fixed cores.** The cores' max frequencies (read from the board 23 Nov): cpu0-1 2.27 GHz, cpu2-4
+Expected (a guess): works (the default varies on 20 / 20 prompts, M9-S135 D arms). Limits: one canary prompt (a choice, not derived), one model, one chip, 4 blocks
+after the first; the check costs 2 calls per block. Driver `results/nd/run_m9_s162.sh`, after M9-S158 (which runs inside `run_m9_s157.sh`).
+**M9-S163 (1.6, SM8650, S): server pinned to fixed cores.** (The two masks are the board's two lowest core classes by cpuinfo_max_freq, measured; testing only these two, not cpu5-7, is a choice.) The cores' max frequencies (read from the board 23 Nov): cpu0-1 2.27 GHz, cpu2-4
 3.15 GHz, cpu5-6 2.96 GHz, cpu7 3.30 GHz. Question: does fixing where the server's host threads run remove or change the variation?
 `pin-hmxsel`, default 4 threads, 20 agent prompts x 5, first 2 calls set aside, date pinned, one server per arm, cooling as M9-S162. Arms
 (palindromic): **D_a** (nothing), **P2_a** (`ND_TASKSET=1c`: the whole server process under `taskset 1c`, cores 2-4), **P1_a** (`ND_TASKSET=03`, cores 0-1), **C_a** (`ND_HMX_NHVX=1`),

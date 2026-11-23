@@ -7,7 +7,7 @@
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592} ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"; COOL_C=35.1; DEF=4; V=v75; ID=M9-S162
-WAIT_FOR=${WAIT_FOR:-"run_m9_s158.sh|run_m9_s159.sh|run_m9_s156.sh|run_m9_s154.sh"}; OUT=results/nd/m9_s162_sm8650
+WAIT_FOR=${WAIT_FOR:-"run_m9_s157.sh|run_m9_s159.sh|run_m9_s156.sh|run_m9_s154.sh"}   # M9-S158 runs inside run_m9_s157.sh (there is no run_m9_s158.sh); OUT=results/nd/m9_s162_sm8650
 mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
