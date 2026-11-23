@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SM8650 queue v3, most important first (S, 2026-11-23 20:05; Shubham: "make the queue with most important first"; "queue the heat one").
+# SM8650 queue v3, most important first (S, 2026-11-23 19:57; Shubham: "make the queue with most important first"; "queue the heat one").
 # Waits for the running M9-S165 driver, then: M9-S167 (heat, ~2 h) -> M9-S168 (size-law forward test, ~1 h, only once its
 # predictions.json is committed and the models are built; otherwise skipped for now and re-checked after each later item) ->
 # M9-S163 (filler, ~2.5 h, D_a and P2_a already done) -> M9-S156 (filler, ~5 h). Deletes nothing itself; no trap.

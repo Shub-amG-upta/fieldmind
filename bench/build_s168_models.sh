@@ -1,7 +1,7 @@
 #!/bin/zsh
 # M9-S168 / S169 (size-law forward test, prediction option 2): build the two NEW models with the sweep's recipe. Copy of
 # bench/build_sweep_models.sh (same steps, same deletions of only its own files, same disk rule); only the model list and the
-# record folder differ. Revisions pinned by sha, looked up 2026-11-23 ~20:05 laptop clock.
+# record folder differ. Revisions pinned by sha, looked up 2026-11-23 ~19:50 laptop clock.
 #   zsh bench/build_s168_models.sh            (from the nd-paper repo root; resumes: a model with a finished GGUF is skipped)
 set -u
 cd "${0:A:h}/.."

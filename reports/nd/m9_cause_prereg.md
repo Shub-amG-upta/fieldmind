@@ -5108,7 +5108,7 @@ HMW_b ACT_b DMA_b DEQ_b OUT_b D_b**. D: nothing set; C: `ND_HMX_NHVX=1`; DO: `ND
 check expects 6), `libggml-htp-v79.so`, output `results/nd/m9_s166_sm8750/`. Driver `results/nd/run_m9_s165.sh sm8750`; S asks G to
 run it first after M9-S155, ahead of M9-S160 / S161. Not S's run.
 
-## Amendment M9-S167 (weakness #6: a powered randomised heat run on the SM8650) (fixed 2026-11-23 20:00 laptop clock, BEFORE any call; S, Shubham: "queue the heat one")
+## Amendment M9-S167 (weakness #6: a powered randomised heat run on the SM8650) (fixed 2026-11-23 19:57 laptop clock, BEFORE any call; S, Shubham: "queue the heat one")
 **Why.** The two randomised heat runs on the 8 Gen 3 gave p = 0.042 (M9-S130) and p = 0.116 (M9-S150, registered reading "no heat
 effect"). With 178 calls per condition at an ~85 % cool baseline, a run has about 0.44 power for the effect both runs point to, so
 a miss is expected half the time. This run is sized to answer the question on its own.
@@ -5126,7 +5126,7 @@ a miss is expected half the time. This run is sized to answer the question on it
 - Scorer `bench.nd_s167` (3 tests; 4 mutations, 3 caught at first, the seed mutation caught after pinning the registered order).
   Driver `results/nd/run_m9_s167.sh sm8650` (copy of run_m9_s150.sh), queued right after M9-S165 on the SM8650 (~2 h).
 
-## Amendments M9-S168 and M9-S169 (prediction option 2, weakness #7: forward test of the size law on two new models) (fixed 2026-11-23 20:00 laptop clock, BEFORE any build was finished or any call; S, Shubham: "lets do both for prediction 1 and 2")
+## Amendments M9-S168 and M9-S169 (prediction option 2, weakness #7: forward test of the size law on two new models) (fixed 2026-11-23 19:57 laptop clock, BEFORE any build was finished or any call; S, Shubham: "lets do both for prediction 1 and 2")
 **Why.** The size law (11.29, `reports/nd/handoff_sizelaw_2026-11-23.md`) was fitted post hoc on 7 models per chip (Spearman 0.96 /
 0.89). The per-token law failed both forward tests (M9-S139 / S140). A model-level prediction made before the run is the honest test.
 - **Models (never run on either board; revision pinned):** `allenai/OLMo-2-0425-1B-Instruct` @ 48d788eca847 and
@@ -5152,7 +5152,7 @@ a miss is expected half the time. This run is sized to answer the question on it
   `results/nd/run_m9_s168.sh sm8650|sm8750` (copy of run_m9_s46.sh, D arm only; deletes only the model file it pushed). M9-S168 on
   the SM8650 after M9-S167; **M9-S169 = the same on the SM8750, G runs**, after M9-S166.
 
-## Amendment M9-S170 (prediction option 1: M9-S162's adaptive determinism on the SM8750) (fixed 2026-11-23 20:00 laptop clock, BEFORE any call; S)
+## Amendment M9-S170 (prediction option 1: M9-S162's adaptive determinism on the SM8750) (fixed 2026-11-23 19:57 laptop clock, BEFORE any call; S)
 M9-S162 unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (scorer `bench.nd_s162 read <dir> 6`,
 test added), `libggml-htp-v79.so`, output `results/nd/m9_s170_sm8750/`. Driver `results/nd/run_m9_s162.sh sm8750` (the no-argument
 form is M9-S162 exactly as registered). Readings, validity and limits as M9-S162. G runs it, after M9-S166 and M9-S169.
