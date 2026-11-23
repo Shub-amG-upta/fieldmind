@@ -54,3 +54,14 @@ def test_window_outside_the_log_gives_no_number():
     s = S.samples(fg, S.offsets(sy))
     r = S.cut(s, {"late": (T0 + 7200, T0 + 7300)}, {"late": 10})["late"]
     assert r["gross_J"] is None and r["why"]
+
+
+def test_m9_s162_and_s164_log_lines_give_windows():
+    log = "\n".join([
+        "2026-11-23 20:00:00 arm AD_a (none) start",
+        "2026-11-23 20:01:00 AD_a block 3: canary equal, switched false, cpu 40 C",
+        "2026-11-23 20:02:00 AD_a block 4: canary equal, switched false, cpu 41 C",
+        "2026-11-23 21:00:00 3B H_a start (env '', --device HTP0 -ngl 99) temps 66.0 60.0",
+        "2026-11-23 21:03:20 3B H_a done: ppl 11.8344 chunks 100 nonfinite 0 hwinfo 4; temps after 70.0 60.0"])
+    w = S.windows(log)
+    assert w["AD_a"][1] - w["AD_a"][0] == 120 and w["H_a"][1] - w["H_a"][0] == 200

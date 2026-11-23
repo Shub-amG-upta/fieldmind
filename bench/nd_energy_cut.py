@@ -86,8 +86,11 @@ def samples(fg_csv: str, offs) -> list[tuple[float, float]]:
 
 
 _TS = r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)"
-_START = [re.compile(_TS + r" run \S*/([\w-]+)\.jsonl$"), re.compile(_TS + r" arm ([\w-]+) \(.*\bstart\b")]
-_DONE = [re.compile(_TS + r" done \S*/([\w-]+)\.jsonl\b"), re.compile(_TS + r" ([\w-]+) done:")]
+_START = [re.compile(_TS + r" run \S*/([\w-]+)\.jsonl$"), re.compile(_TS + r" arm ([\w-]+) \(.*\bstart\b"),
+          re.compile(_TS + r" 3B ([\w-]+) start \(env")]                       # M9-S164 (perplexity runs)
+_DONE = [re.compile(_TS + r" done \S*/([\w-]+)\.jsonl\b"), re.compile(_TS + r" ([\w-]+) done:"),
+         re.compile(_TS + r" ([\w-]+) block 4: "),                               # M9-S162 (the arm ends after its 5th block)
+         re.compile(_TS + r" 3B ([\w-]+) done:")]                                # M9-S164
 _WARM = re.compile(_TS + r" ([\w-]+): warm-up done")
 
 
