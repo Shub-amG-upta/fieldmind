@@ -157,6 +157,10 @@ CANDIDATES = {
         "d8ac329d3e5bbbb5f9d226800ad61b7c01a8d56724584f0c5909d168ccff598c",
     "Qwen2.5-3B-Instruct-Q4_0-pure-embq8.gguf":
         "85ba08bd4424db8968ef9b17de8409c72f9da16f3adcac58cc84077a26cb9038",
+    # M9-S168 / S169 size-law forward test: bench/build_s168_models.sh, Phase 0b recipe, host llama.cpp 99b95488c, 23 Nov
+    # (allenai/OLMo-2-0425-1B-Instruct @ 48d788eca847; record results/nd/m9_s168_models/OLMo-2-0425-1B-Instruct.json)
+    "OLMo-2-0425-1B-Instruct-Q4_0-pure-embq8.gguf":
+        "39a4c7b5c5a29626b42eaf4b8c405aa35173d7c6478017301693ec2580f7f4ac",
 }
 
 
