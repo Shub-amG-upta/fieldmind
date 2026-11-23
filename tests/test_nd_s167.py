@@ -36,3 +36,14 @@ def test_score_reads_heat_when_h_blocks_vary_more_and_not_otherwise():
 def test_incomplete_run_is_flagged():
     rows, blocks = _rows(50, {"H": 5, "C": 1}, S.plan())
     assert S.score(rows, blocks)["complete"] is False
+
+
+def test_secondary_counts_only_the_first_four_calls_of_each_block():
+    plan = S.plan()
+    rows, blocks = _rows(80, {"H": 4, "C": 0}, plan)        # every odd call sits in calls 1-4 of an H block
+    r = S.score_first(rows, blocks)
+    assert r["H"]["odd"] > 0 and r["C"]["odd"] == 0 and r["p_one_sided"] < 0.05
+    assert r["H"]["calls"] + r["C"]["calls"] <= 80 * 4
+    rows, blocks = _rows(80, {"H": 0, "C": 0}, plan)
+    late = [dict(x) for x in rows]
+    assert S.score_first(late, blocks)["H"]["odd"] == 0

@@ -5156,3 +5156,10 @@ a miss is expected half the time. This run is sized to answer the question on it
 M9-S162 unchanged except: serial 1d9c8f40, cool start ≤ 36.0 °C, default **6** HVX threads (scorer `bench.nd_s162 read <dir> 6`,
 test added), `libggml-htp-v79.so`, output `results/nd/m9_s170_sm8750/`. Driver `results/nd/run_m9_s162.sh sm8750` (the no-argument
 form is M9-S162 exactly as registered). Readings, validity and limits as M9-S162. G runs it, after M9-S166 and M9-S169.
+
+**M9-S167 note 1 (secondary analysis added, 2026-11-23 22:03 laptop clock, BEFORE any call of M9-S167; S).** Post hoc on M9-S125, S130 and S150
+(`reports/nd/rawdata_review_2026-11-23.md` §2): a C block is cool only for its first ~4 calls of ST-1's long prompts; after that the C and
+H blocks no longer differ (calls 5–12: C 1.00 vs H 0.93 on v75, 0.84 vs 0.85 on v79), while the first 4 calls differ strongly in all three
+runs (post hoc p 0.0001, 0.00006, 0.0007). **Added, as a pre-registered SECONDARY (reported, not the reading):** the same one-sided Fisher on
+only the first 4 calls of each block (`bench.nd_s167 score_first`, k = 4, test added, mutation caught). **The primary test and reading are
+unchanged** (the more conservative choice); the design (80 blocks of 12, C hold 45 °C) is unchanged.
