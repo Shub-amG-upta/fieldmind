@@ -59,3 +59,10 @@ def test_sel_check_and_void_arm():
 def test_sel_check_fails_when_a_matching_weight_was_left_uncapped():
     log = LOG_F + "\nnd hmxsel: blk.1.ffn_up.weight rows=300 threads=4 uncapped"
     assert not S.sel_check(log, "ffn")["ok"]
+
+
+def test_sel_check_rejects_a_capped_weight_outside_the_class():
+    """G 23 Nov: replacing sel_check's capped-name test with True passed every test. A capped attention weight in an ffn arm
+    must make the arm fail validity (iv)."""
+    log = LOG_F + "\nnd hmxsel: blk.2.attn_q.weight rows=300 threads=1 capped"
+    assert not S.sel_check(log, "ffn")["ok"]
