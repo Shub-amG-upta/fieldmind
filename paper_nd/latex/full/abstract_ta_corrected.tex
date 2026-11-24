@@ -1,0 +1,9 @@
+On-device language model agents increasingly use neural processing units (NPUs) for efficient inference, assuming that greedy decoding produces deterministic outputs across repeated inference runs. In this work, we systematically study inference nondeterminism on mobile NPUs, its underlying causes, and its implications for model evaluation and deployment.
+
+Across three generations of Qualcomm Hexagon NPUs and three inference runtimes, identical inputs produce different outputs without any reported execution error, while the CPU, the GPU and two other vendors' NPUs repeat exactly. We characterize the effects of models, prompt length, thread count, chip heating and concurrent NPU access on nondeterminism. Heat causes it in randomized trials on two chips, so the problem often remains undetected in short inference sessions and becomes apparent as the chip heats up.
+
+On a Snapdragon 8 Elite, repeated GSM8K evaluations under identical settings yield accuracies ranging from 13\% to 63\%, and single-run evaluations rank configurations separated by 10 percentage points the wrong way in 37\% of trials. Changed outputs follow recurring patterns across days and chips.
+
+We identify a timing race in the multi-threaded matrix multiplication of one runtime, llama.cpp, as the underlying cause there. Our mitigation for that runtime eliminates the observed nondeterminism on all three NPU generations at a 6--10\% performance cost, and a monitoring agent then repeats every decision across 3,560 evaluated steps. We release a stress-testing protocol and a diagnostic tool for detecting inference nondeterminism on edge devices.
+
+Our findings show that determinism cannot be assumed for reproducible model evaluation or reliable agent deployment on mobile NPUs, and must be tested under heat and long sessions.

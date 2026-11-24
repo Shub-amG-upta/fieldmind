@@ -5387,3 +5387,11 @@ validity, perturbation rule and readings 1–3 as above, with the 8 Elite's own 
 COOL_C **42.0 °C** (as for the twin), its own fix reference (C_a, C_b), output `results/nd/m9_s177_sm8750/`. Driver `results/nd/run_m9_s177.sh sm8750`;
 scorer `python -m bench.nd_s177 read results/nd/m9_s177_sm8750 6` (threads parameter added and tested; the SM8650 reading uses 4, unchanged).
 Each chip is read on its own; no pooled reading.
+
+**M9-S175 SM8750 rerun ("r2"; note fixed 2026-11-24 23:29 laptop clock, BEFORE any call of the rerun; S, Shubham: "yes").** The first SM8750 twin
+(`results/nd/m9_s175_sm8750/`) is **"no reading"** and is kept as it is: W30_a and W60_a were answered by W0_a's leftover server (G, TASKS 22:46
+and 22:50; ready after 0.0 s, a bind failure in W60_a's lane log), and W0_a is partial. **The rerun counts as the SM8750 twin:** same driver
+(`run_m9_s175.sh sm8750`, now with `M9_S175_OUT=results/nd/m9_s175_sm8750_r2`), same pin-nopipe package, same 10 arms and calls, **every arm at
+COOL_C 42.0** (no internal start-temperature difference), the same frozen law_v79 / wait_only_v79 (18:03, unchanged), the same primary and
+secondary readings and scorer (`bench.nd_s175 read <dir> 6 v79`). Run only after G's leftover-server guard in `bench.board` is in place and
+tested (S's yes, same time). Seeing the first twin's clean pass-b rows changes nothing here: nothing is re-fitted or re-thresholded.
