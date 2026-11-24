@@ -4,6 +4,7 @@
 \usepackage{pgfplots}
 \usepgfplotslibrary{groupplots}
 \pgfplotsset{compat=1.17}
+\input{../figures/nd24/marginlaw_params.tex} % \mlA \mlB \mlC, written by figures/nd24/fig_marginlaw.py
 \usetikzlibrary{positioning,arrows.meta,fit,shapes.misc}
 \usepackage{booktabs}
 \usepackage{enumitem}
@@ -542,10 +543,49 @@ temperature at the call and the hand-off wait (a); \textbf{when the race has sta
 the output hand-off buys a timing margin and heat erodes it. We fixed the form before the run,
 $P(\text{changed}) = \sigma\bigl(a + b\,(T - 60)/10 - c\,\mathrm{wait}/100\bigr)$, with $T$ the CPU temperature at the call
 (\textdegree C) and the wait in \textmu s, ran 300 calls at each of four waits (0, 30, 60, 100\,\textmu s) from a cool start into the
-hot plateau, twice in a palindrome, fitted pass a only and predicted pass b. The fit is $a = 0.80$, $b = 2.0$ per 10\,\textdegree C,
+hot plateau, twice in a palindrome, fitted pass a only and predicted pass b (Figure~\ref{fig:marginlaw}). The fit is $a = 0.80$, $b = 2.0$ per 10\,\textdegree C,
 $c = 5.9$ per 100\,\textmu s (both signs as the mechanism says). The registered reading is \textbf{``the margin law holds forward''}:
 all 4 pass-b arms fall inside the registered band (observed / predicted changed calls of 298: 100\,\textmu s 26 / 38, 60\,\textmu s
 177 / 165, 30\,\textmu s 251 / 249, 0\,\textmu s 277 / 286).
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=4 by 1, horizontal sep=1.0cm, y descriptions at=edge left},
+  width=0.245\textwidth, height=4.0cm, xmin=50, xmax=90, ymin=-0.03, ymax=1.03, xtick={50,60,70,80,90},
+  ytick={0,0.25,0.5,0.75,1}, tick label style={font=\scriptsize}, label style={font=\footnotesize}, title style={font=\footnotesize},
+  xlabel={CPU temperature (\textdegree C)}, ymajorgrids, grid style={gray!20}]
+\nextgroupplot[title={wait 0\,\textmu s}, ylabel={share of calls changed}]
+\addplot[fixorange, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*0/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==0 ? x : nan},
+  error bars/.cd, y dir=both, y explicit]
+  table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\nextgroupplot[title={wait 30\,\textmu s}, ylabel={}]
+\addplot[fixorange, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*30/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==30 ? x : nan},
+  error bars/.cd, y dir=both, y explicit]
+  table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\nextgroupplot[title={wait 60\,\textmu s}, ylabel={}]
+\addplot[fixorange, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*60/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==60 ? x : nan},
+  error bars/.cd, y dir=both, y explicit]
+  table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\nextgroupplot[title={wait 100\,\textmu s}, ylabel={}]
+\addplot[fixorange, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*100/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==100 ? x : nan},
+  error bars/.cd, y dir=both, y explicit]
+  table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\end{groupplot}
+\end{tikzpicture}
+\vspace{-2mm}
+\caption{The margin law against held-out data (8 Gen 3, M9-S172, one session). Points: share of changed calls in 5\,\textdegree C
+bins of the CPU temperature at the call, pass b only (bins with fewer than 5 calls omitted; Wilson 95\,\% intervals). Lines:
+$\sigma(a + b\,(T-60)/10 - c\,\mathrm{wait}/100)$ with the parameters frozen from the fit on pass a ($a = \mlA$, $b = \mlB$ per
+10\,\textdegree C, $c = \mlC$ per 100\,\textmu s); the law was fitted on pass a, so the points are held out. Computed from the raw
+rows by \texttt{paper\_nd/figures/nd24/fig\_marginlaw.py}.}
+\label{fig:marginlaw}
+\Description{Four panels for waits of 0, 30, 60 and 100 microseconds: the share of changed calls rises with temperature and falls with wait, and the fitted logistic curves pass through the observed bin shares.}
+\end{figure*}
 
 Scored as a forecast on the same held-out pass (post hoc), the law beats both simpler models, and the prompt's identity adds nothing
 (Table~\ref{tab:brier}). At the default (no wait) temperature alone ranks the calls of an arm with AUC 0.91, and with AUC 0.93--0.99
@@ -630,9 +670,36 @@ stress: ST-1 (2.5\,k tokens, 300 calls back to back) & 42 / 298 odd (14\,\%) & 9
 
 \textbf{And a fresh session starts almost clean,} then the race switches on (post hoc): compared with the fix's race-free answer, the
 first 20 calls of a freshly started server on a cooled chip give it 75--100\,\% of the time, and within 20--60 calls almost none do on
-the 8 Gen 3 and a quarter to a half on the 8 Elite (10 default arms, both chips). This is the chip warming (heat is causal,
+the 8 Gen 3 and a quarter to a half on the 8 Elite (10 default arms, both chips; Figure~\ref{fig:onset}). This is the chip warming (heat is causal,
 Section~\ref{sec:often}), not session age. \textbf{So a short test on a cool phone sees little of it}; repeatability must be measured
 after warm-up (see item~9 of Section~\ref{sec:advice}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.4cm, xmin=0, xmax=100, ymin=-0.02, ymax=1.02,
+  xtick={10,30,50,70,90}, xticklabels={{1--20},{21--40},{41--60},{61--80},{81--100}}, ytick={0,0.25,0.5,0.75,1},
+  yticklabels={0,0.25,0.5,0.75,1}, xlabel={calls since the server started (blocks of 20)},
+  ylabel={share equal to the fix's answer}, tick label style={font=\scriptsize}, label style={font=\footnotesize},
+  legend style={font=\scriptsize, at={(0.98,0.97)}, anchor=north east, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+  ymajorgrids, grid style={gray!20}]
+\foreach \c in {v75_S165_D_a,v75_S152_D_a,v75_S152_D_b,v75_S152_W_a,v75_S152_W_b,v75_S165_ACT_a,v75_S165_UNL_a}{
+  \edef\temp{\noexpand\addplot[npublue!35, thin, forget plot] table[x=mid, y=\c] {../figures/nd24/onset.dat};}\temp}
+\foreach \c in {v79_S136_D_a,v79_S136_D_b,v79_S138_D_a,v79_S138_D_b}{
+  \edef\temp{\noexpand\addplot[fixorange!35, thin, forget plot] table[x=mid, y=\c] {../figures/nd24/onset.dat};}\temp}
+\addplot[npublue, very thick, mark=*, mark size=1.6pt] table[x=mid, y=mean_v75] {../figures/nd24/onset.dat};
+\addplot[fixorange, very thick, mark=square*, mark size=1.6pt] table[x=mid, y=mean_v79] {../figures/nd24/onset.dat};
+\legend{8 Gen 3 (v75), 8 Elite (v79)}
+\end{axis}
+\end{tikzpicture}
+\vspace{-2mm}
+\caption{Onset in fresh sessions (post hoc): share of calls equal to the fix's race-free answer, per block of 20 calls, for servers
+started on a cooled chip (thin lines: 7 arms on the 8 Gen 3 and 4 on the 8 Elite; thick: mean of the arms per chip). The reference
+is M9-S152's fix arms on the 8 Gen 3 and each run's own fix arms on the 8 Elite. Computed from the raw rows by
+\texttt{paper\_nd/figures/nd24/fig\_onset.py}.}
+\label{fig:onset}
+\Description{Line chart of the share of calls equal to the fix's answer in blocks of 20 calls: about 0.9 on the 8 Gen 3 and 0.77 on the 8 Elite in calls 1 to 20, then falling to near 0.03 on the 8 Gen 3 and 0.26 to 0.35 on the 8 Elite.}
+\end{figure}
 
 % ---------------------------------------------------------------- Why
 \section{Why the Answers Change}
