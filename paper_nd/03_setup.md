@@ -19,7 +19,7 @@ the devices (hard-path timings measured on the laptop are not device timings).
   `-c 4096 -np 1 --cache-ram 0 -fit off -lv 4`; NPU use is accepted only when the startup log shows a non-zero HTP0 buffer and
   every layer offloaded. Default HVX threads: 4 (v75), 6 (v79). Newer masters (adde94c11, a49db739f) checked to show the same
   behaviour (M9-13, M9-S59).
-- **Models** (GGUF, our recipe: every matrix Q4_0, token embedding and output Q8_0; published "Q4_0" files are not pure: they contain other tensor types (Q4_1, Q6_K), which we did not test on the NPU, so we
+- **Models** (GGUF, our recipe: every matrix Q4_0, token embedding Q8_0, and a separate Q8_0 output matrix where the model has one (5 of the 14); published "Q4_0" files are not pure: they contain other tensor types (Q4_1, Q6_K), which we did not test on the NPU, so we
   use pure files; the full list with file hashes is the appendix table): Llama 3.2 3B Instruct (main), Llama 3.2 1B, Qwen3-0.6B / 1.7B,
   Qwen2.5-0.5B / 1.5B / 3B, SmolLM2-1.7B, gemma-2-2b, Gemma 3 1B QAT, Phi-3.5-mini, OLMo-2 1B, Granite-3.3 2B, Llama 3.1 8B (14
   models), and the 3B at Q8_0.
