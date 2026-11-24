@@ -11,7 +11,7 @@ OUT=$1; TAG=$2; shift 2; mkdir -p $OUT; LOG=$OUT/run.log; D=/data/local/tmp/llm/
 REQ=${ENERGY_REQ:-reports/data/nd_m9_first20.json}; REPS=${ENERGY_REPS:-3}; CLIENT=${ENERGY_CLIENT:-probs}; WAIT_FOR=${WAIT_FOR:-none-xyz}
 cp results/nd/energy_fuelgauge_sm8750/fg_log.sh $OUT/fg_log.sh
 PY=(env -u PYTHONPATH .venv/bin/python)
-MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
+MODEL=${ENERGY_MODEL:-Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf}   # M9-S180: optional model override; unset = the 3B, unchanged
 typeset -A PORT=(npu 8080 cpu 8081)
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 lt() { python3 -c 'import time; print(f"{time.time():.3f}")'; }

@@ -5462,3 +5462,16 @@ list (Llama 3B Q8_0, gem Q8_0 and F16, qw3 Q8_0, qw05 Q8_0) whose laptop copy ha
 removes a Q4_0 file or anything else. **Limits, stated now:** small models vary less at the default on the 8 Gen 3 (M9-S46: Qwen3-0.6B and Llama-3.2-1B repeatable there), so "not informative"
 is a likely reading for qw05 and possibly others on that chip; one model carries the F16 test. **Expected (S, guesses):** gem varies at Q4_0 and Q8_0 on the 8 Elite; no format effect;
 F16: unknown (this is why it is run).
+
+## Amendments M9-S180 to M9-S182 (cost and energy on more models; scale: the 8B) (fixed 2026-11-25 02:32 laptop clock, BEFORE any call; S, Shubham: "queue other runtimes, cost and energy, scale")
+**Energy method (S180, S181):** exactly M9-S144 / S145 (`results/nd/run_energy2_sm8650.sh` / `run_energy2_sm8750.sh`, `pin-hmxsel`, arms D_a C_a C_b D_b, D default threads, C `ND_HMX_NHVX=1`, 20 agent prompts × 3 = 60 calls
+per arm, date pinned `ND_DATE_STRING="26 Jul 2024"`, cooling ≤ 35.1 °C (SM8650) / 36.0 °C (SM8750) and ≥ 10 min, 2 warm-up calls, 30 s idle at both ends, logger `fg_log.sh` as root, clock sync, `analysis.py --arms`). The only change is a model
+override (`ENERGY_MODEL`, unset = the 3B, unchanged). **Every energy figure is labelled "fuel-gauge reading (failed validity probe)" and used as read** (human decision 14–15 Nov). **Reading, as M9-S144:** C / D gross J per call (magnitudes) per
+pass: "the fix costs more energy per call" if > 1 in both passes, "less" if < 1 in both, else "no consistent difference"; reported with the median-call ratio; each model read on its own.
+- **M9-S180 (SM8650, S):** Llama 3.2 1B (e98128a5…) then Qwen3-1.7B (4a4ebf10…), Q4_0 recipe files already on the board (sha256 checked by `bench.board` at every start). Driver `results/nd/run_m9_s180.sh`, chained after M9-S179 (`chain_s_sm8650_v12.sh`).
+- **M9-S181 (SM8750, G):** the same two models plus Llama 3.1 8B (cc8f3ba7…; G re-pushes it, sha256 checked, only if board space allows). Driver and slot are G's.
+**M9-S182 (scale: the 8B, SM8750, G): does Llama 3.1 8B vary at the default and does the fix hold?** The 8B has been run once, on one chip, at agent prompts only. Package pin-nopipe d0449474e, default 6 threads, 20 agent prompts × 5 = 100 calls per arm, date pinned,
+cooling ≤ 42.0 °C and ≥ 10 min, 2-s temperature log, 20:20–21:00 skipped. Arms C4_a D4_a | D4_b C4_b (`bench.nd_s179.arm_names('4')`; C = `ND_HMX_NHVX=1`, D = default). Scorer `python -m bench.nd_s179 read <dir> 6 4` (one format: R1 and R2 as M9-S179; no R3).
+Validity as M9-S179 (fix records agree, threads, every layer offloaded with a nonzero HTP0 buffer). **Readings:** R1 "varies" / "repeatable" / "partly" at the default; R2 "the fix holds" / "the fix leaks". If R1 is "repeatable" the reading is "not informative for the 8B at this chip". Not run on the SM8650
+(the 8B has not been mapped on that board); the second unit of either chip is a hardware request, not a run.
+**Other runtimes (no new run):** TASKS 8.1–8.3 were run as Amendments ST-1 and ST-2 (stress on every runtime, 300 calls; Genie to harsher levels); the rows were stale. Not possible: Genie at 2,500 tokens on the SM8650 (its 3B bundle's context size is 2,048); the Genie 3B on v79 needs a new AI Hub export (asked of G on 21 Nov).
