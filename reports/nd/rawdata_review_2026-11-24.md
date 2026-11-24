@@ -6,7 +6,7 @@ PARTIAL. A second pass over the existing raw rows (no board calls), looking only
 `common.py`; run from that folder). Synthetic prompts; no energy figures.
 
 Data: every run with a fix (C) arm and a default (D or W0) arm on Llama 3.2 3B Q4_0, 20 agent prompts (22 run folders, S135–S174, both
-chips; 2,299 + 1,554 default calls). Per-call temperature: M9-S172 (v75, 2-s log), M9-S143 / S146 (v75) and M9-S147 (v79) (12-call log).
+chips; 2,396 + 1,554 default calls). Per-call temperature: M9-S172 (v75, 2-s log), M9-S143 / S146 (v75) and M9-S147 (v79) (12-call log).
 
 Already covered elsewhere and not repeated here: drift size against the backend gap (`m9_reference_sm8750.md`, 0.0027 vs 0.0043 nats),
 flip chance against the token margin (`prediction_formulas_2026-11-21.md`), onset and diluted heat tests (`rawdata_review_2026-11-23.md`).
@@ -16,7 +16,7 @@ Token-id records only (what the user sees), default arms, against each chip's fi
 
 | | v75 (8 Gen 3) | v79 (8 Elite) |
 |---|---|---|
-| calls / answers changed | 2,299 / 363 (16 %) | 1,554 / 109 (7 %) |
+| calls / answers changed | 2,396 / 379 (16 %) | 1,554 / 109 (7 %) |
 | distinct changed answers | **42** | **31** |
 | share taken by each prompt's most common alternative | 0.68 | 0.66 |
 | the top alternative recurs in | 7–11 separate runs (days) for the main prompts | 3–9 runs |
@@ -33,7 +33,7 @@ as cross-device variation, which is reassuring for quality but means the answer 
 
 ## 2. The numbers: every disturbed call is unique, the size is the same on both chips, and the wait shrinks it
 - Full records (with logprobs): 82 % (v75) and 60 % (v79) of default calls differ from the fix; **every one of them has a different
-  first-token top-20 vector** (1,887 of 1,887; 934 of 934). The disturbance is continuous, not a few discrete outcomes.
+  first-token top-20 vector** (1,965 of 1,965; 934 of 934). The disturbance is continuous, not a few discrete outcomes.
 - Size (max |Δ logprob| over the first token's top 20): median **0.042 (v75) and 0.042 (v79)**, p10 0.027 on both, p90 0.081 / 0.085.
   The chips differ in how often, not in how much.
 - M9-S172 (v75): median size by arm W0 0.044–0.045 → W30 0.040–0.041 → W60 0.036–0.037 → W100 0.036 (both passes). **Within each prompt**
@@ -45,7 +45,7 @@ while part of it is still being written (the wait lets more of it finish), bette
 It is a mechanism hint, not a test; a direct test would compare which output elements differ under W0 and W60.
 
 ## 3. Changed calls run slower, beyond what heat explains
-Same prompt, same token sequence, same arm: changed calls' median latency / race-free calls' = **1.041** (506 of 578 groups > 1; 18 runs, both
+Same prompt, same token sequence, same arm: changed calls' median latency / race-free calls' = **1.041** (508 of 580 groups > 1; 18 runs, both
 chips). Most of that is heat and call position: in M9-S172 with per-call temperature, a fixed-effect regression of log latency on T, call index
 and changed gives **changed +1.03 % (se 0.17)**, T +0.17 %/°C, index +0.025 %/call (n = 1,872). As a detector it is weak (AUC 0.56).
 
@@ -98,3 +98,10 @@ yet shown to carry to the 8 Elite.
 - Whether the size reduction with the wait (§2) comes from fewer hand-offs losing or from a partly written buffer; needs element-level dumps.
 - Whether §3's 1 % latency excess is cause (slow thread → race) or effect (race → extra work).
 - Per-call temperature is interpolated (2-s or 12-call logs), not read at the call.
+
+## Correction (same day, ~16:30)
+The first version of §1–§3 ran while M9-S163's last default arm (D_b, 15:18–15:23) was still being written, so it missed 98 v75 calls.
+Re-run on the complete rows: v75 default calls 2,299 → **2,396**, changed answers 363 → **379** (distinct still 42, top-alternative share
+0.68, 16 of 42 shared), disturbed calls with unique vectors 1,887 → **1,965 of 1,965**, latency groups 506 of 578 → **508 of 580** (ratio
+1.041 unchanged). Cause verified: M9-S163 D_b alone has 98 calls, 16 changed. Found by the B3 figure script's reproduction check. The frozen
+file for M9-S175 (`m9_s175_frozen.json`, written after 15:23) already contains this arm. Paper text (§5.7, §6.7, abstract notes, LaTeX) updated.

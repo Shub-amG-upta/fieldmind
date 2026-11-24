@@ -38,9 +38,9 @@ monitoring agent then repeats every decision (0 of 3,560 ticks). We release the 
   the one documented candidate, `dmsyncht`, could not be tested (M9-S174, the server aborts on both chips). "removes it in short sessions"
   is deliberate: over long warm sessions the wait alone leaks.
 - **Warm-up (new):** "a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it":
-  `rawdata_review_2026-11-23.md` §1 (post hoc, 10 arms, both chips: 75–100 % of the first 20 calls give the race-free answer) and
+  `rawdata_review_2026-11-23.md` §1 (post hoc, 11 arms on both chips, 7 at the default: 75–100 % of the first 20 calls give the race-free answer) and
   M9-S167's registered secondary (first 4 calls of a block: hot 152 / 158 vs cool 103 / 160, p = 8 × 10⁻¹⁴).
-- **Bounded alternatives (#4, new):** `rawdata_review_2026-11-24.md` §1 (post hoc: 363 changed answers on the 8 Gen 3 are 42 distinct,
+- **Bounded alternatives (#4, new):** `rawdata_review_2026-11-24.md` §1 (post hoc: 379 changed answers on the 8 Gen 3 are 42 distinct,
   the top alternative recurs in 7–11 runs; 16 of the 42 also occur on the 8 Elite). Registered tonight by M9-S175 S1.
 - **Cut to make room:** "the model's numbers change on 90–94 of 100 agent prompts" (stays in §4), the 8 Gen 3 leaderboard clause
   (6–32 % at 1–2 points; stays in §6), "seeded sampling" from the fix's list (stays in §5.3).

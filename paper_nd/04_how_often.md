@@ -164,7 +164,7 @@ risk; it has to be measured (the phone checker, §7).
 
 **And a fresh session starts almost clean, then the race switches on** (post hoc, `rawdata_review_2026-11-23.md` §1): compared with the
 fix's race-free answer, the first 20 calls of a freshly started server on a cooled chip give it 75–100 % of the time, and within 20–60
-calls almost none do on v75 and a quarter to a half on v79 (10 default arms, both chips). This is the chip warming (heat is causal,
+calls almost none do on v75 and a quarter to a half on v79 (11 arms on both chips: 7 at the default, 4 with a change that leaves the race in place). This is the chip warming (heat is causal,
 §4.3), not session age. **So a short test on a cool phone sees little of it**; repeatability must be measured after warm-up (§7, item 9).
 
 ## Appendix A.4.7 v2 (S, 2026-11-23 evening; replaced by v3 on 24 Nov)

@@ -102,7 +102,7 @@ mitigation is one NPU user at a time, which an app cannot enforce from inside Li
 | 10 | which stage of the multiply | **shown (pairs)** | one stage on one thread: v75 none (M9-S137, S143), v79 the output copy (M9-S138); **dequantization + output copy together on one thread remove it on both chips** (M9-S148, M9-S151; on v79 also activation + output, not activation + dequantization) |
 | 11 | which hand-off | **shown by placement** | one 100 µs wait per arm (M9-S165 v75, M9-S166 v79): **before the output copy 0 / 0 on both chips**; after the DMA and after dequantization 1–3 prompts on v75, 0–1 on v79; on the HMX thread before `done` 4 / 2 on v75, 0 / 0 on v79; once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 "one hand-off: output"; v79 "several hand-offs: a timing effect" |
 | 12 | what it is not | **refuted (registered)** | a work-queue worker running a task twice (M9-S152 / S153 W arms; the counter works on both chips, M9-S158); a missing barrier on the producer side (M9-16) or the consumer side (M9-S152 / S153 B arms); the pipelined overlap of HMX and HVX work as the sole cause (M9-S171: synchronous loop 2 / 4 varying on v75, 17 / 16 on v79; over 300 warm calls on v75 16 / 20, M9-S173 pass a); the idle HMX thread's HVX release (M9-S171, 20 / 20 both chips); an HMX unlock (M9-S165 / S166); overlapping buffers (the layout code allocates every live buffer separately) |
-| 13 | it is a timing margin that heat erodes | **forward-tested on v75 (M9-S172); v79 pending** | a fresh session on a cool chip gives the race-free answer on 75–100 % of its first 20 calls, then it switches on within 20–60 calls (both chips, 10 arms); shorter waits fail earlier as the chip warms (wait sweep M9-S42); 100 µs held over 300 calls on v75 (M9-S55) but not on the hotter v79 (M9-44) (post hoc, `rawdata_review_2026-11-23.md`). **M9-S172 (v75, registered): logit P(changed) = 0.80 + 2.00·(T − 60 °C)/10 − 5.91·wait/100 µs, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100 µs), 165 vs 177 (60 µs), 249 vs 251 (30 µs), 286 vs 277 (0 µs) — "the margin law holds forward"** (2 of 4 arms within the 15-call tolerance rather than 2 SD). [PENDING M9-S172 v79] |
+| 13 | it is a timing margin that heat erodes | **forward-tested on v75 (M9-S172); v79 pending** | a fresh session on a cool chip gives the race-free answer on 75–100 % of its first 20 calls, then it switches on within 20–60 calls (both chips, 11 arms); shorter waits fail earlier as the chip warms (wait sweep M9-S42); 100 µs held over 300 calls on v75 (M9-S55) but not on the hotter v79 (M9-44) (post hoc, `rawdata_review_2026-11-23.md`). **M9-S172 (v75, registered): logit P(changed) = 0.80 + 2.00·(T − 60 °C)/10 − 5.91·wait/100 µs, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100 µs), 165 vs 177 (60 µs), 249 vs 251 (30 µs), 286 vs 277 (0 µs) — "the margin law holds forward"** (2 of 4 arms within the 15-call tolerance rather than 2 SD). [PENDING M9-S172 v79] |
 | 14 | the instruction | **open** | which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules (task 11.49); every probe that could observe the late write moves the race; the one documented candidate we could build, a DMA completion barrier (`dmsyncht`) after every DMA completion poll, is **not testable**: the server aborts on the first prompt on both chips (M9-S174, `dspqueue_read failed: 0x2e`; QuRT's own `dmsyncht` wrapper is a kernel call, not the bare instruction) |
 | 15 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
 
@@ -137,18 +137,18 @@ has no single stage (M9-S143); on v79 the output copy alone removes it (M9-S138)
 
 ## 5.7 What the race does to the answers and the numbers (post hoc, S, 2026-11-24; registered tonight as M9-S175 S1–S3)
 All of this section is post hoc on existing rows (`rawdata_review_2026-11-24.md`; 22 runs with a fix arm, Llama 3.2 3B, 20 agent prompts,
-2,299 default calls on the 8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of M9-S175 (S1–S3);
+2,396 default calls on the 8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of M9-S175 (S1–S3);
 [PENDING M9-S175 S1–S3].
 
 | what | 8 Gen 3 (v75) | 8 Elite (v79) | reading |
 |---|---|---|---|
 | fix's answer per prompt, across runs | identical in every run (64 prompt × chip references) | same | the fix is a stable reference |
 | fix's answers equal across chips | 17 of 20 prompts | | |
-| changed answers (token ids) / distinct | 363 / **42** | 109 / **31** | a few alternatives, not noise |
+| changed answers (token ids) / distinct | 379 / **42** | 109 / **31** | a few alternatives, not noise |
 | share of changes taken by each prompt's top alternative | 0.68 | 0.66 | |
 | runs (days) in which the top alternative recurs | 7–11 | 3–9 | repeatable |
 | alternatives that also occur on the other chip | 16 of 42 | | shared |
-| disturbed calls with a unique first-token top-20 vector | 1,887 of 1,887 | 934 of 934 | the numbers vary continuously |
+| disturbed calls with a unique first-token top-20 vector | 1,965 of 1,965 | 934 of 934 | the numbers vary continuously |
 | size of the disturbance (max \|Δ log-prob\| over the first token's top 20), median / p90 | 0.042 / 0.081 | 0.042 / 0.085 | same size on both chips |
 
 **The answers.** The race does not produce broken answers. It flips near-ties (§4, the margin result) to one of a few alternatives that the
@@ -163,7 +163,7 @@ arm 1–9 % larger). This fits a consumer that reads a buffer while part of it i
 better than a single all-or-nothing missing instruction. It is a hint, not a test: which output elements differ was not measured
 (planned: an element-dump build, G, after M9-S175).
 
-**Changed calls run slower.** Same prompt, same tokens, same arm: changed calls take 4.1 % longer at the median (506 of 578 groups, 18 runs,
+**Changed calls run slower.** Same prompt, same tokens, same arm: changed calls take 4.1 % longer at the median (508 of 580 groups, 18 runs,
 both chips). Most of that is heat and call position; with per-call temperature (M9-S172, 1,872 calls, fixed effects per prompt, token
 sequence and arm), changed calls are still **+1.0 % (s.e. 0.17)** slower. The race happens on calls where something ran a little late,
 as a timing race should. As a detector it is useless (AUC 0.56).
