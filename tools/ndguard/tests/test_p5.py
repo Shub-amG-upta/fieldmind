@@ -167,3 +167,55 @@ def test_only_chat_posts_are_counted(fake):
         assert json.loads(urllib.request.urlopen(base + "/ndguard/status", timeout=5).read())["calls"] == 0 and sw.restarts == []
     finally:
         srv.shutdown(); srv.server_close()
+
+
+# ---------------------------------------------------------------- several canaries (M9-S183)
+def mk_multi(fake, reqs, log=None):
+    sw = FakeSwitch(fake)
+    g = G.Guard(fake.url, reqs, sw, startup_log=lambda: LOG_FIX if fake.capped else (log or LOG_DEF), health_fn=lambda u, t: True)
+    return g, sw
+
+
+def test_any_differing_canary_makes_the_block_differ():
+    f = Fake(vary_if="TWO")
+    try:
+        reqs = [{"prompt": "ONE", "max_tokens": 5}, {"prompt": "TWO", "max_tokens": 5}, {"prompt": "THREE", "max_tokens": 5}]
+        g, sw = mk_multi(f, reqs)
+        ev = g.before_block()
+        assert ev["canaries"] == 3 and ev["canaries_differing"] == 1 and ev["switched"] and ev["canaries_differing_after"] == 0
+        assert len(sw.restarts) == 1
+    finally:
+        f.close()
+
+
+def test_single_canary_that_does_not_vary_misses_what_three_would_catch():
+    f = Fake(vary_if="TWO")
+    try:
+        g1, sw1 = mk_multi(f, {"prompt": "ONE", "max_tokens": 5})
+        assert g1.before_block()["switched"] is False and sw1.restarts == []
+        g3, sw3 = mk_multi(f, [{"prompt": "ONE", "max_tokens": 5}, {"prompt": "TWO", "max_tokens": 5}])
+        assert g3.before_block()["switched"] is True
+    finally:
+        f.close()
+
+
+def test_all_canaries_equal_means_go_and_a_dict_still_works():
+    f = Fake(varies=False)
+    try:
+        g, sw = mk_multi(f, [REQ, REQ, REQ])
+        ev = g.before_block()
+        assert ev["canaries"] == 3 and ev["canaries_differing"] == 0 and not ev["switched"] and sw.restarts == []
+        g2, _ = mk_multi(f, REQ)
+        assert g2.before_block()["canaries"] == 1
+    finally:
+        f.close()
+
+
+def test_canary_pairs_per_block_are_two_calls_per_prompt():
+    f = Fake(varies=False)
+    try:
+        g, _ = mk_multi(f, [REQ, REQ, REQ])
+        g.before_block()
+        assert f.n == 6
+    finally:
+        f.close()

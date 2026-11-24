@@ -16,8 +16,8 @@ REQ = {"prompt": "hello", "max_tokens": 5, "grammar": "root ::= x"}
 
 # ---------------------------------------------------------------- a fake llama-server
 class Fake:
-    def __init__(self, varies=True):
-        self.varies, self.capped, self.n, self.healthy = varies, False, 0, True
+    def __init__(self, varies=True, vary_if=None):
+        self.varies, self.vary_if, self.capped, self.n, self.healthy = varies, vary_if, False, 0, True
         owner = self
 
         class H(BaseHTTPRequestHandler):
@@ -27,9 +27,10 @@ class Fake:
                 self.send_response(200 if owner.healthy else 503); self.end_headers(); self.wfile.write(b'{"status":"ok"}')
 
             def do_POST(self):
-                self.rfile.read(int(self.headers["Content-Length"]))
+                raw = self.rfile.read(int(self.headers["Content-Length"]))
                 owner.n += 1
-                lp = -0.5 - (0.001 * owner.n if (owner.varies and not owner.capped) else 0.0)     # varies on every call until capped
+                hit = owner.vary_if is None or owner.vary_if.encode() in raw                       # vary_if: only prompts containing this text vary
+                lp = -0.5 - (0.001 * owner.n if (owner.varies and hit and not owner.capped) else 0.0)     # varies on every call until capped
                 out = {"choices": [{"message": {"content": "r"}, "logprobs": {"content": [
                     {"id": 7, "token": "a", "logprob": lp, "top_logprobs": [{"id": 7, "logprob": lp}]}]}}]}
                 b = json.dumps(out).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
