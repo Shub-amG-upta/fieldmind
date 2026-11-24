@@ -1,3 +1,65 @@
+# Abstract DRAFT v6 (S, 2026-11-24 ~16:00, bundle B1: heat causal on both chips, the cause sentence after M9-S174, warm-up, the bounded alternatives; ONE sentence picked tonight from P1 / P2 / P3; for Gagan and Shubham, not agreed yet; v5 kept below; `latex/paper.tex` unchanged until agreed)
+
+**Title, option A:** **Same Prompt, Different Answer: Silent Run-to-Run Variation of LLMs on Phone NPUs**
+**Title, option B:** Same Prompt, Different Answer, Hotter Chip: Silent Run-to-Run Variation of LLMs on Phone NPUs
+**Title: Shubham decides.** v5 recommended A because heat was shown on one chip only. That reason is gone: heat is now causal on both chips
+by registered tests (M9-S125 p = 0.005; M9-S167 p = 5 × 10⁻⁸), so B is now defensible. A is shorter; B names the trigger a reader can act on.
+
+Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
+Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. The variation is not one
+runtime's bug: llama.cpp's Hexagon backend varies at its default settings, on both a pinned and a current master build; Qualcomm's
+own Genie varies mostly when the chip is hot; and Google's LiteRT varies when two processes share the NPU. The CPU and GPU of every
+device repeat exactly, and so do the Apple Neural Engine at maximum load and Intel's Meteor Lake NPU at a median 101 °C. It changes
+conclusions: in llama.cpp on the 8 Elite, identical GSM8K runs score between 13 % and 63 %, and a single pass orders two
+configurations 10 points apart the wrong way 37 % of the time. Averaged metrics hide it: perplexity agrees within 0.01 % across runs
+whose per-chunk values differ. The changed answers are not random: they are a few alternatives that recur across days, several of
+them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks (p = 0.005 and p = 5 ×
+10⁻⁸), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace llama.cpp's
+variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output hand-off
+removes it in short sessions on both chips, but heat erodes the margin the wait buys[P1 / P2 / P3]. Running HMX matrix multiplies on
+one thread removes it on all three chips at a 6–10 % cost, also under CPU load, long prompts and a second NPU process, and a
+monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a one-command phone checker.
+
+**The one sentence still open (picked tonight, ~21:30, by registered results; the rule is fixed now, before the results):**
+| if | then use | words |
+|---|---|---|
+| M9-S175 "holds" (SM8650, ~21:00) **and** G's M9-S172 "holds forward" on the SM8750 (~18:00) | **P1** "a two-term law in chip temperature and wait predicts which calls change in sessions it was not fitted on, on both chips" | 346 |
+| M9-S175 "holds", the SM8750 does not (its M9-S172 "fails" or "partly", or M9-S176 "fails") | **P2** "on the 8 Gen 3, a two-term law in chip temperature and wait predicts which calls change in a session it was not fitted on" | 349 |
+| M9-S175 "fails" or "partly" | **P3**: nothing added; the sentence ends at "the margin the wait buys" (M9-S172's within-session forward test stays in §4.7) | 324 |
+| M9-S175's S1 is "not repeatable" | also drop the sentence "The changed answers are not random: …" (it is post hoc until S1) | −23 |
+
+**What changed from v5, and why:**
+- **Heat (#6):** "Heat raises the variation … 8 Gen 3 two randomised runs agree in direction (p = 0.04 and 0.12)" → "Heat causes the
+  variation on both chips … (p = 0.005 and p = 5 × 10⁻⁸)": M9-S167 (registered, powered, 80 blocks: hot 464 / 478 vs cool 423 / 480).
+- **Cause (#1):** "a race in the multi-threaded hand-offs around the HMX matrix unit" → "a timing race at the cross-thread hand-offs of
+  the HMX matrix unit's chunk loop: a short wait at the output hand-off removes it in short sessions on both chips, but heat erodes the
+  margin the wait buys". Sources: M9-S165 / S166 (output wait 0 / 0 on both chips, 100 calls per arm), M9-S172 (margin law, registered,
+  v75), W100 leaks over 300 warm calls (M9-S172 26–32 of 298 changed on v75; M9-44 and G's M9-S172 on v79). No instruction is named:
+  the one documented candidate, `dmsyncht`, could not be tested (M9-S174, the server aborts on both chips). "removes it in short sessions"
+  is deliberate: over long warm sessions the wait alone leaks.
+- **Warm-up (new):** "a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it":
+  `rawdata_review_2026-11-23.md` §1 (post hoc, 10 arms, both chips: 75–100 % of the first 20 calls give the race-free answer) and
+  M9-S167's registered secondary (first 4 calls of a block: hot 152 / 158 vs cool 103 / 160, p = 8 × 10⁻¹⁴).
+- **Bounded alternatives (#4, new):** `rawdata_review_2026-11-24.md` §1 (post hoc: 363 changed answers on the 8 Gen 3 are 42 distinct,
+  the top alternative recurs in 7–11 runs; 16 of the 42 also occur on the 8 Elite). Registered tonight by M9-S175 S1.
+- **Cut to make room:** "the model's numbers change on 90–94 of 100 agent prompts" (stays in §4), the 8 Gen 3 leaderboard clause
+  (6–32 % at 1–2 points; stays in §6), "seeded sampling" from the fix's list (stays in §5.3).
+- **Not in the abstract, on purpose:** the post hoc AUC 0.918 (until M9-S175 gives a registered AUC); the size law (failed forward,
+  M9-S168 / S169); detection (partial, M9-S162 / S170); the latency and size-shrink findings (mechanism hints, §5).
+- **Unchanged:** cross-runtime sentence, conclusions sentence (8 Elite part), perplexity, the fix and the agent.
+- **Length:** 346 / 349 / 324 words (P1 / P2 / P3), against 316 in v5. MobiSys registration asks for ≥ 100 and
+  no placeholders; if a limit applies, cut "Averaged metrics hide it: …" first (−17, it stays in §4).
+
+**Numbers and sources (v6, new or changed rows):**
+| claim | source |
+|---|---|
+| heat causes it on both chips, p = 0.005 and 5 × 10⁻⁸ | M9-S125 (v79: H 151 / 178, C 132 / 180); M9-S167 (v75: H 464 / 478, C 423 / 480), both registered |
+| a fresh cool session repeats for ~20 calls | `rawdata_review_2026-11-23.md` §1 (post hoc); M9-S167 secondary (registered) |
+| a few alternatives recurring across days, several shared with the other chip | `rawdata_review_2026-11-24.md` §1 (post hoc); M9-S175 S1 (registered, tonight) |
+| timing race at the hand-offs of the chunk loop | M9-S165 / S166 (placement), M9-S171 / S173 (refutations), M9-S172 (margin), §5.5 rows 11–14 |
+| wait removes it in short sessions; heat erodes the margin | M9-S165 / S166 (0 / 0, both chips); M9-S172 (holds forward, v75); 300-call leak M9-S172, M9-44 |
+| P1 / P2 law in temperature and wait | M9-S175 (v75, fresh session), M9-S172 v79 (G), M9-S176 (v75 law on v79) |
+
 # Abstract DRAFT v5 (S, 2026-11-23 evening: weaknesses #4 "so what", #2 "just a llama.cpp bug", #6 heat statistics; for Gagan and Shubham, not agreed yet; v4.1 kept below; `latex/paper.tex` unchanged until agreed)
 
 **Title, option A (recommended):** **Same Prompt, Different Answer: Silent Run-to-Run Variation of LLMs on Phone NPUs**
