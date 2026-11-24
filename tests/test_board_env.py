@@ -299,3 +299,12 @@ def test_taskset_only_the_two_core_classes_and_before_the_binary():
         with pytest.raises(ValueError):
             board.lane_command("npu", "x.gguf", nd_env=[f"ND_TASKSET={bad}"])
     assert "taskset" not in board.lane_command("npu", "x.gguf")
+
+
+def test_stale_detector_switches_m9_s177():
+    for e in ("ND_STALE=1", "ND_STALE_SELFTEST=1"):
+        assert e + " " in board.lane_command("npu", "x.gguf", nd_env=[e])
+    import pytest
+    for bad in ("ND_STALE=0", "ND_STALE=2", "ND_STALE=yes", "ND_STALE=", "ND_STALE_SELFTEST=0"):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])

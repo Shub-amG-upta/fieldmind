@@ -209,6 +209,8 @@ _ND_ENV_RE = re.compile(r"^GGML_HEXAGON_(NHVX|NHMX|MM_SELECT|FA_SELECT|OPFUSION|
                          r"|^ND_NOPIPE=1$|^ND_HMX_KEEPHVX=1$|^ND_LINE_US=([1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])$"
                          # M9-S174 (pin-dmsync only): dmsyncht after every DMA pop
                          r"|^ND_DMSYNC=1$"
+                         # M9-S177 (pin-stale only): re-read the HMX output after each copy and count differences; its positive control
+                         r"|^ND_STALE=1$|^ND_STALE_SELFTEST=1$"
                          r"|^GGML_HEXAGON_DEVICES=[1-4]$"   # 7.6: split a model over 1-4 NPU sessions (pinned build reads it)
                          # M9-S88 (1.1, pin-readcap only): cap the HVX threads of every op in reading-pass graphs
                          r"|^ND_READ_NHVX=[1-8]$"

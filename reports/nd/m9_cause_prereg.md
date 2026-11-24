@@ -5338,3 +5338,40 @@ M9-S175 twin, M9-S160 and M9-S161 run at 42.0 (queue v13, swapped in at the W0_b
 Each pass-b arm's start temperature is reported next to its numbers.
 
 **M9-S176 result (scored 2026-11-24 19:07 laptop clock; S).** Registered command `python -m bench.nd_s175 cross results/nd/m9_s172_sm8750 6` (law_v75 and wait_only_v75, frozen 15:32, applied unchanged to all 8 SM8750 W arms; G's M9-S172 finished 19:01:46, all 10 arms pushed 19:04): **reading "partly"** (`reports/nd/m9_s176_reading.json`). Calls 2,355, changed 1,105. Law: Brier 0.376, log loss 1.568, AUC 0.835. Wait-only: Brier 0.203, log loss 0.626, AUC 0.796. By the registered rule: AUC_law ≥ 0.80 and > AUC_wait, but Brier_law ≥ Brier_wait, so neither "holds" nor "fails". Calibration: the v75 law predicts 196–290 changed calls per arm where 28–234 were observed (e.g. W100_b 196 vs 30, W0_b 290 vs 234): it over-predicts changes in every arm, most at long waits. **Plain words:** the 8 Gen 3 law ranks the 8 Elite's calls well (better than the wait alone) but its constants do not carry over; the form transfers, the numbers are per chip. **Error recorded:** the first run of the scorer today used the chip argument "v79" by mistake, which applies law_v79 (the 8 Elite's own law, fitted on pass a, so pass a is in-sample) to all 8 arms; that is NOT M9-S176. It is kept as `reports/nd/m9_s176_posthoc_ownlaw_v79.json` and labelled post hoc (Brier 0.163, AUC 0.836 vs wait-only 0.179 / 0.796); it was run before the registered one and did not influence which reading is reported. G's own registered M9-S172 reading (forward, pass b only) is "holds forward", 4 of 4.
+
+## Amendment M9-S177 (R4 / #1, SM8650, S): is the race visible as a stale read at the HMX output copy, and is it partial or whole-tile? (fixed 2026-11-24 19:52 laptop clock, BEFORE any call of M9-S177; S, Shubham: "do b ... do registration also")
+**Why.** Post hoc (`rawdata_review_2026-11-24.md` §2): a longer wait makes the disturbance smaller as well as rarer. Spec `paper_nd/patches/s177_stale/SPEC.md`;
+G built **pin-stale 7c6832073** on pin-nopipe d0449474e (`results/nd/m9_s177_build.txt`; package sha256 41f42585…66bd, manifest 59baeceb…c003, both
+checked on this laptop). `ND_STALE=1` (bit 16384): after every HMX output copy, re-read the VTCM output into a DDR scratch twice and count elements
+that differ bit for bit from what the copy wrote; per DSP session cumulative counters printed as `nd stale: chunks … stale_chunks … stale_elems …
+stale_tiles … pass2_elems … skipped … first …` whenever a stale counter changes. `ND_STALE_SELFTEST=1` (bit 32768) flips one known element of the first
+re-read once per session (model output untouched).
+**Design (SM8650, default 4 threads, Llama 3.2 3B, the 20 agent prompts, date pinned, M9-S172's cooling rule 35.1 °C / ≥ 10 min, 2-s temperature log, the
+20:20–21:00 board window skipped).** **Every arm adds `ND_NOPIPE=1`** (synchronous HMX loop, so nothing overwrites the VTCM output between the copy and the
+re-read; M9-S173 showed the race persists on v75 with it: NP 33 and 74 odd of 298). Arms, palindromic:
+C_a (`ND_HMX_NHVX=1 ND_STALE=1`, 5 reps = 100 calls, negative control) · T_a (`ND_STALE=1 ND_STALE_SELFTEST=1`, 1 rep = 20 calls, positive control) ·
+D_a (detector off, 8 reps = 160) · S0_a (`ND_STALE=1`, 8 reps) · S60_a (`ND_STALE=1 ND_LINE=out ND_LINE_US=60`, 8 reps) | S60_b · S0_b · D_b · C_b.
+Driver `results/nd/run_m9_s177.sh`; output `results/nd/m9_s177_sm8650/`. "Changed" = the call's full record differs from the fix record of its prompt
+(C_a and C_b, as M9-S172); first 2 calls of each arm and failed calls set aside.
+**Per-call attribution.** In each arm's lane log, call i spans from its `processing task` line to the next call's (the last call to the end of the log);
+a call's stale counts = the last `nd stale: chunks` line inside its span minus the last such line before it (0 if none inside). A call has a
+**stale event** if its stale_elems difference > 0.
+**Validity (all needed for any reading):** V1 T_a's lane log has a `nd stale: chunks` line with `first 80000000` and stale_elems ≥ 1 (the self-test
+reached the host); V2 C_a + C_b: 0 stale elements in total (the detector sees nothing without the race); V3 D_a, D_b, S0_a, S0_b each have
+≥ 3 of 20 prompts varying (the race is present at the default with the synchronous loop); V4 each arm's lane log shows `nd stale: ND_STALE=…`
+with bits 16384 (STALE arms), 49152 (T_a) or 0 (D arms), `pipeline forced off` in every arm, ND_LINE bits 256 only in S60 arms, threads 4.
+**Perturbation (decides whether any element reading is made).** Changed share in S0 (a+b) vs D (a+b), one-sided Fisher "S0 lower". If S0's share is
+< half of D's **and** p < 0.05: **"the detector moves the race"**; readings 1–3 are then reported only as post hoc.
+**Reading 1 (link, primary):** over S0 calls: if changed calls ≥ 10 and none has a stale event → **"not visible at the output copy"**; if P(stale event |
+changed) > P(stale event | unchanged), one-sided Fisher p < 0.05, **and** P(stale event | changed) ≥ 0.5 → **"the race is a stale read at the output
+copy"**; otherwise **"partly"**. (Fewer than 10 changed S0 calls → "no reading: too few changed calls".)
+**Reading 2 (shape, only if reading 1 is "stale read"):** over S0 stale events, median of stale_elems / stale_tiles (elements per stale 32 × 32 tile,
+1,024 max): < 512 → **"partial landing"**; ≥ 922 (90 %) → **"whole tiles"**; else **"mixed"**. Secondary: share of events with pass2_elems > 0
+("still changing after the first re-read").
+**Reading 3 (wait, only if reading 1 is "stale read"):** S60 vs S0, stale events per call, one-sided Fisher "S60 lower", p < 0.05 → **"the wait reduces
+stale reads"**, else "not shown"; plus the same shape median for S60 (reported).
+**Fixed now:** every threshold above (10 changed calls, 0.5, 512, 922, p 0.05, 3 of 20 prompts, half of D's share). **Scorer:** `bench/nd_s177.py`, written
+and tested (with mutation checks) **before** any M9-S177 row or lane log is opened; it implements exactly these rules.
+**Limits, stated now:** one chip, one model; the detector cannot tell a change in `vtcm_src` from one in `vtcm_src2` (G); its re-read runs on one thread
+from DDR, so it delays the next chunk (that is what the perturbation check is for); the first-event record holds only one event per session, with no
+layer or op. **Expected (S):** perturbation is likely (every sync-type probe so far moved the race); if not, "stale read" with "partial landing".
