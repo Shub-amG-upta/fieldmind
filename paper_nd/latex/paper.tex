@@ -20,7 +20,8 @@
 \acmConference[MobiSys '27]{Draft v3, 23 Nov 2026}{}{}
 
 \begin{document}
-\title{Same Prompt, Different Answer, Hotter Chip:\\Silent Run-to-Run Variation of LLMs on Phone NPUs}
+\title{Temperature 0 Is Not All You Need}
+\subtitle{How a Race Condition in Mobile NPU Inference Makes LLMs Change Their Answers}
 
 % Author order (Shubham, 24 Nov): Shubham and Gagan joint first (Shubham listed first); Aarav and Pranav second; Priyesh Shukla and
 % Aryama Murthy as advisors. TO CONFIRM: emails, every affiliation, and the spelling of each name as it
@@ -41,22 +42,25 @@
 \affiliation{\institution{International Institute of Information Technology Hyderabad}\city{Hyderabad}\country{India}}
 
 \begin{abstract}
-Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
-Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. The variation is not one
-runtime's bug: llama.cpp's Hexagon backend varies at its default settings, on both a pinned and a current master build; Qualcomm's
-own Genie varies mostly when the chip is hot; and Google's LiteRT varies when two processes share the NPU. The CPU and GPU of every
-device repeat exactly, and so do the Apple Neural Engine at maximum load and Intel's Meteor Lake NPU at a median 101\,\textdegree C. It changes
-conclusions: in llama.cpp on the 8 Elite, identical GSM8K runs score between 13\,\% and 63\,\%, and a single pass orders two
-configurations 10 points apart the wrong way 37\,\% of the time. Averaged metrics hide it: perplexity agrees within 0.01\,\% across runs
-whose per-chunk values differ. The changed answers are not random: they are a few alternatives that recur across days, several of
-them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks ($p = 0.005$ and
-$p = 5\times 10^{-8}$), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace
-llama.cpp's variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output
-hand-off removes it in short sessions on both chips, but heat erodes the margin the wait buys, and a two-term law in chip temperature and wait, with constants fitted per chip, predicts which calls change on data it was not fitted on, on both chips.
-% P1 chosen by the registered rule (00_abstract.md v6): M9-S175 holds (8 Gen 3, fresh session) and M9-S172 holds forward on the 8 Elite; the 8 Elite fresh-session twin is still running
-Running HMX matrix multiplies on one thread removes it on all three chips at a 6--10\,\% cost, also under CPU load, long prompts and a
-second NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a
-one-command phone checker.
+% Abstract as suggested by the TA (24 Nov), used verbatim.
+\input{full/abstract_ta.tex}
+% previous abstract, kept for comparison:
+% Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
+% Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. The variation is not one
+% runtime's bug: llama.cpp's Hexagon backend varies at its default settings, on both a pinned and a current master build; Qualcomm's
+% own Genie varies mostly when the chip is hot; and Google's LiteRT varies when two processes share the NPU. The CPU and GPU of every
+% device repeat exactly, and so do the Apple Neural Engine at maximum load and Intel's Meteor Lake NPU at a median 101\,\textdegree C. It changes
+% conclusions: in llama.cpp on the 8 Elite, identical GSM8K runs score between 13\,\% and 63\,\%, and a single pass orders two
+% configurations 10 points apart the wrong way 37\,\% of the time. Averaged metrics hide it: perplexity agrees within 0.01\,\% across runs
+% whose per-chunk values differ. The changed answers are not random: they are a few alternatives that recur across days, several of
+% them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks ($p = 0.005$ and
+% $p = 5\times 10^{-8}$), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace
+% llama.cpp's variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output
+% hand-off removes it in short sessions on both chips, but heat erodes the margin the wait buys, and a two-term law in chip temperature and wait, with constants fitted per chip, predicts which calls change on data it was not fitted on, on both chips.
+% % P1 chosen by the registered rule (00_abstract.md v6): M9-S175 holds (8 Gen 3, fresh session) and M9-S172 holds forward on the 8 Elite; the 8 Elite fresh-session twin is still running
+% Running HMX matrix multiplies on one thread removes it on all three chips at a 6--10\,\% cost, also under CPU load, long prompts and a
+% second NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a
+% one-command phone checker.
 \end{abstract}
 
 \maketitle
