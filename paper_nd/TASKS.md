@@ -162,7 +162,7 @@ on 20 Nov, before 21 Nov.
 | 1.6 | Delays set in time, not work; server pinned to fixed cores | low | board ~2.5 h (pinning); build (delays) | ⏳ pinning: **M9-S163 registered 2026-11-23 11:35** (`taskset` masks 03 / 1c), chained after M9-S162. Delays in time: 🔄 needs a llama.cpp patch, build request to G, not queued |
 | 1.7 | HMX-only cap at **1** on v79 (S's M9-S85 on v75: cap 1 fixes it at **1.06×** vs 2.0× for 1 thread; M9-S83 v79 cap 3 did not) | very high | board ~1.3 h (pin-hmxcap on the board) | ✅ **M9-S90: fixes it on v79 at 1.06×** (C 0 / 0; 3 threads 1.12×). Cheap fix on both chips; a v79 300-call arm next |
 | 1.8 | **ndguard P1 core**: record compare, canary-pair policy, replay of M9-S162 / S170 logs | high | laptop ~4 h* (S) | ✅ P1 done 25 Nov (`tools/ndguard`, 9 tests, 6 mutations caught; replay reproduces M9-S162 / S170: switch at the 2nd / 3rd check, 0 false alarms) |
-| 1.9 | ndguard P2 server control: OpenAI client, switch adapters (process, adb), startup-log verifier | high | laptop ~4 h* (S) | ⏳ after 1.8 |
+| 1.9 | ndguard P2 server control: OpenAI client, switch adapters (process, adb), startup-log verifier | high | laptop ~4 h* (S) | ✅ P2 done 25 Nov (`tools/ndguard`: client, startup verifier, process / adb switch, Guard; 22 tests, 12 mutations caught after two weak tests were fixed) |
 | 1.10 | ndguard P3 fix kit: llama.cpp patch series + build recipe + sha manifest + `verify-build` | high | G builds ~½ day* | ⏳ ask to G after 1.8 |
 | 1.11 | ndguard P4 screening CLI: `stress`, `phone`, `race-test` with one report | medium–high | laptop ~4 h* (S) | ⏳ after 1.8 |
 | 1.12 | ndguard P5 agent integration: wrapper / proxy, FieldMind example, minimal example, docs | high | laptop ~4 h* (S) | ⏳ after 1.9 |
