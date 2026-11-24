@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SM8750 queue v12 (G, 2026-11-24 17:5x laptop clock). HUMAN OVERRIDE (Gagan, 17:5x: "move the threshold to 40"): every SM8750 driver runs with
+# SM8750 queue v12 (G, 2026-11-24 18:09 laptop clock). HUMAN OVERRIDE (Gagan, between 17:48 and 18:09: "move the threshold to 40"): every SM8750 driver runs with
 # COOL_C_SM8750=40.0 (drivers default to the registered 36.0 when it is unset). S had asked (17:35) to keep 36.0 and decide himself at 19:30;
 # Gagan overrode that. Replaces queue v11 (stopped while M9-S172 W30_b was cooling, not started). M9-S172 (resume; W30_b W0_b C_b) -> wait up to
 # 120 min for law_v79 -> M9-S175 twin -> M9-S160 -> M9-S161 (M9-S175 retried later if not frozen).

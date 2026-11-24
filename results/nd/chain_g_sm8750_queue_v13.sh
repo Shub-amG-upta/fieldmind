@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SM8750 queue v13 (G, 2026-11-24 18:3x laptop clock). Gagan, 18:3x: "do 42" = S's registered amendment (d682941d7, COOL_C 42.0 for M9-S172's
+# SM8750 queue v13 (G, 2026-11-24 18:12 laptop clock). Gagan, 18:12: "do 42" = S's registered amendment (d682941d7, COOL_C 42.0 for M9-S172's
 # remaining arms and the M9-S175 twin). Every SM8750 driver runs with COOL_C_SM8750=42.0 (run_m9_s175.sh sets 42.0 itself). Replaces queue v12
 # (40.0), swapped while M9-S172 W0_b was cooling (not started): W30_b ran under v12 (started 39.9 C). M9-S172 (resume; W0_b C_b) -> wait up to
 # 120 min for law_v79 -> M9-S175 twin -> M9-S160 -> M9-S161.
