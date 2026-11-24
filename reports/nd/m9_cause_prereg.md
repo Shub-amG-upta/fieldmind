@@ -5433,3 +5433,32 @@ re-read; none in S0_a, S60_a, S60_b, C_a, C_b), too few to say anything about pa
 **What this does for the paper:** M9-S177 is a "probe that moves the race" result and goes in the same row as the other such probes; limitation 4 stays
 "located and characterised, not observed". The SM8750 half (G, queued) is still worth running: the detector may not remove the race there, and the registration
 applies unchanged; if it also reads "invalid", it is not repeated.
+
+## Amendment M9-S179 (quantization extensions, both chips; S runs SM8650, G runs SM8750): does the weight format change run-to-run variation across models, and does a model with no weight dequantization (F16) still vary? (fixed 2026-11-25 01:31 laptop clock, BEFORE any call; S, Shubham: "yes do a, b, c, d skip e")
+**Why.** M9-S178 compares Q4_0 and Q8_0 on Llama 3.2 3B. (B) asks whether that holds across models; (C) is a mechanism test: F16 weights need no block
+dequantization (`bench`-pinned source: `ggml_hexagon_supported_mul_mat` accepts F16 weights and the HMX path converts them with `convert_f16_worker_loop`, no
+`is_quant` stage), so if F16 still varies the race does not need the dequantization of quantized blocks; if it repeats, that stage is part of it.
+**Feasibility (checked 25 Nov, code and files, not a board run).** F16 MUL_MAT is supported in the pinned backend (99b95488c). Weights must be on the NPU: every arm's lane
+log must show every layer offloaded and a nonzero HTP0 model buffer (validity; if F16 falls back to the CPU the model is not scored).
+**Models and formats** (all sources and recipes as the existing files, RUNLOG_q8_builds.txt): **gem** = gemma-3-1b-it-qat: **Q4_0** (board), **Q8_0** (pendrive, sha256
+ec573a51…), **F16** (built 25 Nov from the SAME source revision unsloth/gemma-3-1b-it-qat @ 82120d4d, via the logged 16-bit conversion (sha f1594fa9…, must reproduce) and
+`llama-quantize --override-kv tokenizer.ggml.eos_token_id=int:1 … F16`; its sha256 is added to `bench.board.CANDIDATES` before any call); **qw3** = Qwen3-1.7B: Q4_0, Q8_0 (65bb9528…);
+**qw05** = Qwen2.5-0.5B-Instruct: Q4_0, Q8_0 (4e54d3d6…). Models run in the order gem, qw3, qw05; each is read on its own. Not run: the 7B / 8B Q8_0 files (no board room),
+K-quants (they run on the CPU in this backend), Llama 3.2 3B (M9-S178).
+**Design (per model, per chip).** Package pin-nopipe d0449474e, default threads (SM8650 4, SM8750 6), 20 agent prompts × 5 (100 calls per arm), date pinned, cooling
+(SM8650 35.1 °C, SM8750 42.0 °C, ≥ 10 min), 2-s temperature log, 20:20–21:00 window skipped. Arms = `bench.nd_s179.arm_names`: for formats 4 (Q4_0), 8 (Q8_0), h (F16) the palindrome
+C4_a D4_a D8_a C8_a Ch_a Dh_a | Dh_b Ch_b C8_b D8_b D4_b C4_b (two formats: C4_a D4_a D8_a C8_a | C8_b D8_b D4_b C4_b, exactly M9-S178's order; C = `ND_HMX_NHVX=1`, D = default).
+Driver `results/nd/run_m9_s179.sh sm8650|sm8750`, scorer `bench/nd_s179.py` (tests and mutation checks before any row).
+**Readings (the scorer implements exactly these; thresholds as M9-S178).** Per format: **R1** "varies" if both D arms have ≥ 3 of 20 prompts varying, "repeatable" if both ≤ 1,
+else "partly"; **R2** "the fix holds" if both C arms have ≤ 1 prompt varying, else "the fix leaks"; **R3**, for each format other than Q4_0: changed calls (D_a + D_b, against
+that format's own fix record) vs Q4_0's, two-sided Fisher, **α = 0.05 divided by the number of other formats** (0.05 for two formats, 0.025 for three): "<format> changes more / less
+often" or "no format effect shown". **Validity (any failure → "no reading: invalid (…)" for that model):** each format's two fix arms give one record per prompt; threads as registered; **every
+arm's lane log shows every layer offloaded and a nonzero HTP0 model buffer**. If both D arms of Q4_0 are "repeatable" the model is "not informative at this chip" (R3 is still reported).
+**Headline for C (stated now):** on gem, "F16 varies" (R1 for F16 = "varies") means the race does not need block dequantization; "F16 repeatable" while Q4_0 varies means that stage is part of
+the race (post hoc reading of a single model and chip; the paper words it as one more piece of evidence, not a proof). Ties to the registered rule for 3 formats are handled by R1 as above.
+**D (free, post hoc, labelled so):** heat × format from the temperature logs of M9-S178 and M9-S179: per format, the share of changed calls by 5 °C bin; no registered threshold.
+**Board space and files.** The driver pushes a missing file only after checking its sha256 on the laptop and on the board. If space is short it removes ONLY files from its own
+list (Llama 3B Q8_0, gem Q8_0 and F16, qw3 Q8_0, qw05 Q8_0) whose laptop copy has the registered sha256 (standing OK, Shubham 21 Nov: back up, then delete when space is short); it never
+removes a Q4_0 file or anything else. **Limits, stated now:** small models vary less at the default on the 8 Gen 3 (M9-S46: Qwen3-0.6B and Llama-3.2-1B repeatable there), so "not informative"
+is a likely reading for qw05 and possibly others on that chip; one model carries the F16 test. **Expected (S, guesses):** gem varies at Q4_0 and Q8_0 on the 8 Elite; no format effect;
+F16: unknown (this is why it is run).

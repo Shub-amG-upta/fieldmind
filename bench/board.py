@@ -143,6 +143,14 @@ CANDIDATES = {
         "952d95c215941c5248c4234666961ed7375952df451d166c8e058fa75fd0c081",
     "Llama-3.2-3B-Instruct-Q8_0-pure.gguf":
         "d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2",
+    # nondeterminism paper, M9-S179 (weight format x model): the same recipe at Q8_0 (every matrix Q8_0, `llama-quantize --pure`,
+    # RUNLOG_q8_builds.txt, 13 Nov, same source revisions as the Q4_0 files); sha256 from the pendrive's SHA256SUMS, re-hashed 25 Nov
+    "Qwen2.5-0.5B-Instruct-Q8_0-pure.gguf":
+        "4e54d3d6d0ae447f3146fb5e6ac5af6895b78a7c071a7ffa44fc1573d2ee256d",
+    "gemma-3-1b-it-qat-Q8_0-pure.gguf":
+        "ec573a51c782d592db2082f5dc7c8f40c9264527cde32d5dda6b1594b3ec300f",
+    "Qwen3-1.7B-Q8_0-pure.gguf":
+        "65bb9528644297a1e7ce8e749c866a6003e924739339c2bcff1fb7b10b6d96b3",
     # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
     # sha256 from results/nd/m9_sweep_models/<name>.json (re-checked by bench/fix_sweep_records.py)
     "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf":
