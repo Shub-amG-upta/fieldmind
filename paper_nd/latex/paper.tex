@@ -1278,10 +1278,10 @@ locate the race in the feed-forward multiplies, mainly in dequantization (Sectio
 \textbf{Heat is set by scheduling, not by a heater.} The 8 Elite run assigned hot and cool blocks at random ($p = 0.005$), but ``hot''
 means ``no cooling wait'', so heat and idle time differ together (an independent heater did not work). On the 8 Gen 3 the first run gave
 $p = 0.042$ and the registered second run $p = 0.116$ (``no heat effect''). Post hoc, the cool blocks were cool for only $\sim$4 long
-prompts; on those calls the contrast is strong in all three runs ($p \le 0.0007$), which a powered 8 Gen 3 run tests as a registered
-secondary \pending{M9-S167}. Perplexity was never measured on a hot chip (the heat phase of one run did not reach its target).
+prompts; on those calls the contrast is strong in all three runs ($p \le 0.0007$), and the powered 8 Gen 3 run then confirmed it as its
+registered secondary (first 4 calls: hot 152/158 vs cool 103/160, $p = 8 \times 10^{-14}$; whole blocks $p = 5 \times 10^{-8}$). Perplexity was never measured on a hot chip (the heat phase of one run did not reach its target).
 \textbf{Per-reply prediction does not transfer.} The per-token law failed both registered forward tests, and the margin flag works on
-v75 but not on v79's default. The paper relies instead on detection at run time (v75; \pending{M9-S170, v79}) and on model-level and
+v75 but not on v79's default. The paper relies instead on detection at run time (registered ``partial'' on both chips) and on model-level and
 a margin-level law that held its registered forward test on v75 (temperature and wait predict the change rate of new runs; v79
 pending). The size law failed its forward test on both chips (Granite below its band).
 \textbf{Runtime comparisons} use each vendor's own model files. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
