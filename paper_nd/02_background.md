@@ -36,7 +36,7 @@
 - **Hangs and 0x2e aborts** in the same DSP queue call are reported for larger models and long sessions (#26123 v73 4B+, #30309 v75,
   GenieX #1649), cause not established.
 - **Phone NPU systems.** Cai et al. (SIGMETRICS 2027, arXiv 2607.05475) report perplexity above 1,000 for some 4-bit llama.cpp NPU
-  configurations (numerical failures in its Hexagon path) and up to 35 % performance variance from host thread placement; Li et al.
+  configurations (numerical failures in its Hexagon path and, for two models, an out-of-bounds DMA read; v2 §6.3; their llama.cpp matrix multiply is HVX-only by their own description, ours also uses HMX) and up to 35 % performance variance from host thread placement; Li et al.
   (arXiv 2605.27435) analyse llama.cpp's NPU path by stage on an 8 Gen 3. Both repeat configurations for throughput, not for answer
   repeatability. No run of ours comes near those perplexities (§4.6).
 - **Nothing we found** measures run-to-run repeatability of LLM answers on phone NPUs, or links chip temperature to it.

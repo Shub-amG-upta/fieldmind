@@ -1403,8 +1403,8 @@ al.~\cite{fu2026} measure token-probability spread over 50 repeated runs on serv
 None studies a phone NPU, a single unbatched request, or locates a missing-synchronisation race in an NPU runtime.
 
 \textbf{LLMs on phone NPUs.} Cai et al.~\cite{cai2026} measure five frameworks on four Snapdragon phones; they report perplexity
-above 1,000 for some 4-bit llama.cpp NPU configurations, attributed to numerical failures in its Hexagon path, and up to 35\,\%
-performance variance from host thread placement. Li et al.~\cite{li2026} analyse llama.cpp's NPU path stage by stage on an 8 Gen 3.
+above 1,000 for some 4-bit llama.cpp NPU configurations, attributed to numerical failures in its Hexagon path and, for two models, to an out-of-bounds DMA read (their v2, \S6.3), and up to 35\,\%
+performance variance from host thread placement. By their own description their llama.cpp matrix multiply uses only HVX and leaves HMX unused, whereas our pinned build also uses HMX. Li et al.~\cite{li2026} analyse llama.cpp's NPU path stage by stage on an 8 Gen 3.
 Both repeat configurations for throughput; neither tests whether answers repeat. Our perplexity runs never approach such values.
 
 \textbf{Reports on this hardware.} llama.cpp issue \#26759 reported nondeterministic wrong results from the HMX flash-attention
@@ -1429,7 +1429,7 @@ a day.
 
 \begin{thebibliography}{9}
 \bibitem{atil2024} Berk Atil, Sarp Aykent, Alexa Chittams, Lisheng Fu, Rebecca J. Passonneau, Evan Radcliffe, Guru Rajan Rajagopal, Adam Sloan, Tomasz Tudrej, Ferhan Ture, Zhe Wu, Lixinyu Xu, and Breck Baldwin. 2024. Non-Determinism of ``Deterministic'' LLM Settings. arXiv:2408.04667 (v1: ``LLM Stability: A Detailed Analysis with Some Surprises'').
-\bibitem{cai2026} Guanyu Cai, Ruiming Tian, Lang Yang, Zhouhong Ren, Jinliang Yuan, Lingkun Li, and Jiliang Wang. 2026. Is Your NPU Ready for LLMs? Dissecting the Hidden Efficiency Bottlenecks in Mobile LLM Inference. Proc. ACM Meas. Anal. Comput. Syst. (SIGMETRICS 2027), to appear. arXiv:2607.05475.
+\bibitem{cai2026} Guanyu Cai, Ruiming Tian, Lang Yang, Zhouhong Ren, Jinliang Yuan, Lingkun Li, and Jiliang Wang. 2026. Is Your NPU Ready for LLMs? Dissecting the Hidden Efficiency Bottlenecks in Mobile LLM Inference. Proc. ACM Meas. Anal. Comput. Syst. 10(3), Article 67 (December 2026; SIGMETRICS 2027). DOI 10.1145/3857370. arXiv:2607.05475v2.
 \bibitem{fu2026} Tairan Fu, Gonzalo Mart\'inez, Javier Conde, Carlos Arriaga, Pedro Reviriego, Xiuyuan Qi, and Shanshan Liu. 2026. Beyond Reproducibility: Token Probabilities Expose Large Language Model Nondeterminism. IEEE Transactions on Computers. arXiv:2601.06118.
 \bibitem{geniex} Qualcomm. GenieX issue \#1649: llama.cpp NPU serve hangs in flush\_pending. \url{https://github.com/qualcomm/GenieX}.
 \bibitem{li2026} Pu Li, Jiawen Qi, and Qinyu Chen. 2026. When NPUs Are Not Always Faster: A Stage-Level Analysis of Mobile LLM Inference. arXiv:2605.27435.
