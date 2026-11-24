@@ -5306,3 +5306,10 @@ on 116 calls); S1 repeatable; S2 shown; S3 shown but small.
 **Scorer:** `bench/nd_s175.py`, 11 tests (`tests/test_nd_s175.py`); mutations caught: AUC comparison dropped, AUC floor 0, ALT_MIN 0.9,
 size prompts 14, latency t ≥ 2 dropped, law replaced by the wait model, ties ignored, chip key ignored.
 **Queue:** SM8650 M9-S156 (filler, started 15:23) is stopped at once (no trap; partial rows kept) and M9-S175 runs next; M9-S156 re-queued after.
+
+**M9-S175 / M9-S176: law_v79 freeze recorded (2026-11-24 18:03 laptop clock, commit f192a28f, before any SM8750 M9-S175 call and before M9-S176 was scored).**
+law_v79 a = -1.6133, b = 1.0135 per 10 °C, c = 3.6679 per 100 µs; wait_only_v79 a = 1.4146, c = 3.4733 per 100 µs. Fitted on G's M9-S172 pass a
+(W0_a, W30_a, W60_a, W100_a; 1,175 usable calls; the 17:47 snapshot of m9.log / temps.tsv; fix reference from C_a, the only fix arm then run),
+by `reports/nd/m9_s175_freeze.py` (same calls and code path as `bench/nd_s172.py`). The script reproduces the frozen v75 law to 14 digits; a
+Nelder-Mead fit of the log-likelihood agrees to 4e-8. Frozen-file sha256: e1194e9f… before, 00b472ef… after; the v75 entries are byte-identical.
+Nothing else in the amendment changes.
