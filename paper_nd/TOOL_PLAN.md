@@ -1,0 +1,20 @@
+# ndguard: the full program (plan, 25 Nov 2026; Shubham: "we will build the whole program, divide the build into phases")
+
+**What it is.** A stdlib-only tool for anyone running an LLM on a phone NPU: (1) **detect** run-to-run nondeterminism, (2) **fix** it where a fix exists (llama.cpp's Hexagon backend: HMX matrix multiplies on one thread), (3) **screen** a device, (4) plug into an agent or any OpenAI-compatible client.
+**Claims it may support (only after its own registered run, P6):** "a program that detects the race within N canary checks and restarts llama.cpp's Hexagon server with the fix". **Not claimed:** Genie, LiteRT (closed binaries, no fix), other chips' backends, any model/chip not run.
+**Rules:** nothing is published, filed or pushed outside the repo without Shubham's yes (TASKS rule 9); the fix is a patch on llama.cpp (G builds, no Docker on S's Mac); every board run is registered before its first call; no invented numbers; tests assert outcomes; mutation-check each scorer/policy.
+**Layout:** `tools/ndguard/` on the nd-paper branch (`ndguard/` package, `tests/`, `examples/`, `README.md`), no dependency outside the standard library (scipy only in the research scorers, not in the tool).
+
+| phase | what | done when | owner | time* |
+|---|---|---|---|---|
+| **P0 Spec** | name, scope, command list, config file, what "detected" means; claim list above frozen | this file + TASKS rows 1.8-1.15 | S | done today |
+| **P1 Core** | token-record compare, canary-pair decision, policy state machine (check cadence, switch, give-up rule, false-alarm count), **replay mode** over stored runs (M9-S162 / S170 logs must reproduce the registered switch points) | unit tests pass; replay reproduces 2nd/3rd switch on both chips; mutation checks catch 5 corrupted constants | S | 4 h* |
+| **P2 Server control** | OpenAI-compatible client for canary calls; "switch" adapters: local process, `adb` (Android, `ND_HMX_NHVX=1` + restart), command hook; startup-log verifier (every layer on the NPU, fix line present) | adapters tested against a fake server; startup verifier tested on stored lane logs | S | 4 h* |
+| **P3 Fix kit** | the llama.cpp patch(es) as one series + build recipe + sha manifest + `ndguard verify-build` | G builds from the recipe; hash equals the board package that ran M9-S178 | G (build), S (recipe) | ½ day* (G) |
+| **P4 Screening CLI** | `ndguard stress` (ST-1 protocol), `ndguard phone` (phone checker), `ndguard race-test` (race-free-answer test), one JSON + text report | each subcommand runs against stored data and gives the paper's numbers | S | 4 h* |
+| **P5 Agent integration** | drop-in wrapper (Python client + optional local proxy) that adds the canary and the switch to any agent; example with our FieldMind agent and a 20-line minimal example; docs | example agent runs against a fake server and against a real board lane | S | 4 h* |
+| **P6 Validation (registered)** | end-to-end run on both boards: starts at default, guard on, 20 agent prompts x blocks; multi-canary variant against the single canary of M9-S162; exposure window (calls before the switch), false alarms on a fixed server, overhead | amendment registered **before any call**; reading rules stated; one run per board after the S178/S179/S180 queue | S (SM8650), G (SM8750) | ~3 h* per board |
+| **P7 Release** | README, license choice (Shubham), packaging, artifact checklist, paper text (Testing a Device, claims limited to P6's reading); **publish only on Shubham's yes** | paper text matches P6 | S | 3 h* |
+
+**Order and dependencies.** P1 -> P2 -> P4 can start now (laptop only). P3 needs G. P5 needs P1-P2. P6 needs P1, P2, P3 and a free board (after M9-S180; before the fillers). P7 last. Total about 3 days*; the paper deadline (4 Dec) leaves room only if P6 runs by ~1 Dec.
+**Known limits to state in the README and paper:** one canary prompt (M9-S162) is a choice; the policy leaves calls before the switch unprotected; the fix exists only for llama.cpp's Hexagon backend; registered reading of M9-S162 / S170 was "partial".

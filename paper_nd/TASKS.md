@@ -161,6 +161,13 @@ on 20 Nov, before 21 Nov.
 | 1.5 | Adaptive determinism (canary pair; restart with the cap when it differs) | medium | board ~2 h (SM8650, S) | ⏳ **M9-S162 registered 2026-11-23 11:35**, driver chained after M9-S158; no build (pin-hmxsel on the board) |
 | 1.6 | Delays set in time, not work; server pinned to fixed cores | low | board ~2.5 h (pinning); build (delays) | ⏳ pinning: **M9-S163 registered 2026-11-23 11:35** (`taskset` masks 03 / 1c), chained after M9-S162. Delays in time: 🔄 needs a llama.cpp patch, build request to G, not queued |
 | 1.7 | HMX-only cap at **1** on v79 (S's M9-S85 on v75: cap 1 fixes it at **1.06×** vs 2.0× for 1 thread; M9-S83 v79 cap 3 did not) | very high | board ~1.3 h (pin-hmxcap on the board) | ✅ **M9-S90: fixes it on v79 at 1.06×** (C 0 / 0; 3 threads 1.12×). Cheap fix on both chips; a v79 300-call arm next |
+| 1.8 | **ndguard P1 core**: record compare, canary-pair policy, replay of M9-S162 / S170 logs | high | laptop ~4 h* (S) | ⏳ queued 25 Nov (`paper_nd/TOOL_PLAN.md`) |
+| 1.9 | ndguard P2 server control: OpenAI client, switch adapters (process, adb), startup-log verifier | high | laptop ~4 h* (S) | ⏳ after 1.8 |
+| 1.10 | ndguard P3 fix kit: llama.cpp patch series + build recipe + sha manifest + `verify-build` | high | G builds ~½ day* | ⏳ ask to G after 1.8 |
+| 1.11 | ndguard P4 screening CLI: `stress`, `phone`, `race-test` with one report | medium–high | laptop ~4 h* (S) | ⏳ after 1.8 |
+| 1.12 | ndguard P5 agent integration: wrapper / proxy, FieldMind example, minimal example, docs | high | laptop ~4 h* (S) | ⏳ after 1.9 |
+| 1.13 | ndguard P6 validation (registered before any call): end-to-end guard on both boards, multi-canary vs single, exposure window, false alarms, overhead | very high | board ~3 h* per board | ⏳ after M9-S180, before fillers |
+| 1.14 | ndguard P7 release: README, license (Shubham), packaging, artifact checklist, paper text limited to P6's reading | high | laptop ~3 h* | ⏳ publish only on Shubham's yes |
 | **2. Cause / mechanism** |||||
 | 2.1 | Per-layer pause dose-response (sync / copy / hash / wait / probe) | high | free; figure | ✅ done: `paper_nd/figures/fig_pause_dose.svg` |
 | 2.2 | Forecast for M9-S82: ≈ 0 / 20 varying (written before the result) | high | G's run | ✅ held for one pass only (W2_a 0 / 20, W2_b 18 / 20) |
