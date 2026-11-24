@@ -130,8 +130,9 @@ before those arms; each arm's start temperature is in the run report).
 (2,355 calls), reads **"partly"**: it ranks the calls well (AUC 0.835, against 0.796 for the wait alone) but predicts 196–290 changed calls
 per arm where 28–234 were observed (Brier 0.376 against 0.203 for the wait alone). The form of the law transfers; its constants are per chip.
 (An earlier post hoc check on 116 8 Elite calls, M9-S147, had given AUC 0.63.)
-**Limits:** pass a and pass b are one session on one chip. **[PENDING M9-S175: the same law, frozen, on a fresh session of each chip
-(registered; the 8 Gen 3 run is finishing, the 8 Elite twin is running)]**.
+**A fresh session (registered M9-S175, 8 Gen 3).** The law frozen from pass a, applied unchanged to a new session (2,384 calls, 1,528 changed),
+reads **"the margin law holds"**: Brier 0.113 against 0.138 for the wait alone, AUC 0.915 against 0.857; every arm's count within 10 calls of
+the prediction (0 µs 285 / 287, 100 µs 49 / 50, 60 µs 176 / 166). **[PENDING: the same on a fresh 8 Elite session (M9-S175 twin, G, running)]**.
 
 **(b) Detection at run time (registered M9-S162, 8 Gen 3; M9-S170, 8 Elite).** Before every block of 20 calls the server answers one
 canary prompt twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the

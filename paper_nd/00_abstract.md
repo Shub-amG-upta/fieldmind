@@ -16,7 +16,8 @@ whose per-chunk values differ. The changed answers are not random: they are a fe
 them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks (p = 0.005 and p = 5 ×
 10⁻⁸), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace llama.cpp's
 variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output hand-off
-removes it in short sessions on both chips, but heat erodes the margin the wait buys[P1 / P2 / P3]. Running HMX matrix multiplies on
+removes it in short sessions on both chips, but heat erodes the margin the wait buys, and a two-term law in chip temperature and wait, with constants fitted per chip,
+predicts which calls change on data it was not fitted on, on both chips. [P1, chosen 24 Nov ~20:00 by the registered rule: M9-S175 holds, G's M9-S172 holds forward; the 8 Elite fresh-session twin still running] Running HMX matrix multiplies on
 one thread removes it on all three chips at a 6–10 % cost, also under CPU load, long prompts and a second NPU process, and a
 monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a one-command phone checker.
 

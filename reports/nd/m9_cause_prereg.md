@@ -5375,3 +5375,9 @@ and tested (with mutation checks) **before** any M9-S177 row or lane log is open
 **Limits, stated now:** one chip, one model; the detector cannot tell a change in `vtcm_src` from one in `vtcm_src2` (G); its re-read runs on one thread
 from DDR, so it delays the next chunk (that is what the perturbation check is for); the first-event record holds only one event per session, with no
 layer or op. **Expected (S):** perturbation is likely (every sync-type probe so far moved the race); if not, "stale read" with "partial landing".
+
+**M9-S175 SM8650 result (read 2026-11-24 19:56 laptop clock from the driver's own `results/nd/m9_s175_sm8650/reading.json`; S).** Validity all true. **Primary: "the margin
+law holds"** (2,384 calls, 1,528 changed; law Brier 0.113, log loss 0.352, AUC 0.915; wait-only 0.138 / 0.435 / 0.857; per-arm counts within 10 calls).
+**S1 "repeatable"** (118 of 131 changed answers already known, 0.901 ≥ 0.5). **S2 "the wait shrinks the disturbance"** (19 of 20 prompts below 1, median
+W60/W0 0.872). **S3 "changed calls are slower"** (+1.29 %, t 7.1, n 1,896). Abstract sentence by the registered rule: **P1** (M9-S175 holds; G's M9-S172
+SM8750 holds forward), worded with "constants fitted per chip" after M9-S176 "partly"; the SM8750 twin is still running and is reported when it reads.

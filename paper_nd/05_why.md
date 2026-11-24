@@ -139,8 +139,9 @@ has no single stage (M9-S143); on v79 the output copy alone removes it (M9-S138)
 
 ## 5.7 What the race does to the answers and the numbers (post hoc, S, 2026-11-24; registered tonight as M9-S175 S1–S3)
 All of this section is post hoc on existing rows (`rawdata_review_2026-11-24.md`; 22 runs with a fix arm, Llama 3.2 3B, 20 agent prompts,
-2,396 default calls on the 8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of M9-S175 (S1–S3);
-[PENDING M9-S175 S1–S3].
+2,396 default calls on the 8 Gen 3 and 1,554 on the 8 Elite). Three of its four results were then registered as secondaries of M9-S175 (a fresh 8 Gen 3 session), and **all three held**: S1 "repeatable", 118 of
+131 changed answers (0.90) were alternatives already seen in earlier runs; S2 "the wait shrinks the disturbance", smaller at 60 µs than at no wait on
+19 of 20 prompts (median ratio 0.87); S3 "changed calls are slower", +1.3 % (t = 7.1, 1,896 calls).
 
 | what | 8 Gen 3 (v75) | 8 Elite (v79) | reading |
 |---|---|---|---|

@@ -39,8 +39,8 @@ whose per-chunk values differ. The changed answers are not random: they are a fe
 them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks ($p = 0.005$ and
 $p = 5\times 10^{-8}$), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace
 llama.cpp's variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output
-hand-off removes it in short sessions on both chips, but heat erodes the margin the wait buys.
-% PENDING: P1 / P2 / P3 sentence, see 00_abstract.md v6
+hand-off removes it in short sessions on both chips, but heat erodes the margin the wait buys, and a two-term law in chip temperature and wait, with constants fitted per chip, predicts which calls change on data it was not fitted on, on both chips.
+% P1 chosen by the registered rule (00_abstract.md v6): M9-S175 holds (8 Gen 3, fresh session) and M9-S172 holds forward on the 8 Elite; the 8 Elite fresh-session twin is still running
 Running HMX matrix multiplies on one thread removes it on all three chips at a 6--10\,\% cost, also under CPU load, long prompts and a
 second NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a
 one-command phone checker.
@@ -603,7 +603,10 @@ above the registered 36\,\textdegree C (cooling threshold amended to 42\,\textde
 calls), reads ``partly'': it ranks the calls well (AUC 0.835, against 0.796 for the wait alone) but predicts 196--290 changed calls per arm where
 28--234 were observed (Brier 0.376 against 0.203 for the wait alone). The form of the law transfers; its constants are per chip. % source: M9-S172 SM8750 reading.json (re-run by S with bench.nd_s172), M9-S176 reading
 \textbf{Limits:} pass a and pass b are one session on one chip.
-\pending{M9-S175: the same law, frozen, on a fresh session of each chip (registered; the 8 Gen 3 run is finishing, the 8 Elite twin is running)}
+\textbf{A fresh session (registered).} The 8 Gen 3 law, frozen from pass a and applied unchanged to a new session on another start (2,384 calls,
+1,528 changed), reads ``the margin law holds'': Brier 0.113 against 0.138 for the wait alone, AUC 0.915 against 0.857, and every arm's count
+within 10 calls of the prediction (0\,\textmu s 285 / 287, 100\,\textmu s 49 / 50, 60\,\textmu s 176 / 166). % source: M9-S175 reading.json
+\pending{the same test on a fresh 8 Elite session (running)}
 
 \begin{table}[t]
 \caption{Forecasting which calls change (8 Gen 3; fitted on pass a, scored on the 1,192 calls of pass b; post hoc scoring).}
@@ -1071,8 +1074,9 @@ option when the cap cannot be set by default.
 \subsection{What the race does to the answers and the numbers (post hoc)}
 \label{sec:answers}
 All of this section is post hoc, on existing rows (22 runs with a fix arm, Llama 3.2 3B, 20 agent prompts, 2,396 default calls on the
-8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of a later run (S1--S3);
-\pending{M9-S175 S1--S3}
+8 Gen 3 and 1,554 on the 8 Elite). Three of its four results were then registered as secondaries of a fresh 8 Gen 3 session, and all three held there: 118 of 131 changed
+answers (90\,\%) were alternatives already seen in earlier runs (``repeatable''); a 60\,\textmu s wait made the disturbance smaller than no wait
+on 19 of 20 prompts (median ratio 0.87); and changed calls were 1.3\,\% slower ($t=7.1$, 1,896 calls). % source: M9-S175 reading.json S1-S3
 
 \begin{table*}[t]
 \caption{What the race does to the answers and the numbers (post hoc; Llama 3.2 3B, 20 agent prompts).}
