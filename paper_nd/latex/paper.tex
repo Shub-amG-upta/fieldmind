@@ -28,19 +28,21 @@
 
 \begin{abstract}
 Agents built on small language models now run on phone NPUs and assume that greedy decoding repeats itself. On three Qualcomm
-Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. Three runtimes on the
-Qualcomm NPU change answers: llama.cpp's Hexagon backend at its default settings, Qualcomm's own Genie mostly when the chip is
-hot, and Google's LiteRT when two processes share the NPU. In llama.cpp on the 8 Elite, the model's numbers change on 90--94 of
-100 agent prompts and the reply text on 17--18; identical GSM8K runs score between 13\,\% and 63\,\%, and long prompts decay into
-garbage tokens that arrive in bursts. The CPU and GPU of every device repeat exactly, and so do the Apple Neural Engine at
-maximum load and Intel's Meteor Lake NPU at a median 101\,\textdegree C. In randomised hot and cool blocks, heat raises the
-variation on both chips tested (8 Elite 85\,\% vs 73\,\% of calls, $p = 0.005$; 8 Gen 3 90\,\% vs 83\,\%, $p = 0.04$), but a cool
-chip varies too; averaged metrics hide it, with perplexity agreeing within 0.01\,\% across runs whose per-chunk values differ. We
-trace llama.cpp's variation to a race in multi-threaded work around the HMX matrix unit: running HMX matrix multiplies on one
-thread removes it on all three chips at a 6--10\,\% cost, the fixes hold under CPU load, seeded sampling, long prompts and a second
-NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). A margin-based law, tested on prompts it had
-not seen, ranks settings correctly and flags the replies likely to change where garbage runs do not dominate. We release the
-stress protocol and a one-command phone checker.
+Hexagon generations (Snapdragon 8 Gen 2, 8 Gen 3, 8 Elite) it does not, and nothing reports an error. The variation is not one
+runtime's bug: llama.cpp's Hexagon backend varies at its default settings, on both a pinned and a current master build; Qualcomm's
+own Genie varies mostly when the chip is hot; and Google's LiteRT varies when two processes share the NPU. The CPU and GPU of every
+device repeat exactly, and so do the Apple Neural Engine at maximum load and Intel's Meteor Lake NPU at a median 101\,\textdegree C. It changes
+conclusions: in llama.cpp on the 8 Elite, identical GSM8K runs score between 13\,\% and 63\,\%, and a single pass orders two
+configurations 10 points apart the wrong way 37\,\% of the time. Averaged metrics hide it: perplexity agrees within 0.01\,\% across runs
+whose per-chunk values differ. The changed answers are not random: they are a few alternatives that recur across days, several of
+them shared with the other chip. Heat causes the variation on both chips in randomised hot and cool blocks ($p = 0.005$ and
+$p = 5\times 10^{-8}$), and a fresh session on a cool chip repeats itself for about its first 20 calls, so short tests miss it. We trace
+llama.cpp's variation to a timing race at the cross-thread hand-offs of the HMX matrix unit's chunk loop: a short wait at the output
+hand-off removes it in short sessions on both chips, but heat erodes the margin the wait buys.
+% PENDING: P1 / P2 / P3 sentence, see 00_abstract.md v6
+Running HMX matrix multiplies on one thread removes it on all three chips at a 6--10\,\% cost, also under CPU load, long prompts and a
+second NPU process, and a monitoring agent then repeats every decision (0 of 3,560 ticks). We release the stress protocol and a
+one-command phone checker.
 \end{abstract}
 
 \maketitle
@@ -437,14 +439,32 @@ hardest tier). Blue: runtimes on the Qualcomm NPU; grey: every other path, which
 \Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0; CPU, GPU, Apple Neural Engine and Intel NPU 0.}
 \end{figure}
 
-\subsection{Heat amplifies it}
+% source: 04_how_often.md 4.3 (M9-S103, S125, S130, S150, S167, S84; pooled post hoc)
+\subsection{Heat amplifies it; session age does not}
 On the 8 Elite the share of odd calls at the default rises from 0.23--0.27 on a cool chip (35--38\,\textdegree C) to 0.86 at
-88\,\textdegree C; the odds double about every 13\,\textdegree C. Because temperature and session age rise together, we assigned heat at
+88\,\textdegree C; the odds double about every 13\,\textdegree C. Cooling pauses cut the odd calls by about 65\,\%, and restarting the
+server does not lower the record-level rate. Because temperature and session age rise together, we assigned heat at
 random: 30 blocks of 12 calls in one server session, each block either started at once (hot) or after cooling to 45\,\textdegree C
-(cool), in an order fixed before the run. Hot blocks had more odd calls on both chips (Figure~\ref{fig:heat}): 85\,\% vs 73\,\%
-on the 8 Elite ($p = 0.005$) and 90\,\% vs 83\,\% on the 8 Gen 3 ($p = 0.04$). Pooled over the two chips (post hoc, stratified)
-the odds ratio is 1.94 (95\,\% CI 1.30--2.90, $p < 0.001$). Heat raises a high base rate rather than creating the variation: a cool
-chip varies too, and restarting the server does not lower the rate.
+(cool), in an order fixed before the run. On the 8 Elite (Figure~\ref{fig:heat}) hot blocks had 151 odd calls of 178 (85\,\%)
+against 132 of 180 (73\,\%) in cool blocks, one-sided Fisher $p = 0.005$. Heat raises a high base rate rather than creating it.
+Two recording notes: the logged start temperature of 8 of the 15 cool blocks is 45.3--46.9\,\textdegree C (a second reading about
+one second after the $\le$ 45\,\textdegree C gate passed), and block 0 (hot) began cool (39.9\,\textdegree C).
+
+The same design on the 8 Gen 3 gave hot blocks 160 of 178 odd calls (90\,\%) against 147 of 177 (83\,\%) in cool blocks, $p = 0.042$
+(re-derived from the raw rows; a power cut rebooted the board at block 25 and the registered hang guard restarted the server; 3 calls
+failed; the blocks before the cut alone give $p = 0.042$), a smaller effect than on the 8 Elite, from a higher cool base rate.
+\textbf{A second 8 Gen 3 run read ``no heat effect''} (164 of 178 against 158 of 180, $p = 0.116$). Post hoc, the reason is visible
+inside the blocks: a ``cool'' block of long prompts is cool for only its first $\sim$4 calls (cool against hot on those calls: 0.47
+against 0.83 in the first 8 Gen 3 run, 0.63 against 0.90 in the second, 0.52 against 0.84 on the 8 Elite; $p \le 0.0007$ each),
+after which both kinds of block are hot. A powered, registered run on the 8 Gen 3 then settled it: 80 blocks (40 hot, 40 cool),
+sized before the run for 0.84 power, gave hot 464 of 478 odd calls against cool 423 of 480, one-sided Fisher
+$\mathbf{p = 5\times 10^{-8}}$, and the pre-registered secondary on the first 4 calls of each block gave hot 152 of 158 against
+cool 103 of 160, $p = 8\times 10^{-14}$. With the 8 Elite run, heat is causal on both chips by a registered test. Pooled over the two
+chips (post hoc, stratified by chip) the Mantel--Haenszel odds ratio, hot against cool, is 1.94 (95\,\% CI 1.30--2.90), one-sided
+$p = 0.0006$; the chips agree (2.03 and 1.81), and Fisher's and Stouffer's combinations of the two registered $p$-values give 0.002
+and 0.001. On the 8 Gen 3, with the partly fixed 75\,\textmu s build, the chip is clean below about 58\,\textdegree C and varies above
+about 60\,\textdegree C; the stock default varies on a cool chip too. Within a temperature band, the share does not grow with
+passes since the restart (post hoc).
 
 \textbf{Heat, not session age.} Before randomising, we separated heat from session age on the 8 Elite with a build that delays
 the output copy by 100\,\textmu s (Table~\ref{tab:age}). Running 300 calls back to back gave 37--40 odd calls; inserting cooling pauses
@@ -499,7 +519,8 @@ and 300 calls per band).}
 \end{tikzpicture}
 \vspace{-2mm}
 \caption{Randomised heat: odd calls in hot vs cool blocks of one server session (block order fixed in advance; Wilson 95\,\%
-intervals, half-widths shown symmetrically). $p = 0.005$ (8 Elite) and $p = 0.04$ (8 Gen 3), one-sided Fisher.}
+intervals, half-widths shown symmetrically). $p = 0.005$ (8 Elite) and $p = 0.042$ (8 Gen 3, first run; the powered 8 Gen 3 run
+gives $p = 5\times 10^{-8}$, see text), one-sided Fisher.}
 \label{fig:heat}
 \Description{Bars of odd-call percentages: 8 Elite hot 84.8 vs cool 73.3; 8 Gen 3 hot 89.9 vs cool 83.1.}
 \end{figure}
@@ -508,6 +529,110 @@ intervals, half-widths shown symmetrically). $p = 0.005$ (8 Elite) and $p = 0.04
 Perplexity agrees within 0.01\,\% between default and fixed runs on five models, on both boards and on the phone, although the
 per-chunk values differ (for example in 4--14 of 100 chunks). A pass-level accuracy, by contrast, swings five times more than
 independent answer changes would produce, because garbage arrives in bursts.
+
+% source: 04_how_often.md 4.7 v3 (M9-S172 registered; Brier/AUC post hoc, rawdata_review_2026-11-24 s4; M9-S162, M9-S170; M9-S168/S169; M9-S143, S146, S147; M9-S175, S176 pending)
+\subsection{Predict the risk from temperature, detect it at run time; not from model size}
+\label{sec:predict}
+Three registered tests decide what can be predicted. \textbf{Which calls change} can be predicted on the 8 Gen 3 from the chip's
+temperature at the call and the hand-off wait (a); \textbf{when the race has started} can be detected at run time with a cheap canary
+(b); \textbf{which models are at risk} cannot be read off model size (c). The per-token hazard law and the margin flag
+(Section~\ref{sec:conseq}, Table~\ref{tab:pred}) do not carry over to new conditions.
+
+\textbf{(a) A margin law in temperature and wait (registered, 8 Gen 3).} The mechanism (Table~\ref{tab:chain}, row 13) says a wait at
+the output hand-off buys a timing margin and heat erodes it. We fixed the form before the run,
+$P(\text{changed}) = \sigma\bigl(a + b\,(T - 60)/10 - c\,\mathrm{wait}/100\bigr)$, with $T$ the CPU temperature at the call
+(\textdegree C) and the wait in \textmu s, ran 300 calls at each of four waits (0, 30, 60, 100\,\textmu s) from a cool start into the
+hot plateau, twice in a palindrome, fitted pass a only and predicted pass b. The fit is $a = 0.80$, $b = 2.0$ per 10\,\textdegree C,
+$c = 5.9$ per 100\,\textmu s (both signs as the mechanism says). The registered reading is \textbf{``the margin law holds forward''}:
+all 4 pass-b arms fall inside the registered band (observed / predicted changed calls of 298: 100\,\textmu s 26 / 38, 60\,\textmu s
+177 / 165, 30\,\textmu s 251 / 249, 0\,\textmu s 277 / 286).
+
+Scored as a forecast on the same held-out pass (post hoc), the law beats both simpler models, and the prompt's identity adds nothing
+(Table~\ref{tab:brier}). At the default (no wait) temperature alone ranks the calls of an arm with AUC 0.91, and with AUC 0.93--0.99
+in two older 8 Gen 3 runs. Shuffling temperatures within each test arm removes the gain (law AUC 0.918 $\to$ 0.836), so the
+temperature term is real. \textbf{Limits:} pass a and pass b are one session on one chip.
+\pending{M9-S175: the same law, frozen, on a fresh 8 Gen 3 session (registered, tonight)}
+\pending{M9-S172 on the 8 Elite (G) and M9-S176 (the 8 Gen 3 law applied unchanged to it)}
+Post hoc on 116 older 8 Elite calls the 8 Gen 3 law gets the count about right (112 predicted, 99 observed) but ranks the calls poorly
+(AUC 0.63), and the 8 Elite's own temperature slope is about 6$\times$ flatter; the law may be per chip.
+
+\begin{table}[t]
+\caption{Forecasting which calls change (8 Gen 3; fitted on pass a, scored on the 1,192 calls of pass b; post hoc scoring).}
+\label{tab:brier}
+\footnotesize
+\begin{tabular}{@{}p{3.9cm}rrr@{}}
+\toprule
+model & Brier & log loss & AUC \\
+\midrule
+wait only & 0.131 & 0.422 & 0.846 \\
+temperature only & 0.210 & 0.611 & 0.655 \\
+\textbf{temperature + wait (the law)} & \textbf{0.106} & \textbf{0.347} & \textbf{0.918} \\
+the law + which prompt (19 indicators) & 0.106 & 0.345 & 0.919 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{(b) Detection at run time (registered, 8 Gen 3 and 8 Elite).} Before every block of 20 calls the server answers one canary
+prompt twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the
+default, two start already fixed (Table~\ref{tab:canary}). The registered reading is \textbf{``partial'' on both chips}: the rule asked
+for a switch by the 2nd canary pair in both runs, and one run per chip switched at the 3rd. On the 8 Elite the canary missed a race that
+was already there: in the first 40 calls of one default run 15 of 20 prompts varied while both canary pairs came out equal. In plain
+words, a two-call check every 20 calls finds the race within about 40 calls, the fix then holds, it never fires on a fixed server, and it
+costs 2 extra calls per 20 (10\,\%) plus one restart; it can be late. The canary fires at the onset the warm-up result
+(Section~\ref{sec:ordinary}) predicts.
+
+\begin{table}[t]
+\caption{Run-time detection with a canary pair every 20 calls (registered).}
+\label{tab:canary}
+\footnotesize
+\begin{tabular}{@{}p{3.5cm}p{1.9cm}p{1.9cm}@{}}
+\toprule
+ & 8 Gen 3 & 8 Elite \\
+\midrule
+canary pair that switched (starts at the default) & 2nd / 3rd & 3rd / 2nd \\
+prompts varying after the switch (of 20) & 0 / 0 & 0 / 0 \\
+false alarms on a server already fixed & 0 of 10 checks & 0 of 10 checks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{(c) Which models are at risk: not from size (registered, ``fails forward'' on both chips).} Across 7 models per chip the share
+of clean replies falls with model size (Spearman 0.96 on the 8 Gen 3, 0.89 on the 8 Elite; post hoc). Bands for two models never run on
+these boards were fixed before their runs: OLMo-2 1B fell inside its band on both chips (8 Gen 3 1.00, 8 Elite 0.86), Granite-3.3 2B
+fell below it on both (0.35 and 0.23 against bands from 0.74 and 0.35). Size does not predict a new model's risk; it has to be measured
+(the phone checker, Section~\ref{sec:artifact}).
+
+\textbf{What stays from the earlier law.} The frozen margin law of token probabilities ordered settings correctly on unseen GSM8K
+prompts on both chips and found the changing prompts in 3 of 4 arms; it is a ranking aid, reported with its rate predictions (2 of 4)
+and the failed flag on the 8 Elite in Section~\ref{sec:conseq} (Table~\ref{tab:pred}). It is not a law of the rate.
+
+% source: 04_how_often.md 4.8 (M9-S93, S95, S76, m8, M9-S65; warm-up post hoc rawdata_review_2026-11-23 s1; heat causal 4.3)
+\subsection{Ordinary use, and why short tests miss it}
+\label{sec:ordinary}
+\textbf{It varies in ordinary use, not only under our stress} (registered runs; Table~\ref{tab:ordinary}).
+
+\begin{table}[t]
+\caption{Ordinary use against stress: changes at the default and with the fix (registered runs).}
+\label{tab:ordinary}
+\footnotesize
+\begin{tabular}{@{}p{2.3cm}p{1.7cm}p{1.8cm}p{1.3cm}@{}}
+\toprule
+condition & 8 Gen 3 (v75) default & 8 Elite (v79) default & with the fix \\
+\midrule
+the agent, 18 episodes, cool start, $\sim$1\,k-token prompts, short answers & replies differ on 86 / 3,560 ticks (2.4\,\%) & 73 / 3,555 (2.1\,\%) & 0 / 3,560 \\
+100 ordinary agent prompts $\times$ 3 & -- & text varies on 17--18 / 100 & 0 / 100 \\
+MMLU (one-letter answers) & 4 / 300 questions & 2 / 300 & 0 \\
+GSM8K (worked answers) & 77 and 99 / 1,000 pairs differ & accuracy 0.13--0.63 across passes & 0; 0.72 every pass \\
+stress: ST-1 (2.5\,k tokens, 300 calls back to back) & 42 / 298 odd (14\,\%) & 91 / 298 (31\,\%) & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{And a fresh session starts almost clean,} then the race switches on (post hoc): compared with the fix's race-free answer, the
+first 20 calls of a freshly started server on a cooled chip give it 75--100\,\% of the time, and within 20--60 calls almost none do on
+the 8 Gen 3 and a quarter to a half on the 8 Elite (10 default arms, both chips). This is the chip warming (heat is causal,
+Section~\ref{sec:often}), not session age. \textbf{So a short test on a cool phone sees little of it}; repeatability must be measured
+after warm-up (see item~9 of Section~\ref{sec:advice}).
 
 % ---------------------------------------------------------------- Why
 \section{Why the Answers Change}
@@ -603,32 +728,44 @@ reproduces the model's own output.
 \Description{Bars: 38, 40, 39, 26, 2, 9 and 98 percent of default calls equal to the fixed answer across seven data sets.}
 \end{figure}
 
-Table~\ref{tab:chain} summarises the evidence. Steps 1--6 rest on registered contrasts with opposite outcomes on the same files;
-step 7 rests on three independent lines (code, bit-level data, timing); step 8 is located by a registered test; the
-instruction-level cause remains open.
+% source: 05_why.md 5.5 (15 rows; run IDs M9-16, 23, 24, 30, 31, 37, 40, 43, 44, 49, S42, S47, S48, S55, S85, S90, S96, S125, S130, S135-S138, S143, S148, S150-S153, S157, S158, S165-S167, S171-S174)
+Table~\ref{tab:chain} summarises the evidence, step by step, with its status: shown, supported, inferred, open or refuted.
 
 \begin{table*}[t]
 \caption{The evidence chain for the llama.cpp variation: what is shown, what is inferred, what is open.}
 \label{tab:chain}
 \footnotesize
-\begin{tabular}{@{}rp{4.6cm}p{2.6cm}p{8.4cm}@{}}
+\begin{tabular}{@{}rp{3.3cm}p{2.5cm}p{10.0cm}@{}}
 \toprule
 & claim & status & evidence \\
 \midrule
-1 & the variation is in the NPU path, not the model or prompt & shown & board CPU, GPU, Apple Metal and LiteRT on the CPU never vary with the same files; 8-bit varies like 4-bit \\
-2 & it needs HMX & shown, both chips & micro-batch 4 (no HMX) bit-identical, 5 (HMX) varies on every call; HMX off removes it on v79 \\
+1 & the variation is in the NPU path, not the model or the prompt & shown & board CPU, Adreno GPU, Mac Metal and LiteRT on the CPU: 0 everywhere on the same files; 8-bit varies like 4-bit \\
+2 & it needs HMX & shown (both chips) & micro-batch 4 (no HMX) bit-identical, 5 (HMX) varies on every call; moving the multiply off HMX removes it on v79 \\
 3 & it needs more than a chip- and model-specific number of HVX threads & shown & registered thread sweeps, two passes each (Figure~\ref{fig:threads}) \\
-4 & capping only the threads around HMX is enough & shown, three chips & HMX on one thread: 0 prompts vary on v75, v79, v73 (Table~\ref{tab:fix}) \\
-4b & capping only the feed-forward multiplies is enough & shown, v75 & attention-only cap: 20 / 20 vary; feed-forward-only: 0 / 0 (Table~\ref{tab:which}) \\
-5 & it starts in the prompt pass & shown & 99.5\,\% of first differences \\
-6 & it needs a full graph & shown (negative) & 0 / 5,250 single-operation cases; 0 / 4,000 repeated multiplies; short chains rarely and never reproducibly \\
-7 & it is a data race, not reordering & three lines & code (\S\ref{sec:background}); the fix returns the race-free answer, changes never recur (Table~\ref{tab:clean}); a wait before the output copy fixes v75, a probe moves it \\
-8 & where: mainly weight dequantization, then the output copy & located (registered) & one stage inline at a time (Figure~\ref{fig:stage}); fits cross-thread reads of DMA and HMX results \\
-9 & the instruction-level cause & open & every probe that could observe the racing load moves it \\
-10 & Genie and LiteRT share the cause & not claimed & closed kernels; different triggers (heat; a second process) \\
+4 & capping only the HVX threads that feed HMX is enough & shown (3 chips) & HMX matrix multiplies on one thread (cap 1): 0 / 0 varying on v75, v79, v73; holds under load, sampling, other models, two servers, stress (Section~\ref{sec:fix}) \\
+5 & it starts in the prompt pass & shown & 99.5\,\% of first differences in prefill \\
+6 & it needs a full graph, not one operation & shown (negative) & 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies; short chains rarely, never reproducibly \\
+7 & it is a data race, not floating-point reordering & supported by three lines & (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading); (b) data: the fix returns the default's own race-free answer bit for bit (38--40\,\% of default calls equal it; 1,342 / 1,344 changed calls are one-offs; post hoc); (c) timing: a 100\,\textmu s wait before the output copy fixes v75 up to $\sim$1,400 tokens, and a tile probe finds 0 wrong copies while the share falls, so observing it moves it \\
+8 & heat amplifies it & shown on both chips (registered) & randomised blocks: v79 $p = 0.005$; v75 $p = 0.042$, $p = 0.116$ (registered ``no heat effect''), then the powered run: hot 464 / 478 against cool 423 / 480 odd, $\mathbf{p = 5\times 10^{-8}}$ (first 4 calls of each block, registered secondary: $p = 8\times 10^{-14}$). Post hoc, the ``cool'' blocks stay cool for only $\sim$4 long prompts: on those calls cool against hot is 0.52 against 0.84, 0.47 against 0.83, 0.63 against 0.90 odd ($p$ 0.0001, 0.00006, 0.0007), and the odds rise $\times$1.9--2.8 per 10\,\textdegree C. The powered run tested this as its registered secondary (above). \\
+9 & which HMX matmuls carry it & shown, chip-specific & v75: the feed-forward matmuls; v79: both classes are needed and the remainder lies outside the feed-forward layers and the output head (token embedding 20 / 20, feed-forward + token embedding 5 / 6 varying) \\
+10 & which stage of the multiply & shown (pairs) & one stage on one thread: v75 none, v79 the output copy; \textbf{dequantization + output copy together on one thread remove it on both chips} (on v79 also activation + output, not activation + dequantization) \\
+11 & which hand-off & shown by placement & one 100\,\textmu s wait per arm: \textbf{before the output copy 0 / 0 on both chips}; after the DMA and after dequantization 1--3 prompts on v75, 0--1 on v79; on the HMX thread before \texttt{done} 4 / 2 on v75, 0 / 0 on v79; once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 ``one hand-off: output''; v79 ``several hand-offs: a timing effect'' \\
+12 & what it is not & refuted (registered) & a work-queue worker running a task twice (the counter works on both chips); a missing barrier on the producer side or the consumer side; the pipelined overlap of HMX and HVX work as the sole cause (synchronous loop 2 / 4 varying on v75, 17 / 16 on v79; over 300 warm calls on v75 16 / 20, pass a); the idle HMX thread's HVX release (20 / 20 both chips); an HMX unlock; overlapping buffers (the layout code allocates every live buffer separately) \\
+13 & it is a timing margin that heat erodes & forward-tested on v75; v79 pending & a fresh session on a cool chip gives the race-free answer on 75--100\,\% of its first 20 calls, then it switches on within 20--60 calls (both chips, 10 arms); shorter waits fail earlier as the chip warms (wait sweep); 100\,\textmu s held over 300 calls on v75 but not on the hotter v79 (post hoc). \textbf{Registered (v75): logit $P(\text{changed}) = 0.80 + 2.00\,(T - 60\,\text{\textdegree C})/10 - 5.91\,\mathrm{wait}/100\,\text{\textmu s}$, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100\,\textmu s), 165 vs 177 (60\,\textmu s), 249 vs 251 (30\,\textmu s), 286 vs 277 (0\,\textmu s) --- ``the margin law holds forward''} (2 of 4 arms within the 15-call tolerance rather than 2 SD). \pending{M9-S172 v79} \\
+14 & the instruction & open & which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules; every probe that could observe the late write moves the race; the one documented candidate we could build, a DMA completion barrier (\texttt{dmsyncht}) after every DMA completion poll, is \textbf{not testable}: the server aborts on the first prompt on both chips (\texttt{dspqueue\_read failed: 0x2e}; QuRT's own \texttt{dmsyncht} wrapper is a kernel call, not the bare instruction) \\
+15 & Genie and LiteRT share the cause & not claimed & closed kernels; different triggers (heat; a second process); the claim is ``the Qualcomm NPU stack is not reliably repeatable under stress'', not ``one bug'' \\
 \bottomrule
 \end{tabular}
 \end{table*}
+
+\textbf{How to read it.} Steps 1--6 and 9--12 rest on registered contrasts with the opposite outcome on the same files. Together they
+locate the race at the \textbf{cross-thread hand-offs inside the HMX chunk loop}: an HVX thread reads data that the DMA engine, HMX or
+another HVX thread wrote moments earlier, and the answer depends on whether that write has landed. Every working fix either adds time
+at a hand-off (a wait) or leaves fewer threads to consume at once (one thread, the cap), and heat shortens the time available
+(step 13, inferred). What is not shown is the instruction (step 14): the mechanism is \textbf{located and characterised, inferred at the
+level of ``late-landing write'', open at the instruction level}. Two post hoc results (Section~\ref{sec:answers}) fit the reading: a longer
+wait makes the disturbance smaller, not only rarer, and changed calls run about 1\,\% slower than race-free calls with the same tokens at
+the same temperature.
 
 \begin{table}[t]
 \caption{Default calls bit-identical to the fixed configuration's answer (HMX on one thread), and how many of the other calls
@@ -729,7 +866,8 @@ fits a specific hazard: dequantization and the output copy are the stages in whi
 has finished and other threads then read the result, while in activation conversion each thread fetches and reads its own data.
 The earlier barriers were placed on the producing side, not on the reading threads, which would explain why they did not help.
 Inlining one stage helps more than independent effects would allow (post hoc), as expected if the race needs several threads busy
-at once. \pending{pairs of stages and long prompts (registered, running)}
+at once. Since then: on long prompts the 8 Gen 3 still has no single stage, on the 8 Elite the output copy alone removes it, and
+dequantization + output copy together remove it on both chips (Table~\ref{tab:chain}, rows 10--12).
 
 \begin{figure}[t]
 \centering
@@ -785,8 +923,8 @@ the output copy is not a fix on the 8 Elite.
 
 \textbf{Energy.} Table~\ref{tab:energy} gives energy per call from the boards' fuel gauge for the settings measured so far. Fewer
 threads cost energy roughly in proportion to time: one thread costs 1.8$\times$ the default's energy per call on both chips, while
-three threads on the 8 Elite cost about the same as the default. The CPU costs 2.3--3.1$\times$ the NPU. \pending{energy of the HMX
-cap, registered, measured overnight}
+three threads on the 8 Elite cost about the same as the default. The CPU costs 2.3--3.1$\times$ the NPU. The energy of the fix itself
+and of the other mitigations is in Table~\ref{tab:cost}.
 
 \begin{table}[t]
 \caption{Energy per call, Llama 3.2 3B, 60 agent calls per arm (fuel-gauge readings, magnitudes; ratio to the default).}
@@ -818,6 +956,83 @@ HMX cap at 3 threads & -- & 18 / 18 vary & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+% source: 05_why.md 5.3 "Cost of every mitigation, per call" (M9-S144, M9-S145, energy_threads, M9-36, energy_fix, M9-S166, M9-S171, M9-S173, M9-S162, M9-S170, M9-S126, M9-S149, M9-S174; section 6 for voting)
+\textbf{Cost of every mitigation, per call.} Table~\ref{tab:cost} puts every mitigation on one scale. Energy is the fuel gauge's reading per
+call, as read; time is the median call. Ratios are against the default on the same chip.
+
+\begin{table*}[t]
+\caption{Cost of every mitigation, per call (time: median call; energy: fuel-gauge reading as read; ratios against the default on the
+same chip).}
+\label{tab:cost}
+\footnotesize
+\begin{tabular}{@{}p{3.8cm}p{4.9cm}p{1.4cm}p{1.9cm}p{1.4cm}p{1.9cm}@{}}
+\toprule
+mitigation & removes it? & v75 time & v75 energy & v79 time & v79 energy \\
+\midrule
+\textbf{HMX matrix multiplies on one thread (the fix)} & yes, both chips & $\times$1.08 & $\mathbf{\times 1.07 / \times 1.11}$ & $\times$1.05 & $\times$1.01 / $\times$1.32 \\
+fewest threads overall (v75 1, v79 3) & yes, both chips & $\times$1.96 & $\times$1.85 / $\times$1.90 & $\times$1.10 & $\times$0.87 \\
+100\,\textmu s wait before the output copy & yes at 100 calls; erodes over long warm sessions (v79) & $\times$1.17 & $\times$1.13 / $\times$1.16 & $\times$1.20 & -- \\
+synchronous loop & no (v75 partly, v79 not) & $\times$1.01 & -- & $\times$1.00 & -- \\
+synchronous loop + output wait & yes over 300 warm calls, both chips & $\times$1.13--1.16 & -- & $\times$1.08 & -- \\
+detect and switch (canary pair every 20 calls, then the fix) & yes after the switch (0 varying), switch at the 2nd--3rd check; the canary can miss & +2 calls per 20 ($\times$1.10) + the fix & -- & same & -- \\
+re-ask the riskiest 20\,\% (margin flag) & catches 42\,\% / 91\,\% of changes on v75; 25--35\,\% on v79 & $\times$1.20 calls & $\approx\times$1.2 & $\times$1.20 & $\approx\times$1.2 \\
+majority vote of 3 runs & no (GSM8K vote $\le$ +0.02 on v75) & $\times$3 & $\approx\times$3 & $\times$3 & $\approx\times$3 \\
+\textbf{per correct GSM8K answer} & -- & -- & -- & \multicolumn{2}{p{3.5cm}}{default costs $\times$1.43 time and $\times$1.53 energy against the fix (a garbage burst in one pass)} \\
+the DMA completion barrier (\texttt{dmsyncht}) & not testable: the server aborts on the first prompt on both chips (\texttt{dspqueue\_read failed: 0x2e}, 0 / 100 answered); arm void & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Reading.} The thread cap is the cheapest full fix: about 5--8\,\% more time and 1--32\,\% more energy per call (fuel gauge), and on
+the 8 Elite it is cheaper than the default per correct answer, because the default's garbage bursts waste whole replies. Every other full
+fix costs more (fewest threads $\times$1.96 time on v75; a wait $\times$1.17--1.20) or leaks when the chip is hot (a wait alone).
+Re-asking and voting cost 20\,\% to 3$\times$ and do not remove it. Detection plus the cap costs about 10\,\% extra calls and is the
+option when the cap cannot be set by default.
+
+% source: 05_why.md 5.7 (post hoc rawdata_review_2026-11-24; S1-S3 registered as secondaries of M9-S175; M9-S172, M9-S175)
+\subsection{What the race does to the answers and the numbers (post hoc)}
+\label{sec:answers}
+All of this section is post hoc, on existing rows (22 runs with a fix arm, Llama 3.2 3B, 20 agent prompts, 2,299 default calls on the
+8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of a later run (S1--S3);
+\pending{M9-S175 S1--S3}
+
+\begin{table*}[t]
+\caption{What the race does to the answers and the numbers (post hoc; Llama 3.2 3B, 20 agent prompts).}
+\label{tab:answers}
+\footnotesize
+\begin{tabular}{@{}p{5.2cm}p{3.6cm}p{3.1cm}p{4.0cm}@{}}
+\toprule
+what & 8 Gen 3 (v75) & 8 Elite (v79) & reading \\
+\midrule
+fix's answer per prompt, across runs & identical in every run (64 prompt $\times$ chip references) & same & the fix is a stable reference \\
+fix's answers equal across chips & \multicolumn{2}{l}{17 of 20 prompts} & \\
+changed answers (token ids) / distinct & 363 / \textbf{42} & 109 / \textbf{31} & a few alternatives, not noise \\
+share of changes taken by each prompt's top alternative & 0.68 & 0.66 & \\
+runs (days) in which the top alternative recurs & 7--11 & 3--9 & repeatable \\
+alternatives that also occur on the other chip & \multicolumn{2}{l}{16 of 42 (8 Gen 3)} & shared \\
+disturbed calls with a unique first-token top-20 vector & 1,887 of 1,887 & 934 of 934 & the numbers vary continuously \\
+size of the disturbance ($\max|\Delta\,\text{log-prob}|$ over the first token's top 20), median / p90 & 0.042 / 0.081 & 0.042 / 0.085 & same size on both chips \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{The answers.} The race does not produce broken answers. It flips near-ties (Figure~\ref{fig:margins}) to one of a few
+alternatives that the same model also gives on other days and, for 16 of 42, on the other chip. On the three prompts where the two chips'
+fix answers differ, the race moves one chip to the other chip's answer (prompt 2: all 15 changes on the 8 Elite give the 8 Gen 3's
+answer). So the variation is of the same kind as the difference between two correct devices, but which answer you get depends on the
+chip's temperature at that moment.
+
+\textbf{A longer wait shrinks the disturbance, not only its frequency} (8 Gen 3). Within each prompt, the median size of a changed call's
+disturbance under a 60\,\textmu s wait is 0.80 of its size without a wait (smaller on 18 of 20 prompts); by a second measure, the mean $|\Delta\,\text{log-prob}|$ of the chosen token over the first 5 matching tokens, 0.68, again 18 of 20. Heat raises it slightly (the
+hotter half of each arm 1--9\,\% larger). This fits a consumer that reads a buffer while part of it is still being written, the wait
+letting more of it land, better than a single all-or-nothing missing instruction. It is a hint, not a test: which output elements differ
+was not measured (planned: an element-dump build).
+
+\textbf{Changed calls run slower.} Same prompt, same tokens, same arm: changed calls take 4.1\,\% longer at the median (506 of 578
+groups, 18 runs, both chips). Most of that is heat and call position; with per-call temperature (1,872 calls, fixed effects per prompt,
+token sequence and arm), changed calls are still $\mathbf{+1.0\,\%}$ (s.e.\ 0.17) slower. The race happens on calls where something ran
+a little late, as a timing race should. As a detector it is useless (AUC 0.56).
 
 \subsection{Genie and LiteRT}
 Their kernels are closed, so the llama.cpp fix does not apply. Genie's only thread setting does not remove its variation, and
@@ -935,7 +1150,8 @@ registered). Checked layers absorb most changes; the fix removes all of them.}
 margin between the top two tokens) was frozen and tested on a prompt family it had not seen. It ranked the settings correctly on
 both chips and picked out which prompts change in three of four arms, but missed the rate itself in two of four. Re-asking the
 20\,\% of replies it flags caught 42\,\% and 91\,\% of the changes on the 8 Gen 3, but only 25--35\,\% on the 8 Elite, where garbage
-runs, which are not margin-driven, dominate. It is a ranking and flagging aid, not a rate predictor (Table~\ref{tab:pred}).
+runs, which are not margin-driven, dominate. It is a ranking and flagging aid, not a rate predictor (Table~\ref{tab:pred}). The per-token hazard law and the margin flag did not carry over to new conditions in later registered forward tests;
+Section~\ref{sec:predict} reports what can be predicted and what can be detected instead.
 
 \begin{table}[t]
 \caption{The prediction law tested on unseen prompts (registered): predicted vs observed change rate, and the flag.}
@@ -953,6 +1169,33 @@ v79, 5 & 0.062 & 0.049 & passes & 35\,\% \\
 \end{tabular}
 \end{table}
 
+% source: 06_how_far.md 6.7 (M9-41, leaderboard_flips_2026-11-23, silent_examples_2026-11-23, weakness_fixes_analysis_2026-11-22, M9-S149, M9-S93, m6)
+\textbf{What it costs a user, in one place.} Table~\ref{tab:user} collects the consequences.
+
+\begin{table*}[t]
+\caption{What the variation costs a user, in one place.}
+\label{tab:user}
+\footnotesize
+\begin{tabular}{@{}p{3.6cm}p{12.2cm}@{}}
+\toprule
+consequence & number \\
+\midrule
+a benchmark score depends on the run & 8 Elite default GSM8K 0.13--0.63 across identical passes; the fix 0.72 every pass \\
+one pass ranks two settings wrongly & 8 Elite: a 10-point gap reversed in 37\,\% of single-pass comparisons (26 passes per side to rank them); 8 Gen 3: 1--2-point gaps reversed 6--32\,\%; with the fix 0\,\% \\
+right answers turn wrong, silently & 2--3 of 100 GSM8K questions per data set have a fluent right and a fluent wrong reply across identical runs, both chips \\
+most changes are invisible & v75: 20 of 54 differing GSM8K replies change the final answer, none flagged; v79's garbage is visible, its other changes are not \\
+it costs more, not only accuracy & 8 Elite default: $\times$1.43 time and $\times$1.53 energy per correct GSM8K answer against the fix \\
+it reaches an agent's decisions & default: top cause changed on 4 / 3,560 ticks (v75); a model-wins merge rule: 13, 4 of them right $\leftrightarrow$ wrong; with the fix 0 \\
+short tests miss it & a fresh cool session is 75--100\,\% race-free for $\sim$20 calls, then the race switches on (Section~\ref{sec:ordinary}) \\
+what you get instead & not noise: one of a few alternatives that recur across days (42 distinct for 363 changes, v75), several shared with the other chip; which one depends on the chip's temperature (Section~\ref{sec:answers}, post hoc) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{In one sentence:} on a phone NPU, the same prompt can give a different answer after the first minute of use, enough to reorder
+benchmark results, turn right answers wrong without a sign, and cost more per correct answer, while a checked agent design and a
+5--8\,\% thread cap remove it.
+
 % ---------------------------------------------------------------- Advice
 \section{Recommendations}
 \label{sec:advice}
@@ -969,6 +1212,12 @@ cannot see it.
 \item \textbf{If the fix is unavailable,} re-ask the replies with the smallest top-two margins, and restart the server after a
 garbage reply rather than retrying.
 \item \textbf{Let checked, deterministic layers own decisions} and let the model move them by a bounded amount.
+\item \textbf{Measure repeatability after warm-up, not on a cool phone.} A fresh session on a cool chip gives the race-free answer for
+its first $\sim$20 calls and then starts to vary (Section~\ref{sec:ordinary}); a test of a few calls at a cool start will pass a backend
+that varies in normal use.
+\item \textbf{Budget for the fix: it is cheap.} The thread cap costs 5--8\,\% more time and 1--32\,\% more energy per call (fuel gauge),
+and on the 8 Elite it is cheaper per correct answer than the default; re-asking or voting costs 20\,\% to 3$\times$ and does not remove
+the race (Table~\ref{tab:cost}).
 \end{enumerate}
 
 % ---------------------------------------------------------------- Pitfalls
@@ -1019,11 +1268,25 @@ bounded merge rule absorbed almost all changes, while letting the model's answer
 \textbf{Mostly Qualcomm.} We measured three Hexagon generations on two developer boards and one retail phone. The non-Qualcomm NPUs
 so far are Apple's and Intel's, which run their own software stacks; MediaTek and Google Tensor phones are \pending{30 Nov}. Apple
 was tested at maximum load, but macOS reports no temperature without administrator rights. \textbf{Small models.} Most numbers come
-from Llama 3.2 3B, with seven more models from 1\,B to 8\,B parameters; the 8\,B was run once, on one chip, at agent prompts only. \textbf{Mechanism.} We locate the race (HMX, the
-thread count, the prompt pass, the feed-forward multiplies, mainly dequantization) but do not prove the instruction-level cause, because every probe that could
-observe the racing load moves it. \textbf{Heat} is assigned by scheduling (cooling waits), not by an external heater. \textbf{Runtime
-comparisons} use each vendor's own model files. \textbf{Setting.} The agent's plant data are synthetic, and the agent runs on a laptop
-with only model calls on the devices. One board per chip: board-to-board variation is not measured.
+from Llama 3.2 3B, with seven more models from 1\,B to 8\,B parameters; the 8\,B was run once, on one chip, at agent prompts only. % source: 08_limits.md items 4, 5, 8, 9 (M9-S165/S166, M9-S125, M9-S130, M9-S150, M9-S98, M9-S164, M9-S139/S140, M9-S162, M9-S170, M9-S172, M9-S168/S169, M9-S141)
+\textbf{Mechanism.} The mechanism is located and characterised, not proven at the instruction level (Table~\ref{tab:chain}). HMX, the
+thread count and the prompt pass are established; the race sits at the cross-thread hand-offs inside the HMX chunk loop (a 100\,\textmu s
+wait before the output copy removes it on both chips), and six specific causes are refuted (a task run twice, barriers on either side,
+the pipelined overlap, the HVX release, an HMX unlock). That it is a late-landing write whose margin heat erodes is inferred, not
+observed: every probe that could show it moves it. Which fence or completion wait the backend lacks is open. The fix is robust. We also
+locate the race in the feed-forward multiplies, mainly in dequantization (Section~\ref{sec:which}, Section~\ref{sec:stage}).
+\textbf{Heat is set by scheduling, not by a heater.} The 8 Elite run assigned hot and cool blocks at random ($p = 0.005$), but ``hot''
+means ``no cooling wait'', so heat and idle time differ together (an independent heater did not work). On the 8 Gen 3 the first run gave
+$p = 0.042$ and the registered second run $p = 0.116$ (``no heat effect''). Post hoc, the cool blocks were cool for only $\sim$4 long
+prompts; on those calls the contrast is strong in all three runs ($p \le 0.0007$), which a powered 8 Gen 3 run tests as a registered
+secondary \pending{M9-S167}. Perplexity was never measured on a hot chip (the heat phase of one run did not reach its target).
+\textbf{Per-reply prediction does not transfer.} The per-token law failed both registered forward tests, and the margin flag works on
+v75 but not on v79's default. The paper relies instead on detection at run time (v75; \pending{M9-S170, v79}) and on model-level and
+a margin-level law that held its registered forward test on v75 (temperature and wait predict the change rate of new runs; v79
+pending). The size law failed its forward test on both chips (Granite below its band).
+\textbf{Runtime comparisons} use each vendor's own model files. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
+only model calls on the boards; models from 0.6\,B to 8\,B (the 8\,B on the 8 Elite only); CPU-zone temperatures (NPU zones only where
+exposed), sampled, not per call. One board per chip: board-to-board variation is not measured.
 
 \textbf{Threats to validity.} The developer boards run vendor test firmware; the retail 8 Gen 2 phone varied far less, but it also
 stayed below 65\,\textdegree C. Temperatures are CPU-zone readings, with NPU zones only where the platform exposes them. Several
