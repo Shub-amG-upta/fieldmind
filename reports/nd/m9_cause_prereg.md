@@ -5395,3 +5395,27 @@ and 22:50; ready after 0.0 s, a bind failure in W60_a's lane log), and W0_a is p
 COOL_C 42.0** (no internal start-temperature difference), the same frozen law_v79 / wait_only_v79 (18:03, unchanged), the same primary and
 secondary readings and scorer (`bench.nd_s175 read <dir> 6 v79`). Run only after G's leftover-server guard in `bench.board` is in place and
 tested (S's yes, same time). Seeing the first twin's clean pass-b rows changes nothing here: nothing is re-fitted or re-thresholded.
+
+## Amendment M9-S178 (quantization × chip, both chips; S runs SM8650, G runs SM8750): does the weight format change run-to-run variation, and does that differ between chips? (fixed 2026-11-24 23:36 laptop clock, BEFORE any call; S, Shubham: "my TA suggests to add how quantization affects determinism across chipsets")
+**Why.** So far 8-bit weights were tested on the 8 Elite only (M9-S72: Q8_0 varies at the default, 18 / 20 prompts; 3 threads repeatable).
+**Formats.** Only the two formats that run on the Hexagon NPU in this backend: **Q4_0** (`Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf`, every matrix Q4_0,
+embedding and output Q8_0) and **Q8_0** (`Llama-3.2-3B-Instruct-Q8_0-pure.gguf`, sha256 d91f61ab…, every matrix Q8_0), both in `bench.board.CANDIDATES`.
+K-quants are not tested: in this backend they run on the CPU, not the NPU (`reports/phase0b_board_setup.md`); the paper says so. F16 is not tested
+(no board has room for a 3B F16 file and the 1B would change the model, not only the format).
+**Design (per chip).** Package pin-nopipe d0449474e (as M9-S172 / S175), default threads (SM8650 4, SM8750 6), the 20 agent prompts × 5, date pinned,
+cooling (SM8650 35.1 °C, SM8750 42.0 °C, ≥ 10 min), 2-s temperature log, board window 20:20–21:00 skipped. Arms, palindromic:
+**C4_a D4_a D8_a C8_a | C8_b D8_b D4_b C4_b** (D = default, no env; C = the fix, `ND_HMX_NHVX=1`; 4 = Q4_0, 8 = Q8_0). Driver `results/nd/run_m9_s178.sh
+sm8650|sm8750`; scorer `bench/nd_s178.py` (written and tested before any row). "Changed" = a call's full record differs from its own format's fix
+record (C arms of that format, which must agree); first 2 calls of each arm and failed calls set aside.
+**Readings, per chip.** R1 for each format: **"varies"** if both D arms have ≥ 3 of 20 prompts varying; **"repeatable"** if both have ≤ 1; else "partly".
+R2 for each format: **"the fix holds"** if both C arms have ≤ 1 prompt varying, else "the fix leaks". R3, the format effect: changed calls pooled over
+D4_a + D4_b vs D8_a + D8_b, two-sided Fisher exact; p < 0.05 → **"Q8_0 changes more often"** or **"Q8_0 changes less often"** (by direction); else
+**"no format effect shown"**. **Across chips (reported, no test):** the four R1 / R2 cells and the two R3 readings side by side. Secondary (reported):
+median first-token disturbance size (max |Δ logprob| over the top 20, as M9-S175 S2) for D4 vs D8, and median call time per arm.
+**Validity:** each format's two C arms give one fix record per prompt (as M9-S172); threads as registered in every lane log;
+every arm's model sha256 checked on the board by `bench.board` before its first call.
+**Limits, stated now:** one model (Llama 3.2 3B), two formats, short sessions (100 calls per arm); heat differs between arms (palindrome balances it
+in order; start temperatures reported). **Expected (S):** both formats vary on both chips and the fix holds for both; no format effect, or Q8_0 slightly
+less often (larger weights, same race; a guess).
+**Board space.** The Q8_0 file is 3.4 GB; the SM8650 has about 4.0 GB free, so the driver checks free space before pushing and stops if short
+(Shubham's standing rule: back up and delete only when needed, never on its own).
