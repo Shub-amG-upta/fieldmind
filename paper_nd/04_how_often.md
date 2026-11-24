@@ -96,7 +96,78 @@ per-chunk sequences differ (e.g. in 4–14 of 100 chunks, M9-S112); no run comes
 All perplexity runs were cool or warm (≤ 60 °C on the default), so hot perplexity is untested. GSM8K's pass-to-pass accuracy
 spread on v79 is 5× what independent answer changes would give (one pass can be off by ±0.2) (v1 §5).
 
-## 4.7 Detect it, don't predict it (v2, S, 2026-11-23 evening; weakness #7; replaces v1 "a ranking and flagging tool", kept in the appendix)
+## 4.7 Predict the risk from temperature, detect it at run time; not from model size (v3, S, 2026-11-24; weakness #7; v2 and v1 kept in the appendix)
+Three registered tests decide what can be predicted. **Which calls change** can be predicted on the 8 Gen 3 from the chip's temperature at
+the call and the hand-off wait (a); **when the race has started** can be detected at run time with a cheap canary (b); **which models are at
+risk** cannot be read off model size (c). The per-token hazard law and the margin flag (v1, appendix) do not carry over to new conditions.
+
+**(a) A margin law in temperature and wait (registered M9-S172, 8 Gen 3).** The mechanism (§5.5 row 13) says a wait at the output hand-off
+buys a timing margin and heat erodes it. M9-S172 fixed the form before the run, P(changed) = σ(a + b·(T − 60)/10 − c·wait/100), with T the
+CPU temperature at the call (°C) and the wait in µs, ran 300 calls at each of four waits (0, 30, 60, 100 µs) from a cool start into the hot
+plateau, twice in a palindrome, fitted pass a only and predicted pass b. Fit: a = 0.80, b = 2.0 per 10 °C, c = 5.9 per 100 µs (both signs
+as the mechanism says). **Registered reading "the margin law holds forward"**: all 4 pass-b arms inside the registered band
+(observed / predicted changed calls of 298: 100 µs 26 / 38, 60 µs 177 / 165, 30 µs 251 / 249, 0 µs 277 / 286).
+
+Scored as a forecast on the same held-out pass (post hoc, `rawdata_review_2026-11-24.md` §4), the law beats both simpler models, and the
+prompt's identity adds nothing:
+
+| model (fitted on pass a, scored on the 1,192 calls of pass b) | Brier | log loss | AUC |
+|---|---|---|---|
+| wait only | 0.131 | 0.422 | 0.846 |
+| temperature only | 0.210 | 0.611 | 0.655 |
+| **temperature + wait (the law)** | **0.106** | **0.347** | **0.918** |
+| the law + which prompt (19 indicators) | 0.106 | 0.345 | 0.919 |
+
+At the default (no wait) temperature alone ranks the calls of an arm with AUC 0.91, and with AUC 0.93–0.99 in two older 8 Gen 3 runs
+(M9-S143, M9-S146). Shuffling temperatures within each test arm removes the gain (law AUC 0.918 → 0.836), so the temperature term is real.
+**Limits:** pass a and pass b are one session on one chip. **[PENDING M9-S175: the same law, frozen, on a fresh 8 Gen 3 session
+(registered, tonight)]. [PENDING M9-S172 on the 8 Elite (G) and M9-S176 (the 8 Gen 3 law applied unchanged to it)]**: post hoc on 116
+older 8 Elite calls (M9-S147) the 8 Gen 3 law gets the count about right (112 predicted, 99 observed) but ranks the calls poorly
+(AUC 0.63), and the 8 Elite's own temperature slope is about 6× flatter; the law may be per chip.
+
+**(b) Detection at run time (registered M9-S162, 8 Gen 3; M9-S170, 8 Elite).** Before every block of 20 calls the server answers one
+canary prompt twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the
+default, two start already fixed:
+
+| | 8 Gen 3 (M9-S162) | 8 Elite (M9-S170) |
+|---|---|---|
+| canary pair that switched (starts at the default) | 2nd / 3rd | 3rd / 2nd |
+| prompts varying after the switch (of 20) | 0 / 0 | 0 / 0 |
+| false alarms on a server already fixed | 0 of 10 checks | 0 of 10 checks |
+
+Registered reading **"partial" on both chips**: the rule asked for a switch by the 2nd canary pair in both runs, and one run per chip switched
+at the 3rd. On the 8 Elite the canary missed a race that was already there: in AD_a's first 40 calls 15 of 20 prompts varied while both
+canary pairs came out equal. In plain words, a two-call check every 20 calls finds the race within ~40 calls, the fix then holds, it never
+fires on a fixed server, and it costs 2 extra calls per 20 (10 %) plus one restart; it can be late. The canary fires at the onset the
+warm-up result (§4.8) predicts.
+
+**(c) Which models are at risk: not from size (registered M9-S168 / S169, "fails forward" on both chips).** Across 7 models per chip the
+share of clean replies falls with model size (Spearman 0.96 on the 8 Gen 3, 0.89 on the 8 Elite; post hoc, `handoff_sizelaw_2026-11-23.md`).
+Bands for two models never run on these boards were fixed before their runs: OLMo-2 1B fell inside its band on both chips (8 Gen 3 1.00,
+8 Elite 0.86), Granite-3.3 2B fell below it on both (0.35 and 0.23 against bands from 0.74 and 0.35). Size does not predict a new model's
+risk; it has to be measured (the phone checker, §7).
+
+**What stays from v1:** the frozen margin law of token probabilities ordered settings correctly on unseen GSM8K prompts on both chips
+(M9-S122 P4) and found the changing prompts in 3 of 4 arms (P5); it is a ranking aid, reported in the appendix with its rate predictions
+(P1 2 / 4) and the failed flag on the 8 Elite. It is not a law of the rate.
+
+## 4.8 Ordinary use, and why short tests miss it (weakness #5; S, 2026-11-24)
+**It varies in ordinary use, not only under our stress** (registered runs; `weakness_fixes_analysis_2026-11-22.md` §11.1):
+
+| condition | 8 Gen 3 (v75) default | 8 Elite (v79) default | with the fix |
+|---|---|---|---|
+| the agent, 18 episodes, cool start, ~1 k-token prompts, short answers | replies differ on 86 / 3,560 ticks (2.4 %) | 73 / 3,555 (2.1 %) | 0 / 3,560 (M9-S93, S95) |
+| 100 ordinary agent prompts × 3 | – | text varies on 17–18 / 100 | 0 / 100 (M9-S76) |
+| MMLU (one-letter answers) | 4 / 300 questions | 2 / 300 | 0 (m8, M9-S65) |
+| GSM8K (worked answers) | 77 and 99 / 1,000 pairs differ | accuracy 0.13–0.63 across passes | 0; 0.72 every pass |
+| stress: ST-1 (2.5 k tokens, 300 calls back to back) | 42 / 298 odd (14 %) | 91 / 298 (31 %) | 0 |
+
+**And a fresh session starts almost clean, then the race switches on** (post hoc, `rawdata_review_2026-11-23.md` §1): compared with the
+fix's race-free answer, the first 20 calls of a freshly started server on a cooled chip give it 75–100 % of the time, and within 20–60
+calls almost none do on v75 and a quarter to a half on v79 (10 default arms, both chips). This is the chip warming (heat is causal,
+§4.3), not session age. **So a short test on a cool phone sees little of it**; repeatability must be measured after warm-up (§7, item 9).
+
+## Appendix A.4.7 v2 (S, 2026-11-23 evening; replaced by v3 on 24 Nov)
 Per-reply prediction does not carry over to new conditions: the per-token hazard law (prompt length, and length × heat) failed both
 registered forward tests (M9-S139 v75, M9-S140 v79: both laws failed on both chips), and the margin flag works on the 8 Gen 3 but not
 on the 8 Elite's default (M9-S126). Two things that do not need a per-reply prediction take its place.
@@ -122,21 +193,6 @@ never run on these boards (OLMo-2 1B, Granite-3.3 2B) are fixed before their run
 found the changing prompts in 3 of 4 arms (P5); it is reported as a ranking aid in the appendix, with its rate predictions (P1 2 / 4)
 and the failed flag on the 8 Elite. It is not a law of the rate.
 
-## 4.8 Ordinary use, and why short tests miss it (weakness #5; S, 2026-11-24)
-**It varies in ordinary use, not only under our stress** (registered runs; `weakness_fixes_analysis_2026-11-22.md` §11.1):
-
-| condition | 8 Gen 3 (v75) default | 8 Elite (v79) default | with the fix |
-|---|---|---|---|
-| the agent, 18 episodes, cool start, ~1 k-token prompts, short answers | replies differ on 86 / 3,560 ticks (2.4 %) | 73 / 3,555 (2.1 %) | 0 / 3,560 (M9-S93, S95) |
-| 100 ordinary agent prompts × 3 | – | text varies on 17–18 / 100 | 0 / 100 (M9-S76) |
-| MMLU (one-letter answers) | 4 / 300 questions | 2 / 300 | 0 (m8, M9-S65) |
-| GSM8K (worked answers) | 77 and 99 / 1,000 pairs differ | accuracy 0.13–0.63 across passes | 0; 0.72 every pass |
-| stress: ST-1 (2.5 k tokens, 300 calls back to back) | 42 / 298 odd (14 %) | 91 / 298 (31 %) | 0 |
-
-**And a fresh session starts almost clean, then the race switches on** (post hoc, `rawdata_review_2026-11-23.md` §1): compared with the
-fix's race-free answer, the first 20 calls of a freshly started server on a cooled chip give it 75–100 % of the time, and within 20–60
-calls almost none do on v75 and a quarter to a half on v79 (10 default arms, both chips). This is the chip warming (heat is causal,
-§4.3), not session age. **So a short test on a cool phone sees little of it**; repeatability must be measured after warm-up (§7, item 9).
 
 ## Appendix A.4.7 (v1 of §4.7, kept)
 ### v1: Can it be predicted? A ranking and flagging tool, forward-tested (11.13)

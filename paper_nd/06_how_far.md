@@ -97,6 +97,7 @@ still absorb almost all of it.
 | it costs more, not only accuracy | 8 Elite default: ×1.43 time and ×1.53 energy per correct GSM8K answer vs the fix | M9-S149 |
 | it reaches an agent's decisions | default: top cause changed on 4 / 3,560 ticks (v75); a model-wins merge rule: 13, 4 of them right ↔ wrong; with the fix 0 | M9-S93, m6 |
 | short tests miss it | a fresh cool session is 75–100 % race-free for ~20 calls, then the race switches on | §4.8 |
+| what you get instead | not noise: one of a few alternatives that recur across days (42 distinct for 363 changes, v75), several shared with the other chip; which one depends on the chip's temperature | §5.7 (post hoc) |
 
 **In one sentence:** on a phone NPU, the same prompt can give a different answer after the first minute of use, enough to reorder
 benchmark results, turn right answers wrong without a sign, and cost more per correct answer, while a checked agent design and a

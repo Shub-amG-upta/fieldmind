@@ -111,6 +111,8 @@ locate the race at the **cross-thread hand-offs inside the HMX chunk loop**: an 
 wrote moments earlier, and the answer depends on whether that write has landed. Every working fix either adds time at a hand-off (a wait) or leaves
 fewer threads to consume at once (one thread, the cap), and heat shortens the time available (step 13, inferred). What is not shown is the
 instruction (step 14): the mechanism is **located and characterised, inferred at the level of "late-landing write", open at the instruction level**.
+Two post hoc results (§5.7) fit the reading: a longer wait makes the disturbance smaller, not only rarer, and changed calls run about
+1 % slower than race-free calls with the same tokens at the same temperature.
 
 ## 5.6 Which stage of the HMX multiply (registered, M9-S137, v75)
 `pin-hmxinl` runs one stage of every HMX multiply on a single thread (inline) while the others keep the default 4 threads; Llama
@@ -132,3 +134,36 @@ for bit (98 / 98 in both passes) although the two settings split the work differ
 Post hoc, the stages are not independent (one stage inline helps more than independence allows). Since then: on long prompts v75 still
 has no single stage (M9-S143); on v79 the output copy alone removes it (M9-S138); dequantization + output copy together remove it on both chips
 (M9-S148, M9-S151), see §5.5 steps 10–12.
+
+## 5.7 What the race does to the answers and the numbers (post hoc, S, 2026-11-24; registered tonight as M9-S175 S1–S3)
+All of this section is post hoc on existing rows (`rawdata_review_2026-11-24.md`; 22 runs with a fix arm, Llama 3.2 3B, 20 agent prompts,
+2,299 default calls on the 8 Gen 3 and 1,554 on the 8 Elite). Three of its four results are registered as secondaries of M9-S175 (S1–S3);
+[PENDING M9-S175 S1–S3].
+
+| what | 8 Gen 3 (v75) | 8 Elite (v79) | reading |
+|---|---|---|---|
+| fix's answer per prompt, across runs | identical in every run (64 prompt × chip references) | same | the fix is a stable reference |
+| fix's answers equal across chips | 17 of 20 prompts | | |
+| changed answers (token ids) / distinct | 363 / **42** | 109 / **31** | a few alternatives, not noise |
+| share of changes taken by each prompt's top alternative | 0.68 | 0.66 | |
+| runs (days) in which the top alternative recurs | 7–11 | 3–9 | repeatable |
+| alternatives that also occur on the other chip | 16 of 42 | | shared |
+| disturbed calls with a unique first-token top-20 vector | 1,887 of 1,887 | 934 of 934 | the numbers vary continuously |
+| size of the disturbance (max \|Δ log-prob\| over the first token's top 20), median / p90 | 0.042 / 0.081 | 0.042 / 0.085 | same size on both chips |
+
+**The answers.** The race does not produce broken answers. It flips near-ties (§4, the margin result) to one of a few alternatives that the
+same model also gives on other days and, for 16 of 42, on the other chip. On the three prompts where the two chips' fix answers differ, the
+race moves one chip to the other chip's answer (prompt 2: all 15 changes on the 8 Elite give the 8 Gen 3's answer). So the variation is of
+the same kind as the difference between two correct devices, but which answer you get depends on the chip's temperature at that moment.
+
+**A longer wait shrinks the disturbance, not only its frequency (8 Gen 3, M9-S172).** Within each prompt, the median size of a changed
+call's disturbance under a 60 µs wait is 0.80 of its size without a wait (smaller on 18 of 20 prompts); by a second measure (mean
+|Δ log-prob| of the chosen token over the first 5 matching tokens) 0.68, again 18 of 20. Heat raises it slightly (the hotter half of each
+arm 1–9 % larger). This fits a consumer that reads a buffer while part of it is still being written, the wait letting more of it land,
+better than a single all-or-nothing missing instruction. It is a hint, not a test: which output elements differ was not measured
+(planned: an element-dump build, G, after M9-S175).
+
+**Changed calls run slower.** Same prompt, same tokens, same arm: changed calls take 4.1 % longer at the median (506 of 578 groups, 18 runs,
+both chips). Most of that is heat and call position; with per-call temperature (M9-S172, 1,872 calls, fixed effects per prompt, token
+sequence and arm), changed calls are still **+1.0 % (s.e. 0.17)** slower. The race happens on calls where something ran a little late,
+as a timing race should. As a detector it is useless (AUC 0.56).
