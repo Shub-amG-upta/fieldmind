@@ -5281,7 +5281,7 @@ On the SM8650 the `dmsyncht` server (arm S_a) aborted on the first prompt (`ggml
 S void → "void: S"); test added, mutation caught (`bench.nd_s174`, 6 tests). Not changed: arms, switches, validity, readings. The same gap exists
 in M9-S165, S171, S173's scorers (never triggered: every arm in those runs answered 98 / 98 or 298 / 298).
 
-## Amendment M9-S175 / M9-S176 (prediction #7: does the margin law, frozen from M9-S172 pass a, predict calls it was not fitted on — a fresh session (S175) and the other chip (S176)?) (fixed 2026-11-24 15:33 laptop clock, BEFORE any call of M9-S175 and BEFORE any M9-S172 SM8750 row is on this laptop or origin; S, Shubham: "queue the new tasks on both boards according to importance")
+## Amendment M9-S175 / M9-S176 (prediction #7: does the margin law, frozen from M9-S172 pass a, predict calls it was not fitted on — a fresh session (S175) and the other chip (S176)?) (fixed 2026-11-24 15:32 laptop clock (commit e6f0197f; first written as 15:33, corrected from the commit time), BEFORE any call of M9-S175 and BEFORE any M9-S172 SM8750 row is on this laptop or origin; S, Shubham: "queue the new tasks on both boards according to importance")
 **Why:** M9-S172's registered forward test fitted pass a and predicted pass b of the same session with a chosen count tolerance (15 calls). The
 24 Nov post hoc review (`reports/nd/rawdata_review_2026-11-24.md`) scored it with Brier / AUC (law 0.918 vs wait-only 0.846) and found three
 other patterns. This amendment turns those into registered tests on data not yet seen.
