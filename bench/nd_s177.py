@@ -5,7 +5,8 @@ first SKIP calls of each arm and failed calls set aside. Per call stale counts c
 `processing task` line to the next one; its counts = last `nd stale: chunks` line inside the span minus the last one before it.
 Readings: validity V1-V5, perturbation, reading 1 (link), reading 2 (shape), reading 3 (wait), exactly as registered.
 
-    python -m bench.nd_s177 read results/nd/m9_s177_sm8650
+    python -m bench.nd_s177 read results/nd/m9_s177_sm8650        (8 Gen 3, 4 threads)
+    python -m bench.nd_s177 read results/nd/m9_s177_sm8750 6      (8 Elite, 6 threads)
 """
 from __future__ import annotations
 
@@ -95,16 +96,16 @@ def _fisher_greater(a1: int, n1: int, a2: int, n2: int) -> float:
     return float(fisher_exact([[a1, n1 - a1], [a2, n2 - a2]], alternative="greater").pvalue)
 
 
-def flags_ok(lane: str, arm: str) -> bool:
+def flags_ok(lane: str, arm: str, threads: int = WANT_THREADS) -> bool:
     c = cls_of(arm)
     s, p, l, h = _SET.findall(lane), _PIPE.findall(lane), _LINE.findall(lane), _HW.findall(lane)
     if not s or not p or not h:
         return False
     return (all(int(b) == WANT_BITS[c] for b in s) and all(x == "forced off" for x in p)
-            and all(int(b) == WANT_LINE.get(c, 0) for b in l) and all(int(t) == WANT_THREADS for t in h))
+            and all(int(b) == WANT_LINE.get(c, 0) for b in l) and all(int(t) == threads for t in h))
 
 
-def score(rows: dict[str, list[dict]], lanes: dict[str, str]) -> dict:
+def score(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = WANT_THREADS) -> dict:
     from bench.nd_s135 import arm_stats
     out: dict = {}
     ref = reference([rows["C_a"], rows["C_b"]])
@@ -114,7 +115,7 @@ def score(rows: dict[str, list[dict]], lanes: dict[str, str]) -> dict:
     v = {"V1_selftest_seen": selftest,
          "V2_fix_reads_zero": sum(c["stale_elems"] for a in ("C_a", "C_b") for c in calls[a]) == 0,
          "V3_race_present": all(st[a]["varying"] >= MIN_VARYING for a in ("D_a", "D_b", "S0_a", "S0_b")),
-         "V4_flags": all(flags_ok(lanes[a], a) for a in ARMS),
+         "V4_flags": all(flags_ok(lanes[a], a, threads) for a in ARMS),
          "V5_calls_attributed": all(len(calls[a]) == len(rows[a]) for a in ARMS)}
     out["validity"] = v
     if not all(v.values()):
@@ -164,14 +165,14 @@ def score(rows: dict[str, list[dict]], lanes: dict[str, str]) -> dict:
     return out
 
 
-def read_dir(d: Path) -> dict:
+def read_dir(d: Path, threads: int = WANT_THREADS) -> dict:
     rows = {a: [json.loads(x) for x in open(d / f"{a}.jsonl") if x.strip()] for a in ARMS}
     lanes = {a: (d / f"{a}.lane.log").read_text(errors="replace") for a in ARMS}
-    return score(rows, lanes)
+    return score(rows, lanes, threads)
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "read":
-        print(json.dumps(read_dir(Path(sys.argv[2])), indent=1))
+        print(json.dumps(read_dir(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else WANT_THREADS), indent=1))
     else:
         print(__doc__)

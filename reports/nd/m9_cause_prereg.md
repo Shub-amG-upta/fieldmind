@@ -5381,3 +5381,9 @@ law holds"** (2,384 calls, 1,528 changed; law Brier 0.113, log loss 0.352, AUC 0
 **S1 "repeatable"** (118 of 131 changed answers already known, 0.901 ≥ 0.5). **S2 "the wait shrinks the disturbance"** (19 of 20 prompts below 1, median
 W60/W0 0.872). **S3 "changed calls are slower"** (+1.29 %, t 7.1, n 1,896). Abstract sentence by the registered rule: **P1** (M9-S175 holds; G's M9-S172
 SM8750 holds forward), worded with "constants fitted per chip" after M9-S176 "partly"; the SM8750 twin is still running and is reported when it reads.
+
+**M9-S177 on the SM8750 (G runs; note fixed 2026-11-24 21:06 laptop clock, BEFORE any SM8750 M9-S177 call).** Same design, arms, per-call attribution,
+validity, perturbation rule and readings 1–3 as above, with the 8 Elite's own settings: default **6 threads** (V4 checks 6), `libggml-htp-v79.so`,
+COOL_C **42.0 °C** (as for the twin), its own fix reference (C_a, C_b), output `results/nd/m9_s177_sm8750/`. Driver `results/nd/run_m9_s177.sh sm8750`;
+scorer `python -m bench.nd_s177 read results/nd/m9_s177_sm8750 6` (threads parameter added and tested; the SM8650 reading uses 4, unchanged).
+Each chip is read on its own; no pooled reading.

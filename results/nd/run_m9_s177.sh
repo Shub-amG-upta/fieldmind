@@ -1,12 +1,18 @@
 #!/bin/zsh
 # Amendment M9-S177 (reports/nd/m9_cause_prereg.md): stale-read detector at the HMX output copy (pin-stale 7c6832073, G's build on pin-nopipe).
-# SM8650 only. Every arm with ND_NOPIPE=1. Palindromic C_a T_a D_a S0_a S60_a | S60_b S0_b D_b C_b; 2-s CPU temperature sampler, its own child,
+# SM8650 (S) and SM8750 (G, note of 24 Nov in the amendment). Every arm with ND_NOPIPE=1. Palindromic C_a T_a D_a S0_a S60_a | S60_b S0_b D_b C_b; 2-s CPU temperature sampler, its own child,
 # stopped by pid, no trap. Scored by bench/nd_s177.py (written before any row is opened). Deletes nothing.
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s177.sh > results/nd/m9_s177_sm8650.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-CHIP=sm8650; export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592} COOL_C=35.1; DEF=4; V=v75; ID=M9-S177
-WAIT_FOR=${WAIT_FOR:-"none-xyz"}; OUT=results/nd/m9_s177_sm8650
+CHIP=${1:-sm8650}
+case $CHIP in
+  sm8650) export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592} COOL_C=35.1; DEF=4; V=v75; ID=M9-S177
+          WAIT_FOR=${WAIT_FOR:-"none-xyz"}; OUT=results/nd/m9_s177_sm8650 ;;
+  sm8750) export ANDROID_SERIAL=${ANDROID_SERIAL:-1d9c8f40} COOL_C=${COOL_C_SM8750:-42.0}; DEF=6; V=v79; ID=M9-S177
+          WAIT_FOR=${WAIT_FOR:-"none-xyz"}; OUT=results/nd/m9_s177_sm8750 ;;
+  *) echo "usage: run_m9_s177.sh sm8650|sm8750"; exit 2 ;;
+esac
 export ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
 mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
@@ -61,5 +67,5 @@ print(arm_stats([json.loads(l) for l in open('$OUT/$arm.jsonl')]))")
   say "$arm done: $hw; $s"
 done
 kill $SAMPLER 2>/dev/null; say "temperature sampler stopped"
-"${PY[@]}" -m bench.nd_s177 read $OUT > $OUT/reading.json 2>&1 || say "scorer bench.nd_s177 not ready or failed: rows kept, score by hand later"
+"${PY[@]}" -m bench.nd_s177 read $OUT $DEF > $OUT/reading.json 2>&1 || say "scorer bench.nd_s177 not ready or failed: rows kept, score by hand later"
 say "$ID done"

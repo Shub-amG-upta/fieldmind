@@ -137,3 +137,11 @@ def test_race_present_needs_three_varying_prompts():
     assert not S.score(rows, lanes)["validity"]["V3_race_present"]
     rows["D_a"] = only({"0", "1", "2"})
     assert S.score(rows, lanes)["validity"]["V3_race_present"]
+
+
+def test_thread_count_is_per_chip():
+    rows, lanes = run()
+    six = {a: l.replace("hwinfo: threads 4", "hwinfo: threads 6") for a, l in lanes.items()}
+    assert S.score(rows, lanes)["validity"]["V4_flags"]                 # 8 Gen 3 default: 4 threads
+    assert not S.score(rows, six)["validity"]["V4_flags"]               # 6 threads where 4 are registered
+    assert S.score(rows, six, threads=6)["validity"]["V4_flags"]        # 8 Elite default: 6 threads
