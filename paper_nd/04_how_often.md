@@ -106,7 +106,8 @@ buys a timing margin and heat erodes it. M9-S172 fixed the form before the run, 
 CPU temperature at the call (°C) and the wait in µs, ran 300 calls at each of four waits (0, 30, 60, 100 µs) from a cool start into the hot
 plateau, twice in a palindrome, fitted pass a only and predicted pass b. Fit: a = 0.80, b = 2.0 per 10 °C, c = 5.9 per 100 µs (both signs
 as the mechanism says). **Registered reading "the margin law holds forward"**: all 4 pass-b arms inside the registered band
-(observed / predicted changed calls of 298: 100 µs 26 / 38, 60 µs 177 / 165, 30 µs 251 / 249, 0 µs 277 / 286).
+(observed / predicted changed calls of 298: 100 µs 26 / 38, 60 µs 177 / 165, 30 µs 251 / 249, 0 µs 277 / 286). The band is the larger of two
+standard deviations and 15 calls: two arms (100 µs and 0 µs) are inside only through the 15-call floor, since their 2-sd bands alone are ±11 and ±6 calls.
 
 Scored as a forecast on the same held-out pass (post hoc, `rawdata_review_2026-11-24.md` §4), the law beats both simpler models, and the
 prompt's identity adds nothing:
