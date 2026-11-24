@@ -81,7 +81,7 @@ cost 20 % to 3× and do not remove it. Detection plus the cap costs ~10 % extra 
 by default.
 
 ## 5.4 Genie and LiteRT
-Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. **We found no fix for either:** we could only test the levers an app can reach, and a real fix needs the vendors' code. **Genie:** its only thread knob does not fix it
+Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. **We found no fix for either:** we could only test the levers an app can reach, and a real fix needs the vendors' code. This is a limit of access, not of effort: both ship as closed binaries that we could observe but not inspect, patch or rebuild. **Genie:** its only thread knob does not fix it
 (n-threads 1: 7 odd, ST-2); holding every call below 80 °C cuts it 5× (10 → 2 / 300) but does not remove it (M9-S121), so the
 usable mitigation is cooling, not a fix. **LiteRT:** no NPU setting is exposed through its Android API (checked); its trigger is
 a second process on the NPU (M9-S119: one process 0 / 598 hot and 0 / 598 cool; two processes 65 and 49 / 598), so the
