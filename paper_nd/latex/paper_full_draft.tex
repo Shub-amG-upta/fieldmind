@@ -188,10 +188,10 @@ users and benchmarks assume it.
 \section{Methodology}
 \label{sec:method}
 \textbf{Devices and runtimes.} Table~\ref{tab:devices} lists the devices. On the Qualcomm NPU we test llama.cpp's Hexagon backend
-(tag b11371, our own clean 4-bit models: every matrix Q4\_0, embeddings and output Q8\_0, because published ``Q4\_0'' files contain
-other types that silently fall back to the CPU), Qualcomm Genie with AI Hub exports, and Google LiteRT-LM with Google's Gemma 3 1B
+(tag b11371, our own clean 4-bit models: every matrix Q4\_0, token embedding Q8\_0, and a Q8\_0 output matrix where the model has a separate one, because published ``Q4\_0'' files contain
+other tensor types that we did not test on the NPU), Qualcomm Genie with AI Hub exports, and Google LiteRT-LM with Google's Gemma 3 1B
 NPU builds. Every llama.cpp server runs with one request at a time and a fixed context; NPU use is accepted only when the startup
-log shows every layer offloaded. Models: Llama 3.2 3B (main), Llama 3.2 1B, Qwen3-1.7B, Phi-3.5-mini, five further small models, and Llama 3.1 8B.
+log shows every layer offloaded. Models (14, listed with file hashes in the appendix table): Llama 3.2 3B (main), Llama 3.2 1B, Qwen3-1.7B, Phi-3.5-mini, nine further small models (0.5\,B to 2\,B), and Llama 3.1 8B.
 
 \begin{table}[t]
 \caption{Devices. The QIDK boards are Qualcomm developer kits; the others are retail devices.}
@@ -1364,8 +1364,8 @@ development boards' clocks reset on every reboot, so a reboot can change the pro
 one reply in five; an early observation that ``the CPU changes its answers after a reboot'' was entirely this effect (a later boot
 on the original date matched exactly). Pin the date, or send token ids.
 
-\textbf{``Q4\_0'' files are not pure.} Published files labelled Q4\_0 contain tensors in other formats that the NPU backend cannot
-run, and those layers fall back to the CPU without an error. We build every model with a fixed recipe and accept a server only if
+\textbf{``Q4\_0'' files are not pure.} Published files labelled Q4\_0 contain tensors in other formats (Q4\_1, Q6\_K) that we did not test on the NPU.
+We build every model with a fixed recipe and accept a server only if
 its startup log shows every layer on the NPU, which the default log level does not print.
 
 \textbf{Server-side caches.} With the default host prompt cache, the 3\,B model filled the board's memory after about 36 calls and
@@ -1403,7 +1403,7 @@ bounded merge rule absorbed almost all changes, while letting the model's answer
 \textbf{Mostly Qualcomm.} We measured three Hexagon generations on two developer boards and one retail phone. The non-Qualcomm NPUs
 so far are Apple's and Intel's, which run their own software stacks; MediaTek and Google Tensor phones are \pending{30 Nov}. Apple
 was tested at maximum load, but macOS reports no temperature without administrator rights. \textbf{Small models.} Most numbers come
-from Llama 3.2 3B, with seven more models from 1\,B to 8\,B parameters; the 8\,B was run once, on one chip, at agent prompts only. % source: 08_limits.md items 4, 5, 8, 9 (M9-S165/S166, M9-S125, M9-S130, M9-S150, M9-S98, M9-S164, M9-S139/S140, M9-S162, M9-S170, M9-S172, M9-S168/S169, M9-S141)
+from Llama 3.2 3B, with thirteen more models from 0.5\,B to 8\,B parameters; the 8\,B was run once, on one chip, at agent prompts only. % source: 08_limits.md items 4, 5, 8, 9 (M9-S165/S166, M9-S125, M9-S130, M9-S150, M9-S98, M9-S164, M9-S139/S140, M9-S162, M9-S170, M9-S172, M9-S168/S169, M9-S141)
 \textbf{Mechanism.} The mechanism is located and characterised, not proven at the instruction level (Table~\ref{tab:chain}). HMX, the
 thread count and the prompt pass are established; the race sits at the cross-thread hand-offs inside the HMX chunk loop (a 100\,\textmu s
 wait before the output copy removes it on both chips), and six specific causes are refuted (a task run twice, barriers on either side,
@@ -1418,8 +1418,8 @@ registered secondary (first 4 calls: hot 152/158 vs cool 103/160, $p = 8 \times 
 \textbf{Per-reply prediction does not transfer.} The per-token law failed both registered forward tests, and the margin flag works on
 v75 but not on v79's default. The paper relies instead on detection at run time (registered ``partial'' on both chips) and on model-level and
 a margin-level law that held its registered forward test on both chips (temperature and wait predict the change rate of new runs) with different constants per chip: the 8 Gen 3 law applied unchanged to the 8 Elite reads ``partly''. The size law failed its forward test on both chips (Granite below its band).
-\textbf{Runtime comparisons} use each vendor's own model files. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
-only model calls on the boards; models from 0.6\,B to 8\,B (the 8\,B on the 8 Elite only); CPU-zone temperatures (NPU zones only where
+\textbf{Weight format.} Nearly every llama.cpp result is on our Q4\_0 recipe (Table~\ref{tab:formats}, appendix). Llama 3.2 3B with 8-bit weights (Q8\_0) was tested twice earlier: the 8 Gen 3 agent-prompt run changed 215 of 1,000 prompts against 195 for Q4\_0 (one pass each), and on the 8 Elite it varied at the default thread count (51 and 57 of 98 calls odd) and was repeatable at three threads (0 of 196). Those runs did not compare the two formats' rates under one protocol, so we state only that 8-bit weights also vary and that the thread fix also works on them. A matched comparison (Q4\_0 against Q8\_0 on the 3B, then other models and F16 weights, both chips, with the current fix) is registered \pending{M9-S178 and M9-S179}. Whether the race depends on the weight format is therefore open. K-quants were not tested. The vendor runtimes each ran one precision of one supplied file (Genie 1B: W4A16; LiteRT: q4), and we found no second precision of the same model for a Qualcomm NPU (the Genie 1B model card we found lists w4 and w4a16; Google's Qualcomm NPU files are q4 only), so the format question is tested on llama.cpp alone. \textbf{Runtime comparisons} use each vendor's own model files. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
+only model calls on the boards; models from 0.5\,B to 8\,B (the 8\,B on the 8 Elite only); CPU-zone temperatures (NPU zones only where
 exposed), sampled, not per call. One board per chip: board-to-board variation is not measured.
 
 \textbf{Threats to validity.} The developer boards run vendor test firmware; the retail 8 Gen 2 phone varied far less, but it also
@@ -1551,9 +1551,9 @@ Hexagon backend (\texttt{--device HTP0 -ngl 99}), started with \texttt{-c 4096 -
 accepted only when the startup log shows a non-zero HTP0 buffer and every layer offloaded. The default HVX thread count is 4 on v75
 and 6 on v79. Two newer masters (\texttt{adde94c11}, \texttt{a49db739f}) were checked and show the same behaviour.
 
-\textbf{Models} are GGUF files built with our recipe: every matrix Q4\_0, token embedding and output Q8\_0. Published ``Q4\_0''
-files are not pure and fall back to the CPU on the NPU. We use Llama 3.2 3B Instruct (main), Llama 3.2 1B, Qwen3-1.7B,
-Qwen2.5-0.5B / 1.5B / 3B, SmolLM2-1.7B, gemma-2-2b, Gemma 3 1B QAT, Phi-3.5-mini, and the 3B at Q8\_0.
+\textbf{Models} are GGUF files built with our recipe: every matrix Q4\_0, token embedding Q8\_0, and a separate Q8\_0 output matrix where the model has one (5 of 14). Published ``Q4\_0''
+files are not pure (they contain Q4\_1 and Q6\_K tensors, which we did not test on the NPU). We use Llama 3.2 3B Instruct (main), Llama 3.2 1B, Qwen3-0.6B / 1.7B,
+Qwen2.5-0.5B / 1.5B / 3B, SmolLM2-1.7B, gemma-2-2b, Gemma 3 1B QAT, Phi-3.5-mini, OLMo-2 1B, Granite-3.3 2B, Llama 3.1 8B, and the 3B at Q8\_0 (all files with hashes: Table~\ref{tab:formats}).
 
 \textbf{Qualcomm Genie} (QNN HTP runtime) runs AI Hub exports of Llama 3.2 3B (v75) and 1B (v79). \textbf{Google LiteRT-LM} 0.17.1
 runs on the NPU (QNN runtime 2.50.0, dispatch 2.3.2; Google's Gemma 3 1B q4 builds for each SoC) and on the CPU (C API 0.19.1).
@@ -1603,6 +1603,9 @@ reported as read.
 
 % ---------------------------------------------------------------- B
 % source: 04_how_often.md 4.1-4.6
+\section{Weight Format and Verification of Every Model File}
+\input{full/quantization_table.tex}
+
 \section{More on How Often and Where}
 \label{app:often}
 \begin{table*}[!htb]
