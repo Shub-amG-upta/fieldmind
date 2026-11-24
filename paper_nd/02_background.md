@@ -15,7 +15,7 @@
 - **On GPUs**, the order changes mainly with batch composition; a typical fixed-shape kernel is run-to-run deterministic (Thinking
   Machines, 2025). Variation at a fixed configuration is also documented: atomic accumulation (Cooper et al., arXiv 2609.25624),
   concurrent CUDA streams (cuBLAS documentation §2.1.4) and repeated runs on one A100 cluster (Hochlehnert et al., COLM 2025,
-  arXiv 2504.07086). Yuan et al. (NeurIPS 2025, oral; "Understanding and Mitigating Numerical Sources of Nondeterminism in LLM
+  arXiv 2504.07086). Yuan et al. (NeurIPS 2025; "Understanding and Mitigating Numerical Sources of Nondeterminism in LLM
   Inference") show that in BF16 with greedy decoding, changing batch size, GPU count or GPU type changes generated outputs (FP32 is
   nearly reproducible); their spread is across configurations, not repeated runs of one configuration.
   <!-- source (fixed-configuration sentence): rw_part5 Disagreements 1 (cuBLAS, Hochlehnert rows); rw_part1 R6 p.4, p.13 -->
@@ -35,7 +35,7 @@
 - **llama.cpp PR #29606** (28 Sep, closed unmerged) described a work-queue race in which a worker runs a task twice, letting the main
   thread return early or wait forever (abort 0x2e on a v79 phone); **PR #29785** (Qualcomm, merged 1 Oct, in our pin) superseded it
   by changing the futex word, not the publish path. Our laptop simulation of the post-#29785 code still runs tasks twice and hangs;
-  the on-device test is M9-S152 / S153 [PENDING]. Neither PR mentions changed answers.
+  the on-device tests (registered M9-S152 / S153, work-queue arms) refute it as the cause of the answer changes (§5.5 row 12). Neither PR mentions changed answers.
 - **Hangs and 0x2e aborts** in the same DSP queue call are reported for larger models and long sessions (#26123 v73 4B+, #30309 v75,
   GenieX #1649), cause not established.
 - **#26759 residual.** The reporter wrote that the queue race "only caused part of the problem" ("The other issue which is causing the errors
@@ -84,8 +84,8 @@
 | GPU nondeterminism comes from batching; a typical fixed-shape kernel is deterministic | not on this NPU backend: fixed shape, one request, still varies, and it follows the HVX thread count (this contradicts the assumption that a forward pass is schedule-invariant at a fixed shape, not the GPU literature as a whole) |
 | HMX race in the operation checker (#26759), partly fixed (#27042) | the race reaches answers in full models at default settings, on three generations; single operations never vary |
 | v81 logits differ, "fixed" by #30067 | #30067 does not remove it |
-| work-queue double run reported (#29606) and "fixed" (#29785) as a crash / hang | the post-#29785 code still double-runs (simulation); on-device effect on answers [PENDING M9-S152] |
+| work-queue double run reported (#29606) and "fixed" (#29785) as a crash / hang | the post-#29785 code still double-runs (simulation); on-device: refuted as the cause of the answer changes (registered M9-S152 / S153, §5.5 row 12) |
 | run-to-run variation of cloud APIs and GPU serving | a controlled, pre-registered phone-NPU measurement with CPU / GPU / Apple / Intel controls |
 | – | a race, not reordering: the fix returns the race-free answer bit for bit; located mainly at dequantized-weight hand-off |
-| – | a cheap fix with measured time cost (energy: [PENDING M9-S144 / S145]), holding under load, sampling, stress, other models, two processes |
+| – | a cheap fix with measured time cost (time and energy in §5.3 and §6; M9-S144, M9-S145), holding under load, sampling, stress, other models, two processes |
 | – | three runtimes, three triggers on the same NPU; heat shown causal by randomisation |

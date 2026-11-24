@@ -23,7 +23,7 @@ monitoring agent then repeats every decision (0 of 3,560 ticks). We release the 
 **The one sentence still open (picked tonight, ~21:30, by registered results; the rule is fixed now, before the results):**
 | if | then use | words |
 |---|---|---|
-| M9-S175 "holds" (SM8650, ~21:00) **and** G's M9-S172 "holds forward" on the SM8750 (~18:00) | **P1** "a two-term law in chip temperature and wait predicts which calls change in sessions it was not fitted on, on both chips" | 346 |
+| M9-S175 "holds" (SM8650, ~21:00) **and** G's M9-S172 "holds forward" on the SM8750 (~18:00) | **P1** "a two-term law in chip temperature and wait, with constants fitted per chip, predicts which calls change in sessions it was not fitted on, on both chips" | 351 |
 | M9-S175 "holds", the SM8750 does not (its M9-S172 "fails" or "partly", or M9-S176 "fails") | **P2** "on the 8 Gen 3, a two-term law in chip temperature and wait predicts which calls change in a session it was not fitted on" | 349 |
 | M9-S175 "fails" or "partly" | **P3**: nothing added; the sentence ends at "the margin the wait buys" (M9-S172's within-session forward test stays in §4.7) | 324 |
 | M9-S175's S1 is "not repeatable" | also drop the sentence "The changed answers are not random: …" (it is post hoc until S1) | −23 |
@@ -47,7 +47,7 @@ monitoring agent then repeats every decision (0 of 3,560 ticks). We release the 
 - **Not in the abstract, on purpose:** the post hoc AUC 0.918 (until M9-S175 gives a registered AUC); the size law (failed forward,
   M9-S168 / S169); detection (partial, M9-S162 / S170); the latency and size-shrink findings (mechanism hints, §5).
 - **Unchanged:** cross-runtime sentence, conclusions sentence (8 Elite part), perplexity, the fix and the agent.
-- **Length:** 346 / 349 / 324 words (P1 / P2 / P3), against 316 in v5. MobiSys registration asks for ≥ 100 and
+- **Length:** 351 / 349 / 324 words (P1 / P2 / P3), against 316 in v5. MobiSys registration asks for ≥ 100 and
   no placeholders; if a limit applies, cut "Averaged metrics hide it: …" first (−17, it stays in §4).
 
 **Numbers and sources (v6, new or changed rows):**

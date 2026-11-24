@@ -97,8 +97,7 @@ All perplexity runs were cool or warm (≤ 60 °C on the default), so hot perple
 spread on v79 is 5× what independent answer changes would give (one pass can be off by ±0.2) (v1 §5).
 
 ## 4.7 Predict the risk from temperature, detect it at run time; not from model size (v3, S, 2026-11-24; weakness #7; v2 and v1 kept in the appendix)
-Three registered tests decide what can be predicted. **Which calls change** can be predicted on the 8 Gen 3 from the chip's temperature at
-the call and the hand-off wait (a); **when the race has started** can be detected at run time with a cheap canary (b); **which models are at
+Three registered tests decide what can be predicted. **Which calls change** can be predicted on each chip from its temperature at the call and the hand-off wait, with constants fitted per chip (a); **when the race has started** can be detected at run time with a cheap canary (b); **which models are at
 risk** cannot be read off model size (c). The per-token hazard law and the margin flag (v1, appendix) do not carry over to new conditions.
 
 **(a) A margin law in temperature and wait (registered M9-S172, 8 Gen 3).** The mechanism (§5.5 row 13) says a wait at the output hand-off
@@ -121,10 +120,18 @@ prompt's identity adds nothing:
 
 At the default (no wait) temperature alone ranks the calls of an arm with AUC 0.91, and with AUC 0.93–0.99 in two older 8 Gen 3 runs
 (M9-S143, M9-S146). Shuffling temperatures within each test arm removes the gain (law AUC 0.918 → 0.836), so the temperature term is real.
-**Limits:** pass a and pass b are one session on one chip. **[PENDING M9-S175: the same law, frozen, on a fresh 8 Gen 3 session
-(registered, tonight)]. [PENDING M9-S172 on the 8 Elite (G) and M9-S176 (the 8 Gen 3 law applied unchanged to it)]**: post hoc on 116
-older 8 Elite calls (M9-S147) the 8 Gen 3 law gets the count about right (112 predicted, 99 observed) but ranks the calls poorly
-(AUC 0.63), and the 8 Elite's own temperature slope is about 6× flatter; the law may be per chip.
+**The 8 Elite (registered M9-S172, run by G).** The same form fitted on the 8 Elite's own pass a (a = −1.61, b = 1.01 per 10 °C, c = 3.67
+per 100 µs) also holds forward: all 4 pass-b arms inside the registered band (observed / predicted changed calls: 100 µs 30 / 30, 60 µs 108 / 103,
+30 µs 195 / 184, 0 µs 234 / 238; two arms had 292 usable calls after 6 failed ones). The constants differ from the 8 Gen 3's: heat counts about
+half as much (odds × 2.8 per 10 °C against × 7.4) and each 100 µs of wait helps less (3.67 against 5.91). Pass b started at 39.9–42 °C
+instead of from a cool start, because the 8 Elite's idle temperature stayed above the registered 36 °C (cooling threshold amended to 42 °C
+before those arms; each arm's start temperature is in the run report).
+**Across chips (registered M9-S176).** The 8 Gen 3 law, frozen before the 8 Elite rows existed and applied unchanged to all 8 of its arms
+(2,355 calls), reads **"partly"**: it ranks the calls well (AUC 0.835, against 0.796 for the wait alone) but predicts 196–290 changed calls
+per arm where 28–234 were observed (Brier 0.376 against 0.203 for the wait alone). The form of the law transfers; its constants are per chip.
+(An earlier post hoc check on 116 8 Elite calls, M9-S147, had given AUC 0.63.)
+**Limits:** pass a and pass b are one session on one chip. **[PENDING M9-S175: the same law, frozen, on a fresh session of each chip
+(registered; the 8 Gen 3 run is finishing, the 8 Elite twin is running)]**.
 
 **(b) Detection at run time (registered M9-S162, 8 Gen 3; M9-S170, 8 Elite).** Before every block of 20 calls the server answers one
 canary prompt twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the
@@ -188,7 +195,7 @@ already fixed; the cost is 2 extra calls per 20 (10 %) plus one restart. **Pendi
 
 **(b) Which models are at risk (size law, forward test pending).** Across 7 models per chip the share of clean replies falls with
 model size (Spearman 0.96 on the 8 Gen 3, 0.89 on the 8 Elite; post hoc, `handoff_sizelaw_2026-11-23.md`). Bands for two models
-never run on these boards (OLMo-2 1B, Granite-3.3 2B) are fixed before their runs (M9-S168 / S169); [PENDING: "holds / fails forward"].
+never run on these boards (OLMo-2 1B, Granite-3.3 2B) were fixed before their runs (M9-S168 / S169); registered reading on both chips: **"fails forward"** (OLMo-2 1B inside its band, Granite-3.3 2B below it: 0.35 against a band of 0.74 to 1.0 on the 8 Gen 3).
 
 **What stays from v1:** the frozen margin law ordered settings correctly on unseen GSM8K prompts on both chips (M9-S122 P4) and
 found the changing prompts in 3 of 4 arms (P5); it is reported as a ranking aid in the appendix, with its rate predictions (P1 2 / 4)
