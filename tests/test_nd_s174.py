@@ -45,3 +45,15 @@ def test_env_and_driver():
 def test_one_clean_pass_is_not_a_fix():
     st = stats(S=0); st["S_b"] = S.arm_stats(rows(20, 5))      # pass a clean, pass b 5 varying (share > 0.95)
     assert S.read(st)["class"]["S"] == "partly"
+
+
+def test_a_crashed_arm_is_void_not_a_fix():
+    st = stats(S=0)
+    st["S_a"] = S.arm_stats([{"id": i % 20, "status": "error", "tokens": [], "latency_ms": 5} for i in range(100)])
+    assert st["S_a"]["calls"] == 0 and st["S_a"]["varying"] == 0           # what a dead server looks like
+    assert S.read(st)["reading"] == "void: S"
+    for arm in ("D_a", "C_b"):
+        st = stats(S=0); st[arm] = S.arm_stats([{"id": i % 20, "status": "error", "tokens": [], "latency_ms": 5} for i in range(100)])
+        assert S.read(st)["reading"] == "no reading", arm
+    st = stats(S=0); st["S_b"] = S.arm_stats(rows(20, 0)[:60])            # 58 counted calls: too few
+    assert S.read(st)["reading"] == "void: S"

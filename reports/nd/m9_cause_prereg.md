@@ -5273,3 +5273,10 @@ server prints `nd dmsync: ND_DMSYNC=… bits=N`. Whitelisted (test, mutation cau
   wait; the semantics come from an SDK header comment.
 - Scorer `bench.nd_s174` (5 tests incl. the driver's arms; 4 mutations caught after one test was added). Driver `results/nd/run_m9_s174.sh
   sm8650|sm8750` (~1.7 h per chip). Queue: first on each board once the package lands.
+
+**M9-S174 note 1 (scorer gap found by a crashed arm, 2026-11-24 12:59 laptop clock, after S_a ran on the SM8650 and BEFORE any M9-S174 reading is produced; S).**
+On the SM8650 the `dmsyncht` server (arm S_a) aborted on the first prompt (`ggml-hex: dspqueue_read failed: 0x0000002e`; all 100 calls failed,
+0 answered). The registered scorer counted varying prompts only over answered calls, so a dead server read "0 varying" = "fixes it". **Added
+(more conservative, nothing else changed):** an arm with fewer than 90 of its 98 counted calls answering is **void** (D or C void → no reading;
+S void → "void: S"); test added, mutation caught (`bench.nd_s174`, 6 tests). Not changed: arms, switches, validity, readings. The same gap exists
+in M9-S165, S171, S173's scorers (never triggered: every arm in those runs answered 98 / 98 or 298 / 298).

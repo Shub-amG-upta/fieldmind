@@ -15,6 +15,7 @@ from pathlib import Path
 from bench.nd_s135 import arm_stats, threads_ok, D_MIN_VARYING, FIX_MAX_VARYING, SHARE_FAIL
 
 ARMS = ("D_a", "S_a", "C_a", "C_b", "S_b", "D_b")
+MIN_OK = 90   # an arm with fewer than 90 of its 98 counted calls answering is VOID (a crashed server has 0 varying prompts, which must not read as "fixes it")
 ENV = {"D": "", "S": "ND_DMSYNC=1", "C": "ND_HMX_NHVX=1"}
 _DM = re.compile(r"nd dmsync: ND_DMSYNC=\S+ bits=(\d+)")
 
@@ -38,7 +39,7 @@ def _cls(pa: dict, pb: dict) -> str:
 
 def read(stats: dict, flags: dict | None = None, threads: dict | None = None) -> dict:
     flags, threads = flags or {}, threads or {}
-    out: dict = {"arms": stats, "void_arms": [a for a in ARMS if a in flags and not flags[a]]}
+    out: dict = {"arms": stats, "void_arms": [a for a in ARMS if (a in flags and not flags[a]) or stats[a]["calls"] < MIN_OK]}
     d_ok = all(stats[a]["varying"] >= D_MIN_VARYING for a in ("D_a", "D_b"))
     c_ok = all(stats[a]["varying"] <= FIX_MAX_VARYING for a in ("C_a", "C_b"))
     bad_threads = [a for a in ARMS if a in threads and not threads[a]]
