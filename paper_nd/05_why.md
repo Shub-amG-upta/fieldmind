@@ -58,6 +58,28 @@ fix (M9-S127); on v75 the same: Qwen3-1.7B 227 / 318 → 0, Llama 3.2 1B 199 / 3
 with the fix (M9-S127, v75). **CPU load at the default does not raise it** (v75, reply text 103 / 596 odd under load vs 99 / 596
 quiet, p = 0.41, M9-S131).
 
+### Cost of every mitigation, per call (weaknesses #8 and #9; S, 2026-11-24)
+Energy is the fuel gauge's reading per call, as read (E1–E3); time is the median call. Ratios are against the default on the same chip.
+
+| mitigation | removes it? | v75 time | v75 energy | v79 time | v79 energy | source |
+|---|---|---|---|---|---|---|
+| **HMX matrix multiplies on one thread (the fix)** | yes, both chips | ×1.08 | **×1.07 / ×1.11** | ×1.05 | ×1.01 / ×1.32 | M9-S144, M9-S145 |
+| fewest threads overall (v75 1, v79 3) | yes, both chips | ×1.96 | ×1.85 / ×1.90 | ×1.10 | ×0.87 | energy_threads (v75), M9-36 (v79) |
+| 100 µs wait before the output copy | yes at 100 calls (M9-S165 / S166); erodes over long warm sessions (M9-44, v79) | ×1.17 | ×1.13 / ×1.16 | ×1.20 | – | energy_fix (v75), M9-S166 |
+| synchronous loop (`ND_NOPIPE`) | no (v75 partly, v79 not) | ×1.01 | – | ×1.00 | – | M9-S171, M9-S173 |
+| synchronous loop + output wait | yes over 300 warm calls, both chips | ×1.13–1.16 | – | ×1.08 | – | M9-S173 |
+| detect and switch (canary pair every 20 calls, then the fix) | yes after the switch (0 varying), switch at the 2nd–3rd check; the canary can miss | +2 calls per 20 (×1.10) + the fix | – | same | – | M9-S162, M9-S170 |
+| re-ask the riskiest 20 % (margin flag) | catches 42 % / 91 % of changes on v75; 25–35 % on v79 | ×1.20 calls | ≈ ×1.2 | ×1.20 | ≈ ×1.2 | M9-S126 (derived: one extra call each) |
+| majority vote of 3 runs | no (GSM8K vote ≤ +0.02 on v75) | ×3 | ≈ ×3 | ×3 | ≈ ×3 | §6, 4.3 analysis |
+| **per correct GSM8K answer** | – | – | – | default costs ×1.43 time and ×1.53 energy vs the fix (a garbage burst in one pass) | | M9-S149 |
+| the DMA completion barrier (`dmsyncht`) | [PENDING M9-S174] | | | | | M9-S174 |
+
+**Reading.** The thread cap is the cheapest full fix: about 5–8 % more time and 1–32 % more energy per call (fuel gauge), and on the
+8 Elite it is cheaper than the default per correct answer, because the default's garbage bursts waste whole replies. Every other full fix
+costs more (fewest threads ×1.96 time on v75; a wait ×1.17–1.20) or leaks when the chip is hot (a wait alone). Re-asking and voting
+cost 20 % to 3× and do not remove it. Detection plus the cap costs ~10 % extra calls and is the option when the cap cannot be set
+by default.
+
 ## 5.4 Genie and LiteRT
 Their kernels are closed (QNN HTP), so the llama.cpp fix does not apply. **Genie:** its only thread knob does not fix it
 (n-threads 1: 7 odd, ST-2); holding every call below 80 °C cuts it 5× (10 → 2 / 300) but does not remove it (M9-S121), so the
@@ -80,7 +102,7 @@ mitigation is one NPU user at a time, which an app cannot enforce from inside Li
 | 10 | which stage of the multiply | **shown (pairs)** | one stage on one thread: v75 none (M9-S137, S143), v79 the output copy (M9-S138); **dequantization + output copy together on one thread remove it on both chips** (M9-S148, M9-S151; on v79 also activation + output, not activation + dequantization) |
 | 11 | which hand-off | **shown by placement** | one 100 µs wait per arm (M9-S165 v75, M9-S166 v79): **before the output copy 0 / 0 on both chips**; after the DMA and after dequantization 1–3 prompts on v75, 0–1 on v79; on the HMX thread before `done` 4 / 2 on v75, 0 / 0 on v79; once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 "one hand-off: output"; v79 "several hand-offs: a timing effect" |
 | 12 | what it is not | **refuted (registered)** | a work-queue worker running a task twice (M9-S152 / S153 W arms; the counter works on both chips, M9-S158); a missing barrier on the producer side (M9-16) or the consumer side (M9-S152 / S153 B arms); the pipelined overlap of HMX and HVX work as the sole cause (M9-S171: synchronous loop 2 / 4 varying on v75, 17 / 16 on v79; over 300 warm calls on v75 16 / 20, M9-S173 pass a); the idle HMX thread's HVX release (M9-S171, 20 / 20 both chips); an HMX unlock (M9-S165 / S166); overlapping buffers (the layout code allocates every live buffer separately) |
-| 13 | it is a timing margin that heat erodes | **inferred, forward test registered** | a fresh session on a cool chip gives the race-free answer on 75–100 % of its first 20 calls, then it switches on within 20–60 calls (both chips, 10 arms); shorter waits fail earlier as the chip warms (wait sweep M9-S42); 100 µs held over 300 calls on v75 (M9-S55) but not on the hotter v79 (M9-44) (post hoc, `rawdata_review_2026-11-23.md`). [PENDING M9-S172: P(changed) = σ(a + b·T − c·wait), fitted on one pass, predicting the other] |
+| 13 | it is a timing margin that heat erodes | **forward-tested on v75 (M9-S172); v79 pending** | a fresh session on a cool chip gives the race-free answer on 75–100 % of its first 20 calls, then it switches on within 20–60 calls (both chips, 10 arms); shorter waits fail earlier as the chip warms (wait sweep M9-S42); 100 µs held over 300 calls on v75 (M9-S55) but not on the hotter v79 (M9-44) (post hoc, `rawdata_review_2026-11-23.md`). **M9-S172 (v75, registered): logit P(changed) = 0.80 + 2.00·(T − 60 °C)/10 − 5.91·wait/100 µs, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100 µs), 165 vs 177 (60 µs), 249 vs 251 (30 µs), 286 vs 277 (0 µs) — "the margin law holds forward"** (2 of 4 arms within the 15-call tolerance rather than 2 SD). [PENDING M9-S172 v79] |
 | 14 | the instruction | **open** | which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules (task 11.49); every probe that could observe the late write moves the race |
 | 15 | Genie and LiteRT share the cause | **not claimed** | closed kernels; different triggers (heat; a second process); the claim is "the Qualcomm NPU stack is not reliably repeatable under stress", not "one bug" |
 

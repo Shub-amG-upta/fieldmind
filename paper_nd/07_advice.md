@@ -1,4 +1,4 @@
-# 7 Advice for benchmarking and deploying LLMs on phone NPUs (DRAFT v1.1, S, 2026-11-22: M9-S119–S129 results in)
+# 7 Advice for benchmarking and deploying LLMs on phone NPUs (DRAFT v1.2, S, 2026-11-24: heat on both chips, warm-up, fix cost)
 
 1. **Test repeatability before trusting a number.** Run every prompt at least twice in the same session and compare the
    token record, not only the text (one record difference in six to seven reaches the text, and the text changes more with
@@ -11,7 +11,7 @@
    (M9-S119), and the app cannot detect or prevent it, so a LiteRT deployment that needs repeatable answers must own the NPU.
 4. **Pin anything the template takes from the device.** The chat template's date line changes about one reply in five when the
    board clock rolls over; render prompts with a fixed date or pass `date_string`.
-5. **Watch the chip temperature and leave cooling gaps.** Heat raises the change rate causally on the 8 Elite (randomised, M9-S125;
+5. **Watch the chip temperature and leave cooling gaps.** Heat raises the change rate causally on both chips (randomised: 8 Elite M9-S125, p = 0.005; 8 Gen 3 M9-S167, p = 5 × 10⁻⁸; the 8 Elite
    ×2 odds per 13 °C), above ~60 °C on the 8 Gen 3's partly fixed build, and for Genie (holding calls below 80 °C cuts its
    changes 5×, M9-S121). Cooling helps (−65 %); restarting does not lower the rate.
 6. **Report benchmark spread, not one pass.** Identical GSM8K passes on the 8 Elite's default range from 13 % to 63 %; one pass can
@@ -23,3 +23,8 @@
    reply cut the garbage rate from 0.255 to 0.030** (M9-S129, 8 Elite).
 8. **Let checked, deterministic layers own the decision.** In the agent, a gate and a bounded merge rule absorb most changed
    replies; a model-wins rule doubles the changes and lets them flip correctness (§6).
+9. **Measure repeatability after warm-up, not on a cool phone.** A fresh session on a cool chip gives the race-free answer for its first
+   ~20 calls and then starts to vary (§4.8); a test of a few calls at a cool start will pass a backend that varies in normal use.
+10. **Budget for the fix: it is cheap.** The thread cap costs 5–8 % more time and 1–32 % more energy per call (fuel gauge), and on the
+    8 Elite it is cheaper per correct answer than the default; re-asking or voting costs 20 % to 3× and does not remove the race (§5.3).
+

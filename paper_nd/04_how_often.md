@@ -42,7 +42,12 @@ garbage rate from 0.255 to 0.030 (mean burst 1.27 → 1.0, 9 restarts).
 - **Heat is causal on v75 too (registered, M9-S130, same design):** hot blocks 160 / 178 odd calls (90 %) vs cool 147 / 177 (83 %),
   one-sided Fisher p = 0.042 (re-derived from raw rows; a power cut rebooted the board at block 25 and the registered hang guard
   restarted the server; 3 calls failed; the blocks before the cut alone give p = 0.042). A smaller effect than on v79, from a
-  higher cool base rate. [A second run, M9-S150, is queued.]
+  higher cool base rate. **A second run (M9-S150) read "no heat effect"** (164 / 178 vs 158 / 180, p = 0.116). Post hoc, the
+  reason is visible inside the blocks: a "cool" block of long prompts is cool for only its first ~4 calls (cool vs hot on those calls
+  0.47 vs 0.83 in M9-S130, 0.63 vs 0.90 in M9-S150, 0.52 vs 0.84 in M9-S125; p ≤ 0.0007 each), after which both kinds of block are hot.
+- **Heat is causal on v75 (registered, powered run M9-S167):** 80 blocks (40 hot, 40 cool), sized before the run for 0.84 power: hot
+  464 / 478 odd calls vs cool 423 / 480, one-sided Fisher **p = 5 × 10⁻⁸** ("heat causes it"); the pre-registered secondary on the first
+  4 calls of each block: hot 152 / 158 vs cool 103 / 160, **p = 8 × 10⁻¹⁴**. With M9-S125, heat is causal on both chips by a registered test.
 - **Both chips pooled (post hoc, stratified by chip):** Mantel–Haenszel odds ratio hot vs cool **1.94 (95 % CI 1.30–2.90)**,
   one-sided p = 0.0006; the chips agree (2.03 and 1.81); Fisher's and Stouffer's combinations of the two registered p-values give
   0.002 and 0.001.
@@ -116,6 +121,22 @@ never run on these boards (OLMo-2 1B, Granite-3.3 2B) are fixed before their run
 **What stays from v1:** the frozen margin law ordered settings correctly on unseen GSM8K prompts on both chips (M9-S122 P4) and
 found the changing prompts in 3 of 4 arms (P5); it is reported as a ranking aid in the appendix, with its rate predictions (P1 2 / 4)
 and the failed flag on the 8 Elite. It is not a law of the rate.
+
+## 4.8 Ordinary use, and why short tests miss it (weakness #5; S, 2026-11-24)
+**It varies in ordinary use, not only under our stress** (registered runs; `weakness_fixes_analysis_2026-11-22.md` §11.1):
+
+| condition | 8 Gen 3 (v75) default | 8 Elite (v79) default | with the fix |
+|---|---|---|---|
+| the agent, 18 episodes, cool start, ~1 k-token prompts, short answers | replies differ on 86 / 3,560 ticks (2.4 %) | 73 / 3,555 (2.1 %) | 0 / 3,560 (M9-S93, S95) |
+| 100 ordinary agent prompts × 3 | – | text varies on 17–18 / 100 | 0 / 100 (M9-S76) |
+| MMLU (one-letter answers) | 4 / 300 questions | 2 / 300 | 0 (m8, M9-S65) |
+| GSM8K (worked answers) | 77 and 99 / 1,000 pairs differ | accuracy 0.13–0.63 across passes | 0; 0.72 every pass |
+| stress: ST-1 (2.5 k tokens, 300 calls back to back) | 42 / 298 odd (14 %) | 91 / 298 (31 %) | 0 |
+
+**And a fresh session starts almost clean, then the race switches on** (post hoc, `rawdata_review_2026-11-23.md` §1): compared with the
+fix's race-free answer, the first 20 calls of a freshly started server on a cooled chip give it 75–100 % of the time, and within 20–60
+calls almost none do on v75 and a quarter to a half on v79 (10 default arms, both chips). This is the chip warming (heat is causal,
+§4.3), not session age. **So a short test on a cool phone sees little of it**; repeatability must be measured after warm-up (§7, item 9).
 
 ## Appendix A.4.7 (v1 of §4.7, kept)
 ### v1: Can it be predicted? A ranking and flagging tool, forward-tested (11.13)

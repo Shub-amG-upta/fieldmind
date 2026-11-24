@@ -86,3 +86,19 @@ still absorb almost all of it.
 - **No accuracy cost:** over 791 scored ticks (m6, three runs), group top-1 accuracy 0.546 under the deployed hybrid rule in all three
   runs, 0.491–0.497 when the model's answer wins, 0.446 with no model. The model adds accuracy; letting it decide alone adds error and
   variation. Agents on phone NPUs should treat a model answer as evidence to weigh, not as the decision.
+
+## 6.7 What it costs a user, in one place (weakness #4; S, 2026-11-24)
+| consequence | number | source |
+|---|---|---|
+| a benchmark score depends on the run | 8 Elite default GSM8K 0.13–0.63 across identical passes; the fix 0.72 every pass | M9-41 |
+| one pass ranks two settings wrongly | 8 Elite: a 10-point gap reversed in 37 % of single-pass comparisons (26 passes per side to rank them); 8 Gen 3: 1–2-point gaps reversed 6–32 %; with the fix 0 % | `leaderboard_flips_2026-11-23.md` |
+| right answers turn wrong, silently | 2–3 of 100 GSM8K questions per data set have a fluent right and a fluent wrong reply across identical runs, both chips | `silent_examples_2026-11-23.md` |
+| most changes are invisible | v75: 20 of 54 differing GSM8K replies change the final answer, none flagged; v79's garbage is visible, its other changes are not | `weakness_fixes_analysis_2026-11-22.md` |
+| it costs more, not only accuracy | 8 Elite default: ×1.43 time and ×1.53 energy per correct GSM8K answer vs the fix | M9-S149 |
+| it reaches an agent's decisions | default: top cause changed on 4 / 3,560 ticks (v75); a model-wins merge rule: 13, 4 of them right ↔ wrong; with the fix 0 | M9-S93, m6 |
+| short tests miss it | a fresh cool session is 75–100 % race-free for ~20 calls, then the race switches on | §4.8 |
+
+**In one sentence:** on a phone NPU, the same prompt can give a different answer after the first minute of use, enough to reorder
+benchmark results, turn right answers wrong without a sign, and cost more per correct answer, while a checked agent design and a
+5–8 % thread cap remove it.
+

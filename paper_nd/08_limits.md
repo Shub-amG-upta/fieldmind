@@ -26,6 +26,6 @@
    above 100 °C (M9-S115, M9-S118); runs now restart a hung lane, and hangs are reported.
 8. **Per-reply prediction does not transfer.** The per-token law failed both registered forward tests (M9-S139, S140), and the margin flag works on
    v75 but not on v79's default. The paper relies instead on detection at run time (M9-S162, v75; [PENDING M9-S170, v79]) and on model-level and
-   margin-level laws that are forward-tested [PENDING M9-S168 / S169, M9-S172].
+   a margin-level law that held its registered forward test on v75 (M9-S172: temperature and wait predict the change rate of new runs; v79 pending). The size law failed its forward test on both chips (Granite below its band, M9-S168 / S169).
 9. **Setting.** Synthetic plant data; the agent runs on a laptop with only model calls on the boards; models from 0.6 B to 8 B (the 8 B on the
    8 Elite only, M9-S141); CPU-zone temperatures (NPU zones only where exposed), sampled, not per call.
