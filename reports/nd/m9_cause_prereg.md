@@ -5280,3 +5280,29 @@ On the SM8650 the `dmsyncht` server (arm S_a) aborted on the first prompt (`ggml
 (more conservative, nothing else changed):** an arm with fewer than 90 of its 98 counted calls answering is **void** (D or C void → no reading;
 S void → "void: S"); test added, mutation caught (`bench.nd_s174`, 6 tests). Not changed: arms, switches, validity, readings. The same gap exists
 in M9-S165, S171, S173's scorers (never triggered: every arm in those runs answered 98 / 98 or 298 / 298).
+
+## Amendment M9-S175 / M9-S176 (prediction #7: does the margin law, frozen from M9-S172 pass a, predict calls it was not fitted on — a fresh session (S175) and the other chip (S176)?) (fixed 2026-11-24 15:33 laptop clock, BEFORE any call of M9-S175 and BEFORE any M9-S172 SM8750 row is on this laptop or origin; S, Shubham: "queue the new tasks on both boards according to importance")
+**Why:** M9-S172's registered forward test fitted pass a and predicted pass b of the same session with a chosen count tolerance (15 calls). The
+24 Nov post hoc review (`reports/nd/rawdata_review_2026-11-24.md`) scored it with Brier / AUC (law 0.918 vs wait-only 0.846) and found three
+other patterns. This amendment turns those into registered tests on data not yet seen.
+**Frozen parameters:** `reports/nd/m9_s175_frozen.json` (sha256 e1194e9f0062a267beb0117af5b22725e7f7c92110ff6060ae494c69848d5efe):
+law_v75 a = 0.8004, b = 1.9973 per 10 °C, c = 5.9112 per 100 µs (M9-S172 SM8650 pass a fit = its reading.json); wait_only_v75 a = 3.1787,
+c = 5.0990 per 100 µs (same calls); known_alternatives = token-id records of changed answers in 22 runs to date (73 records). Nothing is re-fitted.
+**M9-S175 (SM8650, S):** `results/nd/run_m9_s175.sh sm8650` = the M9-S172 protocol unchanged (pin-nopipe d0449474e, default 4 threads, arms
+C_a W0_a W30_a W60_a W100_a | W100_b W60_b W30_b W0_b C_b, 100 / 300 calls, 2-s CPU temperature log), new folder `results/nd/m9_s175_sm8650/`.
+**G's twin (SM8750, optional, after his M9-S172):** same driver with `sm8750`; it starts only after law_v79 / wait_only_v79 (G's M9-S172 pass-a
+fits, computed exactly as above) are added to the frozen file and committed; its S1 uses v79's known alternatives.
+**M9-S176 (no board time):** `python -m bench.nd_s175 cross results/nd/m9_s172_sm8750 6` on G's M9-S172 rows once pushed: law_v75 and
+wait_only_v75 applied unchanged to all 8 SM8750 W arms. G's own registered M9-S172 reading is unaffected.
+**Primary (both):** over every usable W call (definitions, set-asides, temperature matching and validity exactly as `bench/nd_s172.py`):
+"the margin law holds" if Brier_law < Brier_wait and AUC_law > AUC_wait and AUC_law ≥ 0.80; "fails" if Brier_law ≥ Brier_wait and
+AUC_law ≤ AUC_wait; else "partly". 0.80 is a choice (stated). Calibration per arm reported, not gating.
+**Secondaries (M9-S175 only):** S1 share of changed W0 answers (token ids vs the fix) already in known_alternatives ≥ 0.5 → "repeatable";
+S2 per prompt (≥ 3 changed calls in W0 and W60) median first-token top-20 max |Δ logprob| W60 / W0 < 1 on ≥ 15 prompts → "the wait shrinks the
+disturbance"; S3 log latency on T, call index and changed within (prompt, token ids, arm) groups: changed coefficient > 0 with t ≥ 2 → "changed
+calls are slower".
+**Expected (S):** S175 holds (AUC near 0.9; calibration may shift with ambient); S176 partly or fails (post hoc v79 slope ~6× flatter, AUC 0.63
+on 116 calls); S1 repeatable; S2 shown; S3 shown but small.
+**Scorer:** `bench/nd_s175.py`, 11 tests (`tests/test_nd_s175.py`); mutations caught: AUC comparison dropped, AUC floor 0, ALT_MIN 0.9,
+size prompts 14, latency t ≥ 2 dropped, law replaced by the wait model, ties ignored, chip key ignored.
+**Queue:** SM8650 M9-S156 (filler, started 15:23) is stopped at once (no trap; partial rows kept) and M9-S175 runs next; M9-S156 re-queued after.
