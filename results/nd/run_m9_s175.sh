@@ -10,7 +10,7 @@ CHIP=${1:-sm8650}
 case $CHIP in
   sm8650) export ANDROID_SERIAL=${ANDROID_SERIAL:-ab8f6592} COOL_C=35.1; DEF=4; V=v75; ID=M9-S175
           WAIT_FOR=${WAIT_FOR:-"none-xyz"}; OUT=results/nd/m9_s175_sm8650 ;;
-  sm8750) export ANDROID_SERIAL=${ANDROID_SERIAL:-1d9c8f40} COOL_C=36.0; DEF=6; V=v79; ID=M9-S175
+  sm8750) export ANDROID_SERIAL=${ANDROID_SERIAL:-1d9c8f40} COOL_C=42.0; DEF=6; V=v79; ID=M9-S175
           WAIT_FOR=${WAIT_FOR:-"none-xyz"}; OUT=results/nd/m9_s175_sm8750 ;;
   *) echo "usage: run_m9_s175.sh sm8650|sm8750"; exit 2 ;;
 esac

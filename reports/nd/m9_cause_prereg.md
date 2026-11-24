@@ -5313,3 +5313,20 @@ law_v79 a = -1.6133, b = 1.0135 per 10 °C, c = 3.6679 per 100 µs; wait_only_v7
 by `reports/nd/m9_s175_freeze.py` (same calls and code path as `bench/nd_s172.py`). The script reproduces the frozen v75 law to 14 digits; a
 Nelder-Mead fit of the log-likelihood agrees to 4e-8. Frozen-file sha256: e1194e9f… before, 00b472ef… after; the v75 entries are byte-identical.
 Nothing else in the amendment changes.
+
+## Amendment M9-S172 / M9-S175 (SM8750): cooling start threshold raised from 36.0 to 42.0 °C (fixed 2026-11-24 18:09 laptop clock, BEFORE any call of the arms it covers; S, Shubham: "raise threshold")
+**Why.** M9-S172's W30_b has waited 3 h 11 min (G's TASKS row 16:50 and 17:50): since 14:45 the idle SM8750 reads 36.5–41.9 °C
+(cooling-loop readings, no server running), above the registered COOL_C = 36.0, which has not been met since 13:43. G left COOL_C unchanged and asked.
+**Value, by the rule that set 36.0.** The original value was "the idle maximum, 35.7, rounded up" (this file, M9-S101 cooling note).
+Same rule on the current idle level: the highest cooling-loop reading in the hour before the stall check (16:47–17:47, no server running) is
+41.9 °C, rounded up to **42.0 °C**. No other value was tried. The 10-minute minimum gap between arms is unchanged.
+**Applies to:** (1) M9-S172 SM8750 arms **W30_b, W0_b, C_b**, or any of them whose first call had not started when this amendment was
+committed (an arm already started keeps 36.0); (2) **every arm of the M9-S175 twin on the SM8750** (`results/nd/run_m9_s175.sh sm8750`
+now sets COOL_C = 42.0; one value for the whole twin, so it has no internal pass a / pass b difference). **Does not apply to:** M9-S172 pass a,
+W100_b, W60_b, or anything on the SM8650 (M9-S175 there keeps 35.1).
+**Consequences, stated before the data.** (a) M9-S172 pass b now has two start levels (W100_b, W60_b at 36.0; the rest at 42.0 or the idle
+level); each arm is still scored on its own calls' measured temperature, as registered, so the reading rule is unchanged, but an arm that
+starts hotter is a harder test of the heat term. (b) The twin starts about 4–6 °C hotter than the SM8650's S175 and than the pass a the
+law_v79 was fitted on; temperature is a covariate of the law, so this is a test of the law over a different range, not a different law.
+Both go in the report as protocol differences. (c) Heat is causal (M9-S167), so none of this is a neutral change; it is the price of
+finishing. **Reading rules, laws, frozen file, scorers: unchanged.**
