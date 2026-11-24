@@ -16,10 +16,9 @@
   Machines, 2025). Yuan et al. (NeurIPS 2025, oral; "Understanding and Mitigating Numerical Sources of Nondeterminism in LLM
   Inference") show that in BF16 with greedy decoding, changing batch size, GPU count or GPU type changes generated outputs (FP32 is
   nearly reproducible); their spread is across configurations, not repeated runs of one configuration.
-- **Cloud APIs** vary across identical temperature-0 requests, up to 15 % in accuracy, while a local GPU run was deterministic
+- **Cloud APIs** vary across identical temperature-0 requests, up to 15 % in accuracy, while one local GPU run (no details given) was deterministic
   (Atil et al., "Non-Determinism of 'Deterministic' LLM Settings", arXiv 2408.04667; v1 was titled "LLM Stability: A Detailed
-  Analysis with Some Surprises"). Fu et al. (IEEE TC 2026) measure token-probability spread over 50 runs on server GPUs and an Ascend
-  NPU with batched requests.
+  Analysis with Some Surprises"). Fu et al. (IEEE TC 2026) measure token-probability spread over 50 runs on server GPUs and an Ascend accelerator with batched requests.
 - **What is different here:** one request, fixed shapes, one configuration, and the answer still changes; we show it is a race,
   not a different summation order.
 
@@ -44,7 +43,7 @@
 
 | already known | what this paper adds |
 |---|---|
-| GPU nondeterminism comes from batching; fixed shape ⇒ deterministic | contradicted on the NPU: fixed shape, one request, still varies, and it follows the HVX thread count |
+| GPU nondeterminism comes from batching; a typical fixed-shape kernel is deterministic | not on this NPU backend: fixed shape, one request, still varies, and it follows the HVX thread count (this contradicts the assumption that a forward pass is schedule-invariant at a fixed shape, not the GPU literature as a whole) |
 | HMX race in the operation checker (#26759), partly fixed (#27042) | the race reaches answers in full models at default settings, on three generations; single operations never vary |
 | v81 logits differ, "fixed" by #30067 | #30067 does not remove it |
 | work-queue double run reported (#29606) and "fixed" (#29785) as a crash / hang | the post-#29785 code still double-runs (simulation); on-device effect on answers [PENDING M9-S152] |

@@ -1398,9 +1398,9 @@ dependence rather than to concurrency, and note that typical fixed-shape kernels
 kernels, 1,000 of 1,000 completions agreed); on the Hexagon NPU a single fixed-shape request still varies. Yuan et
 al.~\cite{yuan2025} show that in BF16, configuration changes (batch size, GPU count, GPU type) change greedy outputs and reasoning
 accuracy, while FP32 is nearly reproducible; they do not repeat one configuration. Atil et al.~\cite{atil2024} find accuracy
-varying by up to 15\,\% across identical temperature-0 requests to cloud APIs, while a local GPU run was deterministic. Fu et
-al.~\cite{fu2026} measure token-probability spread over 50 repeated runs on server GPUs and an Ascend NPU with batched requests.
-None studies a phone NPU, a single unbatched request, or locates a cause in an accelerator runtime.
+varying by up to 15\,\% across identical temperature-0 requests to cloud APIs, while one local GPU run (no details given) was deterministic. Fu et
+al.~\cite{fu2026} measure token-probability spread over 50 repeated runs on server GPUs and an Ascend accelerator with batched requests.
+None studies a phone NPU, a single unbatched request, or locates a missing-synchronisation race in an NPU runtime.
 
 \textbf{LLMs on phone NPUs.} Cai et al.~\cite{cai2026} measure five frameworks on four Snapdragon phones; they report perplexity
 above 1,000 for some 4-bit llama.cpp NPU configurations, attributed to numerical failures in its Hexagon path, and up to 35\,\%

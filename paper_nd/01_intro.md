@@ -17,7 +17,7 @@ changes reach the engineer's screen (the published top cause changed on 4 of 3,5
 layers absorb most of them. Averaged metrics hide it entirely: perplexity agrees within 0.01 % between runs whose per-chunk values
 differ.
 
-**Why it happens.** On GPUs, run-to-run variation is explained by batching: a fixed-shape kernel is deterministic. On the Hexagon
+**Why it happens.** On GPUs, run-to-run variation is explained by batching: a typical fixed-shape kernel is deterministic (not every kernel: those that accumulate with atomic adds are not). On the Hexagon
 NPU it is not: one request, fixed shapes, and the answer still changes, controlled by the number of HVX threads around the HMX
 matrix unit. We show that it is a data race, not legitimate reordering of floating-point sums: the fixed configuration returns the
 default's own race-free answer bit for bit, every changed answer is a unique corruption of it, and running one stage of the
