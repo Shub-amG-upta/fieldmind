@@ -5419,3 +5419,17 @@ in order; start temperatures reported). **Expected (S):** both formats vary on b
 less often (larger weights, same race; a guess).
 **Board space.** The Q8_0 file is 3.4 GB; the SM8650 has about 4.0 GB free, so the driver checks free space before pushing and stops if short
 (Shubham's standing rule: back up and delete only when needed, never on its own).
+
+**M9-S177 SM8650 result (read 2026-11-25 01:11 laptop clock from the driver's own `results/nd/m9_s177_sm8650/reading.json`; S).** **Registered reading: "no reading: invalid
+(V3_race_present)".** V1 (self-test reached the host) true, V2 (fix arms read 0 stale elements) true, V4 (flags) true, V5 (calls attributed) true; **V3 false**:
+V3 required each detector-on arm S0_a and S0_b to have ≥ 3 of 20 prompts varying, and they had 0 and 1 (D_a, D_b: 18 and 18). **Design flaw, recorded, not
+re-scored:** V3 demanded the race be present in the arms where the detector runs, which is exactly what the perturbation check was meant to test; a
+detector that removes the race can only read "invalid" this way, not "the detector moves the race". No threshold was changed after seeing the data.
+**Post hoc (not registered; the same perturbation computation the registration defines, run by hand):** changed calls D 73 of 316 (23 %), S0 (detector on, no
+wait) 1 of 316, S60 (detector on, 60 µs wait) 0 of 316; one-sided Fisher "S0 lower than D" p = 4 × 10⁻²³. **So the detector removes the race**, as every
+sync-type probe before it (M9-S61, S64, S75); calls ran about 3.7× slower with it (median 11.3 s against 3.1 s). **No element-level reading is claimed.**
+The detector recorded stale reads in only 1 of 4 detector-on arms (S0_b: a single event, 32 elements in 1 tile, all 32 still differing at the second
+re-read; none in S0_a, S60_a, S60_b, C_a, C_b), too few to say anything about partial or whole-tile landing. Self-test: first event `80000000` seen in T_a, as designed.
+**What this does for the paper:** M9-S177 is a "probe that moves the race" result and goes in the same row as the other such probes; limitation 4 stays
+"located and characterised, not observed". The SM8750 half (G, queued) is still worth running: the detector may not remove the race there, and the registration
+applies unchanged; if it also reads "invalid", it is not repeated.
