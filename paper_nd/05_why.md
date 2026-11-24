@@ -111,7 +111,7 @@ By *timing margin* (step 13) we mean the slack in the relative timing of units, 
 **How to read it (v2, S, 2026-11-24 ~04:00).** Steps 1–6 and 9–12 rest on registered contrasts with the opposite outcome on the same files. Together they
 locate the race at the **cross-thread hand-offs inside the HMX chunk loop**: an HVX thread reads data that the DMA engine, HMX or another HVX thread
 wrote moments earlier, and the answer depends on whether that write has landed. Every working fix either adds time at a hand-off (a wait) or leaves
-fewer threads to consume at once (one thread, the cap), and heat shortens the time available (step 13, inferred). What is not shown is the
+fewer threads to consume at once (one thread, the cap), and heat is inferred to erode the slack between units (step 13, inferred). What is not shown is the
 instruction (step 14): the mechanism is **located and characterised, inferred at the level of "late-landing write", open at the instruction level**.
 Two post hoc results (§5.7) fit the reading: a longer wait makes the disturbance smaller, not only rarer, and changed calls run about
 1 % slower than race-free calls with the same tokens at the same temperature.

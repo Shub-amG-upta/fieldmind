@@ -89,7 +89,7 @@ single benchmark pass can be off by $\pm 0.2$ in accuracy, and resolving a one-p
 15 passes per side. In an agent, the changes reach the engineer's screen, although checked deterministic layers absorb most of
 them. Averaged metrics hide the problem entirely: perplexity agrees to within 0.01\,\% between runs whose per-chunk values differ.
 
-On GPUs, run-to-run variation is explained by batching: the order of floating-point additions depends on what else is in the
+On GPUs, run-to-run variation is mostly explained by batching: the order of floating-point additions depends on what else is in the
 batch, and a typical fixed-shape kernel is deterministic~\cite{tm2025}. On the Hexagon NPU we see one request, fixed shapes, one
 configuration, and still a different answer, controlled by the number of HVX threads that work around the HMX matrix unit. We show
 that this is a data race rather than legitimate reordering: the fixed configuration returns the default's own race-free answer
@@ -831,7 +831,7 @@ margin (step 13) we mean the slack in the relative timing of units, not a circui
 \textbf{How to read it.} Steps 1--6 and 9--12 rest on registered contrasts with the opposite outcome on the same files. Together they
 locate the race at the \textbf{cross-thread hand-offs inside the HMX chunk loop}: an HVX thread reads data that the DMA engine, HMX or
 another HVX thread wrote moments earlier, and the answer depends on whether that write has landed. Every working fix either adds time
-at a hand-off (a wait) or leaves fewer threads to consume at once (one thread, the cap), and heat shortens the time available
+at a hand-off (a wait) or leaves fewer threads to consume at once (one thread, the cap), and heat is inferred to erode the slack between units
 (step 13, inferred). What is not shown is the instruction (step 14): the mechanism is \textbf{located and characterised, inferred at the
 level of ``late-landing write'', open at the instruction level}. Two post hoc results (Section~\ref{sec:answers}) fit the reading: a longer
 wait makes the disturbance smaller, not only rarer, and changed calls run about 1\,\% slower than race-free calls with the same tokens at
@@ -1459,13 +1459,13 @@ a day.
 \bibitem{cai2026} Guanyu Cai, Ruiming Tian, Lang Yang, Zhouhong Ren, Jinliang Yuan, Lingkun Li, and Jiliang Wang. 2026. Is Your NPU Ready for LLMs? Dissecting the Hidden Efficiency Bottlenecks in Mobile LLM Inference. Proc. ACM Meas. Anal. Comput. Syst. 10(3), Article 67 (December 2026; SIGMETRICS 2027). DOI 10.1145/3857370. arXiv:2607.05475v2.
 \bibitem{cankaya2026} Cankaya. 2026. Bit-Exact AI Inference Verification Without Performance Tradeoffs. ICML 2026 TAIGR workshop. arXiv:2606.00279.
 \bibitem{chen2025} L. Chen, Feng, E. Feng, Wang, Zhao, Xia, Xu, and H. Chen. 2025. Characterizing Mobile SoC for Accelerating Heterogeneous LLM Inference. In SOSP '25. DOI 10.1145/3731569.3764808.
-\bibitem{chu2026} Chu et al. 2026. MarginGate. arXiv:2605.30218.
+\bibitem{chu2026} Kexin Chu, Yang Zhou, Wei Zhang, et al. 2026. MarginGate: Sparse Margin-Triggered Verification for Batch-Invariant LLM Inference. arXiv:2605.30218.
 \bibitem{cooper2026} Cooper, Jeong, Jeon, Young, and Kim. 2026. Accelerating the Mitigation of LLM Inference Nondeterminism Across GPU Architectures. arXiv:2609.25624.
 \bibitem{cublas} NVIDIA. cuBLAS documentation, \S2.1.4. docs.nvidia.com/cuda/cublas. Accessed 24 Nov 2026.
 \bibitem{fu2026} Tairan Fu, Gonzalo Mart\'inez, Javier Conde, Carlos Arriaga, Pedro Reviriego, Xiuyuan Qi, and Shanshan Liu. 2026. Beyond Reproducibility: Token Probabilities Expose Large Language Model Nondeterminism. IEEE Transactions on Computers. arXiv:2601.06118.
 \bibitem{geniex} Qualcomm. GenieX issue \#1649: llama.cpp NPU serve hangs in flush\_pending. \url{https://github.com/qualcomm/GenieX}.
 \bibitem{hao2026} Hao, Wei, Wang, Huang, H. Jiang, S. Jiang, Cao, and Ren. 2026. Scaling LLM Test-Time Compute with Mobile NPU on Smartphones. In EuroSys '26. DOI 10.1145/3767295.3769382.
-\bibitem{hochlehnert2025} Hochlehnert et al. 2025. In COLM 2025. arXiv:2504.07086.
+\bibitem{hochlehnert2025} Andreas Hochlehnert, Hardik Bhatnagar, Vishaal Udandarao, Samuel Albanie, Ameya Prabhu, and Matthias Bethge. 2025. A Sober Look at Progress in Language Model Reasoning: Pitfalls and Paths to Reproducibility. COLM 2025. arXiv:2504.07086.
 \bibitem{li2026} Pu Li, Jiawen Qi, and Qinyu Chen. 2026. When NPUs Are Not Always Faster: A Stage-Level Analysis of Mobile LLM Inference. arXiv:2605.27435.
 \bibitem{murthy2026} Murthy, Kotre, Sharma, Mishra, Ganapathi, and Shukla. 2026. Phase Matters: Characterizing Heterogeneous Vision-Language Inference on a Mobile SoC. arXiv:2606.27906.
 \bibitem{qnnhtp} Qualcomm. QNN HTP backend documentation (API 5.52.0), ``QNN HTP FP16 output difference between SM8550 and SM8650''. docs.qualcomm.com, 80-63442-10. Accessed 24 Nov 2026.
