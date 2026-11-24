@@ -52,3 +52,9 @@ def test_parse_reads_llama_perplexity_output():
 
 def test_nonfinite_chunk_counts_even_with_a_normal_ppl():
     assert s.read(base(H_a=run(start=70, nonfinite=1)))["reading"] == "heat moves perplexity"
+
+
+def test_flush_run_hf_is_valid_only_at_one_thread():
+    # HF is the one-thread control (WANT_THREADS["HF"] = 1): valid at 1 thread, invalid at the default 4
+    assert s.read(base())["runs"]["HF_a"]["valid"]
+    assert not s.read(base(HF_a=run(start=70, threads=4)))["runs"]["HF_a"]["valid"]

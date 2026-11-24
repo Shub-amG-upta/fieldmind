@@ -89,3 +89,15 @@ def test_driver_runs_the_registered_arms_in_order():
     assert tuple(a for a, _ in specs) == S.ARMS
     assert all((v == "cap") == (S.cls_of(a) == "C") and (v == "cap" or int(v) == S.WAIT[S.cls_of(a)]) for a, v in specs)
     assert "reps=15" in src and "reps=5" in src
+
+
+def test_reading_at_two_three_and_one_predicted_arms():
+    # the registered rule: holds if >= 3 of 4 pass-b arms are predicted, fails if <= 1, else partly (signs positive)
+    a, good, bad = synth(), synth(seed=2), synth(seed=3, law=(-3.0, 1.2, 4.0))     # bad: fewer changes than the law says
+    def reading(good_arms):
+        pts = {k: (a[k] if k in S.W_ARMS_A else (good[k] if k in good_arms else bad[k])) for k in a}
+        r = S.read(pts, VALID)
+        return r["n_predicted"], r["reading"]
+    assert reading(("W100_b", "W60_b")) == (2, "partly")
+    assert reading(("W100_b", "W60_b", "W30_b")) == (3, "the margin law holds forward")
+    assert reading(("W100_b",)) == (1, "the margin law fails forward")

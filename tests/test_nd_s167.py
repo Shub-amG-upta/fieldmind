@@ -47,3 +47,14 @@ def test_secondary_counts_only_the_first_four_calls_of_each_block():
     rows, blocks = _rows(80, {"H": 0, "C": 0}, plan)
     late = [dict(x) for x in rows]
     assert S.score_first(late, blocks)["H"]["odd"] == 0
+
+
+def test_alpha_edges_both_sides_of_p_005():
+    # outcome test of the registered 0.05 cut: p between 0.05 and 0.5 must read "no heat effect"; p just under 0.05 must read heat
+    plan = S.plan()
+    rows, blocks = _rows(12, {"H": 4, "C": 3}, plan)
+    r = S.score(rows, blocks)
+    assert 0.05 < r["p_one_sided"] < 0.5 and r["reading"] == "no heat effect"
+    rows, blocks = _rows(24, {"H": 3, "C": 2}, plan)
+    r = S.score(rows, blocks)
+    assert 0.04 < r["p_one_sided"] < 0.05 and r["reading"] == "heat causes it"

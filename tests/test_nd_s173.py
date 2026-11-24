@@ -72,3 +72,15 @@ def test_env_whitelist_and_driver():
     m = {"none": "D", "cap": "C", "np": "NP", "npo": "NPO"}
     assert all(m[v] == S.cls_of(a) for a, v in specs)
     assert "reps=15" in src and "reps=5" in src
+
+
+def test_driver_launches_the_registered_env_and_the_line_bit_is_out():
+    import re
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[1].joinpath("results/nd/run_m9_s173.sh").read_text()
+    envs = dict(re.findall(r'\[\[ \$v == (\w+) \]\] && \{? ?envs="([^"]*)"', src))
+    assert envs == {"cap": S.ENV["C"], "np": S.ENV["NP"], "npo": S.ENV["NPO"]}       # what the driver really starts, arm by arm
+    # ND_LINE names its hand-off by the patch's bit map (paper_nd/patches/s165_line: 64 dma, 128 deq, 256 out, 512 act);
+    # the scorer demands bits=256 in the NPO lane log, so the env must name "out", not another hand-off
+    bit = {"dma": 64, "deq": 128, "out": 256, "act": 512}[re.search(r"ND_LINE=(\w+)", S.ENV["NPO"]).group(1)]
+    assert bit == 256 and S.flags_ok("nd pipe: ND_NOPIPE=1 (pipeline forced off)\nnd line: ND_LINE=out bits=%d (..)\n" % bit, "NPO_a")
