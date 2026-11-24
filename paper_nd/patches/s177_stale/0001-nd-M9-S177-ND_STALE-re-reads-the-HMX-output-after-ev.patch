@@ -1,0 +1,206 @@
+From 7c683207314fd2b2673cfc65a6fe0559e6cb6c66 Mon Sep 17 00:00:00 2001
+From: "G (Claude for Gagan)" <nd@local>
+Date: Tue, 24 Nov 2026 18:23:45 +0530
+Subject: [PATCH] nd M9-S177: ND_STALE re-reads the HMX output after every
+ output copy (same conversion, one thread, DDR scratch, twice) and counts bit
+ differences against the first copy; counters to the host in
+ rsp.n_traces[2..10], printed as 'nd stale:' lines; ND_STALE_SELFTEST flips
+ one known element of the first re-read once per session. Bits 16384 / 32768.
+ Unset = pin-nopipe behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 21 ++++++-
+ ggml/src/ggml-hexagon/htp/main.c       |  3 +
+ ggml/src/ggml-hexagon/htp/matmul-ops.c | 87 +++++++++++++++++++++++++-
+ ggml/src/ggml-hexagon/htp/work-queue.h |  3 +
+ 4 files changed, 112 insertions(+), 2 deletions(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 0eb5a2a8b..2cbd2d456 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -4047,6 +4047,16 @@ void ggml_hexagon_session::flush_pending(bool all) {
+                 nd_run = rsp.n_traces[0]; nd_any = rsp.n_traces[1];
+                 fprintf(stderr, "nd wqdup: run %u any %u\n", nd_run, nd_any);
+             }
++            // nd M9-S177: ND_STALE counters (slots 2..10), printed when any of slots 3..10 changes (slot 2, chunks compared,
++            // changes on every batch and is printed with them)
++            static uint32_t nd_st[9] = { 0 };
++            bool nd_ch = false;
++            for (int k = 1; k < 9; k++) { if (rsp.n_traces[2 + k] != nd_st[k]) nd_ch = true; }
++            for (int k = 0; k < 9; k++) { nd_st[k] = rsp.n_traces[2 + k]; }
++            if (nd_ch) {
++                fprintf(stderr, "nd stale: chunks %u stale_chunks %u stale_elems %u stale_tiles %u pass2_elems %u skipped %u first %08x %08x %08x\n",
++                        nd_st[0], nd_st[1], nd_st[2], nd_st[3], nd_st[4], nd_st[5], nd_st[6], nd_st[7], nd_st[8]);
++            }
+         }
+ 
+         if (rsp.status > HTP_STATUS_OK) {
+@@ -5292,7 +5302,16 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+         fprintf(stderr, "nd s171: ND_HMX_KEEPHVX=%s ND_LINE_US=%s wait_us=%d bits=%d\n", k ? k : "(unset)", u ? u : "(unset)", us ? us : 100, m);
+         return m;
+     }();
+-    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line | nd_s171;
++    // nd M9-S177: ND_STALE=1 -> bit 16384 (re-read the HMX output after every output copy and count differences, "nd stale:" lines);
++    // ND_STALE_SELFTEST=1 -> bit 32768 (with ND_STALE: one known flipped element per DSP session, the counter path's positive control).
++    static const int nd_s177 = [] {
++        const char * a = getenv("ND_STALE"); const char * t = getenv("ND_STALE_SELFTEST");
++        int m = ((a && atoi(a) == 1) ? 16384 : 0) | ((t && atoi(t) == 1) ? 32768 : 0);
++        fprintf(stderr, "nd stale: ND_STALE=%s ND_STALE_SELFTEST=%s bits=%d (16384 stale, 32768 selftest)\n",
++                a ? a : "(unset)", t ? t : "(unset)", m);
++        return m;
++    }();
++    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line | nd_s171 | nd_s177;
+     return true;
+ 
+     GGML_UNUSED(src0);
+diff --git a/ggml/src/ggml-hexagon/htp/main.c b/ggml/src/ggml-hexagon/htp/main.c
+index 22bc3fec9..1edb517f6 100644
+--- a/ggml/src/ggml-hexagon/htp/main.c
++++ b/ggml/src/ggml-hexagon/htp/main.c
+@@ -1280,6 +1280,9 @@ static void process_opbatch(struct htp_context * ctx, const struct htp_opbatch_r
+     else {   // nd 11.41 (M9-S152): cumulative work-queue repeat counters (work-queue.c); n_traces is unused without tracing
+         rsp.n_traces[0] = atomic_load_explicit(&nd_wq_dup_run, memory_order_relaxed);
+         rsp.n_traces[1] = atomic_load_explicit(&nd_wq_dup_any, memory_order_relaxed);
++        for (int k = 0; k < ND_STALE_NCTR; k++) {   // nd M9-S177: ND_STALE counters in slots 2..10
++            rsp.n_traces[2 + k] = atomic_load_explicit(&nd_stale_ctr[k], memory_order_relaxed);
++        }
+     }
+ 
+     struct dspqueue_buffer write_dbuf = *dbuf;
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 97a93a834..0a605833b 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -166,6 +166,18 @@ static inline void nd_line_wait(int32_t bit) {
+     if (nd_line & bit) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < (uint64_t) nd_line_us) { } }
+ }
+ 
++// nd M9-S177: ND_STALE (bit 16384) re-reads the HMX output buffer after every output copy (after the workers joined): the same
++// fp16 -> fp32 conversion is run again, on the calling thread, from vtcm_src (and src2) into a DDR scratch buffer, twice, and
++// each re-read is compared bit for bit with what the first copy wrote to dst. ND_STALE_SELFTEST (bit 32768, with 16384) flips the
++// lowest bit of element (0, 0) of the first re-read once per DSP session, so the host must print exactly that event.
++// Counters (cumulative per DSP session, written only by the thread that runs the output copy):
++//   0 chunks compared, 1 chunks with >= 1 differing element (re-read 1), 2 differing elements (re-read 1), 3 32x32 tiles with
++//   >= 1 differing element (re-read 1), 4 differing elements (re-read 2), 5 chunks not compared (no scratch), 6 first event of the
++//   session: 0x80000000 | row << 16 | col (within the chunk), 7 its first-copy bits, 8 its re-read bits. 0 = unchanged.
++static int32_t nd_stale = 0;
++static int32_t nd_stale_selftest = 0;
++atomic_uint nd_stale_ctr[ND_STALE_NCTR];
++
+ static int htp_mm_init_context(
+     struct htp_ops_context * octx,
+     const struct htp_mm_kernel_params * kparams
+@@ -175,6 +187,8 @@ static int htp_mm_init_context(
+         nd_cbar = (kparams->vtcm_src3_size >> 4) & 1;
+         nd_line = kparams->vtcm_src3_size & (64 | 128 | 256 | 512 | 1024 | 2048 | 4096);   // nd 11.46 (M9-S165); 4096 M9-S171
+         { const int32_t us = (kparams->vtcm_src3_size >> 16) & 0xFF; nd_line_us = us ? us : 100; }   // nd M9-S172
++        nd_stale          = (kparams->vtcm_src3_size >> 14) & 1;                                          // nd M9-S177
++        nd_stale_selftest = (kparams->vtcm_src3_size >> 15) & 1;                                          // nd M9-S177
+         atomic_store_explicit(&nd_hmx_line, (unsigned) (nd_line & (1024 | 2048 | 4096)), memory_order_relaxed);
+         atomic_store_explicit(&nd_wq_once, (kparams->vtcm_src3_size >> 3) & 1, memory_order_relaxed);
+         // nd M9-S158: with bit 32, add exactly 1 to each repeat counter, once per DSP session, so the host must print
+@@ -2574,7 +2588,7 @@ static void transfer_output_chunk_col_chunk_worker_fn(unsigned int n, unsigned i
+     htp_trace_event_stop(tr, HTP_TRACE_EVT_HVX_O_PROC, c_first);
+ }
+ 
+-static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst, const float *src2, const __fp16 *vtcm_src,
++static void nd_transfer_output_chunk_threaded0(struct htp_context *ctx, float *dst, const float *src2, const __fp16 *vtcm_src,
+                                               int n_rows, int n_cols, int dst_stride, uint32_t src2_stride, int dst_cols, int n_threads) {
+     if (nd_inline_mask & 4) { n_threads = 1; }   // nd M9-S137
+     nd_line_wait(256);                           // nd M9-S165: out
+@@ -2628,6 +2642,77 @@ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst,
+     }
+ }
+ 
++static float * nd_stale_buf = NULL;
++static size_t  nd_stale_cap = 0;
++
++static uint32_t nd_stale_compare(const float * dst, int dst_stride, const float * re, uint32_t n_rows, uint32_t n_cols,
++                                 uint32_t lc, uint32_t * n_tiles, int record) {
++    const uint32_t * a = (const uint32_t *) dst;
++    const uint32_t * b = (const uint32_t *) re;
++    uint32_t ne = 0, nt = 0;
++    for (uint32_t tr = 0; tr < n_rows; tr += 32) {
++        const uint32_t re_ = (tr + 32 < n_rows) ? tr + 32 : n_rows;
++        for (uint32_t tc = 0; tc < lc; tc += 32) {
++            const uint32_t ce = (tc + 32 < lc) ? tc + 32 : lc;
++            uint32_t t = 0;
++            for (uint32_t r = tr; r < re_; r++) {
++                for (uint32_t c = tc; c < ce; c++) {
++                    const uint32_t x = a[(size_t) r * (size_t) dst_stride + c];
++                    const uint32_t y = b[(size_t) r * n_cols + c];
++                    if (x != y) {
++                        t++;
++                        if (record && atomic_load_explicit(&nd_stale_ctr[6], memory_order_relaxed) == 0) {
++                            atomic_store_explicit(&nd_stale_ctr[7], x, memory_order_relaxed);
++                            atomic_store_explicit(&nd_stale_ctr[8], y, memory_order_relaxed);
++                            atomic_store_explicit(&nd_stale_ctr[6], 0x80000000u | ((r & 0x7FFFu) << 16) | (c & 0xFFFFu), memory_order_relaxed);
++                        }
++                    }
++                }
++            }
++            if (t) { ne += t; nt++; }
++        }
++    }
++    *n_tiles = nt;
++    return ne;
++}
++
++static void nd_stale_check(float *dst, const float *src2, const __fp16 *vtcm_src, int n_rows, int n_cols, int dst_stride,
++                           uint32_t src2_stride, int dst_cols) {
++    static int selftest_done = 0;
++    if (n_rows <= 0 || n_cols <= 0 || dst_cols <= 0) return;
++    const uint32_t lc   = (uint32_t) (n_cols < dst_cols ? n_cols : dst_cols);
++    const size_t   need = (size_t) n_rows * (size_t) n_cols * sizeof(float) + 256;
++    if (need > nd_stale_cap) {
++        if (nd_stale_buf) free(nd_stale_buf);
++        nd_stale_buf = (float *) memalign(128, need);
++        nd_stale_cap = nd_stale_buf ? need : 0;
++    }
++    if (!nd_stale_buf) { atomic_fetch_add_explicit(&nd_stale_ctr[5], 1, memory_order_relaxed); return; }
++    atomic_fetch_add_explicit(&nd_stale_ctr[0], 1, memory_order_relaxed);
++    for (int pass = 0; pass < 2; pass++) {
++        transfer_output_chunk_fp16_to_fp32(nd_stale_buf, src2, vtcm_src, 0, (uint32_t) n_rows, (uint32_t) n_cols, (uint32_t) n_cols,
++                                           src2_stride, (uint32_t) dst_cols);
++        if (pass == 0 && nd_stale_selftest && !selftest_done) { selftest_done = 1; ((uint32_t *) nd_stale_buf)[0] ^= 1u; }
++        uint32_t nt = 0;
++        const uint32_t ne = nd_stale_compare(dst, dst_stride, nd_stale_buf, (uint32_t) n_rows, (uint32_t) n_cols, lc, &nt, pass == 0);
++        if (pass == 0) {
++            if (ne) {
++                atomic_fetch_add_explicit(&nd_stale_ctr[1], 1, memory_order_relaxed);
++                atomic_fetch_add_explicit(&nd_stale_ctr[2], ne, memory_order_relaxed);
++                atomic_fetch_add_explicit(&nd_stale_ctr[3], nt, memory_order_relaxed);
++            }
++        } else if (ne) {
++            atomic_fetch_add_explicit(&nd_stale_ctr[4], ne, memory_order_relaxed);
++        }
++    }
++}
++
++static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst, const float *src2, const __fp16 *vtcm_src,
++                                              int n_rows, int n_cols, int dst_stride, uint32_t src2_stride, int dst_cols, int n_threads) {
++    nd_transfer_output_chunk_threaded0(ctx, dst, src2, vtcm_src, n_rows, n_cols, dst_stride, src2_stride, dst_cols, n_threads);
++    if (nd_stale) { nd_stale_check(dst, src2, vtcm_src, n_rows, n_cols, dst_stride, src2_stride, dst_cols); }   // nd M9-S177
++}
++
+ struct activation_transfer_params {
+     struct htp_context *          ctx;
+     __fp16 *                      dst;
+diff --git a/ggml/src/ggml-hexagon/htp/work-queue.h b/ggml/src/ggml-hexagon/htp/work-queue.h
+index 3d24657fa..955898927 100644
+--- a/ggml/src/ggml-hexagon/htp/work-queue.h
++++ b/ggml/src/ggml-hexagon/htp/work-queue.h
+@@ -35,6 +35,9 @@ static inline bool work_queue_run(work_queue_t q, work_queue_func_t func, void *
+ extern atomic_uint nd_wq_once;
+ extern atomic_uint nd_wq_dup_run;
+ extern atomic_uint nd_wq_dup_any;
++// nd M9-S177: ND_STALE counters (matmul-ops.c), sent to the host in rsp.n_traces[2..10] (main.c)
++#define ND_STALE_NCTR 9
++extern atomic_uint nd_stale_ctr[ND_STALE_NCTR];
+ 
+ // Legacy compatibility
+ typedef work_queue_func_t     worker_callback_t;
+-- 
+2.54.0 (Apple Git-157)
+
