@@ -123,8 +123,8 @@ At the default (no wait) temperature alone ranks the calls of an arm with AUC 0.
 **The 8 Elite (registered M9-S172, run by G).** The same form fitted on the 8 Elite's own pass a (a = −1.61, b = 1.01 per 10 °C, c = 3.67
 per 100 µs) also holds forward: all 4 pass-b arms inside the registered band (observed / predicted changed calls: 100 µs 30 / 30, 60 µs 108 / 103,
 30 µs 195 / 184, 0 µs 234 / 238; two arms had 292 usable calls after 6 failed ones). The constants differ from the 8 Gen 3's: heat counts about
-half as much (odds × 2.8 per 10 °C against × 7.4) and each 100 µs of wait helps less (3.67 against 5.91). Pass b started at 39.9–42 °C
-instead of from a cool start, because the 8 Elite's idle temperature stayed above the registered 36 °C (cooling threshold amended to 42 °C
+half as much (odds × 2.8 per 10 °C against × 7.4) and each 100 µs of wait helps less (3.67 against 5.91). Its last three pass-b arms started at 39.9–41.1 °C
+instead of 35.7 °C, because the 8 Elite's idle temperature stayed above the registered 36 °C (cooling threshold amended to 42 °C
 before those arms; each arm's start temperature is in the run report).
 **Across chips (registered M9-S176).** The 8 Gen 3 law, frozen before the 8 Elite rows existed and applied unchanged to all 8 of its arms
 (2,355 calls), reads **"partly"**: it ranks the calls well (AUC 0.835, against 0.796 for the wait alone) but predicts 196–290 changed calls
