@@ -5330,3 +5330,9 @@ starts hotter is a harder test of the heat term. (b) The twin starts about 4–6
 law_v79 was fitted on; temperature is a covariate of the law, so this is a test of the law over a different range, not a different law.
 Both go in the report as protocol differences. (c) Heat is causal (M9-S167), so none of this is a neutral change; it is the price of
 finishing. **Reading rules, laws, frozen file, scorers: unchanged.**
+
+**Record of what ran (added 2026-11-24 18:15, from G's TASKS rows 18:11 and 18:12; not a change to the amendment).** G's own instruction ("move the threshold to 40")
+crossed with this amendment: M9-S172 W30_b started at 18:10:38 at 39.9 °C under a driver-side 40.0 (`COOL_C_SM8750`, queue v12); the amendment commit
+(18:10:06) precedes that call, and 39.9 °C also meets 42.0, so W30_b is covered and nothing about it differs from the registered rule. W0_b, C_b, the
+M9-S175 twin, M9-S160 and M9-S161 run at 42.0 (queue v13, swapped in at the W0_b boundary on Gagan's "do 42"; G confirms the swap in TASKS).
+Each pass-b arm's start temperature is reported next to its numbers.

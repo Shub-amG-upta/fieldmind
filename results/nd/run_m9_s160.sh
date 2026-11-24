@@ -4,7 +4,7 @@
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_s160.sh > results/nd/m9_s160.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
-export ANDROID_SERIAL=1d9c8f40 COOL_C=36.0 ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
+export ANDROID_SERIAL=1d9c8f40 COOL_C=${COOL_C_SM8750:-36.0} ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
 OUT=results/nd/m9_s160_sm8750; mkdir -p $OUT; LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 REQ=reports/data/nd_m9_first20.json; MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf
