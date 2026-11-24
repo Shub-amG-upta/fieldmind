@@ -151,6 +151,11 @@ CANDIDATES = {
         "ec573a51c782d592db2082f5dc7c8f40c9264527cde32d5dda6b1594b3ec300f",
     "Qwen3-1.7B-Q8_0-pure.gguf":
         "65bb9528644297a1e7ce8e749c866a6003e924739339c2bcff1fb7b10b6d96b3",
+    # M9-S179 (C): the same gemma-3-1b-it-qat source at F16 (bench/build_f16_gemma3_1b.sh, 25 Nov: unsloth/gemma-3-1b-it-qat @ 82120d4d, 16-bit
+    # conversion then `llama-quantize --override-kv tokenizer.ggml.eos_token_id=int:1 ... F16`; 183 F16 matrices + 157 F32 norms (bench.gguf_types);
+    # its tensor data equals the Q8_0 file's source: a Q8_0 rebuilt from it has weight_data_sha256 976fddfc... = the 13 Nov Q8_0 file's)
+    "gemma-3-1b-it-qat-F16.gguf":
+        "d97c8071d8303260bcb962e2473b9a746e7d4000718a9a5776e51de40024306a",
     # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
     # sha256 from results/nd/m9_sweep_models/<name>.json (re-checked by bench/fix_sweep_records.py)
     "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf":
