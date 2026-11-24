@@ -1,0 +1,22 @@
+% Compact weight-format table for the Methodology section (summary of full/quantization_table.tex, the appendix table tab:formats).
+\begin{table}[t]
+\small
+\caption{Weight format of every model we ran, by runtime. ``Recipe'' = every matrix Q4\_0, token embedding Q8\_0 (and a Q8\_0 output matrix where the model has a separate one), norms F32. The vendor runtimes use their own files, not ours. Per-file hashes and checks: Table~\ref{tab:formats} (appendix). ``reg.'' = registered, not yet run.}
+\label{tab:formats_summary}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.25\columnwidth}>{\raggedright\arraybackslash}p{0.23\columnwidth}>{\raggedright\arraybackslash}p{0.23\columnwidth}@{}}
+\toprule
+runtime and processor & models & weight format & status \\
+\midrule
+llama.cpp b11371, Hexagon NPU & 14 models, 0.5--8\,B & Q4\_0 recipe & all results \\
+llama.cpp, Hexagon NPU & Llama 3.2 3B & Q8\_0 (every matrix) & run earlier on both chips; matched comparison reg. (M9-S178) \\
+llama.cpp, Hexagon NPU & Gemma 3 1B, Qwen3-1.7B, Qwen2.5-0.5B & Q8\_0; Gemma 3 1B also F16 & reg. (M9-S179) \\
+llama.cpp, board CPU, Adreno GPU, Mac CPU and Metal & 3B, 1B (8B on the Mac) & the same Q4\_0 files & all results \\
+Qualcomm Genie & Llama 3.2 3B (v75), 1B (v79) & 3B not recorded; 1B W4A16 & all results \\
+Google LiteRT-LM, NPU and CPU & Gemma 3 1B & q4 (a build per chip) & all results \\
+Apple Neural Engine (Core ML) & Llama 3.2 1B, 3B & LUT6, LUT8 & all results \\
+Intel NPU (OpenVINO) & Llama 3.2 3B & int4, symmetric & all results \\
+\bottomrule
+\end{tabular}
+\end{table}
