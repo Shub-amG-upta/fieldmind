@@ -5245,3 +5245,31 @@ calls) **NP_a** (`ND_NOPIPE=1`, 15 reps = 300) **NPO_a** (`ND_NOPIPE=1 ND_LINE=o
 - **Limits:** one model; short prompts; 300 calls reach the warm plateau only on the SM8650 (the SM8750 runs hotter); the clean threshold is a choice.
 - Scorer `bench.nd_s173` (5 tests incl. the driver's arms; 6 mutations caught). Driver `results/nd/run_m9_s173.sh sm8650|sm8750` (~3 h per chip).
   Queue: right after M9-S171 on each board.
+
+## Amendment M9-S174 (cause, line level: does the DMA completion barrier the backend never issues remove the race?) (fixed 2026-11-24 07:07 laptop clock, BEFORE any build or call; S, Shubham: "if we can do mechanism lets do it")
+**Why.** G's 11.49 (`reports/nd/hexagon_ordering_notes_2026-11-24.md`, G's part, from the Hexagon SDK headers in the build image):
+`qurt_user_dma.h` documents `dmsyncht` as the call that will "ensure all posted DMA memory operations are complete"; the backend's
+`dma_ring_pop` (`dma-queue.h`) only polls `desc->done` (with `dmpoll` when it is not yet set; not at all when it already is), defines
+`dmwait()` without calling it, and never issues `dmsyncht`. Qualcomm's public V79 HVX reference calls DMA "noncoherent with the coprocessor
+threads" and requiring "explicit memory synchronizations". If `done` can be set while posted DMA writes are still landing, the HVX consumers
+can read a weight / activation tile early; a wait anywhere in the chunk loop gives the writes time (M9-S165 / S166), the synchronous loop does
+not (M9-S171, M9-S173 NP), and heat slows the DMA. **Against it (recorded before the run):** on v75 the wait right after the DMA pop left 1 / 3
+prompts varying (M9-S165), while the wait before the output copy fixed it fully on both chips; HMX output stores are not DMA.
+**Build `pin-dmsync`:** `pin-nopipe` (G's d0449474e, tree f569e1d6) + `paper_nd/patches/s174_dmsync/` (S's commit 41e048939, tree
+c4ce95234fff). `ND_DMSYNC=1` (bit 8192) makes every DMA pop issue `dmsyncht` after its descriptor reports done; unset = `pin-nopipe`. The
+server prints `nd dmsync: ND_DMSYNC=… bits=N`. Whitelisted (test, mutation caught). Built by G; record `results/nd/m9_s174_build.txt`; tarball
+`pin-dmsync-<commit9>-pkg.tar.gz`. Not compiled before registration (no Hexagon toolchain here); a transcription fix is recorded, not a design change.
+**Design (each chip; S the SM8650, G the SM8750):** Llama 3.2 3B Q4_0 (pure, emb Q8), the 20 agent prompts × 5, first 2 calls aside, default threads
+(4 / 6), one server per arm, cooling (≤ 35.1 / 36.0 °C, ≥ 10 min), date pinned. Arms (palindromic): **D_a S_a C_a | C_b S_b D_b** (D nothing; S
+`ND_DMSYNC=1`; C `ND_HMX_NHVX=1`).
+- **Validity (as M9-S152):** D ≥ 10 / 20 varying in each D pass; C ≤ 1 in each C pass; default threads in every lane log; each arm's `nd dmsync:`
+  line shows its bits (S 8192, D and C 0). D or C failing → no reading; S failing → void.
+- **Class of S (M9-S152's rule)** → readings: "fixes it" → "**the DMA completion barrier the backend omits removes it: line-level cause
+  (dma-queue.h dma_ring_pop polls desc->done with no dmsyncht)**"; "does not fix it" → "the missing DMA completion barrier is not the cause";
+  "partly" → "the DMA completion barrier removes part of it".
+- **Secondary (reported):** median call (S's cost vs D and C: a fix near D's speed would be an upstream-ready fix).
+- **Expected (a guess, not a test):** fixes it on v79, partly on v75.
+- **Limits:** one model, short prompts; `dmsyncht` waits for all posted DMA operations of the issuing thread, so it may add time and act as a
+  wait; the semantics come from an SDK header comment.
+- Scorer `bench.nd_s174` (5 tests incl. the driver's arms; 4 mutations caught after one test was added). Driver `results/nd/run_m9_s174.sh
+  sm8650|sm8750` (~1.7 h per chip). Queue: first on each board once the package lands.

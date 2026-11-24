@@ -279,6 +279,15 @@ def test_nopipe_keephvx_and_wait_length():
             board.lane_command("npu", "x.gguf", nd_env=[bad])
 
 
+def test_dmsync_only_one():
+    from bench import board
+    import pytest
+    assert "ND_DMSYNC=1 " in board.lane_command("npu", "x.gguf", nd_env=["ND_DMSYNC=1"])
+    for bad in ("ND_DMSYNC=0", "ND_DMSYNC=2", "ND_DMSYNC=yes", "ND_DMSYNC="):
+        with pytest.raises(ValueError):
+            board.lane_command("npu", "x.gguf", nd_env=[bad])
+
+
 def test_taskset_only_the_two_core_classes_and_before_the_binary():
     """1.6 (M9-S163): ND_TASKSET allows only 03 (cpu0-1) and 1c (cpu2-4) of the SM8650; it becomes a taskset prefix on the server."""
     from bench import board
