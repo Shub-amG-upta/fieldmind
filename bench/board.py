@@ -421,6 +421,55 @@ def lane_log(lane: str, serial: str = "") -> str:
     return _adb("shell", f"cat {lane_log_path(lane)}", serial=serial).stdout
 
 
+# ---- leftover-server guard (G, 2026-11-25, S's yes 2026-11-24 23:29) -------------------------------------------------
+# M9-S175's SM8750 twin: W0_a's llama-server outlived its arm (stop's pkill did not end it), so W30_a's and W60_a's own
+# servers could not bind port 8080 ("couldn't bind HTTP server socket") and the old server answered their calls with
+# W0's settings; their start records showed ready_after_s 0.0 (normal: 2.0). The guard makes that fail loudly:
+#   start: refuse if a llama-server already serves this lane's port, or the forwarded port already answers;
+#          after launch, fail if the server is ready in < GUARD_MIN_READY_S or its board log says "couldn't bind".
+#   stop:  after pkill, re-check pgrep for up to STOP_WAIT_S; fail (exit 4) if a llama-server is still there.
+# A normal start / stop behaves as before. Affects every caller of `bench.board start` / `stop` (bench/nd_queue.sh and
+# every driver that uses it, bench/board_session.sh, bench/campaign.py, ...). The bev lane (bev-decide, 8082) is not touched.
+GUARD_MIN_READY_S = 1.0   # wait_health polls every 2 s from t=0; a fresh 1-3B server is never healthy at the first poll
+STOP_WAIT_S = 10.0
+
+
+def lane_pids(lane: str, serial: str = "") -> list[str]:
+    """PIDs of llama-server processes (and their sh -c wrappers) serving this lane's port. The [l] keeps pgrep from
+    matching its own adb shell command line."""
+    out = _adb("shell", f"pgrep -f '[l]lama-server.*--port {LANE_PORT[lane]}'", serial=serial).stdout
+    return [p for p in out.split() if p.strip().isdigit()]
+
+
+def guarded_start(lane: str, model_file: str, pkg: str = DEVICE_PKG, nd_env=(), nd_args=(), serial: str = "") -> tuple[dict, int]:
+    """`bench.board start` with the leftover-server guard. Returns (record, exit code): 0 ok, 3 refused / failed."""
+    url = f"http://localhost:{LANE_PORT[lane] + host_port_offset()}"
+    pids = lane_pids(lane, serial)
+    if pids or lane_health(url):
+        why = f"llama-server already on port {LANE_PORT[lane]} (pids {' '.join(pids)})" if pids else f"{url} already answers"
+        return {"lane": lane, "laptop_time": laptop_time(), "guard": f"refused: {why}"}, 3
+    info = start_lane(lane, model_file, pkg=pkg, nd_env=nd_env, nd_args=nd_args, serial=serial)
+    info["nd_env"], info["nd_args"] = list(nd_env), list(nd_args)
+    info["ready_after_s"] = wait_health(info["url"])
+    bad = []
+    if info["ready_after_s"] is not None and info["ready_after_s"] < GUARD_MIN_READY_S:
+        bad.append(f"ready after {info['ready_after_s']} s (< {GUARD_MIN_READY_S}: another server answered)")
+    if "couldn't bind" in lane_log(lane, serial):
+        bad.append("board log: couldn't bind")
+    info["guard"] = "failed: " + "; ".join(bad) if bad else "ok"
+    return info, (3 if bad else 0)
+
+
+def checked_stop(serial: str = "", wait_s: float = STOP_WAIT_S) -> tuple[dict, int]:
+    """`bench.board stop`, then re-check for up to wait_s. Returns (record, exit code): 0 none left, 4 still running."""
+    still = stop_lanes(serial)
+    t0 = time.perf_counter()
+    while still and time.perf_counter() - t0 < wait_s:
+        time.sleep(1)
+        still = _adb("shell", "pgrep -l llama-server", serial=serial).stdout.strip()
+    return {"laptop_time": laptop_time(), "still_running": still}, (4 if still else 0)
+
+
 def wait_health(url: str, timeout_s: float = 300) -> float | None:
     """Seconds until /health is ok, or None on timeout (laptop wall clock)."""
     t0 = time.perf_counter()
@@ -550,14 +599,18 @@ if __name__ == "__main__":
         print(json.dumps({"laptop_time": laptop_time(), "still_running": stop_bev()}))
     elif len(sys.argv) >= 4 and sys.argv[1] == "start":
         nd_env, nd_args = nd_knobs(os.environ.get("ND_LANE_ENV", ""), os.environ.get("ND_LANE_ARGS", ""))
-        info = start_lane(sys.argv[2], sys.argv[3],
-                          pkg=sys.argv[4] if len(sys.argv) > 4 else DEVICE_PKG,
-                          nd_env=nd_env, nd_args=nd_args)
-        info["nd_env"], info["nd_args"] = nd_env, nd_args
-        info["ready_after_s"] = wait_health(info["url"])
+        info, rc = guarded_start(sys.argv[2], sys.argv[3], pkg=sys.argv[4] if len(sys.argv) > 4 else DEVICE_PKG,
+                                 nd_env=nd_env, nd_args=nd_args)
         print(json.dumps(info, indent=1))
+        if rc:
+            print(f"bench.board start: {info['guard']}", file=sys.stderr)
+            sys.exit(rc)
     elif len(sys.argv) >= 2 and sys.argv[1] == "stop":
-        print(json.dumps({"laptop_time": laptop_time(), "still_running": stop_lanes()}))
+        rec, rc = checked_stop()
+        print(json.dumps(rec))
+        if rc:
+            print(f"bench.board stop: llama-server still running after {STOP_WAIT_S} s: {rec['still_running']}", file=sys.stderr)
+            sys.exit(rc)
     elif len(sys.argv) >= 3 and sys.argv[1] == "log":
         print(lane_log(sys.argv[2]))
     elif len(sys.argv) >= 2 and sys.argv[1] == "temp":
