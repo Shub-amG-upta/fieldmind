@@ -132,7 +132,7 @@ per arm where 28–234 were observed (Brier 0.376 against 0.203 for the wait alo
 (An earlier post hoc check on 116 8 Elite calls, M9-S147, had given AUC 0.63.)
 **A fresh session (registered M9-S175, 8 Gen 3).** The law frozen from pass a, applied unchanged to a new session (2,384 calls, 1,528 changed),
 reads **"the margin law holds"**: Brier 0.113 against 0.138 for the wait alone, AUC 0.915 against 0.857; every arm's count within 10 calls of
-the prediction (0 µs 285 / 287, 100 µs 49 / 50, 60 µs 176 / 166). **[PENDING: the same on a fresh 8 Elite session (M9-S175 twin, G, running)]**.
+the prediction (0 µs 285 / 287, 100 µs 49 / 50, 60 µs 176 / 166). On a fresh 8 Elite session the same test (the 8 Elite's own law frozen from pass a) reads **"partly"** (M9-S175 r2: 2,314 calls, 1,226 changed; Brier 0.185 against 0.207 for the wait alone, AUC 0.790 against 0.749; most arm counts close, 60 µs pass b off: 161 observed, 126 predicted).
 
 **(b) Detection at run time (registered M9-S162, 8 Gen 3; M9-S170, 8 Elite).** Before every block of 20 calls the server answers one
 canary prompt twice; if the two token records differ, it restarts with the fix (HMX matrix multiplies on one thread). Two runs start at the
@@ -220,3 +220,6 @@ passes (M9-S122, both chips):
 near-ties (v75, and v79 below the default), it points at the replies most likely to change. It does **not** give the rate
 reliably on a new family, and it does not work where garbage runs dominate (v79 default), which are not margin-driven. The
 exact-rate form and its fits go to the appendix (`prediction_formulas_v2_2026-11-22.md`).
+
+## 4.8 Does the weight format matter? (M9-S178, M9-S179; reports/nd/m9_s178_s179_quantization_2026-11-25.md)
+20 agent prompts × 5 per arm, default against the fix, two passes per format. **The race is not a 4-bit artifact** (3B: 20 / 20 prompts vary in Q4_0 and Q8_0 on both chips) and **the fix holds in every format and model tested** (0 prompts varying in every fixed arm). 3B changed calls: 8 Gen 3 Q4_0 157 / 196, Q8_0 189 / 196 (registered "Q8_0 changes more often", p = 4×10⁻⁷); 8 Elite Q4_0 138 / 195, Q8_0 134 / 196 ("no format effect shown", p = 0.66). **Post hoc (not registered, bench/nd_heat_format.py):** on the 8 Gen 3 the Q8_0 arms ran much hotter (194 / 196 calls ≥ 80 °C against 1 for Q4_0; Q8_0 calls are 1.3× slower), and at those temperatures both formats change nearly every call (97 % against 93 %); on the 8 Elite the two ran at the same temperatures (163 and 165 calls ≥ 80 °C). So no format effect on the rate is claimed. Small models repeat at the default on the 8 Gen 3 in every format (Gemma 3 1B 1 changed call in 588, Qwen3-1.7B 4 in 392, Qwen2.5-0.5B 0 in 392). **[PENDING: M9-S179 on the 8 Elite (gemma-3-1b from the arm logs only: F16 repeats at the default, Q4_0 15 / 10 and Q8_0 5 / 4 prompts varying; F16 calls 1.7× slower; heat test M9-S185 queued)]**.

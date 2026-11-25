@@ -28,7 +28,7 @@
 % Aryama Murthy as advisors. TO CONFIRM: emails, every affiliation, and the spelling of each name as it
 % should appear in the ACM Digital Library.
 \author{Shubham Gupta}
-\authornote{Equal contribution.}
+\authornote{Joint first authors; these authors contributed equally.}
 \affiliation{\institution{International Institute of Information Technology Hyderabad}\city{Hyderabad}\country{India}}
 \author{Gagan Adithya Reddy}
 \authornotemark[1]
@@ -466,6 +466,30 @@ hardest tier). Blue: runtimes on the Qualcomm NPU; grey: every other path, which
 \end{figure}
 
 % source: 04_how_often.md 4.3 (M9-S103, S125, S130, S150, S167, S84; pooled post hoc)
+\subsection{Does the weight format matter?}
+\label{sec:format}
+Every result above uses our 4-bit recipe. We repeated the default-against-fix comparison with 8-bit weights (Q8\_0) and, for Gemma, 16-bit weights (F16), 20 agent prompts $\times$ 5 per arm and two passes per format (Table~\ref{tab:format}; pre-registered as M9-S178 and M9-S179).
+\begin{table}[t]
+\caption{Weight format. Prompts varying (of 20) in the two default passes; with the fix, no prompt varied in any arm of any row. ``Changed'' = calls whose record differs from the fix's.}
+\label{tab:format}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllcr@{}}
+\toprule
+chip & model & format & varying (default) & changed \\
+\midrule
+8 Gen 3 & Llama 3.2 3B & Q4\_0 & 20, 20 & 157 / 196 \\
+8 Gen 3 & Llama 3.2 3B & Q8\_0 & 20, 20 & 189 / 196 \\
+8 Elite & Llama 3.2 3B & Q4\_0 & 20, 20 & 138 / 195 \\
+8 Elite & Llama 3.2 3B & Q8\_0 & 20, 20 & 134 / 196 \\
+8 Gen 3 & Gemma 3 1B & Q4\_0, Q8\_0, F16 & 0, 0 / 0, 0 / 1, 0 & 0 / 0 / 1 of 196 \\
+8 Gen 3 & Qwen3-1.7B & Q4\_0, Q8\_0 & 0, 3 / 1, 0 & 3 / 1 of 196 \\
+8 Gen 3 & Qwen2.5-0.5B & Q4\_0, Q8\_0 & 0, 0 / 0, 0 & 0 / 0 of 196 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The race is not a 4-bit artifact: the 3B varies on 20 of 20 prompts in both formats on both chips. \textbf{The fix holds in every format and model tested}, with 0 prompts varying in every fixed arm. Whether the format changes how often answers change is not settled. On the 8 Gen 3 the registered reading is that Q8\_0 changes more often (189 against 157 of 196 calls, $p = 4 \times 10^{-7}$), but post hoc the Q8\_0 arms ran much hotter (194 of 196 calls at 80\,\textdegree C or more, against one for Q4\_0, because Q8\_0 calls are 1.3$\times$ slower), and at those temperatures both formats change nearly every call (97\,\% against 93\,\%). On the 8 Elite, where the two formats ran at the same temperatures, there is no difference ($p = 0.66$). We therefore claim no format effect on the rate. The smaller models repeat at the default on the 8 Gen 3 in every format (one changed call in 588 for Gemma), so they say nothing about the format there. \pending{M9-S179 on the 8 Elite (Qwen3-1.7B and Qwen2.5-0.5B running; Gemma 3 1B read only from the arm logs so far: F16 repeats at the default while Q4\_0 and Q8\_0 vary, but F16 calls are 1.7$\times$ slower, and a heat test, M9-S185, is queued to separate ``no block dequantization'' from ``slower'')}.
+
 \subsection{Heat amplifies it; session age does not}
 On the 8 Elite the share of odd calls at the default rises from 0.23--0.27 on a cool chip (35--38\,\textdegree C) to 0.86 at
 88\,\textdegree C; the odds double about every 13\,\textdegree C. Cooling pauses cut the odd calls by about 65\,\%, and restarting the
@@ -629,7 +653,8 @@ calls), reads ``partly'': it ranks the calls well (AUC 0.835, against 0.796 for 
 \textbf{A fresh session (registered).} The 8 Gen 3 law, frozen from pass a and applied unchanged to a new session on another start (2,384 calls,
 1,528 changed), reads ``the margin law holds'': Brier 0.113 against 0.138 for the wait alone, AUC 0.915 against 0.857, and every arm's count
 within 10 calls of the prediction (0\,\textmu s 285 / 287, 100\,\textmu s 49 / 50, 60\,\textmu s 176 / 166). % source: M9-S175 reading.json
-\pending{the same test on a fresh 8 Elite session (running)}
+On a fresh 8 Elite session the same test, with the 8 Elite's own law frozen from its pass a, reads ``partly'' (2,314 calls, 1,226 changed): it beats the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749) and most arm counts are close (0\,\textmu s 222 / 230, 30\,\textmu s 166 / 179, 100\,\textmu s 54 / 42 and 52 / 45), but 60\,\textmu s in pass b is off (161 observed, 126 predicted). % source: M9-S175 SM8750 r2 reading.json
+
 
 \begin{table}[t]
 \caption{Forecasting which calls change (8 Gen 3; fitted on pass a, scored on the 1,192 calls of pass b; post hoc scoring).}
@@ -1417,7 +1442,7 @@ registered secondary (first 4 calls: hot 152/158 vs cool 103/160, $p = 8 \times 
 \textbf{Per-reply prediction does not transfer.} The per-token law failed both registered forward tests, and the margin flag works on
 v75 but not on v79's default. The paper relies instead on detection at run time (registered ``partial'' on both chips) and on model-level and
 a margin-level law that held its registered forward test on both chips (temperature and wait predict the change rate of new runs) with different constants per chip: the 8 Gen 3 law applied unchanged to the 8 Elite reads ``partly''. The size law failed its forward test on both chips (Granite below its band).
-\textbf{Weight format.} Nearly every llama.cpp result is on our Q4\_0 recipe (Table~\ref{tab:formats}, appendix). Llama 3.2 3B with 8-bit weights (Q8\_0) was tested twice earlier: the 8 Gen 3 agent-prompt run changed 215 of 1,000 prompts against 195 for Q4\_0 (one pass each), and on the 8 Elite it varied at the default thread count (51 and 57 of 98 calls odd) and was repeatable at three threads (0 of 196). Those runs did not compare the two formats' rates under one protocol, so we state only that 8-bit weights also vary and that the thread fix also works on them. A matched comparison (Q4\_0 against Q8\_0 on the 3B, then other models and F16 weights, both chips, with the current fix) is registered \pending{M9-S178 and M9-S179}. Whether the race depends on the weight format is therefore open. K-quants were not tested. The vendor runtimes each ran one precision of one supplied file (Genie 1B: W4A16; LiteRT: q4), and we found no second precision of the same model for a Qualcomm NPU (the Genie 1B model card we found lists w4 and w4a16; Google's Qualcomm NPU files are q4 only), so the format question is tested on llama.cpp alone. \textbf{Runtime comparisons} use each vendor's own model files. We found no fix for Genie or LiteRT because we have no access to their code: they ship as closed binaries, so we could observe their behaviour but not inspect, patch or rebuild them, and we tested only the levers an app can reach (threads, cooling, number of processes). The llama.cpp fix does not transfer, and an NPU runtime whose code is closed can change answers for reasons its users cannot see or remove. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
+\textbf{Weight format.} Nearly every llama.cpp result is on our Q4\_0 recipe; Section~\ref{sec:format} and Table~\ref{tab:format} report 8-bit weights (and F16 for one model) on both chips: the race and the fix hold in every format tested, and no format effect on the rate is claimed (the 8 Gen 3 difference is confounded with chip temperature). The format is tested on three models only, the small ones repeat at the default on the 8 Gen 3, K-quants were not tested, F16 is one model on one chip, and the vendor runtimes each ran one precision of one supplied file (Genie 1B: W4A16; LiteRT: q4), so the format question is tested on llama.cpp alone. We found no second precision of the same model for a Qualcomm NPU in either (the Genie 1B model card we found lists w4 and w4a16; Google's Qualcomm NPU files are q4 only). \textbf{Runtime comparisons} use each vendor's own model files. We found no fix for Genie or LiteRT because we have no access to their code: they ship as closed binaries, so we could observe their behaviour but not inspect, patch or rebuild them, and we tested only the levers an app can reach (threads, cooling, number of processes). The llama.cpp fix does not transfer, and an NPU runtime whose code is closed can change answers for reasons its users cannot see or remove. \textbf{Setting.} Synthetic plant data; the agent runs on a laptop with
 only model calls on the boards; models from 0.5\,B to 8\,B (the 8\,B on the 8 Elite only); CPU-zone temperatures (NPU zones only where
 exposed), sampled, not per call. One board per chip: board-to-board variation is not measured.
 
