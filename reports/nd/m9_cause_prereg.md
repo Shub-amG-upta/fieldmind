@@ -5537,3 +5537,27 @@ Llama-backbone 0.4B Q8_0, `--device HTP0 -ngl 99`, port 8082) was resident and i
 G stopped it at 2026-11-25 16:02 (Gagan's OK). So every SM8750 run in that window (incl. M9-S168/169, S170, S172, S173, S174 smoke, S175
 and r2, S177, S178, S179's gemma and Qwen3 models) ran with a second, idle NPU session present; it received no requests. M9-S179's qw05
 model runs without it. Its effect on those runs is not known; the fix arms read 0 throughout, so it did not break the fix.
+
+## Amendment M9-G2 (G's Mac, Apple M5): does the Apple Neural Engine stay repeatable at four processes at once and over a 3,000-call hot session? (fixed 2026-11-25 16:08 laptop clock, BEFORE any call; design and run G, Gagan: "I approve. let's do those tests. just make sure my mac will be safe")
+**Why.** ST-1a / ST-1a2 found the ANE repeatable (0 odd in ~8,000 calls incl. two and three processes, 1,500 hot calls, GPU / memory /
+bursty load), which bounds its per-call change rate at about 3 / 8,000 ≈ 0.04 % (rule of three). LiteRT on the Qualcomm NPU varies with two
+processes; this pushes the ANE past every lever tried so far, to tighten that bound and test concurrency beyond three processes.
+**Engine, files, prompts:** exactly ST-1a2's (`bench/nd_ane_llm.py`, Core ML `CPU_AND_NE`, ANEMLL Llama 3.2 3B ctx1024 0.2.0 and 1B 0.3.4,
+`results/nd/st1a2_mac/prompt_ids.json` sha256 ed199444…, 20 prompts, cap 60, token record = ids + log-probabilities).
+**Arms (order fixed; ≥ 10 min idle without load between arms):** **C_a** 3B cool 20 × 15 | **X4** hot, four ANE processes at once (X4_1 3B offset 0,
+X4_2 3B offset 10, X4_3 1B offset 5, X4_4 1B offset 15), 20 × 30 each | **LL** 3B hot, one process, 20 × 150 = 3,000 calls | **C_b** 3B cool 20 × 15.
+Hot = ST-1a2's steady load (`yes` on every core + a host llama.cpp Metal server generating 512-token answers non-stop, 10 min warm-up) **at nice 10**
+(a recorded difference from ST-1a2: the SM8750 queue's clients run on the same Mac).
+**Mac safety (Gagan's condition):** starts only on AC power with ≥ 20 GB disk and ≥ 25 % memory free; a watchdog every 30 s stops every load and
+arm process, writes `SAFETY_STOP` and ends the run if the Mac goes on battery, memory free < 10 %, swap grows > 4 GB over its start value, disk
+free < 10 GB, or macOS records any thermal or performance warning. A safety stop is reported as "stopped for safety", never re-scored.
+**Temperature:** macOS gives none without root; if Gagan runs `sudo powermetrics` himself into `results/nd/m9_g2_mac/powermetrics.txt` it is kept
+and reported; otherwise "hot" means maximum load, as in ST-1a2.
+**Measure:** per file, ST-1a2's (`bench.nd_stress.analyse_session` on the token record: first 2 calls aside; odd = record differs from that prompt's
+modal record in the file). **Reading (`bench.nd_g2`):** "**the ANE repeats under four processes and a 3,000-call hot session**" if every file has
+0 odd calls; else "**the ANE varies under <files>**" (any odd call counts). **Validity:** every file complete (300 / 600 / 600 / 600 / 600 / 3,000 / 300
+rows) and each ≥ 95 % answered. **Reported, not read:** whether each 3B file's modal records equal C_a's (hot vs cool, across processes); the
+95 % upper bound 3 / N on the per-call rate if no odd call; median call per file; GPU completions; memory and swap.
+**Expected (a guess):** repeats. **Limits:** one Mac, two models, 20 short prompts, cap 60; "hot" is load, not a measured temperature; the ANE
+models are ANEMLL conversions, not Apple's own LLM stack.
+**Slot:** G's Mac, in parallel with the SM8750 queue; about 8.5 h* (X4 ~2.5 h, LL ~4.3 h, two C arms, idles and warm-ups). Starts only once on AC power.
