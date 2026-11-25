@@ -1,0 +1,118 @@
+"""S189 8 Elite stock-pin versus upstream Hexagon rewrite screen."""
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import time
+
+from bench import board, nd_stress
+from bench.nd_queue_followups import (
+    MODEL, ROOT, SAFETY_C, preflight, read_rows, temperature,
+    verify_committed_registration, wait_cool,
+)
+
+SERIAL = "1d9c8f40"
+ARMS = ("P_a", "R_a", "R_b", "P_b")
+REPS = 10
+
+
+def check_log(log, expected):
+    build = re.search(r"build\s+\d+\s+\(([0-9a-f]+)\)", log)
+    buffer = re.search(r"HTP0 model buffer size\s*=\s*([\d.]+)", log)
+    return (
+        bool(build and len(build[1]) >= 7 and expected.startswith(build[1]))
+        and bool(buffer and float(buffer[1]) > 0)
+        and "offloaded 29/29" in log
+        and "hwinfo: threads 6," in log
+        and "n_slots = 1, n_ctx_slot = 4096," in log
+        and "nd hmxcap: HMX matmuls use 1" not in log
+    )
+
+
+def run_arm(label, package, commit, prompts, out):
+    preflight(SERIAL, package)
+    wait_cool(SERIAL)
+    preflight(SERIAL, package)
+    info, rc = board.guarded_start("npu", MODEL, pkg=package, serial=SERIAL)
+    if rc and "command" not in info:
+        raise RuntimeError(f"{label}: {info['guard']}")
+    path = out / f"{label}.jsonl"
+    last_sample = float("-inf")
+
+    def call(url, ids):
+        nonlocal last_sample
+        if time.monotonic() - last_sample >= 30:
+            last_sample = time.monotonic()
+            if temperature(SERIAL) >= SAFETY_C:
+                raise RuntimeError(f"{label}: thermal stop")
+        return nd_stress.R.call(url, ids)
+
+    try:
+        (out / f"{label}.start.json").write_text(json.dumps(info, indent=2))
+        if rc or info["ready_after_s"] is None or not check_log(board.lane_log("npu", SERIAL), commit):
+            raise RuntimeError(f"{label}: invalid startup, build, thread configuration or offload")
+        nd_stress.run(prompts, info["url"], label, REPS, str(path), "npu", caller=call,
+                      temp=lambda: board.chip_temperature(SERIAL), stop_after_fails=3)
+    finally:
+        try:
+            (out / f"{label}.lane.log").write_text(board.lane_log("npu", SERIAL))
+        finally:
+            _, stop_rc = board.checked_stop(SERIAL)
+            if stop_rc:
+                raise RuntimeError(f"{label}: server stop did not clear; handoff blocked")
+    rows = read_rows(path)
+    score = nd_stress.analyse_session(rows)
+    score["valid"] = len(rows) == REPS * len(prompts["requests"]) and score["failed"] <= 5
+    score["text_varying"] = sum(
+        len({r.get("reply") for r in rows[nd_stress.SKIP:] if r["id"] == req["id"] and r["status"] == "ok"}) > 1
+        for req in prompts["requests"]
+    )
+    (out / f"{label}.score.json").write_text(json.dumps(score, indent=2))
+    print(label, json.dumps(score), flush=True)
+    return score
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rewrite-sha", required=True, help="Full commit recorded in the shared run note")
+    parser.add_argument("--out", required=True, help="New output directory")
+    parser.add_argument("--execute", action="store_true")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[0-9a-f]{40}", args.rewrite_sha):
+        parser.error("provide a full lowercase commit SHA")
+    package = f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
+    if not args.execute:
+        print(f"{SERIAL}: {' -> '.join(ARMS)}, 120 calls per arm; rewrite package {package}")
+        return
+    verify_committed_registration("M9-S189")
+    if not re.search(rf"^M9-S189 rewrite commit: {args.rewrite_sha}$",
+                     subprocess.check_output(
+                         ["git", "show", "HEAD:reports/nd/m9_cause_prereg.md"], cwd=ROOT, text=True), re.M):
+        parser.error("record the exact rewrite commit in a committed M9-S189 run note first")
+    prompt_file = ROOT / "reports/data/nd_stress_ids.json"
+    raw = prompt_file.read_bytes()
+    if not hashlib.sha256(raw).hexdigest().startswith("a3fc2c5309dcc5a5"):
+        raise RuntimeError("ST-1 prompt hash mismatch")
+    prompts = json.loads(raw)
+    preflight(SERIAL, package)
+    preflight(SERIAL, board.DEVICE_PKG)
+    out = ROOT / args.out
+    out.mkdir(parents=True, exist_ok=False)
+    scores = {
+        label: run_arm(label, package if label[0] == "R" else board.DEVICE_PKG,
+                       args.rewrite_sha if label[0] == "R" else "99b95488c", prompts, out)
+        for label in ARMS
+    }
+    valid = all(x["valid"] for x in scores.values())
+    pin_varies = all(scores[label]["varying"] >= 2 for label in ("P_a", "P_b"))
+    rewrite_varies = any(scores[label]["varying"] > 0 for label in ("R_a", "R_b"))
+    reading = ("inconclusive" if not valid or not pin_varies else
+               "variation persists in the rewrite" if rewrite_varies else "no rewrite variation observed")
+    (out / "summary.json").write_text(json.dumps({"reading": reading, "arms": scores}, indent=2))
+    print(reading)
+
+
+if __name__ == "__main__":
+    main()

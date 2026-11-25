@@ -68,12 +68,15 @@ def healthy(timeout=240):
 
 
 def main():
+    global OUT
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", required=True)
     ap.add_argument("--deadline", required=True, help="session end, laptop clock, 'YYYY-mm-dd HH:MM'")
     ap.add_argument("--soc", default="SM8850", choices=["SM8850", "SM8750"])   # note 2: SM8750 (Galaxy Z Fold7)
     ap.add_argument("--model", default="1B", choices=sorted(MODELS))
+    ap.add_argument("--out", default=OUT, help="Use a fresh results directory for a new phone or retry")
     a = ap.parse_args()
+    OUT = os.path.abspath(a.out)
     s = a.serial
     os.makedirs(OUT, exist_ok=True)
     deadline = dt.datetime.strptime(a.deadline, "%Y-%m-%d %H:%M")

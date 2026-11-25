@@ -70,14 +70,14 @@ Priority order requested by Shubham. See [owner handoff and launch commands](QUE
 | 0 | Laptop, done | S156 exact-file rescore | Done / no board | Critical | 0/20 in one slot, 20/20 in every two-slot stream. Original no-reading retained. See `reports/nd/m9_s156_rescore_2026-11-25.md`. |
 | 1 | SM8650 / SM8750 | Finish G3 subject to its registered guards; preserve G's v23 sequence S185 → G1b | Existing arms; S185 ~4 h | High | G1 ended without a valid overlap reading; G1b is the paired design. Score G3 against its own overlap criterion. |
 | 2 | SM8650, then SM8750 | S186 matched-context follow-up; S187 Elite twin gated on valid S186 | ~4–5 h per board | Critical | Distinguishes configured slots from active overlap. Score existing S156 instead of retrying its completed arms. |
-| 3 | Build host → SM8750 | Pinned-build vs. Hexagon rewrite #32582 | Build dependent; ~1–2 h board screen | Critical | Checks whether the paper's stock failure persists on a named upstream revision. |
-| 4 | Separate retail Snapdragon | ST-1r stock vs. HMX-only cap once physical access or stable remote preflight passes | ~2–3 h after setup | Critical | Tests the strongest finding on production hardware. If access fails, release the slot. |
-| 5 | 30 Nov, device hosts | MediaTek + Pixel M9-S123; AMD offload smoke before counted runs | ~30–60 min preflight/device; run time varies | High | Verifies cross-vendor coverage and records unsupported paths as no valid reading. |
+| 3 | G · build host → SM8750 | S189: paper pin vs. Hexagon rewrite #32582; freeze and build in parallel, then take the first ready Elite slot after S185/G1b | Build dependent; ~1–2 h board screen | Critical | Checks whether the stock failure persists on a named upstream revision. |
+| 4 | G · separate retail phone | ST-1r retry: confirm phone, stage package/model, run stock vs. HMX-only cap after preflight | ~2–3 h after setup | Critical | Tests the finding on production hardware; can run alongside the Elite queue. |
+| 5 | Device hosts | MediaTek M9-S123 remains on hold until the device arrives; other non-Qualcomm work is outside this handoff | Not scheduled here | Waiting | Cross-vendor coverage is separate from the retail Snapdragon reproduction. |
 | 6 | SM8750, conditional | S178 r2 once storage is ready; S184 before the garbage studies if the guard stays in the main text | ~2.5 h for S178 r2; S184 budget separately | Medium | Quantization replication without the idle session; independent end-to-end guard check. |
 | 6a | SM8650, after S186 | S188 original vs. “2 hours each way” GSM8K replay with top-20 logprobs | ~1–2 h | Medium | Checks wording sensitivity and measures the first-divergence token gap if a clean right/wrong pair appears. |
 | 7 | Spare board time | S160/S161/S163; S164 only after a valid hot-start preflight | Filler slots | Low | Garbage recovery, CPU affinity, hot perplexity; defer behind operating-limit and retail results. |
 
-For new Nov 30 device runs, attach and target explicit serials. If S123's two-process tier varies, queue a separately registered, cool-start two-process comparison against its one-process control. The AMD run needs a supported NPU model and evidence of actual placement before it counts.
+For phone and board work, use each device's explicit serial and separate host forwards. MediaTek is not a dependency of these three tasks.
 
 **Status:** `RUNNING`, `QUEUED`, `READY`, `CLAIMED by X`, `OPEN`, `DONE`, `PARKED`, `BLOCKED`, `SUPERSEDED`.
 **Numbers never change:** #1–#14 are the original items; #15 onward were added 2026-11-16 17:41 (Shubham: "increase them
