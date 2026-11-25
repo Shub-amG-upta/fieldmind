@@ -58,7 +58,7 @@ for arm in $ARMS; do
   "${PY[@]}" -c "
 import json, os
 p='$OUT/driver_checks.json'; d=json.load(open(p)) if os.path.exists(p) else {'pkg_ok': {}}
-d['pkg_ok']['$arm']=$pk; d['ndguard_commit']='$NDC'; d['ndguard_clean']=True
+d['pkg_ok']['$arm']=('$pk'=='true'); d['ndguard_commit']='$NDC'; d['ndguard_clean']=True
 json.dump(d, open(p,'w'), indent=1)"
   [[ $pk == true ]] || { say "arm $arm: pin-fixkit on the board differs from the manifest; stop"; exit 1; }
   say "arm $arm start"
