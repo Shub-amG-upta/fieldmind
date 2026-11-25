@@ -5605,3 +5605,8 @@ answered sequential calls. **Reported, not read:** changed share per prompt and 
 is the laptop's view of the adb calls; Genie's kernels are closed, so a reading says when it happens, not why. **Scorer and runner:**
 `tests/test_nd_g1b.py`, 11 tests; mutations caught: overlap floor, sequential ceiling, hold, α, an unbalanced mode order.
 **Slot:** SM8750, after M9-S185, before M9-S178 r2. About 2–2.5 h*.
+
+**M9-G2 note 2 (G, 2026-11-25 20:58 laptop clock; a deviation, recorded at once; no analysis rule changed).** While M9-G2's arm LL (one 3B ANE process, hot) was running,
+G smoke-tested a new M9-G4 helper (`bench/nd_ane_load.py`, M9-52's matmul_n512 program on the ANE in a loop) for **about 20 s, ending 20:58:16**
+laptop time (~1,100 predictions). So LL had a second ANE user for those ~20 s. LL's calls in that window are identified by their `call` index and
+time and reported separately if any is odd; the registered reading is unchanged.
