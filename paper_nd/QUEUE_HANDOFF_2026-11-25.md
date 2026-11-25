@@ -10,15 +10,17 @@ At staging, this host saw neither QIDK in the ADB device list. G3's last local l
 
 ## Running the staged experiments
 
+**Concurrency priority, 26 Nov:** S186 goes first at the next free Gen 3 slot. On Elite v24, finish S178 r2 and any necessary restore, then insert S187 at the next safe boundary if S186 is valid. Keep other ready work moving until that summary is available. The launcher refuses to start while the previous board queue supervisor is running; an owner must hand off the slot and claim it in TASKS §1. No launcher stops the old queue.
+
 Use the existing, manifest-verified `pin-hmxsel` package (2e37d47f6) and the allowlisted GGUF. Validate the exact arm list by running the commands without `--execute` first; dry-run does not contact ADB or create an output directory. Do not reuse a partial output folder; retain it and record the run disposition.
 
 ```sh
 # S, once G3 and the old queue have handed off
-env -u PYTHONPATH .venv/bin/python -B -m bench.nd_queue_followups matched-context --run-id M9-S186 --serial ab8f6592 --out results/nd/m9_s186_sm8650 --execute
+zsh results/nd/run_concurrency_next.sh sm8650 --execute
 env -u PYTHONPATH .venv/bin/python -B -m bench.nd_queue_followups gsm8k-tokens --run-id M9-S188 --serial ab8f6592 --out results/nd/m9_s188_sm8650 --execute
 
-# G, after S185 and once the valid S186 summary is available locally
-env -u PYTHONPATH .venv/bin/python -B -m bench.nd_queue_followups matched-context --run-id M9-S187 --serial 1d9c8f40 --gen3-result results/nd/m9_s186_sm8650/summary.json --out results/nd/m9_s187_sm8750 --execute
+# G, at the next safe v24 boundary with a valid S186 summary locally
+zsh results/nd/run_concurrency_next.sh sm8750 --execute
 ```
 
 ## G: S189 upstream rewrite screen
