@@ -5572,3 +5572,10 @@ models are ANEMLL conversions, not Apple's own LLM stack.
 **Driver:** `results/nd/run_m9_g3.sh` (G's `run_m9_g1.sh` with the SM8650 constants; syntax-checked and pre-flighted with a stand-in `adb`; the scorer `bench/nd_g1.py` and its tests are G's, unchanged). **Slot (SM8650):** after M9-S180, before the fillers and the second retry pass; about 4 h*. **Importance:** medium; it can only add a second chip and model to M9-G1's answer, so it runs after the energy run M9-S180 and after everything the paper's claims depend on.
 
 **Note to M9-S181 (SM8750, G): cooling limit (fixed 2026-11-25 16:23 laptop clock, BEFORE any M9-S181 call; S, Shubham: "do as you seem fit").** M9-S181 uses **≤ 42.0 °C** (and ≥ 10 min) before every arm, not 36.0 °C: the same amendment as M9-S172 / S175 / S178 / S179 on this board, because the 8 Elite's idle floor sat at 36.5–39 °C and a 36.0 °C rule stalled it for over three hours (G, 25 Nov). M9-S145's 36.0 °C was a different board state; the energy readings are per-call joules taken as read, so the starting temperature is recorded, not matched. Nothing else in M9-S181 changes.
+
+**M9-G2 note 1 (G, 2026-11-25 17:14 laptop clock; Gagan's decision; before any further M9-G2 call; no analysis rule changed).** The first start (16:10) ran C_a
+completely (300 / 300) and stopped itself for safety at 16:54:53, 9 s into arm X4: swap grew 5,255 MB over its start value (4,788 → ~10,000 MB)
+while the four ANE processes and the GPU load server loaded; memory free never went below the 10 % limit and macOS recorded no thermal warning.
+X4 had 0, 0, 1, 1 rows (kept, renamed `.partial.<HHMM>` by the driver). Gagan chose to restart with **the swap-growth limit raised from 4 GB to
+8 GB**, measured from the new start; every other guard unchanged (AC power, memory free ≥ 10 %, disk ≥ 10 GB, no macOS thermal / performance
+warning). C_a's 300 rows stand; X4, LL and C_b run in the restart. Other apps (Safari, WhatsApp, VS Code) hold ~5 GB, a recorded condition.

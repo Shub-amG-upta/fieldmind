@@ -9,7 +9,7 @@
 # but at nice 10 so the SM8750 queue's clients on this Mac keep their CPU (a recorded difference from ST-1a2).
 # MAC SAFETY (Gagan: "make sure my mac will be safe"): refuses to start unless on AC power, >= 20 GB disk free and >= 25 % memory free;
 # a watchdog (every 30 s, during the whole run) stops every load and arm process, writes SAFETY_STOP and ends the driver if the Mac goes on
-# battery, memory free < 10 %, swap grows > 4 GB over its value at start, disk free < 10 GB, or macOS records any thermal / performance warning.
+# battery, memory free < 10 %, swap grows > 8 GB over its value at start (was 4 GB until 17:1x on 25 Nov), disk free < 10 GB, or macOS records any thermal / performance warning.
 # Optional temperature: if results/nd/m9_g2_mac/powermetrics.txt is being written (Gagan runs sudo powermetrics himself), it is kept; else none.
 # Deletes nothing; an arm whose files hold the full row count is skipped; a partial file is renamed .partial.<HHMM> and the arm is rerun.
 #   nohup caffeinate -dimsu zsh results/nd/run_m9_g2_mac.sh > results/nd/m9_g2_mac.out 2>&1 < /dev/null &
@@ -49,7 +49,7 @@ loads_off() { for p in $bg; do pkill -P $p 2>/dev/null; kill $p 2>/dev/null; don
 stop_all() { loads_off; for p in $arm_pids; do kill $p 2>/dev/null; done; pkill -f "bench/nd_ane_llm.py run .*--out $O/" 2>/dev/null; }
 watchdog() { while true; do sleep 30; why=""
     on_ac || why="on battery"; [ $(mem_free) -lt 10 ] && why="memory free $(mem_free) %"
-    [ $(( $(swap_mb) - SWAP0 )) -gt 4096 ] && why="swap grew $(( $(swap_mb) - SWAP0 )) MB"; [ $(disk_gb) -lt 10 ] && why="disk free $(disk_gb) GB"
+    [ $(( $(swap_mb) - SWAP0 )) -gt 8192 ] && why="swap grew $(( $(swap_mb) - SWAP0 )) MB"; [ $(disk_gb) -lt 10 ] && why="disk free $(disk_gb) GB"
     therm_warn && why="macOS thermal / performance warning: $(pmset -g therm | tr '\n' ' ')"
     if [[ -n $why ]]; then echo "$(date '+%F %T') $why" > $O/SAFETY_STOP; say "SAFETY STOP: $why"; kill -USR1 $$; return; fi; done; }
 trap 'say "safety stop received"; stop_all; exit 2' USR1
