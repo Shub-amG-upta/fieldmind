@@ -5656,3 +5656,32 @@ Staged 25 Nov 2026 before any call. Run after S186. Use the exact question 74 re
 ## Amendment M9-S189 (SM8750, G): stock pin versus the upstream Hexagon rewrite
 
 Staged 25 Nov 2026 before any call. Claim under TASKS §1 and commit the actual full PR-head SHA, toolchain image digest, package manifest and model SHA before counted calls. Same SM8750, same paper Llama 3.2 3B Q4_0 file and frozen ST-1 token IDs. Compare pinned stock 99b95488c (P) and the named #32582 candidate (R), both with six HVX threads, one slot, 4096 context, cache off, identical greedy request settings and no HMX cap. Arms P_a, R_a, R_b, P_b; fresh servers, ≥10 min cooldown and CPU zone ≤42 °C each start. Stop at 95 °C or after three consecutive failed calls; keep incomplete arms. Each arm is 12 prompts × 10 repetitions, with the first two calls excluded from record/text scoring. Record build, all-layer HTP0 placement and temperature. A valid arm has 120 rows and at most 5 missing scored token records. Both pin arms must vary on at least two prompts or the comparison is inconclusive. Any record-level rewrite variation in otherwise valid arms shows persistence on the tested revision; zero supports “no rewrite variation observed in this screen” only. Report failed calls, latency, and text and record variation by arm. No rewrite adaptation of the old mitigation is implied. Run before fillers at the first ready Elite slot after S185/G1b. Runner: `python -m bench.nd_rewrite_screen`.
+
+## Amendment M9-G5 (TASKS 11.16): ST-1 on the OnePlus Open (retail SM8550, Hexagon v73) hot, arms back to back with no cooling (fixed 2026-11-25 23:36 laptop clock, BEFORE any call)
+G; Gagan connected the phone at about 23:10 and said "run whatever". TASKS 11.16 ("the OnePlus (retail v73) hot: ST-1 back to back
+without cooling", owner G) has been open since 22 Nov. ST-1 note G2 ran this phone **cool** on 19 Nov (≥ 10 min gaps, cpu_max_c ≤ 45 C):
+D 5 odd of 300 ("varies"), C 0, T 0. This asks whether the cap still holds and how the default behaves when the phone is never let cool.
+- **Device (checked 23:2x, no model call):** serial 8b898790, CPH2551 (OnePlus Open), SM8550 / kalama, Android 16, firmware
+  `CPH2551_16.0.3.505(EX01)` (fingerprint `OnePlus/CPH2551/OP5973L1:16/BP2A.250605.015/T.R4T3.d34d4a_1599d02_14ea436`). The firmware was
+  not recorded on 19 Nov, so whether it changed since ST-1 G2 is unknown; the comparison with ST-1 G2 is descriptive only. USB powered
+  (not AC), battery 84 %, no llama-server or Genie process. 397 GB free.
+- **Files (as on the phone, checked by sha256 before this note):** model `Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf` e98128a5… (=
+  CANDIDATES; the 3B cannot map on this NPU, M9-S96 note 1). Pinned package `/data/local/tmp/llm/llama.cpp` `--version` commit 99b95488c
+  (libggml-hexagon ac17be24…, htp-v73 ca20bc51…). `pin-hmxcap` `/data/local/tmp/llm/nd_m3/pin-hmxcap` commit 29fde96d6 (libggml-hexagon
+  fec6e353… = the laptop build in `~/nd-m3-build/pin-hmxcap`, htp-v73 ca20bc51…). Prompts: ST-1's 12 long prompts by token id,
+  `reports/data/nd_stress_ids.json` (a3fc2c53…).
+- **Arms, in order, no cooling between them:** **D_a** pinned, default threads; **C_a** pin-hmxcap, `ND_HMX_NHVX=1`; **C_b**; **D_b**.
+  300 calls each (25 reps × 12, `bench.nd_stress run`, lane npu), one server start per arm (`-c 4096 -np 1 --cache-ram 0 -fit off -lv 4
+  --device HTP0 -ngl 99`, as `bench.board`), laptop port 8090 (`ND_HOST_PORT_OFFSET=10`; the SM8750's ports are untouched). The first arm
+  starts at whatever temperature the phone has; per-arm start / end temperatures are logged. Only safety pause: an arm does not start
+  above 90 C cpu_max_c (logged). Driver `results/nd/run_m9_g5_sm8550.sh`; resumable; deletes nothing.
+- **Measure (`bench.nd_g5`):** per arm `bench.nd_stress.analyse_session` (first 2 calls aside; odd = differs from that prompt's modal
+  token record in the arm). Pooled D (D_a + D_b) against pooled C (C_a + C_b): two-sided Fisher exact test on odd / counted calls, α 0.01.
+- **Validity:** every arm ≥ 300 rows; ≥ 95 % answered per arm; every lane log shows `hwinfo: threads 4,`, `offloaded 17/17 layers` and
+  a nonzero HTP0 model buffer; the `nd hmxcap` line in both C arms and in neither D arm. Otherwise "no reading: invalid (…)".
+- **Readings (exact strings):** "hot, back to back: the cap repeats" (C odd 0; with its rule-of-three bound) or "… the cap varies", then
+  "; the default varies more than the cap" (p < 0.01, D > C), "; the default varies, not shown to differ from the cap" (D odd > 0, not
+  significant), or "; the default repeats". Temperature is reported, not gated: "hot" means "never cooled", not a fixed °C.
+- **Not claimed:** a firmware or heat dose effect; anything about battery power (11.38 is separate).
+- **Scorer tests:** `tests/test_nd_g5.py`, 10 tests; mutations 3 / 3 caught (α to 1e-30, the cap-line rule always true, the answered floor
+  to 0).
