@@ -5610,3 +5610,31 @@ is the laptop's view of the adb calls; Genie's kernels are closed, so a reading 
 G smoke-tested a new M9-G4 helper (`bench/nd_ane_load.py`, M9-52's matmul_n512 program on the ANE in a loop) for **about 20 s, ending 20:58:16**
 laptop time (~1,100 predictions). So LL had a second ANE user for those ~20 s. LL's calls in that window are identified by their `call` index and
 time and reported separately if any is odd; the registered reading is unchanged.
+
+## Amendment M9-G4 (G's Mac, Apple M5): five untried levers on the Apple Neural Engine (fixed 2026-11-25 21:01 laptop clock, BEFORE any call; design and run G, Gagan: "queue all of those")
+**Why.** The ANE has not changed one call in ~11,000 (ST-1a, ST-1a2, M9-G2 so far), always with Core ML forced to `CPU_AND_NE`, one model
+family, and up to four LLM processes. Five levers are untried: (1) letting Core ML place work itself (`ALL`), which may move with load;
+(2) mixed ANE users (different models plus non-LLM ANE programs); (3) a process paused and resumed mid-answer; (4) short and long prompts
+interleaved (different compiled shapes); (5) Low Power Mode.
+**Engine, files, prompts:** ST-1a2 / M9-G2's (`bench/nd_ane_llm.py`, ANEMLL Llama 3.2 3B 0.2.0 and 1B 0.3.4, `results/nd/st1a2_mac/prompt_ids.json`
+ed199444…, cap 60, token record). New: `--compute-units` (default `CPU_AND_NE`, unchanged); `reports/data/nd_g4_short.json` (the 20 agent
+prompts cut to 400 characters) tokenised to `results/nd/m9_g4_mac/short_ids.json` (sha256 76432e7c8d39b314…, 130–142 tokens);
+`results/nd/m9_g4_mac/mixed_ids.json` (long and short interleaved, 40 prompts, sha256 10e53bf2…); `bench/nd_ane_load.py` (one of M9-52's
+programs predicting in a loop on the ANE, not scored).
+**Arms (order fixed; ≥ 10 min idle without load between arms):** **A_c** 3B `ALL` cool 20 × 15 | **A_h** 3B `ALL` hot 20 × 30 | **MX** hot, MX_1 3B
+off 0, MX_2 3B off 10, MX_3 1B off 5, MX_4 1B off 15 (20 × 30 each) + 4 ANE programs looping (matmul_n512, ffn_n512, layer_n512, layer_n64) |
+**PS** no CPU / GPU load, PS 3B 20 × 30 paused and resumed (SIGSTOP / SIGCONT, schedule seed 0: run 1–4 s, stop 0.2–2 s) while PS_c 1B 20 × 30 runs |
+**SL** hot, 3B on mixed_ids.json 40 × 15 | **C_b** 3B `CPU_AND_NE` cool 20 × 15 | **LP** 3B `CPU_AND_NE` cool with Low Power Mode on (Gagan switches it
+on; the driver waits up to 12 h, else "not run"). Hot = M9-G2's steady load at nice 10.
+**Mac safety:** M9-G2's watchdog unchanged (AC power, memory free ≥ 10 %, swap growth ≤ 8 GB, disk ≥ 10 GB, no macOS thermal / performance
+warning); a stop is "stopped for safety".
+**Measure and reading (`bench.nd_g4`):** per file, ST-1a2's odd calls; between conditions, prompts whose modal record differs (A_h vs A_c;
+LP vs C_b). One verdict per lever: "**varies**" if any of its files has an odd call, "**repeats**" if none; plus "**answers differ between
+conditions on N prompts**" for placement and Low Power Mode when N > 0; "not run" for LP if never switched on. Overall: "**the ANE repeats
+under every M9-G4 lever run**" or "**the ANE changes its answers under: <levers>**". **Validity:** every non-optional file complete (300 / 600
+rows; SL 600) and ≥ 95 % answered. **Reported, not read:** whether `ALL` answers equal `CPU_AND_NE` answers (a different placement may give a
+different but stable answer; that is not run-to-run variation); median call per file; pause count; ANE-load predictions; memory, swap.
+**Expected (a guess):** repeats under every lever. **Limits:** one Mac; ANEMLL conversions, not Apple's own LLM stack; "hot" is load, not a
+measured temperature; Core ML's placement is not logged per op. Scorer tests `tests/test_nd_g4.py` 8; mutations caught (odd threshold,
+between-condition report, SL length, LP optional); pause controller tested on dummy processes (PS paused, PS_c never).
+**Slot:** G's Mac after M9-G2; about 7 h* plus the Low Power Mode wait.
