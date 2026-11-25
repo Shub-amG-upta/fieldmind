@@ -5579,3 +5579,29 @@ while the four ANE processes and the GPU load server loaded; memory free never w
 X4 had 0, 0, 1, 1 rows (kept, renamed `.partial.<HHMM>` by the driver). Gagan chose to restart with **the swap-growth limit raised from 4 GB to
 8 GB**, measured from the new start; every other guard unchanged (AC power, memory free ≥ 10 %, disk ≥ 10 GB, no macOS thermal / performance
 warning). C_a's 300 rows stand; X4, LL and C_b run in the restart. Other apps (Safari, WhatsApp, VS Code) hold ~5 GB, a recorded condition.
+
+**M9-G1 note 1 (G, 2026-11-25 20:50 laptop clock; Gagan: "Stop G1 now, build G1b"; no analysis rule changed).** M9-G1 was stopped at 20:44 inside H2_b
+(H1_a and H2_a complete; H2_b's partial files kept as `*.stopped_2044.*`; H1_b not run). **Design flaw (mine):** the ≤ 80 °C gate made
+the two processes take turns (each waits while the other's call heats the chip), so only 34 % of H2_a's calls and 1 % of H2_b's overlapped
+a call of the other process; the registered validity (≥ 80 % overlap) fails, so M9-G1 is **"no reading: invalid (overlap)"**, recorded as is.
+**Post hoc (not a reading, found while checking validity):** in H2_a and H2_b, calls that overlapped a call of the other process changed their
+reply on **188 of 201 (93.5 %)**, calls that ran alone on **2 of 570 (0.4 %)** (Fisher p ≈ 5e-161); H1_a (one process) 1 of 298. M9-G1b tests
+this directly.
+
+## Amendment M9-G1b (SM8750, G): do Genie calls that run on the NPU at the same moment change their answers more often than the same pairs run one after the other? (fixed 2026-11-25 20:50 laptop clock, BEFORE any call; design and run G, Gagan: "Stop G1 now, build G1b")
+**Why.** M9-G1 note 1. **Engine, files, prompts:** M9-G1's (Genie 1B W4A16 bundle, `genie_config_nd_cap200_sm8750.json` 319fca35…, the six
+1,400-token prompts 53128df5…, QAIRT library paths, context-binary sha256 checked), no other NPU process (bev-decide stays stopped).
+**Design (`bench/nd_genie_pair.py`):** 144 steps; step s uses prompts i = s mod 6 (slot A) and i + 3 mod 6 (slot B), each slot its own
+prompt file; mode by the repeating block **con, seq, seq, con** (every prompt in each slot and mode 12 ×). **con:** wait until cpu_max_c ≤ 80 °C,
+then start both calls at once (two threads). **seq:** wait for the gate, call A; wait for the gate again, call B. So both modes start every launch
+at ≤ 80 °C and differ only in whether the two calls run at the same moment. 288 calls per mode. Cool start: ≥ 10 min after the previous board
+call and ≤ 42.0 °C.
+**Measure (`bench.nd_g1b`):** reference reply per prompt = its modal reply over the sequential calls; a call is **changed** if its reply differs.
+**Reading:** changed / answered, concurrent against sequential, two-sided Fisher, α 0.01: "**concurrent Genie calls change their answers more
+often**" / "**… less often**" / "**no concurrency effect shown**". **Validity (any failure → "no reading: invalid (…)"):** each mode answers ≥ 95 %;
+≥ 90 % of concurrent pairs overlap in wall time; ≤ 5 % of sequential pairs overlap; ≥ 95 % of calls start at ≤ 80 °C; every prompt has ≥ 10
+answered sequential calls. **Reported, not read:** changed share per prompt and slot; median call per mode; start temperatures; hold waits.
+**Expected (a guess, from note 1's post hoc numbers):** more often. **Limits:** one model (1B), one chip, one prompt set; the wall-time overlap
+is the laptop's view of the adb calls; Genie's kernels are closed, so a reading says when it happens, not why. **Scorer and runner:**
+`tests/test_nd_g1b.py`, 11 tests; mutations caught: overlap floor, sequential ceiling, hold, α, an unbalanced mode order.
+**Slot:** SM8750, after M9-S185, before M9-S178 r2. About 2–2.5 h*.
