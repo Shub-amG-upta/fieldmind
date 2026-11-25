@@ -61,10 +61,12 @@ class Board:
     """The few board operations the runner needs (replaced by a fake in the tests)."""
 
     def __init__(self, serial: str, bundle: str = BUNDLE, config: str = CONFIG, ld_path: str | None = None,
-                 adsp_path: str | None = None):
+                 adsp_path: str | None = None, prompt_file: str = PROMPT_FILE):
         # M9-48 (SM8750): that bundle keeps no libraries; they live in the QAIRT folder. Default: the bundle (unchanged).
+        # M9-G1: prompt_file lets two processes run at once without overwriting each other's prompt (default unchanged).
         self.serial, self.bundle, self.config = serial, bundle, config
         self.ld_path, self.adsp_path = ld_path or bundle, adsp_path or bundle
+        self.prompt_file = prompt_file
 
     def sha256(self, name: str) -> str:
         out = _sh(self.serial, f"sha256sum {self.bundle}/{name}", 60).stdout.split()
@@ -75,15 +77,15 @@ class Board:
             f.write(text)
             local = f.name
         try:
-            subprocess.run(["adb", "-s", self.serial, "push", local, f"{self.bundle}/{PROMPT_FILE}"],
+            subprocess.run(["adb", "-s", self.serial, "push", local, f"{self.bundle}/{self.prompt_file}"],
                            capture_output=True, timeout=60, check=True)
-            return self.sha256(PROMPT_FILE) == _sha_local(local)     # CLAUDE.md: sha256 after every push
+            return self.sha256(self.prompt_file) == _sha_local(local)     # CLAUDE.md: sha256 after every push
         finally:
             os.unlink(local)
 
     def generate(self, tag: str) -> tuple[int, str, str]:
         cmd = (f"cd {self.bundle} && LD_LIBRARY_PATH={self.ld_path} ADSP_LIBRARY_PATH={self.adsp_path} ./genie-t2t-run -c {self.config} "
-               f"--prompt_file {PROMPT_FILE} --profile {PROFILE_FILE.format(tag=tag)}")
+               f"--prompt_file {self.prompt_file} --profile {PROFILE_FILE.format(tag=tag)}")
         p = _sh(self.serial, cmd)
         return p.returncode, p.stdout, p.stderr
 
@@ -100,12 +102,14 @@ class Board:
 
 
 def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: int = 12, temp=None,
-        hold_c: float | None = None, temp_each_call: bool = False, sleep=time.sleep, poll_s: float = 5.0) -> dict:
+        hold_c: float | None = None, temp_each_call: bool = False, sleep=time.sleep, poll_s: float = 5.0,
+        wall: bool = False, clock=time.time) -> dict:
     """reps passes over the requests (rep-major, as bench.nd_probs.run); one row per call; resumable by (rep, id).
     Chip temperature every `temp_every` calls to <out>.temps.jsonl (Shubham 19 Nov: temperature for every run).
     M9-S121: `hold_c` makes every call start only once cpu_max_c <= hold_c (polled every `poll_s`); `temp_each_call`
     (implied by hold_c) puts the start temperature (`start_cpu_c`) and the wait (`hold_wait_s`) on every row.
-    Defaults keep the earlier behaviour exactly."""
+    M9-G1: `wall` puts the laptop wall-clock start / end of the generate call (`t_start_s`, `t_end_s`) on every row, so two
+    processes' calls can be shown to overlap. Defaults keep the earlier behaviour exactly."""
     if temp is None:
         def temp():
             from bench.board import chip_temperature
@@ -148,7 +152,10 @@ def run(doc: dict, board, session: str, reps: int, out_path: str, temp_every: in
                 else:
                     tag = f"{session}_{rep}_{req['id']}_{time.time_ns()}"   # unique across reruns too
                     t0 = time.perf_counter()
+                    w0 = clock() if wall else None
                     rc, out, err = board.generate(tag)
+                    if wall:
+                        row |= {"t_start_s": w0, "t_end_s": clock()}
                     reply = parse_reply(out)
                     row |= {"status": "ok" if rc == 0 and reply is not None else "error", "rc": rc, "reply": reply,
                             "latency_ms": (time.perf_counter() - t0) * 1000, "stderr_tail": err[-300:]}
@@ -268,6 +275,8 @@ def main(argv=None) -> int:
     r.add_argument("--adsp-path", default=None, help="ADSP_LIBRARY_PATH on the board (default: the bundle folder)")
     r.add_argument("--hold-c", type=float, default=None, help="M9-S121: start each call only at cpu_max_c <= this")
     r.add_argument("--temp-each-call", action="store_true", help="M9-S121: start temperature on every row")
+    r.add_argument("--prompt-file", default=PROMPT_FILE, help="M9-G1: prompt file name in the bundle (one per concurrent process)")
+    r.add_argument("--wall", action="store_true", help="M9-G1: wall-clock start / end of each call on its row")
     pl = sub.add_parser("prepare-lengths", help="M9-S52: text for each (length, source) from M9-S38's ids")
     pl.add_argument("ids")
     pl.add_argument("--url", required=True, help="a pinned-build llama-server with the same model (host is fine)")
@@ -284,8 +293,8 @@ def main(argv=None) -> int:
             doc = order_lengths(doc, a.order)
         if a.limit:
             doc = {**doc, "requests": doc["requests"][:a.limit]}
-        print(run(doc, Board(a.serial, a.bundle, a.config, a.ld_path, a.adsp_path), a.session, a.reps, a.out,
-                  hold_c=a.hold_c, temp_each_call=a.temp_each_call))
+        print(run(doc, Board(a.serial, a.bundle, a.config, a.ld_path, a.adsp_path, a.prompt_file), a.session, a.reps, a.out,
+                  hold_c=a.hold_c, temp_each_call=a.temp_each_call, wall=a.wall))
         return 0
     if a.what == "prepare-lengths":
         from bench import nd_shape_run as R

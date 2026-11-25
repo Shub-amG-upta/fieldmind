@@ -5503,3 +5503,37 @@ C_a D_a G1_a G3_a G1c_a | G1c_b G3_b G1_b D_b C_b. **C** = `ND_HMX_NHVX=1` all s
 **Limits, stated now.** One model, one chip, one heat level; hot means a start temperature, the arm cools as it runs; the heat phase heats with generation; F16's speed is not matched in time, the test asks whether heat brings the race back, not whether time was matched; two passes per condition.
 
 **Note to M9-S183 / S184 (SM8650 run finished 13:40; 2026-11-25 14:37 laptop clock; no analysis rule changed).** The driver's `driver_checks.json` writer failed on every arm (a shell `true` inside `python -c`: NameError, `results/nd/m9_s183_sm8650.out`), so the scorer first read "no reading: invalid (V2, V5)" (kept as `reading_original_invalid_no_driver_checks.json`). The facts V2 and V5 test were checked and logged by the driver itself: it starts an arm only after the board's pin-fixkit equals the manifest (all 10 arms started; the log line "26 files equal by sha256 … version has 6da564e17") and it refuses to start with uncommitted ndguard code (commit 674786cd logged at 10:56:46). `driver_checks.json` was therefore reconstructed from `m9.log` (file says so) and the scorer rerun; that is the reading reported. The driver is fixed (the writer uses `('$pk'=='true')`; tested in isolation) before M9-S184 uses it. Recorded, not re-registered.
+
+## Amendment M9-G1 (SM8750, G): does a second Genie process on the NPU raise Genie's variation when heat is held down? (fixed 2026-11-25 16:03 laptop clock, BEFORE any call; design and run G, Gagan: "I approve. let's do those tests")
+**Why.** Google's LiteRT on the Qualcomm NPU varies when two processes use the NPU at once (M9-S119, S132: one process 0 / 598 hot, two 65
+and 49 / 598). Qualcomm's own Genie varies with heat (ST-2, M9-S121) but was never run as two processes. This asks whether Genie shares LiteRT's
+trigger, with heat held down so the two levers are not confounded.
+**Engine, files, prompts (exactly M9-S121's arm C, SM8750):** Genie, the board's Llama 3.2 1B Instruct W4A16 bundle
+(`/data/local/tmp/genie_bundle`; context binaries sha256 30af6945… / 9d81ad67… / 04c4e755…), config `genie_config_nd_cap200_sm8750.json`
+(sha256 319fca35…), QAIRT libraries `/data/local/tmp/qairt/lib/aarch64-android` and `…/hexagon-v79/unsigned`; the six 1,400-token prompts
+`reports/data/nd_stress_genie_1400.json` (sha256 53128df5…) × 50 = 300 calls per process per arm; every call starts only at cpu_max_c ≤ **80 °C**
+(`bench.nd_genie run --hold-c 80 --temp-each-call`, as M9-S121 C). New runner options, default unchanged: `--prompt-file` (each process its own
+prompt file, so two processes cannot overwrite each other's prompt) and `--wall` (laptop wall-clock start / end of every call).
+**Arms (palindromic):** **H1_a** one process | **H2_a** two processes at once | **H2_b** two processes | **H1_b** one process. In H2 the second process
+gets the same six prompts rotated by 3 (so the two processes run different prompts at the same moment), its own prompt file, and starts
+2 s after the first. Cool start before each arm: ≥ 10 min after the previous board call and cpu_max_c ≤ 42.0 °C (the current SM8750 rule;
+M9-S121 used 36.0, a recorded difference). **No other NPU user:** `bev-decide` (FieldMind's decider lane, `--device HTP0`) was stopped at
+16:02 today (Gagan's OK) and is not restarted during M9-G1; the driver waits while any llama-server, genie-t2t-run or bev-decide runs.
+**Measure:** per process file, ST-2's (`bench.nd_stress.analyse_session`: first 2 calls aside; odd = reply text differs from that prompt's modal
+reply in the file). **Reading (`bench.nd_g1`):** pooled odd / counted calls, the two one-process arms against the four two-process files,
+two-sided Fisher exact test: "**two processes raise Genie's variation**" if p < 0.01 and the two-process rate is higher; "**two processes lower
+Genie's variation**" if p < 0.01 and lower; else "**no two-process effect shown**". **Validity (any failure → "no reading: invalid (…)"):** every
+arm file present and each process answers ≥ 95 % of its calls; ≥ 95 % of all calls start at ≤ 80 °C; in each H2 arm ≥ 80 % of each process's
+calls overlap in wall time a call of the other process. **Reported, not read:** varying prompts per file; whether the two processes give the same
+modal reply per prompt; median call; hold waits; start temperatures.
+**Expected (a guess, not a test):** no two-process effect shown (M9-S121 C had 2 / 300 odd; a second process may only cost time, as on the ANE).
+**Power, stated now:** if the one-process rate is M9-S121 C's (2 / 300), two processes at 2.5 % (LiteRT's M9-S119 level is ~10 %) would read
+"raise"; a rate below ~1.5 % may not. **Limits:** one model (1B), one chip, one prompt set; CPU-zone temperature only; Genie has no
+log-probabilities, so the record is the reply text; the hold makes the two processes' calls wait for each other's heat.
+**Slot:** SM8750 queue v21, after M9-S179 (its last model, qw05), before M9-S185. About 4 h*.
+
+**Note to every SM8750 run since 2026-11-22 ~16:20 (G, 2026-11-25 16:03, found today, no analysis changed).** `bev-decide` (bench.board's bev lane,
+Llama-backbone 0.4B Q8_0, `--device HTP0 -ngl 99`, port 8082) was resident and idle on the SM8750's NPU from about 22 Nov 16:20 until
+G stopped it at 2026-11-25 16:02 (Gagan's OK). So every SM8750 run in that window (incl. M9-S168/169, S170, S172, S173, S174 smoke, S175
+and r2, S177, S178, S179's gemma and Qwen3 models) ran with a second, idle NPU session present; it received no requests. M9-S179's qw05
+model runs without it. Its effect on those runs is not known; the fix arms read 0 throughout, so it did not break the fix.
