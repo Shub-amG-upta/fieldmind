@@ -5580,6 +5580,67 @@ X4 had 0, 0, 1, 1 rows (kept, renamed `.partial.<HHMM>` by the driver). Gagan ch
 8 GB**, measured from the new start; every other guard unchanged (AC power, memory free ≥ 10 %, disk ≥ 10 GB, no macOS thermal / performance
 warning). C_a's 300 rows stand; X4, LL and C_b run in the restart. Other apps (Safari, WhatsApp, VS Code) hold ~5 GB, a recorded condition.
 
+=======
+**M9-G1 note 1 (G, 2026-11-25 20:50 laptop clock; Gagan: "Stop G1 now, build G1b"; no analysis rule changed).** M9-G1 was stopped at 20:44 inside H2_b
+(H1_a and H2_a complete; H2_b's partial files kept as `*.stopped_2044.*`; H1_b not run). **Design flaw (mine):** the ≤ 80 °C gate made
+the two processes take turns (each waits while the other's call heats the chip), so only 34 % of H2_a's calls and 1 % of H2_b's overlapped
+a call of the other process; the registered validity (≥ 80 % overlap) fails, so M9-G1 is **"no reading: invalid (overlap)"**, recorded as is.
+**Post hoc (not a reading, found while checking validity):** in H2_a and H2_b, calls that overlapped a call of the other process changed their
+reply on **188 of 201 (93.5 %)**, calls that ran alone on **2 of 570 (0.4 %)** (Fisher p ≈ 5e-161); H1_a (one process) 1 of 298. M9-G1b tests
+this directly.
+
+## Amendment M9-G1b (SM8750, G): do Genie calls that run on the NPU at the same moment change their answers more often than the same pairs run one after the other? (fixed 2026-11-25 20:50 laptop clock, BEFORE any call; design and run G, Gagan: "Stop G1 now, build G1b")
+**Why.** M9-G1 note 1. **Engine, files, prompts:** M9-G1's (Genie 1B W4A16 bundle, `genie_config_nd_cap200_sm8750.json` 319fca35…, the six
+1,400-token prompts 53128df5…, QAIRT library paths, context-binary sha256 checked), no other NPU process (bev-decide stays stopped).
+**Design (`bench/nd_genie_pair.py`):** 144 steps; step s uses prompts i = s mod 6 (slot A) and i + 3 mod 6 (slot B), each slot its own
+prompt file; mode by the repeating block **con, seq, seq, con** (every prompt in each slot and mode 12 ×). **con:** wait until cpu_max_c ≤ 80 °C,
+then start both calls at once (two threads). **seq:** wait for the gate, call A; wait for the gate again, call B. So both modes start every launch
+at ≤ 80 °C and differ only in whether the two calls run at the same moment. 288 calls per mode. Cool start: ≥ 10 min after the previous board
+call and ≤ 42.0 °C.
+**Measure (`bench.nd_g1b`):** reference reply per prompt = its modal reply over the sequential calls; a call is **changed** if its reply differs.
+**Reading:** changed / answered, concurrent against sequential, two-sided Fisher, α 0.01: "**concurrent Genie calls change their answers more
+often**" / "**… less often**" / "**no concurrency effect shown**". **Validity (any failure → "no reading: invalid (…)"):** each mode answers ≥ 95 %;
+≥ 90 % of concurrent pairs overlap in wall time; ≤ 5 % of sequential pairs overlap; ≥ 95 % of calls start at ≤ 80 °C; every prompt has ≥ 10
+answered sequential calls. **Reported, not read:** changed share per prompt and slot; median call per mode; start temperatures; hold waits.
+**Expected (a guess, from note 1's post hoc numbers):** more often. **Limits:** one model (1B), one chip, one prompt set; the wall-time overlap
+is the laptop's view of the adb calls; Genie's kernels are closed, so a reading says when it happens, not why. **Scorer and runner:**
+`tests/test_nd_g1b.py`, 11 tests; mutations caught: overlap floor, sequential ceiling, hold, α, an unbalanced mode order.
+**Slot:** SM8750, after M9-S185, before M9-S178 r2. About 2–2.5 h*.
+
+**M9-G2 note 2 (G, 2026-11-25 20:58 laptop clock; a deviation, recorded at once; no analysis rule changed).** While M9-G2's arm LL (one 3B ANE process, hot) was running,
+G smoke-tested a new M9-G4 helper (`bench/nd_ane_load.py`, M9-52's matmul_n512 program on the ANE in a loop) for **about 20 s, ending 20:58:16**
+laptop time (~1,100 predictions). So LL had a second ANE user for those ~20 s. LL's calls in that window are identified by their `call` index and
+time and reported separately if any is odd; the registered reading is unchanged.
+
+## Amendment M9-G4 (G's Mac, Apple M5): five untried levers on the Apple Neural Engine (fixed 2026-11-25 21:01 laptop clock, BEFORE any call; design and run G, Gagan: "queue all of those")
+**Why.** The ANE has not changed one call in ~11,000 (ST-1a, ST-1a2, M9-G2 so far), always with Core ML forced to `CPU_AND_NE`, one model
+family, and up to four LLM processes. Five levers are untried: (1) letting Core ML place work itself (`ALL`), which may move with load;
+(2) mixed ANE users (different models plus non-LLM ANE programs); (3) a process paused and resumed mid-answer; (4) short and long prompts
+interleaved (different compiled shapes); (5) Low Power Mode.
+**Engine, files, prompts:** ST-1a2 / M9-G2's (`bench/nd_ane_llm.py`, ANEMLL Llama 3.2 3B 0.2.0 and 1B 0.3.4, `results/nd/st1a2_mac/prompt_ids.json`
+ed199444…, cap 60, token record). New: `--compute-units` (default `CPU_AND_NE`, unchanged); `reports/data/nd_g4_short.json` (the 20 agent
+prompts cut to 400 characters) tokenised to `results/nd/m9_g4_mac/short_ids.json` (sha256 76432e7c8d39b314…, 130–142 tokens);
+`results/nd/m9_g4_mac/mixed_ids.json` (long and short interleaved, 40 prompts, sha256 10e53bf2…); `bench/nd_ane_load.py` (one of M9-52's
+programs predicting in a loop on the ANE, not scored).
+**Arms (order fixed; ≥ 10 min idle without load between arms):** **A_c** 3B `ALL` cool 20 × 15 | **A_h** 3B `ALL` hot 20 × 30 | **MX** hot, MX_1 3B
+off 0, MX_2 3B off 10, MX_3 1B off 5, MX_4 1B off 15 (20 × 30 each) + 4 ANE programs looping (matmul_n512, ffn_n512, layer_n512, layer_n64) |
+**PS** no CPU / GPU load, PS 3B 20 × 30 paused and resumed (SIGSTOP / SIGCONT, schedule seed 0: run 1–4 s, stop 0.2–2 s) while PS_c 1B 20 × 30 runs |
+**SL** hot, 3B on mixed_ids.json 40 × 15 | **C_b** 3B `CPU_AND_NE` cool 20 × 15 | **LP** 3B `CPU_AND_NE` cool with Low Power Mode on (Gagan switches it
+on; the driver waits up to 12 h, else "not run"). Hot = M9-G2's steady load at nice 10.
+**Mac safety:** M9-G2's watchdog unchanged (AC power, memory free ≥ 10 %, swap growth ≤ 8 GB, disk ≥ 10 GB, no macOS thermal / performance
+warning); a stop is "stopped for safety".
+**Measure and reading (`bench.nd_g4`):** per file, ST-1a2's odd calls; between conditions, prompts whose modal record differs (A_h vs A_c;
+LP vs C_b). One verdict per lever: "**varies**" if any of its files has an odd call, "**repeats**" if none; plus "**answers differ between
+conditions on N prompts**" for placement and Low Power Mode when N > 0; "not run" for LP if never switched on. Overall: "**the ANE repeats
+under every M9-G4 lever run**" or "**the ANE changes its answers under: <levers>**". **Validity:** every non-optional file complete (300 / 600
+rows; SL 600) and ≥ 95 % answered. **Reported, not read:** whether `ALL` answers equal `CPU_AND_NE` answers (a different placement may give a
+different but stable answer; that is not run-to-run variation); median call per file; pause count; ANE-load predictions; memory, swap.
+**Expected (a guess):** repeats under every lever. **Limits:** one Mac; ANEMLL conversions, not Apple's own LLM stack; "hot" is load, not a
+measured temperature; Core ML's placement is not logged per op. Scorer tests `tests/test_nd_g4.py` 8; mutations caught (odd threshold,
+between-condition report, SL length, LP optional); pause controller tested on dummy processes (PS paused, PS_c never).
+**Slot:** G's Mac after M9-G2; about 7 h* plus the Low Power Mode wait.
+
+>>>>>>> origin/nd-paper
 ## Amendment M9-S186 (SM8650): matched-context follow-up to S156
 
 Staged 25 Nov 2026 before any call. Counted runs require the shared owner claim and committed registration under TASKS §1. Preserve the original S156 runs and their rescore. Same 3B Q4_0 model, request set, pin-hmxsel build (2e37d47f6), HMX cap=1, pinned date, cache off, greedy decoding and 20 prompts × 5 repeats per client. Arms in order A_a, B_a, C_a, C_b, B_b, A_b. A: one slot, one client, 2048 total context; B: two slots configured, one active client, 4096 total context; C: two slots configured, two active clients, 4096 total context, B client rotated by ten prompts. Effective context is 2048 per slot in all arms. Restart and cool for ≥10 min and ≤35.1 °C between arms; stop at 95 °C. Verify cap, model hash, all 29 layers offloaded, four global HVX threads, build, actual slot count and context. Require 100 rows and ≥90 successful token-record replies per client, and ≥80% of calls in each C stream overlapping a call from the other. A stream varies when >1 prompt has multiple token records after omitting its first two calls. Report each arm. If both C arms vary and all A and B arms hold, active overlap is implicated under these conditions. If B varies, configured slots or aggregate allocation may matter; if A varies, the reduced-context control itself is unstable. Mixed passes are reported as mixed. Limits: equal per-slot context does not equalize aggregate allocation or temperature inside an arm.

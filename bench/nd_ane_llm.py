@@ -204,6 +204,8 @@ def main(argv=None) -> int:
     r.add_argument("--cap", type=int, required=True); r.add_argument("--out", required=True)
     r.add_argument("--max-len", type=int, default=None)
     r.add_argument("--offset", type=int, default=0, help="start the prompt list at this position (two-process arm)")
+    r.add_argument("--compute-units", default="CPU_AND_NE", choices=["CPU_AND_NE", "ALL", "CPU_AND_GPU", "CPU_ONLY"],
+                   help="M9-G4: Core ML compute units (default CPU_AND_NE, unchanged)")
     h = sub.add_parser("hashes"); h.add_argument("model_dir")
     a = ap.parse_args(argv)
     if a.cmd == "prepare":
@@ -229,7 +231,7 @@ def main(argv=None) -> int:
         print(json.dumps(out, indent=1))
     else:
         prompts = json.loads(Path(a.prompts).read_text())
-        print(json.dumps(run(AneLlama(a.model_dir), prompts, a.session, a.reps, a.cap, a.out, a.max_len, offset=a.offset)))
+        print(json.dumps(run(AneLlama(a.model_dir, a.compute_units), prompts, a.session, a.reps, a.cap, a.out, a.max_len, offset=a.offset)))
     return 0
 
 
