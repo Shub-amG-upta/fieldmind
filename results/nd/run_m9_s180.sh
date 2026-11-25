@@ -13,7 +13,7 @@ pkg_ok() { local L=$HOME/nd-m3-build/$1/pkg/llama.cpp P=$B/$1 ls_ bs
   ls_=$(cd $L && { find ./lib -type f; echo ./bin/llama-server; } | sort | xargs shasum -a 256 | tr -s ' ')
   bs=$(adb shell "cd $P 2>/dev/null && find . -type f | sort | xargs sha256sum" < /dev/null 2>/dev/null | tr -d '\r' | tr -s ' ')
   [[ "$bs" == "$ls_" ]]; }
-grep -q "^## Amendment M9-S180" reports/nd/m9_cause_prereg.md || { say "M9-S180 not in the pre-registration; stop"; exit 1; }
+grep -q "^## Amendments M9-S180" reports/nd/m9_cause_prereg.md || { say "M9-S180 not in the pre-registration; stop"; exit 1; }
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "SM8650 not connected; stop"; exit 1; }
 pkg_ok pin-hmxsel && say "pin-hmxsel on the board equals the laptop's" || { say "pin-hmxsel differs on the board; stop"; exit 1; }
 typeset -A F; F[l1b]=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf; F[qw3]=Qwen3-1.7B-Q4_0-pure-embq8.gguf
