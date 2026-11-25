@@ -130,3 +130,10 @@ Rows 16-19 and 29 are registered and have no result. Rows 20-23 use the same GGU
 6. **LiteRT runtime version.** M9-S101 was registered with QNN runtime 2.34.0 (equal to the model's compile SDK, `m9_cause_prereg.md`); note 1 and `03_setup.md` use 2.50.0, and `m9_s101_litert_report.md` lists 'QNN runtime newer than the model's compile SDK' as a limit. What ran is 2.50.0.
 7. **Phi-3.5 context.** Row 12's v75 run (M9-S81) used `-c 2048`, not the rule's `-c 4096` (the report heading says so); the weights are the same file.
 
+## Update 25 Nov (S): cells filled or narrowed
+| cell | what was found | where |
+|---|---|---|
+| Genie 3B weight format | still not recorded. **Narrowed:** the bundle's `genie_config.json` / `genai_config.json` list a quantizer and a dequantizer graph for the inputs and the logits (`attention_mask_before_quantizer`, `logits_dequantized`), so the activations are quantized; the weight precision is not stated in any config (read-only look, SM8650 board, 25 Nov) | `/data/local/tmp/genie_bundle/*.json` |
+| LiteRT "q4" meaning | **Filled in part:** Google's model card defines `dynamic_int4` as int4 weights with float activations (and a QAT variant with blockwise int4 weights); it lists block-size 32 and block-size 128 variants. **Still open:** which block size the shipped `.litertlm` files use | [litert-community/Gemma3-1B-IT](https://huggingface.co/litert-community/Gemma3-1B-IT) (card read through a search snippet; the page itself is gated) |
+| LiteRT SM8750 compile SDK | **Open:** the SM8750 file is not on this laptop (only `Gemma3-1B-IT_q4_ekv1280_sm8650.litertlm`, QAIRT v2.34.0); needs G to run the same string search on his copy | asked of G in TASKS |
+| Genie 1B binary hashes; Intel `openvino_config.json`; Tensor q8 hashes; ANE logs; the Q8_0 / F16 source revisions | **Open:** need G (Genie 1B `sha256sum` of the three `.bin`), Aarav (Intel config and snapshot repo name), the 30 Nov phones (Tensor hashes) | asked in TASKS |
