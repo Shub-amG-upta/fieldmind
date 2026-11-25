@@ -5692,3 +5692,11 @@ D 5 odd of 300 ("varies"), C 0, T 0. This asks whether the cap still holds and h
   only: its first 262 calls (all answered) had 7 odd calls on 6 prompts. Once Gagan re-authorizes adb, D_a is run again from its first
   call into a fresh `D_a.jsonl`, then C_a, C_b, D_b, all exactly as registered. The rerun starts with the phone warm from D_a's lost
   session or cooler, whatever it is; temperature is logged, not gated, as registered.
+
+## Amendment M9-S185 r2 (SM8750, G): warmer baseline with a temperature gate after model load
+
+Fixed 26 Nov 2026 (IST), before any r2 calls. Original S185 remains invalid under V3. Its stock cool arms started at 46.9–53.0 °C against a 42.0 °C limit because model loading warmed the board after the pre-load check. Keep the original rows and reading. F16 repeatability under heat remains unresolved.
+
+Use the original S185 package, model pair, arms, warm-ups, prompts, heat phase, and R1–R3. For the eight baseline arms (stock and capped), keep at least ten minutes idle after the previous arm. After loading the model and sending the two uncounted warm-ups, read and log CPU max immediately before the first counted call. All baseline arms in an attempt must start at or below the same limit. Start at **55 °C**. If a finite, safe post-warm-up reading exceeds 55 °C on a baseline arm, stop that attempt before counting the arm, retain all its files, and restart from arm one in a separate output directory at **60 °C**. Never pool the two attempts. A miss at 60 °C ends the retry. A missing sensor reading, hot-arm gate failure, or other error does not trigger the fallback. Do not raise the baseline above 60 °C.
+
+For hot arms, require **74.5 °C ≤ CPU max < 95 °C** after loading and both warm-ups. The 95 °C start ceiling applies to all arms and the heat phase. V3 uses these logged post-warm-up readings for all 12 arms. V4 requires five complete token-probability records for each of the same 20 prompts in every arm. Report measured starts and the actual baseline ceiling used. This design compares lower-temperature and hot starts on this board.

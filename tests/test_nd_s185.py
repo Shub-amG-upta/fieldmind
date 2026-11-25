@@ -185,3 +185,45 @@ def test_heat_phase_stops_at_exactly_the_target():
     ops = FakeOps([40.0, 74.5, 99.0])
     rec = R.heat_phase(ops, "m.gguf", block_fn, clock=iter(range(0, 1000, 10)).__next__)
     assert rec["reached"] and rec["passes"] == 0          # t0 = 40, then the first loop reading is 74.5 = the target: stop, no pass served
+
+
+@pytest.mark.parametrize("arm", ["Dhc_a", "C4_a"])
+def test_retry_gate_is_after_loading_and_warmup(tmp_path, arm):
+    ops = FakeOps([42.0, 53.0, 56.0])
+    events = []
+
+    def warmup(*_):
+        assert ops.starts
+        events.append("warmup")
+        ops.temp()
+
+    def counted(*_):
+        pytest.fail("A missed temperature gate must stop the arm before counting")
+
+    with pytest.raises(R.BaselineTooWarm):
+        R.run_arm(arm, tmp_path, ops, DOC, counted, warmup, baseline_c=55)
+    start = json.loads((tmp_path / f"{arm}.start.json").read_text())
+    assert start["cpu_max_c"] == 56.0 and start["baseline_max_c"] == 55
+    assert events == ["warmup", "warmup"] and ops.stops == 1
+    assert not (tmp_path / f"{arm}.jsonl").exists()
+
+
+@pytest.mark.parametrize("temp", [None, 74.4, 95.0])
+def test_retry_hot_gate_failure_does_not_request_baseline_fallback(tmp_path, temp):
+    ops = FakeOps([65.0, 75.0, temp])
+    with pytest.raises(RuntimeError) as err:
+        R.run_arm("Dhh_a", tmp_path, ops, DOC, block_fn, lambda *_: {}, heat=lambda *_: {}, baseline_c=55)
+    assert not isinstance(err.value, R.BaselineTooWarm)
+    assert ops.stops == 1 and not (tmp_path / "Dhh_a.jsonl").exists()
+
+
+def test_retry_scoring_requires_one_baseline_limit_and_complete_records(tmp_path):
+    records, _, starts = world(cool=56.0)
+    for arm in S.ARMS:
+        (tmp_path / f"{arm}.jsonl").write_text("\n".join(map(json.dumps, records[arm])))
+        (tmp_path / f"{arm}.lane.log").write_text(LOG)
+        (tmp_path / f"{arm}.start.json").write_text(json.dumps({"cpu_max_c": starts[arm], "baseline_max_c": 60}))
+    assert S.read_dir(tmp_path, 6, baseline_c=60)["R2_F16_hot"] == "F16 repeats when hot"
+    assert "V3" in S.read_dir(tmp_path, 6, baseline_c=55)["reading"]
+    (tmp_path / "Dhh_a.jsonl").write_text("\n".join(map(json.dumps, records["Dhh_a"][:-1])))
+    assert "V4" in S.read_dir(tmp_path, 6, baseline_c=60)["reading"]

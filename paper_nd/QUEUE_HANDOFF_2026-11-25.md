@@ -12,6 +12,8 @@ At staging, this host saw neither QIDK in the ADB device list. G3's last local l
 
 **Concurrency priority, 26 Nov:** S186 goes first at the next free Gen 3 slot. On Elite v24, finish S178 r2 and any necessary restore, then insert S187 at the next safe boundary if S186 is valid. Keep other ready work moving until that summary is available. The launcher refuses to start while the previous board queue supervisor is running; an owner must hand off the slot and claim it in TASKS §1. No launcher stops the old queue.
 
+**F16 retry, 26 Nov (M9-S185 r2, G):** After S178 r2 and the model restore, give ready S187/S189 priority, then run S185 r2 before S184 and the fillers. Take S185 r2 if neither higher-priority task is ready. Claim the run under TASKS §1 and hand off the current supervisor at a run boundary. Run `zsh results/nd/run_m9_s185_retry.sh` to preview and add `--execute` when SM8750 is free. The launcher starts with a 55 °C post-load baseline and restarts once at 60 °C if a loaded baseline arm is too warm. Attempts go into separate directories and are scored separately. Keep the original S185 as invalid and F16 under heat unresolved pending a valid r2 reading.
+
 Use the existing, manifest-verified `pin-hmxsel` package (2e37d47f6) and the allowlisted GGUF. Validate the exact arm list by running the commands without `--execute` first; dry-run does not contact ADB or create an output directory. Do not reuse a partial output folder; retain it and record the run disposition.
 
 ```sh

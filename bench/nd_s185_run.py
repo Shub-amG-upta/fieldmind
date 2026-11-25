@@ -9,14 +9,26 @@ Two warm-up calls of the first prompt follow every start (sent, not used). Never
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
 from pathlib import Path
 
-HOT_C, HEAT_MAX_S, SAFE_C, WARMUP = 74.5, 900, 95.0, 2
+from bench.nd_s185 import HOT_C, RETRY_BASELINES_C, SAFE_C
+
+HEAT_MAX_S, WARMUP = 900, 2
 MODELS = {"4": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf", "h": "gemma-3-1b-it-qat-F16.gguf"}
 REQ = "reports/data/nd_m9_first20.json"
+
+
+class BaselineTooWarm(RuntimeError):
+    """The loaded arm missed its registered baseline temperature."""
+
+
+def check_safe_temp(temp: float | None) -> None:
+    if temp is None or not math.isfinite(temp) or temp >= SAFE_C:
+        raise RuntimeError(f"Missing or unsafe CPU temperature: {temp}")
 
 
 class BoardOps:
@@ -66,7 +78,7 @@ def heat_phase(ops, model: str, block, hot_c: float = HOT_C, max_s: float = HEAT
     return {"start_c": t0, "end_c": t, "passes": passes, "seconds": round(clock() - start, 1), "reached": bool(t is not None and t >= hot_c)}
 
 
-def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase) -> dict:
+def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase, *, baseline_c: int | None = None) -> dict:
     from bench.nd_s185 import parts
     kind, fmt, cond, _ = parts(arm)
     model = MODELS[fmt]
@@ -74,17 +86,32 @@ def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase
     rows_path = out / f"{arm}.jsonl"
     if rows_path.exists() or (out / f"{arm}.done").exists():
         raise RuntimeError(f"{arm} exists: an arm is never overwritten")
+    if baseline_c is not None:
+        check_safe_temp(ops.temp())
     heat_rec = heat(ops, model, block) if cond == "hot" else None
     ops.start(model, ["ND_HMX_NHVX=1"] if kind == "C" else [])
-    canary = {"prompt": doc["requests"][0]["prompt"], "max_tokens": doc["requests"][0]["max_tokens"], "grammar": doc["requests"][0].get("grammar")}
-    for _ in range(WARMUP):
-        call_fn(ops.url, canary)
-    start = {"cpu_max_c": ops.temp(), "heat_phase": heat_rec, "laptop_time": time.strftime("%F %T")}
-    (out / f"{arm}.start.json").write_text(json.dumps(start))
-    rows = block(ops.url, arm, 0)
-    rows_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    (out / f"{arm}.lane.log").write_text(ops.log())
-    ops.stop()
+    try:
+        if baseline_c is not None:
+            check_safe_temp(ops.temp())
+        canary = {"prompt": doc["requests"][0]["prompt"], "max_tokens": doc["requests"][0]["max_tokens"], "grammar": doc["requests"][0].get("grammar")}
+        for _ in range(WARMUP):
+            call_fn(ops.url, canary)
+        temp = ops.temp()
+        start = {"cpu_max_c": temp, "heat_phase": heat_rec, "laptop_time": time.strftime("%F %T")}
+        if baseline_c is not None:
+            start["baseline_max_c"] = baseline_c
+        (out / f"{arm}.start.json").write_text(json.dumps(start))
+        if baseline_c is not None:
+            check_safe_temp(temp)
+            if cond == "hot" and temp < HOT_C:
+                raise RuntimeError(f"Hot arm starts at {temp} °C, below {HOT_C} °C")
+            if cond != "hot" and temp > baseline_c:
+                raise BaselineTooWarm(f"Loaded arm starts at {temp} °C, above {baseline_c} °C")
+        rows = block(ops.url, arm, 0)
+        rows_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        (out / f"{arm}.lane.log").write_text(ops.log())
+    finally:
+        ops.stop()
     (out / f"{arm}.done").write_text("done\n")
     return {"arm": arm, "rows": len(rows), "start_c": start["cpu_max_c"], "heat": heat_rec}
 
@@ -108,6 +135,7 @@ def main(argv=None) -> int:
     from bench.nd_s185 import parts
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("arm"); ap.add_argument("out"); ap.add_argument("pkg"); ap.add_argument("--build", default="d0449474e")
+    ap.add_argument("--baseline-c", type=int, choices=RETRY_BASELINES_C)
     a = ap.parse_args(argv)
     from bench import nd_probs
     doc = json.load(open(REQ))
@@ -115,7 +143,11 @@ def main(argv=None) -> int:
     ops = BoardOps(a.pkg)
     call_fn = lambda url, req: nd_probs.call(url, req)  # noqa: E731
     try:
-        r = run_arm(a.arm, Path(a.out), ops, doc, probs_block(doc, lambda: MODELS[fmt], a.build), call_fn)
+        r = run_arm(a.arm, Path(a.out), ops, doc, probs_block(doc, lambda: MODELS[fmt], a.build), call_fn,
+                    baseline_c=a.baseline_c)
+    except BaselineTooWarm as e:
+        print(json.dumps({"arm": a.arm, "baseline_miss": str(e)}))
+        return 75
     except Exception as e:
         print(json.dumps({"arm": a.arm, "fatal": f"{type(e).__name__}: {e}"}))
         return 2

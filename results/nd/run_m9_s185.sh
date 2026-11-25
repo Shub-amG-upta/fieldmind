@@ -7,9 +7,23 @@
 set -u
 cd "${0:A:h}/../.."
 export ANDROID_SERIAL=${ANDROID_SERIAL:-1d9c8f40} COOL_C=${COOL_C_SM8750:-42.0}; DEF=6; V=v79; ID=M9-S185; OUT=results/nd/m9_s185_sm8750; SOC=SM8750
+RETRY_BASELINE=${M9_S185_RETRY_BASELINE:-}
+gate=()
+if [[ -n $RETRY_BASELINE ]]; then
+  [[ $RETRY_BASELINE == 55 || $RETRY_BASELINE == 60 ]] || exit 2
+  grep -q '^## Amendment M9-S185 r2 ' reports/nd/m9_cause_prereg.md || exit 1
+  ID="M9-S185 r2 (${RETRY_BASELINE} C)"
+  OUT=results/nd/m9_s185_sm8750_r2_${RETRY_BASELINE}c
+  gate=(--baseline-c "$RETRY_BASELINE")
+fi
 export ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
 WAIT_FOR=${WAIT_FOR:-"none-xyz"}
-mkdir -p $OUT; LOG=$OUT/m9.log
+if [[ -n $RETRY_BASELINE ]]; then
+  mkdir "$OUT" || exit 1   # preserve earlier attempts in full
+else
+  mkdir -p "$OUT" || exit 1
+fi
+LOG=$OUT/m9.log
 PY=(env -u PYTHONPATH .venv/bin/python)
 B=/data/local/tmp/llm/nd_m3; P=$B/pin-nopipe; L=$HOME/nd-m3-build/pin-nopipe/pkg/llama.cpp; BT=${BT:-results/nd/m9_s171_build.txt}
 G=/data/local/tmp/llm; LAPTOP_DIRS=($HOME/fieldmind-build/gguf $HOME/Downloads "/Volumes/NO NAME/fieldmind_models")
@@ -17,7 +31,11 @@ say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 say "$ID driver start; waiting for: $WAIT_FOR"
 grep -q "^## Amendment M9-S185" reports/nd/m9_cause_prereg.md || { say "$ID not in the pre-registration; stop"; exit 1; }
 while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
-[ -s $BT ] && [ -s $HOME/nd-m3-build/pin-nopipe/MANIFEST.sha256 ] && [ -e $L/lib/libggml-htp-$V.so ] || { say "not run: pin-nopipe (with $V) or $BT is not on this laptop; queue moves on"; exit 0; }
+[ -s $BT ] && [ -s $HOME/nd-m3-build/pin-nopipe/MANIFEST.sha256 ] && [ -e $L/lib/libggml-htp-$V.so ] || {
+  say "not run: pin-nopipe (with $V) or $BT is not on this laptop; queue moves on"
+  [[ -z $RETRY_BASELINE ]] && exit 0
+  exit 1
+}
 LC=$(head -1 $BT | cut -c1-9)
 (cd $L && shasum -a 256 -c ../../MANIFEST.sha256 > /dev/null 2>&1) || { say "pin-nopipe fails its manifest; stop"; exit 1; }
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "$SOC not connected; stop"; exit 1; }
@@ -58,15 +76,26 @@ for arm in $ARMS; do
   h=$(date +%H%M); while [ $h -ge 2020 ] && [ $h -lt 2100 ]; do sleep 60; h=$(date +%H%M); done   # board midnight window
   if [[ $arm == *h_? && $arm == D* ]]; then   # hot arm: no cooling; wait only while the chip is at the safety limit
     while c=$(temp); [[ -n $c && $c != None ]] && awk "BEGIN{exit !($c >= 95)}"; do say "cpu $c C >= 95: waiting"; sleep 30; done
+  elif [[ -n $RETRY_BASELINE ]]; then
+    idle=$(( 600 - ($(date +%s) - last) ))
+    (( idle <= 0 )) || sleep "$idle"
   else
     cool $last
   fi
   say "arm $arm start"
-  "${PY[@]}" -m bench.nd_s185_run $arm $OUT $P --build $LC >> $OUT/$arm.run.txt 2>&1 < /dev/null; rc=$?
+  "${PY[@]}" -m bench.nd_s185_run $arm $OUT $P --build $LC "${gate[@]}" >> $OUT/$arm.run.txt 2>&1 < /dev/null; rc=$?
   last=$(date +%s)
+  if [[ -n $RETRY_BASELINE && $rc != 0 ]]; then
+    say "arm $arm stopped before completion (rc=$rc): $(tail -1 $OUT/$arm.run.txt | cut -c1-220)"
+    kill $SAMPLER 2>/dev/null
+    exit "$rc"
+  fi
   [ $rc -eq 2 ] && { say "arm $arm: fatal error (see $OUT/$arm.run.txt); stop"; "${PY[@]}" -m bench.board stop < /dev/null > /dev/null 2>&1; kill $SAMPLER 2>/dev/null; exit 1; }
   say "arm $arm done rc=$rc: $(tail -1 $OUT/$arm.run.txt | cut -c1-180)"
 done
 kill $SAMPLER 2>/dev/null; say "temperature sampler stopped"
-"${PY[@]}" -m bench.nd_s185 read $OUT $DEF > $OUT/reading.json 2>&1 || say "scorer failed: rows kept"
+"${PY[@]}" -m bench.nd_s185 read $OUT $DEF "${gate[@]}" > $OUT/reading.json 2>&1 || {
+  say "scorer failed: rows kept"
+  [[ -n $RETRY_BASELINE ]] && exit 1
+}
 say "$ID done: $(tr -d '\n' < $OUT/reading.json | grep -o '"reading": "[^"]*"' | head -1)"

@@ -11,7 +11,9 @@ sent outside the rows). Per format and condition, over its two passes: "varies" 
 from __future__ import annotations
 
 import json
+import math
 import sys
+from collections import Counter
 from pathlib import Path
 
 from bench.nd_s172 import record
@@ -19,6 +21,8 @@ from bench.nd_s172 import record
 ARMS = ("C4_a", "Ch_a", "D4c_a", "Dhc_a", "D4h_a", "Dhh_a", "Dhh_b", "D4h_b", "Dhc_b", "D4c_b", "Ch_b", "C4_b")
 HOT_C = 74.5          # registered: a hot arm starts at or above this (median H-block start of M9-S125)
 COOL_C = 42.0         # registered: a cool arm starts at or below this
+RETRY_BASELINES_C = (55, 60)
+SAFE_C = 95.0
 VARIES_MIN = 3        # registered
 REPEAT_MAX = 1        # registered
 FMT = {"4": "Q4_0", "h": "F16"}
@@ -56,7 +60,7 @@ def level(a: int, b: int) -> str:
     return "varies" if min(a, b) >= VARIES_MIN else "repeats" if max(a, b) <= REPEAT_MAX else "partly"
 
 
-def score(rows: dict, lanes: dict, starts: dict, threads: int) -> dict:
+def score(rows: dict, lanes: dict, starts: dict, threads: int, *, baseline_c: int | None = None) -> dict:
     from bench.nd_s135 import threads_ok
     from bench.nd_s179 import on_npu
     out: dict = {"arms": {}}
@@ -69,11 +73,22 @@ def score(rows: dict, lanes: dict, starts: dict, threads: int) -> dict:
     for a in ARMS:
         k, f, cond, _ = parts(a)
         t = starts.get(a)
-        if cond == "hot":
+        if baseline_c is not None:
+            v3 &= t is not None and math.isfinite(t) and (
+                HOT_C <= t < SAFE_C if cond == "hot" else t <= baseline_c
+            )
+        elif cond == "hot":
             v3 &= t is not None and t >= HOT_C
         elif cond == "cool":
             v3 &= t is not None and t <= COOL_C
     val["V3_start_temperatures"] = v3
+    if baseline_c is not None:
+        out["baseline_max_c"] = baseline_c
+        counts = [Counter(r["id"] for r in rows[a] if record(r) is not None) for a in ARMS]
+        val["V4_complete_records"] = all(
+            len(rows[a]) == 100 and len(count) == 20 and set(count.values()) == {5}
+            for a, count in zip(ARMS, counts)
+        ) and all(count == counts[0] for count in counts)
     out["validity"] = val
     for a in ARMS:
         k, f, cond, ps = parts(a)
@@ -104,18 +119,27 @@ def score(rows: dict, lanes: dict, starts: dict, threads: int) -> dict:
     return out
 
 
-def read_dir(d: Path, threads: int) -> dict:
+def read_dir(d: Path, threads: int, *, baseline_c: int | None = None) -> dict:
     rows = {a: load(d / f"{a}.jsonl") for a in ARMS}
     lanes = {a: (d / f"{a}.lane.log").read_text(errors="replace") if (d / f"{a}.lane.log").exists() else "" for a in ARMS}
     starts = {}
     for a in ARMS:
         p = d / f"{a}.start.json"
-        starts[a] = json.load(open(p)).get("cpu_max_c") if p.exists() else None
-    return score(rows, lanes, starts, threads)
+        start = json.loads(p.read_text()) if p.exists() else {}
+        if baseline_c is None or start.get("baseline_max_c") == baseline_c:
+            starts[a] = start.get("cpu_max_c")
+    return score(rows, lanes, starts, threads, baseline_c=baseline_c)
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 4 and sys.argv[1] == "read":
-        print(json.dumps(read_dir(Path(sys.argv[2]), int(sys.argv[3])), indent=1))
+        import argparse
+
+        parser = argparse.ArgumentParser()
+        parser.add_argument("out", type=Path)
+        parser.add_argument("threads", type=int)
+        parser.add_argument("--baseline-c", type=int, choices=RETRY_BASELINES_C)
+        args = parser.parse_args(sys.argv[2:])
+        print(json.dumps(read_dir(args.out, args.threads, baseline_c=args.baseline_c), indent=1))
     else:
         print(__doc__)
