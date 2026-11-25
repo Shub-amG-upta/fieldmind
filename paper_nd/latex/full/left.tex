@@ -1,26 +1,32 @@
-% Last page of the full draft: what can still change or be added before the final submission (4 Dec 2026). Written 24 Nov ~20:30 by S.
+% Last page of the full draft: what can still change or be added before the final submission (4 Dec 2026). Rewritten 25 Nov ~15:30 by S (first version 24 Nov).
 \clearpage
 \section*{What is left before the final submission (4 Dec 2026)}
-\textit{This page is a working note for the authors, not part of the submission. Status as of 24 Nov 2026, about 20:30.}
+\textit{This page is a working note for the authors, not part of the submission. Status as of 25 Nov 2026, about 15:30.}
 
 \subsection*{Results still to come (each registered before its first call)}
 \begin{enumerate}
-\item \textbf{M9-S175 twin, 8 Elite} (fresh-session test of the 8 Elite's own frozen law; running since 19:01, ends about 01:00, 25 Nov). Fills the last pending marker in Section~\ref{sec:predict}. If it fails, the abstract's law sentence stays true (the 8 Elite law held forward in M9-S172) but becomes weaker; the text must then say so.
-\item \textbf{M9-S177, stale-read detector at the HMX output copy} (8 Gen 3 running tonight, ends about 23:30--00:00; 8 Elite after the twin). Could turn ``a timing race at the hand-offs'' into ``a stale read at the output copy, partial or whole-tile'' (Section~\ref{sec:why}, limitation on the mechanism). If the detector itself removes the race, no element reading is claimed.
-\item \textbf{New vendors: vivo X300 (MediaTek Dimensity 9500) and a Google Pixel (Tensor)}, 30 Nov (M9-S123, driver ready). Closes the biggest remaining weakness (``only Qualcomm''). Risk: LiteRT may not run our model on their NPUs, giving ``not testable''.
-\item \textbf{A retail Snapdragon flagship} via Samsung Remote Test Lab (needs a booking).
-\item \textbf{llama.cpp master re-check on both chips} (about 1 Dec). Must be a full re-check if the open pull request \#32582 (``ggml-hexagon 2.0'', rewrites the HMX queue, work queue and HMX kernels) merges first: it could fix, move or hide the race.
-\item Optional fillers, only if time allows: M9-S156 (two request slots with the fix), M9-S160 (does a restart clear the ``@'' garbage), M9-S161 (is the garbage carried in the KV cache).
+\item \textbf{M9-S179 on the 8 Elite} (G; Qwen3-1.7B and Qwen2.5-0.5B running, gemma-3-1b read only from arm logs: F16 repeats at the default). Fills the pending marker in Section~\ref{sec:format}.
+\item \textbf{M9-S185, F16 under heat} (8 Elite, G's next slot; about 4 h). Separates ``F16 has no block dequantization'' from ``F16 is only slower''. Whatever it reads, the paper states it without calling it proof of the mechanism.
+\item \textbf{M9-S184, ndguard end to end on the 8 Elite} (G, last in his queue, may be dropped). The 8 Gen 3 half (M9-S183) is done: one canary partial (switch at check 3 and 2), three canaries works (1 and 2), no false alarms in 10 checks.
+\item \textbf{M9-S180 and M9-S181, energy of the fix on more models; M9-S182, the 8B at default and fixed} (S, G; S181 and S182 wait for the advisor's choices on the cooling limit and the 5\,GB re-push). Optional.
+\item \textbf{New vendors: vivo X300 (MediaTek Dimensity 9500) and a Google Pixel (Tensor)}, 30 Nov (M9-S123, driver ready; the Pixel model hash is still needed). Closes the biggest remaining weakness (``only Qualcomm''). Risk: LiteRT may not run our model on these chips.
+\item \textbf{A retail Snapdragon flagship} via Samsung Remote Test Lab (needs a booking) and a second unit of either chip (ask the professor).
+\item \textbf{llama.cpp master re-check on both chips} (about 1 Dec; must be a full re-check if pull request \#32582 merges first).
+\item Fillers, only if the boards are idle: M9-S156 (two request slots with the fix), M9-S160, M9-S161, M9-S163, M9-S164.
 \end{enumerate}
 
 \subsection*{Writing still to do}
 \begin{enumerate}
-\item \textbf{Cut the main text to 12 pages} (MobiSys: over 12 is not reviewed; references and appendix do not count). This draft's main text runs to about 15 pages. Candidates: move the operating-envelope and runtime tables, the pitfalls and testing-a-device sections, and the per-run cost table to the appendix; shorten Sections 4 and 5; drop the GenieX hang sentence.
-\item \textbf{Consistency pass}, including six known tensions: GSM8K right-and-wrong ``4 of 100'' vs ``2--3 of 100''; ``about 15 passes'' vs 26 to rank; the Introduction and Conclusion place the race at the dequantization hand-off, the newer text at the output hand-off; model range ``1--8 B'' vs ``0.6--8 B''; two overlapping tables (envelope, ordinary use); fix cost ``6--10\,\%'' (fix table) vs ``5--8\,\%'' (cost table) needs one sentence saying which is which.
-\item \textbf{Title and abstract}: this draft uses ``Temperature 0 Is Not Enough'' and the 200-word abstract; alternatives in \texttt{FieldMind\_abstract\_options\_24Nov.pdf}.
-\item \textbf{Run reports} still to write: M9-S175 (8 Gen 3), G's M9-S172 (8 Elite), the twin, M9-S177.
+\item \textbf{Cut the main text to 12 pages} (over 12 is not reviewed; references and appendix do not count). The main text now runs to about 16 pages. Candidates: the operating-envelope and runtime tables, Pitfalls, Testing a Device, the per-run cost table; the compact format table (Table~1) rows for the vendor runtimes.
+\item \textbf{Consistency pass}, including known tensions: GSM8K ``4 of 100'' vs ``2--3 of 100''; ``about 15 passes'' vs 26; dequantization vs output hand-off in the Introduction and Conclusion; ``1--8\,B'' vs ``0.5--8\,B'' (fixed in the model list, check the rest); two overlapping tables; ``6--10\,\%'' vs ``5--8\,\%''; ``100 agent prompts $\times$5'' vs ``$\times$3''; 790 vs 791 ticks; the Intel count; the undefined ``reading-pass cap'' row; and any ``below''/``above'' that the systems reordering moved.
+\item \textbf{Abstract and title} (the abstract is due 27 Nov): the drafts use the advisor group's abstract with five corrections; alternatives in \texttt{FieldMind\_abstract\_options\_24Nov.pdf}. The systems draft changes only the subtitle, the contributions and the section order.
+\item \textbf{Weight-format text} (done 25 Nov): Section~\ref{sec:format} and Table~\ref{tab:format}; to update once M9-S179 (8 Elite) and M9-S185 are in. \textbf{Run reports}: M9-S175, S177, S178, S179 (8 Gen 3), S183 are written in \texttt{reports/nd/}; the 8 Elite S179 and S185 reports follow their runs.
+\item \textbf{Appendix table}: 17 cells are ``not recorded'' (Genie 3B format and provenance, LiteRT block sizes, Intel settings); some need G or Aarav.
 \item \textbf{Format}: the notes ask for \texttt{acmart} \texttt{sigconf,10pt} on US letter; this draft uses the class default. Check before submitting.
 \end{enumerate}
+
+\subsection*{The released program (ndguard)}
+Built and tested locally (phases P1--P5, 81 tests): canary check, switch policy, server control, screening commands, agent wrapper and an OpenAI-compatible proxy; the fix kit (one patch on llama.cpp b11371) was built by G and checked by S; the end-to-end run on the 8 Gen 3 is read. Not yet done: the 8 Elite run (M9-S184), the release itself (license, packaging, README check). \textbf{Nothing is published; publishing needs the authors' decision.} The claim the paper may make is limited to what M9-S183 / S184 read: one canary switches within three checks, three canaries within two, on llama.cpp's Hexagon backend, one model, one chip per run.
 
 \subsection*{Decisions for the authors and the advisor}
 \begin{enumerate}
@@ -28,8 +34,9 @@
 \item The venue's rule on AI-assisted writing: this text was drafted with an AI assistant; rewrite or disclose.
 \item Whether to say that ``Phase Matters'' (cited in Related Work) is from the advisor's group (single-blind venue).
 \item Whether to report the Hexagon race to llama.cpp before submission (currently not filing).
-\item Artifact: release of the stress protocol and the one-command phone checker (link, licence).
+\item Artifact: whether and where to release the stress protocol, the phone checker and ndguard, and under which license.
+\item M9-S181 cooling limit (36.0 or 42.0\,\textdegree C) and the M9-S182 question (G's rows of 25 Nov).
 \end{enumerate}
 
 \subsection*{Known limits that will stay}
-One model family carries most numbers (Llama 3.2 3B) and 20 synthetic agent prompts; temperature is the CPU-zone sensor, interpolated per call; one board per chip; the mechanism is located and characterised, not proven at the instruction level; several findings remain post hoc (the onset curve, the Brier/AUC comparison) and are labelled so.
+One model family carries most numbers (Llama 3.2 3B) and 20 synthetic agent prompts; temperature is the CPU-zone sensor, interpolated per call; one board per chip; the weight-format comparison is on three models; the detector is tested on one model per chip; the mechanism is located and characterised, not proven at the instruction level.
