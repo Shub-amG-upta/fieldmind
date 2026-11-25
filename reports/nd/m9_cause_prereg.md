@@ -5685,3 +5685,10 @@ D 5 odd of 300 ("varies"), C 0, T 0. This asks whether the cap still holds and h
 - **Not claimed:** a firmware or heat dose effect; anything about battery power (11.38 is separate).
 - **Scorer tests:** `tests/test_nd_g5.py`, 10 tests; mutations 3 / 3 caught (α to 1e-30, the cap-line rule always true, the answered floor
   to 0).
+- **M9-G5 note 1 (2026-11-26 00:03 laptop clock, before any further call):** at call 262 of D_a (about 23:45) the phone dropped off
+  adb and came back as `unauthorized`; calls 262-299 failed (connection refused), the lane log could not be pulled and the end
+  temperature read None. The cause is not known (not tested). The driver was stopped at 00:02 in its safety-pause loop (it could not
+  read a temperature); no other arm had started. D_a's files are kept, renamed `lostadb.D_a.*`; they are **not counted**. Descriptive
+  only: its first 262 calls (all answered) had 7 odd calls on 6 prompts. Once Gagan re-authorizes adb, D_a is run again from its first
+  call into a fresh `D_a.jsonl`, then C_a, C_b, D_b, all exactly as registered. The rerun starts with the phone warm from D_a's lost
+  session or cooler, whatever it is; temperature is logged, not gated, as registered.
