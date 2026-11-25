@@ -5580,7 +5580,6 @@ X4 had 0, 0, 1, 1 rows (kept, renamed `.partial.<HHMM>` by the driver). Gagan ch
 8 GB**, measured from the new start; every other guard unchanged (AC power, memory free ≥ 10 %, disk ≥ 10 GB, no macOS thermal / performance
 warning). C_a's 300 rows stand; X4, LL and C_b run in the restart. Other apps (Safari, WhatsApp, VS Code) hold ~5 GB, a recorded condition.
 
-=======
 **M9-G1 note 1 (G, 2026-11-25 20:50 laptop clock; Gagan: "Stop G1 now, build G1b"; no analysis rule changed).** M9-G1 was stopped at 20:44 inside H2_b
 (H1_a and H2_a complete; H2_b's partial files kept as `*.stopped_2044.*`; H1_b not run). **Design flaw (mine):** the ≤ 80 °C gate made
 the two processes take turns (each waits while the other's call heats the chip), so only 34 % of H2_a's calls and 1 % of H2_b's overlapped
@@ -5640,7 +5639,6 @@ measured temperature; Core ML's placement is not logged per op. Scorer tests `te
 between-condition report, SL length, LP optional); pause controller tested on dummy processes (PS paused, PS_c never).
 **Slot:** G's Mac after M9-G2; about 7 h* plus the Low Power Mode wait.
 
->>>>>>> origin/nd-paper
 ## Amendment M9-S186 (SM8650): matched-context follow-up to S156
 
 Staged 25 Nov 2026 before any call. Counted runs require the shared owner claim and committed registration under TASKS §1. Preserve the original S156 runs and their rescore. Same 3B Q4_0 model, request set, pin-hmxsel build (2e37d47f6), HMX cap=1, pinned date, cache off, greedy decoding and 20 prompts × 5 repeats per client. Arms in order A_a, B_a, C_a, C_b, B_b, A_b. A: one slot, one client, 2048 total context; B: two slots configured, one active client, 4096 total context; C: two slots configured, two active clients, 4096 total context, B client rotated by ten prompts. Effective context is 2048 per slot in all arms. Restart and cool for ≥10 min and ≤35.1 °C between arms; stop at 95 °C. Verify cap, model hash, all 29 layers offloaded, four global HVX threads, build, actual slot count and context. Require 100 rows and ≥90 successful token-record replies per client, and ≥80% of calls in each C stream overlapping a call from the other. A stream varies when >1 prompt has multiple token records after omitting its first two calls. Report each arm. If both C arms vary and all A and B arms hold, active overlap is implicated under these conditions. If B varies, configured slots or aggregate allocation may matter; if A varies, the reduced-context control itself is unstable. Mixed passes are reported as mixed. Limits: equal per-slot context does not equalize aggregate allocation or temperature inside an arm.
