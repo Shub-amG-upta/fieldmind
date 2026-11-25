@@ -33,4 +33,7 @@ python -m ndguard phone probe|plan|temps SERIAL                                 
 The bundled prompts are token ids for Llama 3 tokenizers; pass `--prompts` for another family. `phone run` (one- then two-process LiteRT screening) needs the research repo's LiteRT files.
 
 ## Tests
-`python -m pytest tests` (61 tests; they use a fake server, and compare with the research analyser when the repo's stored runs are present). Plan and phases: `paper_nd/TOOL_PLAN.md`. Not yet validated on a real board end to end (phase P6).
+`python -m pytest tests` (65 tests; they use a fake server, and compare with the research analyser when the repo's stored runs are present). Plan and phases: `paper_nd/TOOL_PLAN.md`. Not yet validated on a real board end to end (phase P6).
+
+## Packaging and release status
+`pyproject.toml` is in place (`pip install .` gives the `ndguard` command). **No license is set and nothing is published**: the authors choose the license and decide whether and where to release (paper_nd/TOOL_PLAN.md, P7). The fix itself is a patch on llama.cpp b11371 (`fixkit/`: `0001-ndguard-fix-kit.patch`, `BUILD.md`, `MANIFEST.sha256`); the guard cannot switch anything on a build without it. Validated end to end on the 8 Gen 3 (M9-S183: one canary switches within three checks, three canaries within two, no false alarms in 10 checks); the 8 Elite run (M9-S184) is queued.
