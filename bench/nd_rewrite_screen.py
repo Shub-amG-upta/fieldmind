@@ -25,7 +25,7 @@ def check_log(log, expected):
         bool(build and len(build[1]) >= 7 and expected.startswith(build[1]))
         and bool(buffer and float(buffer[1]) > 0)
         and "offloaded 29/29" in log
-        and "hwinfo: threads 6," in log
+        and ("hwinfo: threads 6," in log or re.search(r"hwinfo: threads \d+, hvx 6\b", log) is not None)  # amendment A (26 Nov): the rewrite reports 8 DSP threads and 6 HVX workers
         and "n_slots = 1, n_ctx_slot = 4096," in log
         and "nd hmxcap: HMX matmuls use 1" not in log
     )
