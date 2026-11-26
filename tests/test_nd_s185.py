@@ -227,3 +227,44 @@ def test_retry_scoring_requires_one_baseline_limit_and_complete_records(tmp_path
     assert "V3" in S.read_dir(tmp_path, 6, baseline_c=55)["reading"]
     (tmp_path / "Dhh_a.jsonl").write_text("\n".join(map(json.dumps, records["Dhh_a"][:-1])))
     assert "V4" in S.read_dir(tmp_path, 6, baseline_c=60)["reading"]
+
+
+# M9-S185 r3: uncounted heat top-up after the warm-ups
+def _hot_arm(tmp_path, temps, topup):
+    seen = []
+    def blk(url, arm, k):
+        seen.append(arm); return [row(i % 20, -1.0) for i in range(100)]
+    ops = FakeOps(temps)
+    return seen, ops, (lambda: R.run_arm("D4h_b", tmp_path, ops, DOC, blk, lambda u, q: {},
+                                         heat=lambda o, m, b: {"reached": True}, baseline_c=55, topup=topup))
+
+
+def test_topup_lifts_a_cooled_hot_arm_over_the_gate_and_counts_only_the_arm(tmp_path):
+    # safety check 40, post-load check 70, then the top-up reads 71.9 (below), 73.0, 75.0 (reached); start reads 75.5
+    seen, ops, go = _hot_arm(tmp_path, [40.0, 70.0, 71.9, 73.0, 75.0, 75.5], topup=True)
+    r = go()
+    s = json.loads((tmp_path / "D4h_b.start.json").read_text())
+    assert s["heat_topup"]["reached"] and s["heat_topup"]["passes"] == 2 and s["cpu_max_c"] >= R.HOT_C
+    assert seen == ["heat", "heat", "D4h_b"] and r["rows"] == 100
+    assert len((tmp_path / "D4h_b.jsonl").read_text().splitlines()) == 100
+
+
+def test_without_topup_the_same_arm_fails_the_hot_gate(tmp_path):
+    _, _, go = _hot_arm(tmp_path, [40.0, 70.0, 71.9], topup=False)
+    with pytest.raises(RuntimeError, match="below"):
+        go()
+
+
+def test_topup_stops_at_the_safety_limit_and_the_arm_is_refused(tmp_path):
+    seen, _, go = _hot_arm(tmp_path, [40.0, 70.0, 71.0, 96.0, 96.0], topup=True)
+    with pytest.raises(RuntimeError, match="unsafe"):
+        go()
+    assert "D4h_b" not in seen
+
+
+def test_topup_never_runs_on_a_cool_arm(tmp_path):
+    seen = []
+    def blk(url, arm, k):
+        seen.append(arm); return [row(i % 20, -1.0) for i in range(100)]
+    R.run_arm("D4c_a", tmp_path, FakeOps([38.0]), DOC, blk, lambda u, q: {}, baseline_c=55, topup=True)
+    assert seen == ["D4c_a"]

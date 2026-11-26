@@ -22,8 +22,40 @@ RUNS = {
     "M9-S186": ("matched-context", "ab8f6592"),
     "M9-S187": ("matched-context", "1d9c8f40"),
     "M9-S188": ("gsm8k-tokens", "ab8f6592"),
+    "M9-S187r": ("matched-context", "1d9c8f40"),
 }
 SAFETY_C = 95
+PAUSE_RUNS = {"M9-S187r": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
+PAUSE_MAX_S = 1800                # registered: a pause that has not cooled to the resume level in 30 min ends the arm
+
+
+def make_caller(label, read_temp, call, start_temp, resume_c=None, pauses=None,
+                clock=time.monotonic, sleep=time.sleep, period=30):
+    """Wrap one model call with the thermal rule. resume_c None: stop at SAFETY_C (S186-S188).
+    resume_c set (S187r): at SAFETY_C hold every client before its next call, poll each period until <= resume_c, record the pause."""
+    lock = threading.Lock()
+    sample = {"t": 0.0, "c": start_temp}
+
+    def caller(url, req):
+        with lock:
+            now = clock()
+            if now - sample["t"] >= period:
+                sample.update(t=now, c=read_temp())
+            if sample["c"] >= SAFETY_C:
+                if resume_c is None:
+                    raise RuntimeError(f"{label}: thermal stop at {sample['c']:.1f} C")
+                t0, hit = clock(), sample["c"]
+                while sample["c"] > resume_c:
+                    if clock() - t0 >= PAUSE_MAX_S:
+                        raise RuntimeError(f"{label}: pause did not cool to {resume_c} C in {PAUSE_MAX_S} s")
+                    sleep(period)
+                    sample.update(t=clock(), c=read_temp())
+                if pauses is not None:
+                    pauses.append({"hit_c": hit, "resume_c": sample["c"], "seconds": round(clock() - t0, 1)})
+        sent_at = time.time()
+        result = call(url, req)
+        return result | {"sent_at": sent_at, "received_at": time.time(), "cpu_c": sample["c"]}
+    return caller
 
 
 def plan(study):
@@ -143,7 +175,7 @@ def token_summary(rows):
     return entry
 
 
-def run_arm(root, serial, args, parallel, capped, study, label, requests, reps):
+def run_arm(root, serial, args, parallel, capped, study, label, requests, reps, resume_c=None):
     package = CAP_PACKAGE if capped else board.DEVICE_PKG
     preflight(serial, package)
     start_temp = wait_cool(serial)
@@ -177,19 +209,9 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps):
         expected_threads = 4 if serial == "ab8f6592" else 6
         if build[1] != expected_build or f"hwinfo: threads {expected_threads}," not in log:
             raise RuntimeError(f"{label}: unexpected build or global thread count")
-        lock = threading.Lock()
-        sample = {"t": 0.0, "c": start_temp}
-
-        def caller(url, req):
-            with lock:
-                now = time.monotonic()
-                if now - sample["t"] >= 30:
-                    sample.update(t=now, c=temperature(serial))
-                if sample["c"] >= SAFETY_C:
-                    raise RuntimeError(f"{label}: thermal stop at {sample['c']:.1f} C")
-            sent_at = time.time()
-            result = nd_probs.call(url, req)
-            return result | {"sent_at": sent_at, "received_at": time.time(), "cpu_c": sample["c"]}
+        pauses = []
+        caller = make_caller(label, lambda: temperature(serial), nd_probs.call, start_temp,
+                             resume_c=resume_c, pauses=pauses)
 
         clients = [("A", requests)]
         if parallel:
@@ -209,6 +231,7 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps):
             _, stop_rc = board.checked_stop(serial)
             if stop_rc:
                 raise RuntimeError(f"{label}: server stop did not clear; handoff blocked")
+    (arm / "pauses.json").write_text(json.dumps(pauses, indent=2))
     rows = {client: read_rows(arm / f"{client}.jsonl") for client, _ in clients}
     results = {client: read_stream(stream) for client, stream in rows.items()}
     if parallel:
@@ -257,7 +280,7 @@ def main():
                   "HMX cap" if capped else "stock", f"{len(requests)*reps} calls/client")
         return
     verify_committed_registration(args.run_id)
-    if args.run_id == "M9-S187":
+    if args.run_id.startswith("M9-S187"):
         if not args.gen3_result:
             parser.error("S187 requires the valid S186 summary (--gen3-result)")
         prior = json.loads(args.gen3_result.read_text())
@@ -272,7 +295,8 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     (args.out / "requests.json").write_text(json.dumps(requests, indent=2))
     results = {
-        label: run_arm(args.out, args.serial, flags, parallel, capped, args.study, label, requests, reps)
+        label: run_arm(args.out, args.serial, flags, parallel, capped, args.study, label, requests, reps,
+                       resume_c=PAUSE_RUNS.get(args.run_id))
         for label, flags, parallel, capped in arms
     }
     summary = matched_result(results) if args.study == "matched-context" else {"arms": results}

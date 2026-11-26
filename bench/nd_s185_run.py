@@ -78,7 +78,20 @@ def heat_phase(ops, model: str, block, hot_c: float = HOT_C, max_s: float = HEAT
     return {"start_c": t0, "end_c": t, "passes": passes, "seconds": round(clock() - start, 1), "reached": bool(t is not None and t >= hot_c)}
 
 
-def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase, *, baseline_c: int | None = None) -> dict:
+def heat_topup(ops, block, hot_c: float = HOT_C, max_s: float = HEAT_MAX_S, clock=time.monotonic) -> dict:
+    """M9-S185 r3: on the loaded arm's own server, after the warm-ups, serve uncounted 20-prompt passes until cpu_max_c >= hot_c
+    (or max_s passes, or the safety limit). Rows are discarded; nothing here is counted."""
+    start, passes = clock(), 0
+    t = ops.temp()
+    t0 = t
+    while t is not None and t < hot_c and t < SAFE_C and clock() - start < max_s:
+        block(ops.url, "heat", passes)
+        passes += 1
+        t = ops.temp()
+    return {"start_c": t0, "end_c": t, "passes": passes, "seconds": round(clock() - start, 1), "reached": bool(t is not None and t >= hot_c)}
+
+
+def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase, *, baseline_c: int | None = None, topup: bool = False) -> dict:
     from bench.nd_s185 import parts
     kind, fmt, cond, _ = parts(arm)
     model = MODELS[fmt]
@@ -96,8 +109,11 @@ def run_arm(arm: str, out: Path, ops, doc: dict, block, call_fn, heat=heat_phase
         canary = {"prompt": doc["requests"][0]["prompt"], "max_tokens": doc["requests"][0]["max_tokens"], "grammar": doc["requests"][0].get("grammar")}
         for _ in range(WARMUP):
             call_fn(ops.url, canary)
+        topup_rec = heat_topup(ops, block) if (topup and cond == "hot") else None
         temp = ops.temp()
         start = {"cpu_max_c": temp, "heat_phase": heat_rec, "laptop_time": time.strftime("%F %T")}
+        if topup_rec is not None:
+            start["heat_topup"] = topup_rec
         if baseline_c is not None:
             start["baseline_max_c"] = baseline_c
         (out / f"{arm}.start.json").write_text(json.dumps(start))
@@ -136,6 +152,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("arm"); ap.add_argument("out"); ap.add_argument("pkg"); ap.add_argument("--build", default="d0449474e")
     ap.add_argument("--baseline-c", type=int, choices=RETRY_BASELINES_C)
+    ap.add_argument("--topup", action="store_true", help="M9-S185 r3: uncounted heat passes after the warm-ups until >= 74.5 C")
     a = ap.parse_args(argv)
     from bench import nd_probs
     doc = json.load(open(REQ))
@@ -144,7 +161,7 @@ def main(argv=None) -> int:
     call_fn = lambda url, req: nd_probs.call(url, req)  # noqa: E731
     try:
         r = run_arm(a.arm, Path(a.out), ops, doc, probs_block(doc, lambda: MODELS[fmt], a.build), call_fn,
-                    baseline_c=a.baseline_c)
+                    baseline_c=a.baseline_c, topup=a.topup)
     except BaselineTooWarm as e:
         print(json.dumps({"arm": a.arm, "baseline_miss": str(e)}))
         return 75
