@@ -16,6 +16,14 @@ if [[ -n $RETRY_BASELINE ]]; then
   OUT=results/nd/m9_s185_sm8750_r2_${RETRY_BASELINE}c
   gate=(--baseline-c "$RETRY_BASELINE")
 fi
+topup=()   # M9-S185 r3 (amendment, 2026-11-26): hot arms topped up to 74.5 C after the warm-ups; set only by run_m9_s185_r3.sh
+if [[ -n ${M9_S185_TOPUP:-} ]]; then
+  [[ -n $RETRY_BASELINE ]] || exit 2
+  grep -q '^## Amendment M9-S185 r3 ' reports/nd/m9_cause_prereg.md || exit 1
+  ID="M9-S185 r3 (${RETRY_BASELINE} C)"
+  OUT=results/nd/m9_s185_sm8750_r3_${RETRY_BASELINE}c
+  topup=(--topup)
+fi
 export ALLOW_ERRORS=1 ND_DATE_STRING="26 Jul 2024"
 WAIT_FOR=${WAIT_FOR:-"none-xyz"}
 if [[ -n $RETRY_BASELINE ]]; then
@@ -83,7 +91,7 @@ for arm in $ARMS; do
     cool $last
   fi
   say "arm $arm start"
-  "${PY[@]}" -m bench.nd_s185_run $arm $OUT $P --build $LC "${gate[@]}" >> $OUT/$arm.run.txt 2>&1 < /dev/null; rc=$?
+  "${PY[@]}" -m bench.nd_s185_run $arm $OUT $P --build $LC "${gate[@]}" "${topup[@]}" >> $OUT/$arm.run.txt 2>&1 < /dev/null; rc=$?
   last=$(date +%s)
   if [[ -n $RETRY_BASELINE && $rc != 0 ]]; then
     say "arm $arm stopped before completion (rc=$rc): $(tail -1 $OUT/$arm.run.txt | cut -c1-220)"
