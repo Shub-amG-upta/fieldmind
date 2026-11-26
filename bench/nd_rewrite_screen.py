@@ -13,19 +13,20 @@ from bench.nd_queue_followups import (
     verify_committed_registration, wait_cool,
 )
 
-SERIAL = "1d9c8f40"
+SERIAL = "1d9c8f40"      # default board (SM8750); M9-S189b passes --serial ab8f6592 --threads 4
+THREADS = 6
 ARMS = ("P_a", "R_a", "R_b", "P_b")
 REPS = 10
 
 
-def check_log(log, expected):
+def check_log(log, expected, threads=6):
     build = re.search(r"build\s+\d+\s+\(([0-9a-f]+)\)", log)
     buffer = re.search(r"HTP0 model buffer size\s*=\s*([\d.]+)", log)
     return (
         bool(build and len(build[1]) >= 7 and expected.startswith(build[1]))
         and bool(buffer and float(buffer[1]) > 0)
         and "offloaded 29/29" in log
-        and ("hwinfo: threads 6," in log or re.search(r"hwinfo: threads \d+, hvx 6\b", log) is not None)  # amendment A (26 Nov): the rewrite reports 8 DSP threads and 6 HVX workers
+        and (f"hwinfo: threads {threads}," in log or re.search(rf"hwinfo: threads \d+, hvx {threads}\b", log) is not None)  # amendment A (26 Nov): the rewrite reports the DSP thread total and the HVX workers separately; amendment B (M9-S189b): the thread count is per board
         and "n_slots = 1, n_ctx_slot = 4096," in log
         and "nd hmxcap: HMX matmuls use 1" not in log
     )
@@ -51,7 +52,7 @@ def run_arm(label, package, commit, prompts, out):
 
     try:
         (out / f"{label}.start.json").write_text(json.dumps(info, indent=2))
-        if rc or info["ready_after_s"] is None or not check_log(board.lane_log("npu", SERIAL), commit):
+        if rc or info["ready_after_s"] is None or not check_log(board.lane_log("npu", SERIAL), commit, THREADS):
             raise RuntimeError(f"{label}: invalid startup, build, thread configuration or offload")
         nd_stress.run(prompts, info["url"], label, REPS, str(path), "npu", caller=call,
                       temp=lambda: board.chip_temperature(SERIAL), stop_after_fails=3)
@@ -75,18 +76,23 @@ def run_arm(label, package, commit, prompts, out):
 
 
 def main():
+    global SERIAL, THREADS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rewrite-sha", required=True, help="Full commit recorded in the shared run note")
     parser.add_argument("--out", required=True, help="New output directory")
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--serial", default=SERIAL, help="board serial (M9-S189b: ab8f6592, the SM8650)")
+    parser.add_argument("--threads", type=int, default=THREADS, help="registered HVX thread count of that board (SM8750 6, SM8650 4)")
+    parser.add_argument("--run-id", default="M9-S189", help="registered amendment id (M9-S189 or M9-S189b)")
     args = parser.parse_args()
+    SERIAL, THREADS = args.serial, args.threads
     if not re.fullmatch(r"[0-9a-f]{40}", args.rewrite_sha):
         parser.error("provide a full lowercase commit SHA")
     package = f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
     if not args.execute:
         print(f"{SERIAL}: {' -> '.join(ARMS)}, 120 calls per arm; rewrite package {package}")
         return
-    verify_committed_registration("M9-S189")
+    verify_committed_registration(args.run_id)
     if not re.search(rf"^M9-S189 rewrite commit: {args.rewrite_sha}$",
                      subprocess.check_output(
                          ["git", "show", "HEAD:reports/nd/m9_cause_prereg.md"], cwd=ROOT, text=True), re.M):

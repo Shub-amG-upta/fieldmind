@@ -23,3 +23,10 @@ def test_other_hvx_or_threads_rejected():
 def test_cap_and_slots_still_checked():
     assert not check_log(BASE + "hwinfo: threads 8, hvx 6\nnd hmxcap: HMX matmuls use 1\n", SHA)
     assert not check_log(BASE.replace("n_slots = 1", "n_slots = 2") + "hwinfo: threads 8, hvx 6\n", SHA)
+
+
+def test_threads_parameter_for_the_sm8650():
+    assert check_log(BASE + "hwinfo: threads 4, x\n", SHA, 4)
+    assert check_log(BASE + "hwinfo: threads 8, hvx 4\n", SHA, 4)
+    assert not check_log(BASE + "hwinfo: threads 8, hvx 6\n", SHA, 4)
+    assert not check_log(BASE + "hwinfo: threads 4, x\n", SHA)          # default stays six
