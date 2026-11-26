@@ -1,0 +1,13 @@
+pin-qunlock (M9-S192 / M9-S192e), built by G on the Mac, 2026-11-27 05:04:22 laptop clock
+commit d1089f97d0e2400b205f115af880093404f6cc1e  (llama.cpp 99b95488cac0f00ce3f05af113a8c1e287753f87 + git apply paper_nd/patches/s191_queue_order/0001-M9-S191-hmx-queue-ordering-from-PR32582.diff + git apply paper_nd/patches/s192_hvx_unlock/0002-M9-S192-hvx-unlock-before-sleep-from-PR32582.diff, one commit "M9-S192 hmx-queue ordering + hvx unlock before sleep"; branch nd-qunlock in ~/nd-m3-build/llama.cpp)
+patched ggml/src/ggml-hexagon/htp/hmx-queue.c 34d5e03e465cd26c2688462f7027d5299cd3522950a8236d44d38ecd33f5deb2 (= SPEC.md)
+patched ggml/src/ggml-hexagon/htp/hmx-queue.h ae7754b9e9b0946b77c9cfaf7781053cf262d681c8baa4bd199e6d5381a30e6d (= SPEC.md, unchanged from S191)
+image ghcr.io/snapdragon-toolchain/arm64-android@sha256:c012b8174f4154088ee027077e9cb80e68cc9a494d46f63454a050fa4789897b (v0.7, as the pin)
+preset arm64-android-snapdragon-release, -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF; bench/nd_build_m3.sh with ND_JOBS=2 ND_DOCKER_MEM=8g (host load only); fresh clone in ~/nd-m3-build/pin-qunlock/src
+files 134; MANIFEST.sha256 631c860badf4627c...; tarball unpacked into a fresh folder and checked 134 / 134 OK
+against the pin's package (~/nd-m3-build/pin-99b95488c/MANIFEST.sha256; its libggml-base, htp-v73/v75/v79/v81, libllama-common, libllama-server-impl, libllama, libggml-hexagon and llama-server sha256 equal the SM8750 board's /data/local/tmp/llm/llama.cpp, checked 2026-11-27 05:0x):
+  identical: bin/llama-server 853e7ccf..., lib/libggml-hexagon.so ac17be24... (and every file not listed below)
+  differ, expected (patched DSP code): lib/libggml-htp-v75.so ada4d698..., lib/libggml-htp-v79.so f23f7939..., lib/libggml-htp-v73.so 1d84c41e... (each 32 bytes larger than the pin's and pin-qorder's)
+  differ, build stamp only (strings differ only in "99b95488c[-dirty]" -> "d1089f97d[-dirty]"; same size): lib/libggml-base.so e73be57c..., lib/libllama-common.so 3798a672..., lib/cmake/llama/llama-config.cmake
+  differ, cause NOT verified: lib/libllama-server-impl.so 295a1e03... (168 bytes larger; same count, 70, of embedded 64-hex strings, in a different order),
+    lib/libggml-htp-v81.so bf892805... (same size; not loaded on v75 / v79), lib/cmake/ggml/ggml-config.cmake (commit stamp). Both are byte-identical to pin-qorder's, so they do not come from the 0002 patch.
