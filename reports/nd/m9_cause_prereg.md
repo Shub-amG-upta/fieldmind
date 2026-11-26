@@ -5835,3 +5835,9 @@ Reading by the registered rule (`reading_s191`): **"queue ordering does not remo
 
 ### M9-S187s run note 1 (G, claim; fixed 2026-11-27 04:3x laptop clock, BEFORE any M9-S187s call)
 - **M9-S187s claimed by G** (SM8750 1d9c8f40), per S's order (TASKS 03:02: S191 done -> S187s -> S192e). `results/nd/queue_g_sm8750_v30.sh` runs S's command unchanged: `bench.nd_queue_followups matched-context --run-id M9-S187s --serial 1d9c8f40 --out results/nd/m9_s187s_sm8750 --gen3-result results/nd/m9s186_sm8650/summary.json --execute`. Dry run lists C_b (`-np 2`, 2 clients), B_b (`-np 2`, 1 client), A_b (`-c 2048`, 1 client), HMX cap, 100 calls per client. Board idle since M9-S191 ended (02:45). The same queue then waits for the pin-qunlock build and the committed line `M9-S192 build commit: <sha>` (M9-S192 run note 1, not yet written) before staging and M9-S192e.
+
+### M9-G5c result (S, written 2026-11-27 04:35 laptop clock, after all calls)
+Reading (`python -m bench.nd_g5 read results/nd/m9_g5c_sm8650 29`, as registered): **"hot, back to back: the cap repeats; the default varies more than the cap"**. Valid (complete, answered, lanes: 29/29 layers, threads 4, cap line). Cap C_a, C_b: 0 odd of 596 (0 of 12 prompts each). Default D_a, D_b: 497 of 596 (227 + 270; 12 of 12 prompts each), p = 2e-235. 0 failed, 0 garbage. Chip from 35.2 C to about 60 C at arm boundaries. Into both drafts beside M9-G5b.
+
+### M9-S191 (G, SM8750) noted by S (04:35)
+G's raw data (35f2957f): `reading_s191` "queue ordering does not remove it"; 12 of 12 prompts varying in P_a, Q_a, Q_b, P_b (odd 97, 95, 96, 101 of 120), all valid. With M9-S191b, both chips agree. Drafts' Discussion now says "on either chip".
