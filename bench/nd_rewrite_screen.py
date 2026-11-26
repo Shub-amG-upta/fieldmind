@@ -17,6 +17,25 @@ SERIAL = "1d9c8f40"      # default board (SM8750); M9-S189b passes --serial ab8f
 THREADS = 6
 ARMS = ("P_a", "R_a", "R_b", "P_b")
 REPS = 10
+# M9-S191 / M9-S191b: the pinned build plus only PR #32582's HMX-queue ordering (paper_nd/patches/s191_queue_order/), arms P/Q
+S191_IDS = ("M9-S191", "M9-S191b")
+S191_ARMS = ("P_a", "Q_a", "Q_b", "P_b")
+S191_PACKAGE = "pin-qorder"
+
+
+def reading_s191(scores):
+    """Registered (M9-S191): "removes" if both Q arms <= 1 prompt varying while both pin arms >= 2;
+    "does not remove" if either Q arm >= 2 and the controls vary; otherwise "inconclusive"."""
+    valid = all(x["valid"] for x in scores.values())
+    pins = all(scores[a]["varying"] >= 2 for a in ("P_a", "P_b"))
+    q = [scores[a]["varying"] for a in ("Q_a", "Q_b")]
+    if not valid or not pins:
+        return "inconclusive"
+    if max(q) <= 1:
+        return "queue ordering removes the variation"
+    if max(q) >= 2:
+        return "queue ordering does not remove it"
+    return "inconclusive"
 
 
 def check_log(log, expected, threads=6):
@@ -88,15 +107,18 @@ def main():
     SERIAL, THREADS = args.serial, args.threads
     if not re.fullmatch(r"[0-9a-f]{40}", args.rewrite_sha):
         parser.error("provide a full lowercase commit SHA")
-    package = f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
+    s191 = args.run_id in S191_IDS
+    arms = S191_ARMS if s191 else ARMS
+    package = f"{board.ND_BUILDS}/{S191_PACKAGE}" if s191 else f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
     if not args.execute:
-        print(f"{SERIAL}: {' -> '.join(ARMS)}, 120 calls per arm; rewrite package {package}")
+        print(f"{SERIAL}: {' -> '.join(arms)}, 120 calls per arm; test package {package}")
         return
     verify_committed_registration(args.run_id)
-    if not re.search(rf"^M9-S189 rewrite commit: {args.rewrite_sha}$",
+    note = "M9-S191 build commit" if s191 else "M9-S189 rewrite commit"
+    if not re.search(rf"^{note}: {args.rewrite_sha}$",
                      subprocess.check_output(
                          ["git", "show", "HEAD:reports/nd/m9_cause_prereg.md"], cwd=ROOT, text=True), re.M):
-        parser.error("record the exact rewrite commit in a committed M9-S189 run note first")
+        parser.error(f"record the exact commit in a committed run note first ('{note}: <sha>')")
     prompt_file = ROOT / "reports/data/nd_stress_ids.json"
     raw = prompt_file.read_bytes()
     if not hashlib.sha256(raw).hexdigest().startswith("a3fc2c5309dcc5a5"):
@@ -107,10 +129,15 @@ def main():
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=False)
     scores = {
-        label: run_arm(label, package if label[0] == "R" else board.DEVICE_PKG,
-                       args.rewrite_sha if label[0] == "R" else "99b95488c", prompts, out)
-        for label in ARMS
+        label: run_arm(label, package if label[0] in "RQ" else board.DEVICE_PKG,
+                       args.rewrite_sha if label[0] in "RQ" else "99b95488c", prompts, out)
+        for label in arms
     }
+    if s191:
+        reading = reading_s191(scores)
+        (out / "summary.json").write_text(json.dumps({"run_id": args.run_id, "reading": reading, "arms": scores}, indent=2))
+        print(reading)
+        return
     valid = all(x["valid"] for x in scores.values())
     pin_varies = all(scores[label]["varying"] >= 2 for label in ("P_a", "P_b"))
     rewrite_varies = any(scores[label]["varying"] > 0 for label in ("R_a", "R_b"))
