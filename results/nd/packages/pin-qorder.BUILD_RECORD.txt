@@ -1,0 +1,8 @@
+pin-qorder (M9-S191 / M9-S191b), built by G on the Mac, 2026-11-26 20:48:16 laptop clock
+commit aa9d4b46d5b4d68d1788417850f56937ed556000  (llama.cpp 99b95488cac0f00ce3f05af113a8c1e287753f87 + git apply paper_nd/patches/s191_queue_order/0001-M9-S191-hmx-queue-ordering-from-PR32582.diff, commit message "M9-S191 hmx-queue ordering"; branch nd-qorder in ~/nd-m3-build/llama.cpp)
+patched ggml/src/ggml-hexagon/htp/hmx-queue.c 79de32fd1537b51f28bc0584e704bb6514a72a6ed11f8e44b986b5e81b26178e
+patched ggml/src/ggml-hexagon/htp/hmx-queue.h ae7754b9e9b0946b77c9cfaf7781053cf262d681c8baa4bd199e6d5381a30e6d
+image ghcr.io/snapdragon-toolchain/arm64-android@sha256:c012b8174f4154088ee027077e9cb80e68cc9a494d46f63454a050fa4789897b (v0.7, as the pin)
+preset arm64-android-snapdragon-release, -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF; bench/nd_build_m3.sh with ND_JOBS=2 ND_DOCKER_MEM=8g (host load only; attempt 1 at 4g failed at the final link, OOM)
+files 134; MANIFEST.sha256 01d61603e85635fa...
+differs from the pin 99b95488c only in lib/libggml-htp-v75.so, lib/libggml-htp-v79.so and lib/libllama-common.so (build stamp aa9d4b46d); libggml-hexagon.so and bin/llama-server are byte-identical to the pin
