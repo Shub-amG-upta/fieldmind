@@ -5736,3 +5736,15 @@ set-aside A_h calls had 0 odd calls on 20 prompts, each prompt's record equal to
 **What each outcome means for the paper.** "Varies": the race class appears on a non-Qualcomm accelerator, a result to be reported with its own mechanism question unanswered. "Repeats": a second non-Qualcomm negative beside the ANE; the limitation paragraph says the evidence is Qualcomm-specific. "No reading": reported as such.
 **Not claimed.** No cause. No claim about GPU nondeterminism in general (many GPU kernels are non-deterministic for other reasons; a one-process control is part of the design for that reason).
 **Status.** Registered; the driver is not written yet. Owner for (a): G (his Mac, after M9-G4). Owner for (b): whoever has the Intel NPU (Aarav, to be asked by Shubham).
+
+### M9-S187 run note 1 and M9-S189 run note 2 (G, claims; fixed 2026-11-26 12:35 laptop clock, BEFORE any call of either)
+- **M9-S187 claimed by G** (board owner, SM8750 1d9c8f40) on S's 12:45 TASKS row ("S187 is yours to run now"). Gate: S186 summary
+  `results/nd/m9s186_sm8650/summary.json` (valid; varies only in C_a, C_b). Runner unchanged:
+  `bench.nd_queue_followups matched-context --run-id M9-S187 --serial 1d9c8f40 --gen3-result results/nd/m9s186_sm8650/summary.json
+  --out results/nd/m9_s187_sm8750 --execute`; dry run lists A_a B_a C_a C_b B_b A_b, 100 calls per client. Cap build
+  `nd_m3/pin-hmxsel` on the board equal to `~/nd-m3-build/pin-hmxsel/MANIFEST.sha256` (llama-server 853e7ccf…, libggml-hexagon
+  eecc0224…, htp-v79 3f05bcfa…), checked before this note.
+- **M9-S189 rerun under amendment A** after S187: same package (rewrite-1f17b366a, staged and sha-checked 06:14), same command with
+  `--out results/nd/m9_s189_sm8750_a` (new directory; `m9_s189_sm8750` with P_a and the rejected R_a start is kept and not reused).
+  All four arms P_a R_a R_b P_b run fresh; the first attempt's P_a is reported beside it, not pooled.
+- Queue: `results/nd/queue_g_sm8750_v27.sh`: S187, 600 s, S189 (amendment A), nothing after.
