@@ -22,13 +22,16 @@ git -C $SRC checkout -q $COMMIT
 # HF_UI_VERSION (optional, passed into the container): the web-UI asset version to download. A commit more than one
 # above a tag can name a build number with no published UI assets (b11373 failed, 18 Nov); b11371 = the pinned UI.
 BDIR=build-snapdragon${ND_IMAGE:+-${ND_IMAGE: -12}}
+# ND_JOBS (optional, default 8): parallel compile jobs. ND_DOCKER_MEM (optional, e.g. 4g): docker run --memory cap. Both only limit
+# host load (added 2026-11-26 for M9-S191 so the build cannot trip M9-G4's swap watchdog); neither changes the build's output.
+JOBS=${ND_JOBS:-8}; memarg=(); [[ -n ${ND_DOCKER_MEM:-} ]] && memarg=(--memory $ND_DOCKER_MEM --memory-swap $ND_DOCKER_MEM)
 uienv=(); [[ -n ${HF_UI_VERSION:-} ]] && uienv=(-e HF_UI_VERSION=$HF_UI_VERSION)   # an array: zsh passes "${x:+-e A=$x}" as one word
 echo "$(date '+%F %T') build $LABEL $COMMIT in $BDIR"
-docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR $uienv $IMAGE bash -lc '
+docker run --rm --platform linux/amd64 -u $(id -u):$(id -g) --volume $SRC:/workspace -e BDIR=$BDIR -e JOBS=$JOBS $memarg $uienv $IMAGE bash -lc '
   set -e; cd /workspace
   cp docs/backend/snapdragon/CMakeUserPresets.json .
   cmake --preset arm64-android-snapdragon-release -B $BDIR -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF
-  cmake --build $BDIR -j 8
+  cmake --build $BDIR -j $JOBS
   cmake --install $BDIR --prefix pkg/llama.cpp' > $ROOT/$LABEL/build.log 2>&1
 rm -rf $ROOT/$LABEL/pkg; mv $SRC/pkg $ROOT/$LABEL/pkg
 (cd $ROOT/$LABEL/pkg/llama.cpp && find . -type f | sort | xargs shasum -a 256) > $ROOT/$LABEL/MANIFEST.sha256
