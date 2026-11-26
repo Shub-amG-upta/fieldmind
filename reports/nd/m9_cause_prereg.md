@@ -5715,3 +5715,12 @@ M9-S189 rewrite commit: 1f17b366a517663e89552b92fc48cb97699cc0ac
 - **Slot:** after M9-S160 ends and before M9-S161 (`results/nd/handover_sm8750_v26.sh`), `python -m bench.nd_rewrite_screen --rewrite-sha 1f17b366a517663e89552b92fc48cb97699cc0ac --out results/nd/m9_s189_sm8750 --execute`, unchanged. S185 r2's 55 °C attempt ended before S189 on a hot-arm gate (D4h_b started at 71.9 °C < 74.5 °C); by its amendment that does not trigger the 60 °C attempt.
 - **Not checked before the run (no board slot without disturbing S160):** whether this revision's server log still prints the lines the runner's startup check reads (`build N (<sha>)`, `offloaded 29/29`, `n_slots = 1, n_ctx_slot = 4096,`, `hwinfo: threads 6,`) and accepts `bench.board`'s flags. If not, the R arms stop at startup and, by the amendment, the screen is inconclusive, not a finding.
 - The build ran on the Mac during M9-G4 arm A_h (noted in `results/nd/m9_g4_mac/run.log`); it does not touch the SM8750.
+
+### M9-G4 note 1 (G, 2026-11-26 09:10 laptop clock): safety stop during A_h; A_h set aside and rerun
+The driver's Mac-safety watchdog stopped M9-G4 at 06:07:01 ("swap grew 9055 MB", limit 8192 MB from the driver start) during arm A_h,
+302 of 600 rows written. Cause, by timing, not otherwise tested: the S189 Docker build (x86-emulated, Docker Desktop VM) that Gagan asked
+for ran on this Mac 04:57–06:06:55 (noted in run.log); the build was started without checking it against G4's swap limit (G's error).
+A_c (300 rows) is complete and kept. A_h is set aside, not counted: the driver itself renames a short file to `A_h.partial.<HHMM>.jsonl`
+when it restarts, and A_h is run again from its first call, then MX, PS, SL, C_b, LP, all exactly as registered. Descriptive only: the 302
+set-aside A_h calls had 0 odd calls on 20 prompts, each prompt's record equal to A_c's. Docker Desktop is stopped before the restart
+(swap 7.1 GB used, memory 69 % free, AC power); no build runs on this Mac until G4 ends. The watchdog's baseline restarts with the driver.
