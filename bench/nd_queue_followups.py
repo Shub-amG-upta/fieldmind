@@ -23,9 +23,13 @@ RUNS = {
     "M9-S187": ("matched-context", "1d9c8f40"),
     "M9-S188": ("gsm8k-tokens", "ab8f6592"),
     "M9-S187r": ("matched-context", "1d9c8f40"),
+    "M9-S187s": ("matched-context", "1d9c8f40"),
 }
+# registered (M9-S187s): resume of M9-S187r after its 22:47 USB/power drop. Runs only these arms in a new dir (C_b again
+# from call 0; S187r's partial C_b is kept, not used) and takes A_a, B_a, C_a from S187r's dir for the summary.
+RESUME_RUNS = {"M9-S187s": (("C_b", "B_b", "A_b"), "results/nd/m9_s187r_sm8750")}
 SAFETY_C = 95
-PAUSE_RUNS = {"M9-S187r": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
+PAUSE_RUNS = {"M9-S187r": 60.0, "M9-S187s": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
 PAUSE_MAX_S = 1800                # registered: a pause that has not cooled to the resume level in 30 min ends the arm
 
 
@@ -262,6 +266,18 @@ def matched_result(arms):
     return {"valid": valid, "varies": varies}
 
 
+def resume_plan(run_id, arms):
+    """Arms to run now, and the prior dir whose score.json files supply the rest (None when not a resume)."""
+    if run_id not in RESUME_RUNS:
+        return arms, None
+    only, prior = RESUME_RUNS[run_id]
+    return [a for a in arms if a[0] in only], Path(prior)
+
+
+def prior_scores(prior, labels):
+    return {label: json.loads((prior / label / "score.json").read_text()) for label in labels}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", choices=("matched-context", "gsm8k-tokens"))
@@ -274,6 +290,7 @@ def main():
     if RUNS.get(args.run_id) != (args.study, args.serial):
         parser.error("run ID does not match the requested study and board")
     requests, reps, arms = plan(args.study)
+    arms, prior = resume_plan(args.run_id, arms)
     if not args.execute:
         for label, flags, parallel, capped in arms:
             print(label, flags, "2 clients" if parallel else "1 client",
@@ -299,6 +316,9 @@ def main():
                        resume_c=PAUSE_RUNS.get(args.run_id))
         for label, flags, parallel, capped in arms
     }
+    if prior is not None:
+        done = [label for label, *_ in plan(args.study)[2] if label not in results]
+        results = {**prior_scores(prior, done), **results}
     summary = matched_result(results) if args.study == "matched-context" else {"arms": results}
     (args.out / "summary.json").write_text(json.dumps({"run_id": args.run_id, **summary}, indent=2))
 
