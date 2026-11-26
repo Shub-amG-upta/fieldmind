@@ -975,8 +975,9 @@ on both chips (199--286 odd calls of 318 at the default, 0 with the fewest-threa
 threads, 0 of 600). No fix covers two requests served in parallel by one server. What triggers that is the overlap, not the
 setting: with the HMX fix in place, a server configured with two slots but used by one client repeats (0 and 1 of 20 prompts vary),
 while two clients calling at once vary on 16 to 20 of 20 prompts (M9-S186, 8 Gen 3). On the retail 8 Gen 2 phone run hot and back to
-back, the fix changed 1 of 596 calls against 20 of 596 at the default (M9-G5, log-probabilities, $p = 2 \times 10^{-5}$): it cuts
-the rate twentyfold there but does not reach zero. On the 8 Gen 3 with the 3B model, run the same way (chip up to
+back, the fix left every generated reply unchanged: no token changed in 596 calls, against 20 of 596 calls changed at the default
+(M9-G5, $p = 2 \times 10^{-5}$). One fix call kept the same tokens and text and differed only in its log-probabilities
+(largest difference 0.076). On the 8 Gen 3 with the 3B model, run the same way (chip up to
 72\,\textdegree C), the fix changed 0 of 596 calls against 571 of 596 at the default (M9-G5b). Table~\ref{tab:robust} lists every
 condition and the fix it was tested with.
 
@@ -1001,7 +1002,7 @@ two NPU servers (v79) & 3 threads & 0 / 600 \\
 two slots in one server (v79) & 3 threads & \textbf{varies} \\
 two slots, one client (v75) & HMX cap & 0 and 1 / 20 prompts \\
 two slots, two clients at once (v75) & HMX cap & \textbf{varies} (16--20 / 20) \\
-hot, back to back, 8 Gen 2 phone & HMX cap & \textbf{1 / 596} (default 20 / 596) \\
+hot, back to back, 8 Gen 2 phone & HMX cap & 0 / 596 tokens; 1 log-prob only (default 20 / 596) \\
 hot, back to back, 8 Gen 3, 3B & HMX cap & 0 / 596 (default 571 / 596) \\
 \bottomrule
 \end{tabular}
