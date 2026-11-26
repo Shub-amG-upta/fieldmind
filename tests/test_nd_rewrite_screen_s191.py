@@ -25,3 +25,13 @@ def test_inconclusive_when_controls_do_not_vary_or_invalid():
 def test_s191_ids_and_package():
     assert S.S191_IDS == ("M9-S191", "M9-S191b") and S.S191_ARMS == ("P_a", "Q_a", "Q_b", "P_b")
     assert S.S191_PACKAGE == "pin-qorder"
+
+
+def test_s192_uses_its_own_package_note_and_wording():
+    assert S.PATCH_RUNS["M9-S192"][:2] == ("pin-qunlock", "M9-S192 build commit")
+    assert S.PATCH_RUNS["M9-S192e"][:2] == ("pin-qunlock", "M9-S192 build commit")
+    assert S.PATCH_RUNS["M9-S191b"][:2] == ("pin-qorder", "M9-S191 build commit")
+    arm = {"valid": True}
+    scores = {"P_a": {**arm, "varying": 12}, "P_b": {**arm, "varying": 12}, "Q_a": {**arm, "varying": 0}, "Q_b": {**arm, "varying": 1}}
+    assert S.reading_s191(scores, S.PATCH_RUNS["M9-S192"][2]) == "queue ordering plus the HVX unlock removes the variation"
+    assert S.reading_s191(scores) == "queue ordering removes the variation"

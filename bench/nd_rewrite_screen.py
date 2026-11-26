@@ -21,9 +21,17 @@ REPS = 10
 S191_IDS = ("M9-S191", "M9-S191b")
 S191_ARMS = ("P_a", "Q_a", "Q_b", "P_b")
 S191_PACKAGE = "pin-qorder"
+# M9-S192 / M9-S192e: S191's patch plus PR #32582's HVX unlock before the HMX thread sleeps (paper_nd/patches/s192_hvx_unlock/);
+# same arms and rule as S191. run id -> (package, run-note prefix, what the reading names)
+PATCH_RUNS = {
+    "M9-S191": (S191_PACKAGE, "M9-S191 build commit", "queue ordering"),
+    "M9-S191b": (S191_PACKAGE, "M9-S191 build commit", "queue ordering"),
+    "M9-S192": ("pin-qunlock", "M9-S192 build commit", "queue ordering plus the HVX unlock"),
+    "M9-S192e": ("pin-qunlock", "M9-S192 build commit", "queue ordering plus the HVX unlock"),
+}
 
 
-def reading_s191(scores):
+def reading_s191(scores, what="queue ordering"):
     """Registered (M9-S191): "removes" if both Q arms <= 1 prompt varying while both pin arms >= 2;
     "does not remove" if either Q arm >= 2 and the controls vary; otherwise "inconclusive"."""
     valid = all(x["valid"] for x in scores.values())
@@ -32,9 +40,9 @@ def reading_s191(scores):
     if not valid or not pins:
         return "inconclusive"
     if max(q) <= 1:
-        return "queue ordering removes the variation"
+        return f"{what} removes the variation"
     if max(q) >= 2:
-        return "queue ordering does not remove it"
+        return f"{what} does not remove it"
     return "inconclusive"
 
 
@@ -107,14 +115,14 @@ def main():
     SERIAL, THREADS = args.serial, args.threads
     if not re.fullmatch(r"[0-9a-f]{40}", args.rewrite_sha):
         parser.error("provide a full lowercase commit SHA")
-    s191 = args.run_id in S191_IDS
+    s191 = args.run_id in PATCH_RUNS
     arms = S191_ARMS if s191 else ARMS
-    package = f"{board.ND_BUILDS}/{S191_PACKAGE}" if s191 else f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
+    package = f"{board.ND_BUILDS}/{PATCH_RUNS[args.run_id][0]}" if s191 else f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
     if not args.execute:
         print(f"{SERIAL}: {' -> '.join(arms)}, 120 calls per arm; test package {package}")
         return
     verify_committed_registration(args.run_id)
-    note = "M9-S191 build commit" if s191 else "M9-S189 rewrite commit"
+    note = PATCH_RUNS[args.run_id][1] if s191 else "M9-S189 rewrite commit"
     if not re.search(rf"^{note}: {args.rewrite_sha}$",
                      subprocess.check_output(
                          ["git", "show", "HEAD:reports/nd/m9_cause_prereg.md"], cwd=ROOT, text=True), re.M):
@@ -134,7 +142,7 @@ def main():
         for label in arms
     }
     if s191:
-        reading = reading_s191(scores)
+        reading = reading_s191(scores, PATCH_RUNS[args.run_id][2])
         (out / "summary.json").write_text(json.dumps({"run_id": args.run_id, "reading": reading, "arms": scores}, indent=2))
         print(reading)
         return
