@@ -399,7 +399,9 @@ Figure~\ref{fig:runtimes} puts every runtime on one scale: the share of calls wh
 hardest stress. Qualcomm's Genie varied on 89 of about 2,100 stress calls on the 8 Elite, 88 of them above 85\,\textdegree C;
 holding every call below 80\,\textdegree C cut its odd calls fivefold (10 to 2 of 300) but not to zero. Table~\ref{tab:genie}
 lists the Genie runs: the variation appears under every stress lever on the 8 Elite and almost never on the 8 Gen 3 (a 3\,B export
-there, a 1\,B on the 8 Elite), and its only thread setting does not remove it.
+there, a 1\,B on the 8 Elite), and its only thread setting does not remove it. Genie also changes under overlap: on the 8 Elite,
+calls of two Genie processes that overlapped in time changed their reply on 140 of 144, against 1 of 144 for the same calls run one
+after another (M9-G1b, $p = 2 \times 10^{-76}$).
 
 \begin{table}[t]
 \caption{Qualcomm Genie on the NPU: odd calls (reply text) under stress.}
@@ -416,6 +418,7 @@ run & result \\
 \quad 900 calls back to back & 30 odd, all after call 100 \\
 \quad 1 thread & 7 odd \\
 8 Elite: every call starts $\le$ 80\,\textdegree C vs back to back & 2 / 300 vs 10 / 300 \\
+8 Elite: two processes, overlapping vs one after another & 140 / 144 vs 1 / 144 \\
 \bottomrule
 \end{tabular}
 \end{table} Google's LiteRT held in its
@@ -487,7 +490,7 @@ chip & model & format & varying (default) & changed \\
 \bottomrule
 \end{tabular}
 \end{table}
-The race is not a 4-bit artifact: the 3B varies on 20 of 20 prompts in both formats on both chips. \textbf{The fix holds in every format and model tested}, with 0 prompts varying in every fixed arm. Whether the format changes how often answers change is not settled. On the 8 Gen 3 the registered reading is that Q8\_0 changes more often (189 against 157 of 196 calls, $p = 4 \times 10^{-7}$), but post hoc the Q8\_0 arms ran much hotter (194 of 196 calls at 80\,\textdegree C or more, against one for Q4\_0, because Q8\_0 calls are 1.3$\times$ slower), and at those temperatures both formats change nearly every call (97\,\% against 93\,\%). On the 8 Elite, where the two formats ran at the same temperatures, there is no difference ($p = 0.66$). We therefore claim no format effect on the rate. The smaller models repeat at the default on the 8 Gen 3 in every format (one changed call in 588 for Gemma), so they say nothing about the format there. \pending{M9-S179 on the 8 Elite (Qwen3-1.7B and Qwen2.5-0.5B running; Gemma 3 1B read only from the arm logs so far: F16 repeats at the default while Q4\_0 and Q8\_0 vary, but F16 calls are 1.7$\times$ slower, and a heat test, M9-S185, is queued to separate ``no block dequantization'' from ``slower'')}.
+The race is not a 4-bit artifact: the 3B varies on 20 of 20 prompts in both formats on both chips. \textbf{The fix holds in every format and model tested}, with 0 prompts varying in every fixed arm. Whether the format changes how often answers change is not settled. On the 8 Gen 3 the registered reading is that Q8\_0 changes more often (189 against 157 of 196 calls, $p = 4 \times 10^{-7}$), but post hoc the Q8\_0 arms ran much hotter (194 of 196 calls at 80\,\textdegree C or more, against one for Q4\_0, because Q8\_0 calls are 1.3$\times$ slower), and at those temperatures both formats change nearly every call (97\,\% against 93\,\%). On the 8 Elite, where the two formats ran at the same temperatures, there is no difference ($p = 0.66$). We therefore claim no format effect on the rate. The smaller models repeat at the default on the 8 Gen 3 in every format (one changed call in 588 for Gemma), so they say nothing about the format there. On the 8 Elite (M9-S179) the three smaller models disagree: Qwen3-1.7B varies in both formats with no format effect (142 and 135 of 196 calls changed, $p = 0.51$), Qwen2.5-0.5B repeats in both, and Gemma 3 1B changes less often in Q8\_0 (9 against 32 of 196, $p = 0.0002$) and not at all in F16 (0 of 196, $p = 10^{-10}$). F16 calls are also 1.7$\times$ slower (median 1.58 against 0.92\,s), so ``no block dequantization'' and ``slower'' are not separated; a heat test (M9-S185) is queued for that. The fix holds in every arm.
 
 \subsection{Heat amplifies it; session age does not}
 On the 8 Elite the share of odd calls at the default rises from 0.23--0.27 on a cool chip (35--38\,\textdegree C) to 0.86 at
@@ -972,7 +975,11 @@ Table~\ref{tab:fix} lists the fixes. Running only the HMX multiplies on one thre
 holds under background CPU load (0 of 596 calls) and with seeded sampling. The fixes together hold for Phi-3.5 and 8-bit models, on
 the newest llama.cpp master, under CPU load at 108\,\textdegree C (three threads, 0 of 596), under stress for Qwen3-1.7B and Llama 3.2 1B
 on both chips (199--286 odd calls of 318 at the default, 0 with the fewest-threads fix), and with two separate NPU servers (three
-threads, 0 of 600). No fix covers two requests served in parallel by one server. Table~\ref{tab:robust} lists every
+threads, 0 of 600). No fix covers two requests served in parallel by one server. What triggers that is the overlap, not the
+setting: with the HMX fix in place, a server configured with two slots but used by one client repeats (0 and 1 of 20 prompts vary),
+while two clients calling at once vary on 16 to 20 of 20 prompts (M9-S186, 8 Gen 3). On the retail 8 Gen 2 phone run hot and back to
+back, the fix changed 1 of 596 calls against 20 of 596 at the default (M9-G5, log-probabilities, $p = 2 \times 10^{-5}$): it cuts
+the rate twentyfold there but does not reach zero. Table~\ref{tab:robust} lists every
 condition and the fix it was tested with.
 
 \begin{table}[t]
@@ -994,6 +1001,9 @@ Qwen3-1.7B, Llama 1B, stress & fewest threads & 0 / 318 each, both chips \\
 long prompts to 2,500, 6 models & 3 threads (v79) & holds \\
 two NPU servers (v79) & 3 threads & 0 / 600 \\
 two slots in one server (v79) & 3 threads & \textbf{varies} \\
+two slots, one client (v75) & HMX cap & 0 and 1 / 20 prompts \\
+two slots, two clients at once (v75) & HMX cap & \textbf{varies} (16--20 / 20) \\
+hot, back to back, 8 Gen 2 phone & HMX cap & \textbf{1 / 596} (default 20 / 596) \\
 \bottomrule
 \end{tabular}
 \end{table} Using fewer
