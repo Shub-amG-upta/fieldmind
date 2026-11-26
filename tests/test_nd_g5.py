@@ -71,3 +71,12 @@ def test_short_arm_is_invalid():
 
 def test_failures_are_invalid():
     assert run(D_b=rows(failed_at=range(20)))["validity"]["answered"] is False
+
+
+def test_layer_count_is_the_models_own():
+    from bench.nd_g5 import lane_ok
+    lane = ("ggml-hex: HTP0 hwinfo: threads 4, hvx 4\nload_tensors: offloaded 29/29 layers to GPU\n"
+            "load_tensors:         HTP0 model buffer size =  1911.90 MiB\n")
+    assert lane_ok("D_a", lane)["all_layers_on_npu"] is False          # default is the 1B's 17
+    assert lane_ok("D_a", lane, 29)["all_layers_on_npu"] is True
+    assert lane_ok("D_a", lane.replace("29/29", "28/29"), 29)["all_layers_on_npu"] is False
