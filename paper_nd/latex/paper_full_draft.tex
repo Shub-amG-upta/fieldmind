@@ -1490,8 +1490,8 @@ registered runs were void (a watchdog stop at 95 or 105\,\textdegree C, a board 
 void and use replacements registered before their first call. Our post hoc analyses (the race-free answer, the stage
 interaction, the pooled heat test, model size) are labelled as such, and the main ones are being re-tested by registered runs.
 An open upstream rewrite of the backend (llama.cpp pull request \#32582~\cite{llamacpp}) replaces the HMX queue, the work queue and
-the HMX matrix-multiply kernels. We tested a build of it with the same screen on two chips (8 Gen 3 and 8 Elite): it reduces the variation but does not remove it. Its change to the HMX job queue's memory ordering, applied alone to our pinned
-build, does not explain the reduction on either chip: all 12 prompts varied with and without it on the 8 Gen 3 (M9-S191b) and the 8 Elite (M9-S191); which other change in
+the HMX matrix-multiply kernels. We tested a build of it with the same screen on two chips (8 Gen 3 and 8 Elite): it reduces the variation but does not remove it. Its change to the HMX job queue's memory ordering, applied to our pinned
+build (whose rebuild also changed one host-side library for a reason we did not trace), does not explain the reduction on either chip: all 12 prompts varied with and without it on the 8 Gen 3 (M9-S191b) and the 8 Elite (M9-S191); which other change in
 the PR is responsible remains open. % source: rw_part3 #32582 row and "Open, can change or hide our race"
 
 % ---------------------------------------------------------------- Related work
