@@ -29,6 +29,30 @@ PATCH_RUNS = {
     "M9-S192": ("pin-qunlock", "M9-S192 build commit", "queue ordering plus the HVX unlock"),
     "M9-S192e": ("pin-qunlock", "M9-S192 build commit", "queue ordering plus the HVX unlock"),
 }
+# M9-S195 (27 Nov): bisection of PR #32582 along its own commits on master b12723 (abca69200). Same arms as S191 (P = pin,
+# Q = the prefix package); run id -> (package, run-note prefix). Later points (S195d...) are added by registered note only.
+BISECT_RUNS = {
+    "M9-S195a": ("pr-abca69200", "M9-S195a build commit"),   # master b12723, none of the PR
+    "M9-S195b": ("pr-e17f76366", "M9-S195b build commit"),   # + PR commit 1 (DMA pipeline, htp_tensor_read, cache/mdev cleanup)
+    "M9-S195c": ("pr-d8b42399c", "M9-S195c build commit"),   # + PR commits 1-4 (graph lowering, host solver, INT-HMX W8A8 matmul)
+}
+LIKE_PR_MAX = 3      # registered (M9-S195): the PR head gave 1-3 of 12 prompts varying (S189b / S189c), the pin 12 of 12
+LIKE_PIN_MIN = 9
+
+
+def reading_s195(scores):
+    """Registered (M9-S195): with both pin arms varying (>= 2), the package reads "like the PR" if both Q arms have
+    <= LIKE_PR_MAX of 12 prompts varying, "like the pin" if both have >= LIKE_PIN_MIN, else "between"."""
+    valid = all(x["valid"] for x in scores.values())
+    pins = all(scores[a]["varying"] >= 2 for a in ("P_a", "P_b"))
+    q = [scores[a]["varying"] for a in ("Q_a", "Q_b")]
+    if not valid or not pins:
+        return "inconclusive"
+    if max(q) <= LIKE_PR_MAX:
+        return "like the PR"
+    if min(q) >= LIKE_PIN_MIN:
+        return "like the pin"
+    return "between"
 
 
 def reading_s191(scores, what="queue ordering"):
@@ -115,14 +139,16 @@ def main():
     SERIAL, THREADS = args.serial, args.threads
     if not re.fullmatch(r"[0-9a-f]{40}", args.rewrite_sha):
         parser.error("provide a full lowercase commit SHA")
-    s191 = args.run_id in PATCH_RUNS
+    bisect = args.run_id in BISECT_RUNS
+    s191 = args.run_id in PATCH_RUNS or bisect
+    table = BISECT_RUNS if bisect else PATCH_RUNS
     arms = S191_ARMS if s191 else ARMS
-    package = f"{board.ND_BUILDS}/{PATCH_RUNS[args.run_id][0]}" if s191 else f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
+    package = f"{board.ND_BUILDS}/{table[args.run_id][0]}" if s191 else f"{board.ND_BUILDS}/rewrite-{args.rewrite_sha[:9]}"
     if not args.execute:
         print(f"{SERIAL}: {' -> '.join(arms)}, 120 calls per arm; test package {package}")
         return
     verify_committed_registration(args.run_id)
-    note = PATCH_RUNS[args.run_id][1] if s191 else "M9-S189 rewrite commit"
+    note = table[args.run_id][1] if s191 else "M9-S189 rewrite commit"
     if not re.search(rf"^{note}: {args.rewrite_sha}$",
                      subprocess.check_output(
                          ["git", "show", "HEAD:reports/nd/m9_cause_prereg.md"], cwd=ROOT, text=True), re.M):
@@ -142,7 +168,7 @@ def main():
         for label in arms
     }
     if s191:
-        reading = reading_s191(scores, PATCH_RUNS[args.run_id][2])
+        reading = reading_s195(scores) if bisect else reading_s191(scores, PATCH_RUNS[args.run_id][2])
         (out / "summary.json").write_text(json.dumps({"run_id": args.run_id, "reading": reading, "arms": scores}, indent=2))
         print(reading)
         return
