@@ -300,8 +300,8 @@ def main():
     if args.run_id.startswith("M9-S187"):
         if not args.gen3_result:
             parser.error("S187 requires the valid S186 summary (--gen3-result)")
-        prior = json.loads(args.gen3_result.read_text())
-        if prior.get("run_id") != "M9-S186" or prior.get("valid") is not True:
+        gen3 = json.loads(args.gen3_result.read_text())
+        if gen3.get("run_id") != "M9-S186" or gen3.get("valid") is not True:
             raise RuntimeError("complete a valid S186 first")
     for key in ("ND_CACHE_PROMPT", "ND_SAMPLING", "ND_ERASE_SLOT"):
         os.environ.pop(key, None)
