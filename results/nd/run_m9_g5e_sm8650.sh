@@ -20,7 +20,7 @@ grep -q '^## Amendment M9-G5e' reports/nd/m9_cause_prereg.md || { say "M9-G5e no
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "phone not connected; stop"; exit 1; }
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8650 ]] || { say "device is $soc; stop"; exit 1; }
 fw=$(adb shell getprop ro.build.display.id < /dev/null | tr -d '\r'); say "device $(adb shell getprop ro.product.model < /dev/null | tr -d '\r'), $soc, firmware $fw"
-[ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-13)" = e98128a585631 ] || { say "model sha differs; stop"; exit 1; }
+[ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-13)" = e98128a58563d ] || { say "model sha differs; stop"; exit 1; }
 adb shell ls $P/bin/llama-server $P/lib/libggml-htp-v75.so < /dev/null > /dev/null 2>&1 || { say "pin-hmxcap (with v75) not on the phone; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do say "a model process is running on the phone; waiting"; sleep 30; done
 

@@ -5878,3 +5878,6 @@ Registered reading: **"queue ordering plus the HVX unlock does not remove it"** 
 
 ### M9-S190 (a) result (S, read 11:14 laptop clock)
 G's Mac, `bench.nd_s190 read` per target, re-run by S with the same output: **GPU (Metal): "repeats under two processes"** (P2_a, P2_b 0 / 0 prompts varying per process, overlap 0.995); **CPU: "repeats under two processes"** (0 / 0, overlap 1.0); complete, answered, P1 arms agree. Meaning (fixed in the amendment): a second non-Qualcomm negative beside the ANE. Drafts: "Apple's Metal GPU and CPU (also with two llama.cpp processes at once, M9-S190)". (b) Intel NPU: not run.
+
+### M9-G5e run note 1 (S, 11:14 laptop clock, before any call)
+First launch (11:14) stopped at the driver's model check before any server start or call: the driver's 13-character sha prefix was mistyped (e98128a585631 for e98128a58563d; the amendment's value was right). Fixed in the driver only; relaunched. The G5d driver's prefix (5aa3ece50ab33) checked against the board-side 3B hash on the SM8650: equal.
