@@ -164,6 +164,10 @@ CANDIDATES = {
     # `--allow-requantize <q4> <f16> F16`, 2357 MiB; amendment M9-S194 in reports/nd/m9_cause_prereg.md
     "Llama-3.2-1B-Instruct-F16-from-q4.gguf":
         "17fc197bc4dd7231ddb5b7bef4aab2ae64c9b46e75470724e27299c6e5647e85",
+    # M9-S200 file b (27 Nov): Q4_K_M made from the registered 3B Q4_0 (5aa3ece5...) by the pinned host llama-quantize 99b95488c
+    # `--allow-requantize ... Q4_K_M`, 2,019,377,376 B; S and G made it separately and got the same sha256
+    "Llama-3.2-3B-Instruct-Q4_K_M-from-q4.gguf":
+        "cb86f38de3c32274c2a38960bae448d51eab4e283ac86eb3391b24d69e45952f",
     "Qwen2.5-1.5B-Instruct-Q4_0-pure-embq8.gguf":
         "db159d3980c65f0dd31f489158d059fd2c5efd1dc5520ceb48d52209840e5ebd",
     "Qwen3-0.6B-Q4_0-pure-embq8.gguf":
