@@ -1507,7 +1507,9 @@ An open upstream rewrite of the backend (llama.cpp pull request \#32582~\cite{ll
 the HMX matrix-multiply kernels. We tested a build of it with the same screen on two chips (8 Gen 3 and 8 Elite): it reduces the variation but does not remove it. Its change to the HMX job queue's memory ordering, applied to our pinned
 build (whose rebuild otherwise differs only in build stamps and, as we verified by a rebuild, in the server's embedded web-interface files), does not explain the reduction on either chip: all 12 prompts varied with and without it on the 8 Gen 3 (M9-S191b) and the 8 Elite (M9-S191).
 Adding the PR's release of the HVX context before the HMX thread sleeps did not remove it either: all 12 prompts varied with and without both queue changes on both chips (M9-S192, M9-S192e).
-The PR's reduction therefore comes from a change outside the HMX job queue; which one remains open. % source: rw_part3 #32582 row and "Open, can change or hide our race"
+The PR's reduction therefore comes from a change outside the HMX job queue. It is the PR's own: upstream master at the PR's base
+(tag b12723) without the PR varies on all 12 prompts, as our pinned build does (104--105 of 120 calls changed in both, M9-S195a).
+Which part of the PR removes most of it remains open; its intermediate commits do not build one by one. % source: rw_part3 #32582 row and "Open, can change or hide our race"
 
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
