@@ -1491,8 +1491,9 @@ void and use replacements registered before their first call. Our post hoc analy
 interaction, the pooled heat test, model size) are labelled as such, and the main ones are being re-tested by registered runs.
 An open upstream rewrite of the backend (llama.cpp pull request \#32582~\cite{llamacpp}) replaces the HMX queue, the work queue and
 the HMX matrix-multiply kernels. We tested a build of it with the same screen on two chips (8 Gen 3 and 8 Elite): it reduces the variation but does not remove it. Its change to the HMX job queue's memory ordering, applied to our pinned
-build (whose rebuild also changed one host-side library for a reason we did not trace), does not explain the reduction on either chip: all 12 prompts varied with and without it on the 8 Gen 3 (M9-S191b) and the 8 Elite (M9-S191); which other change in
-the PR is responsible remains open. % source: rw_part3 #32582 row and "Open, can change or hide our race"
+build (whose rebuild also changed one host-side library for a reason we did not trace), does not explain the reduction on either chip: all 12 prompts varied with and without it on the 8 Gen 3 (M9-S191b) and the 8 Elite (M9-S191).
+Adding the PR's release of the HVX context before the HMX thread sleeps did not remove it either: all 12 prompts varied with and without both queue changes on the 8 Gen 3 (M9-S192).
+On that chip the PR's reduction therefore comes from a change outside the HMX job queue; which one remains open. % S192 on 8 Gen 3 only; S192e (8 Elite) pending % source: rw_part3 #32582 row and "Open, can change or hide our race"
 
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
