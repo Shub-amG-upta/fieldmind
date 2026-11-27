@@ -31,32 +31,26 @@ take_g() {   # label -> 0 if G's package is here and checks
   (cd $d/$pk && shasum -a 256 -c $mf --quiet) || { say "$label: G package differs from its manifest; not used"; return 1; }
   PKG[$label]=$d/$pk; MAN[$label]=$mf; return 0; }
 until grep -q "M9-S193 done" results/nd/m9_s193_agent_sm8650/m9.log 2>/dev/null || ! pgrep -f "zsh results/nd/run_m9_s19[3]" > /dev/null; do sleep 120; done
-say "M9-S193 finished; looking for G's packages"
-while true; do
-  git pull -q --no-rebase --no-edit origin nd-paper > /dev/null 2>&1
-  missing=0; for spec in $SPECS; do set -- ${=spec}; [[ -n ${PKG[$2]:-} ]] || take_g $2 || missing=$((missing + 1)); done
-  [ $missing -eq 0 ] && { say "all three packages from G"; break; }
-  [ $(date +%s) -ge $FALLBACK_AT ] && { say "$missing package(s) still missing at the fallback time; building them here"; break; }
-  sleep 300
-done
-need_build=0; for spec in $SPECS; do set -- ${=spec}; [[ -n ${PKG[$2]:-} ]] || need_build=1; done
-if [ $need_build -eq 1 ]; then
+say "M9-S193 finished; screening each package as soon as it arrives (v3 order: a, b, c)"
+build_here() {   # label sha -> PKG/MAN set if built here (Docker only now; S193 is over)
+  local label=$1 sha=$2
   docker info > /dev/null 2>&1 || { open -a Docker; for i in {1..60}; do docker info > /dev/null 2>&1 && break; sleep 10; done; }
   docker pull -q $ND_IMAGE > /dev/null 2>&1 || say "image pull failed"
-  for spec in $SPECS; do
-    set -- ${=spec}; rid=$1; label=$2; sha=$3
-    [[ -n ${PKG[$label]:-} ]] && continue
-    if [ ! -s $ROOT/$label/MANIFEST.sha256 ]; then
-      [ -d $ROOT/$label/src ] || git clone -q $SRCREPO $ROOT/$label/src
-      say "$label: build here $sha (jobs $ND_JOBS, image v0.8, UI $HF_UI_VERSION)"
-      zsh bench/nd_build_m3.sh $sha $label >> $LOG 2>&1 || { say "$label: build failed; recorded as not buildable"; continue; }
-    fi
-    PKG[$label]=$ROOT/$label/pkg/llama.cpp; MAN[$label]=$ROOT/$label/MANIFEST.sha256
-  done
+  if [ ! -s $ROOT/$label/MANIFEST.sha256 ]; then
+    [ -d $ROOT/$label/src ] || git clone -q $SRCREPO $ROOT/$label/src
+    say "$label: build here $sha (jobs $ND_JOBS, image v0.8, UI $HF_UI_VERSION)"
+    zsh bench/nd_build_m3.sh $sha $label >> $LOG 2>&1 || { say "$label: build failed; recorded as not buildable"; osascript -e 'quit app "Docker"' 2>/dev/null; return 1; }
+  fi
   osascript -e 'quit app "Docker"' 2>/dev/null; sleep 20
-fi
+  PKG[$label]=$ROOT/$label/pkg/llama.cpp; MAN[$label]=$ROOT/$label/MANIFEST.sha256; }
 for spec in $SPECS; do
   set -- ${=spec}; rid=$1; label=$2; sha=$3
+  while [[ -z ${PKG[$label]:-} ]]; do
+    git pull -q --no-rebase --no-edit origin nd-paper > /dev/null 2>&1
+    take_g $label && { say "$label: G's package taken"; break; }
+    [ $(date +%s) -ge $FALLBACK_AT ] && { say "$label: not pushed by the fallback time; building here"; build_here $label $sha || break; break; }
+    sleep 300
+  done
   SRC=${PKG[$label]:-}; MANI=${MAN[$label]:-}; DST=/data/local/tmp/llm/nd_m3/$label
   [[ -n $SRC && -s $MANI ]] || { say "$rid: no package; not run"; continue; }
   (cd $SRC && shasum -a 256 -c $MANI --quiet) || { say "$rid: package differs from its manifest; not run"; continue; }
