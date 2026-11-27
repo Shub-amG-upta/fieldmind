@@ -18,7 +18,7 @@ say "M9-G5d driver start (sm8750)"
 grep -q '^## Amendment M9-G5d' reports/nd/m9_cause_prereg.md || { say "M9-G5d not in the pre-registration; stop"; exit 1; }
 [ "$(shasum -a 256 $IDS | cut -c1-16)" = a3fc2c5309dcc5a5 ] || { say "prompt file differs from the registered sha256; stop"; exit 1; }
 [[ "$(adb get-state 2>/dev/null)" == device ]] || { say "phone not connected; stop"; exit 1; }
-soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750 ]] || { say "device is $soc; stop"; exit 1; }
+soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == SM8750* ]] || { say "device is $soc; stop"; exit 1; }
 fw=$(adb shell getprop ro.build.display.id < /dev/null | tr -d '\r'); say "device $(adb shell getprop ro.product.model < /dev/null | tr -d '\r'), $soc, firmware $fw"
 [ "$(adb shell sha256sum /data/local/tmp/llm/$MODEL < /dev/null | cut -c1-13)" = 5aa3ece50ab33 ] || { say "model sha differs; stop"; exit 1; }
 adb shell ls $P/bin/llama-server $P/lib/libggml-htp-v79.so < /dev/null > /dev/null 2>&1 || { say "pin-hmxcap (with v79) not on the phone; stop"; exit 1; }
