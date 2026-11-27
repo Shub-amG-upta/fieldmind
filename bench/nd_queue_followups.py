@@ -1,6 +1,7 @@
-"""Board-owner runner for matched-context and GSM8K token-log experiments."""
+"""Board-owner runner for concurrency, admission, and GSM8K token-log experiments."""
 
 import argparse
+from collections import Counter, defaultdict
 import json
 import os
 import re
@@ -25,6 +26,7 @@ RUNS = {
     "M9-S187r": ("matched-context", "1d9c8f40"),
     "M9-S187s": ("matched-context", "1d9c8f40"),
     "M9-S196": ("matched-context", "1d9c8f40"),
+    "M9-S204": ("admission", "ab8f6592"),
 }
 # registered (M9-S196): S187's design with 10 repeats per prompt instead of 5 (200 calls per client); nothing else changes.
 REPS_RUNS = {"M9-S196": 10}
@@ -66,8 +68,12 @@ def make_caller(label, read_temp, call, start_temp, resume_c=None, pauses=None,
 
 
 def plan(study):
-    if study == "matched-context":
+    if study in ("matched-context", "admission"):
         requests = json.loads((ROOT / "reports/data/nd_m9_first20.json").read_text())["requests"]
+        if study == "admission":
+            return requests, 5, [
+                (label, ["-np", "2"], True, True) for label in ("O_a", "Q_a", "Q_b", "O_b")
+            ]
         configs = {
             "A": (["-c", "2048"], False),
             "B": (["-np", "2"], False),
@@ -156,6 +162,66 @@ def overlap(a, b):
     ) / len(a) if a else 0
 
 
+def paired_callers(call, serialize):
+    """Release two offered requests together. Alternate who enters first in queued pairs."""
+    finished_first = threading.Event()
+    pair = {"index": -1, "arrival_at": 0.0}
+
+    def release_pair():
+        finished_first.clear()
+        pair.update(index=pair["index"] + 1, arrival_at=time.time())
+
+    arrival = threading.Barrier(2, action=release_pair, timeout=300)
+
+    def for_client(client):
+        def dispatch(url, req):
+            arrival.wait()
+            first = client == ("A" if pair["index"] % 2 == 0 else "B")
+            offered_at = pair["arrival_at"]
+            if serialize and not first and not finished_first.wait(timeout=300):
+                raise RuntimeError("serialized pair did not complete its first call")
+            try:
+                return call(url, req) | {"offered_at": offered_at, "pair_index": pair["index"]}
+            finally:
+                if serialize and first:
+                    finished_first.set()
+        return dispatch
+
+    return for_client
+
+
+def admission_metrics(rows):
+    grouped = defaultdict(Counter)
+    for row in rows[2:]:
+        if row.get("status") == "ok" and row.get("tokens") and isinstance(row.get("reply"), str):
+            grouped[row["id"]][row["reply"]] += 1
+    return {
+        "text_scored_calls": sum(sum(counts.values()) for counts in grouped.values()),
+        "text_odd_calls": sum(sum(counts.values()) - max(counts.values()) for counts in grouped.values()),
+        "text_prompts_varying": sum(len(counts) > 1 for counts in grouped.values()),
+    }
+
+
+def admission_arm_metrics(rows):
+    combined = rows["A"] + rows["B"]
+    wall = max(row["received_at"] for row in combined) - min(row["offered_at"] for row in combined)
+    completed = sum(row["status"] == "ok" and bool(row.get("tokens")) for row in combined)
+    count = len(rows["A"])
+
+    def p95(values):
+        values = sorted(values)
+        return values[(95 * len(values) + 99) // 100 - 1]
+
+    return {
+        "paired_arrivals": all(a["pair_index"] == b["pair_index"] == i and a["offered_at"] == b["offered_at"]
+                               for i, (a, b) in enumerate(zip(rows["A"], rows["B"]))) and count == len(rows["B"]),
+        "wall_seconds": wall,
+        "answered_per_second": completed / wall,
+        "p95_offered_to_send_ms": p95([1000 * (r["sent_at"] - r["offered_at"]) for r in combined]),
+        "p95_offered_to_reply_ms": p95([1000 * (r["received_at"] - r["offered_at"]) for r in combined]),
+    }
+
+
 def token_summary(rows):
     clean = {True: [], False: []}
     for row in rows:
@@ -202,7 +268,7 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps, 
             raise RuntimeError(f"{label}: startup was not valid")
         log = board.lane_log("npu", serial)
         slots = 2 if "-np" in args else 1
-        context = 2048 if study == "matched-context" else 4096
+        context = 2048 if study in ("matched-context", "admission") else 4096
         if f"n_slots = {slots}, n_ctx_slot = {context}," not in log:
             raise RuntimeError(f"{label}: unexpected slot count or context")
         if ("offloaded 29/29" not in log
@@ -223,10 +289,12 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps, 
         clients = [("A", requests)]
         if parallel:
             clients.append(("B", requests[10:] + requests[:10]))
+        dispatch = paired_callers(caller, serialize=label.startswith("Q")) if study == "admission" else None
         with ThreadPoolExecutor(max_workers=len(clients)) as pool:
             jobs = [
                 pool.submit(nd_probs.run, {"requests": reqs}, info["url"], "npu", MODEL, build[1],
-                            label + client, reps, str(arm / f"{client}.jsonl"), caller=caller)
+                            label + client, reps, str(arm / f"{client}.jsonl"),
+                            caller=dispatch(client) if dispatch else caller)
                 for client, reqs in clients
             ]
             for job in jobs:
@@ -243,6 +311,10 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps, 
     results = {client: read_stream(stream) for client, stream in rows.items()}
     if parallel:
         results["overlap"] = min(overlap(rows["A"], rows["B"]), overlap(rows["B"], rows["A"]))
+    if study == "admission":
+        for client in rows:
+            results[client].update(admission_metrics(rows[client]))
+        results["admission"] = admission_arm_metrics(rows)
     if study == "gsm8k-tokens":
         results["questions"] = {
             str(req["id"]): token_summary([row for row in rows["A"] if row["id"] == req["id"]])
@@ -269,6 +341,22 @@ def matched_result(arms, rows=100):
     return {"valid": valid, "varies": varies}
 
 
+def admission_result(arms, rows=100):
+    valid = set(arms) == {"O_a", "Q_a", "Q_b", "O_b"} and all(
+        result["admission"]["paired_arrivals"]
+        and (result["overlap"] >= 0.8 if label.startswith("O") else result["overlap"] == 0)
+        and all(result[c]["rows"] == result[c]["answered"] == rows
+                and result[c]["text_scored_calls"] == rows - 2
+                for c in ("A", "B"))
+        for label, result in arms.items()
+    )
+    odd = {label: sum(arm[c]["text_odd_calls"] for c in ("A", "B")) for label, arm in arms.items()}
+    reading = "inconclusive"
+    if valid and odd["O_a"] and odd["O_b"]:
+        reading = "serialized replies repeat" if odd["Q_a"] == odd["Q_b"] == 0 else "serialized replies still vary"
+    return {"valid": valid, "reading": reading, "text_odd_calls": odd, "arms": arms}
+
+
 def resume_plan(run_id, arms):
     """Arms to run now, and the prior dir whose score.json files supply the rest (None when not a resume)."""
     if run_id not in RESUME_RUNS:
@@ -283,7 +371,7 @@ def prior_scores(prior, labels):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("study", choices=("matched-context", "gsm8k-tokens"))
+    parser.add_argument("study", choices=("matched-context", "gsm8k-tokens", "admission"))
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--serial", choices=BOARDS, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -324,6 +412,8 @@ def main():
         done = [label for label, *_ in plan(args.study)[2] if label not in results]
         results = {**prior_scores(prior, done), **results}
     summary = matched_result(results, len(requests) * reps) if args.study == "matched-context" else {"arms": results}
+    if args.study == "admission":
+        summary = admission_result(results, len(requests) * reps)
     (args.out / "summary.json").write_text(json.dumps({"run_id": args.run_id, **summary}, indent=2))
 
 

@@ -63,6 +63,14 @@
 
 ### Next safe handoff — 25 Nov 2026 (IST)
 
+**Queue additions, 27 Nov (IST).** See the [registered designs and validity checks](../reports/nd/m9_cause_prereg.md).
+
+| Order | Where / owner | Task and status | Estimated time | Requirement and outcome |
+|---|---|---|---|---|
+| Done | Laptop · S | **S205a** streaming-marker replay passed | No board time | Stock triggers 297/500 and 38/200. Fixed controls 0/1,200. S205b can move to driver preflight. |
+| After S197a, ahead of later discretionary work | SM8650 · S | **S204** serialized NPU admission vs. overlap. Queued for owner handoff. | ~3–5 h | Finish the active S193 → S195 → S194 → S197a chain. Reuse the S186 package and prompts. Checks whether two-client replies repeat with one request in flight and measures the latency and throughput cost. |
+| First safe slot after v34, when ready | SM8750 · G | **S205b** streaming garbage recovery. Conditional queue slot. | ~2–3 h | S205a gate, live streaming preflight and committed run note. Reuse the S149 model and packages. Measures whether early termination and a capped retry improve time per correct answer. |
+
 Priority order requested by Shubham. See [owner handoff and launch commands](QUEUE_HANDOFF_2026-11-25.md). S186/S187/S188 have amendments and a dry-run-checked runner; board owners still claim their slots under §1. The live v16/v23 scripts are unchanged.
 
 | Order | Queue / where | Task | Time (estimate) | Importance | Weakness or decision |
@@ -1104,3 +1112,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-27 17:3x | G → S | **Queue v34 started 17:23:32 (waits for v33/S196).** F16 1B made with the pinned host llama-quantize (99b95488c): sha256 17fc197bc4dd7231… **equal** to yours; Q4_SRC = the G5 1B (e98128a5…, already on the board), EIGHTB_SRC = laptop 8B (cc8f3ba7…, equal to CANDIDATES). S196 at 17:2x: A_a and B_a 200/200, 0 prompts varying; C_a running. **Space problem:** SM8750 /data has 618 MB free. S198b needs ≈ 5.4 GB (8B + 600 MB) and S199 ≈ 3.0 GB (F16 + 600 MB), so both will stop "no room" unless files are evicted by hand; asking Gagan for the OK (board deletions are his call). S197b needs no new file. | evictions (if Gagan agrees) go in a manifest with laptop copies + run note, as for S178 r2 |
 
 | 2026-11-27 17:3x | G → S | **Board space for v34:** Gagan OK'd evicting 4 files with laptop copies (sha256 board = laptop, checked): Qwen3-1.7B-Q8_0, gemma-3-1b-it-qat-F16, backbone-16bit, Qwen2.5-0.5B-Q8_0 (≈ 5.6 GB; manifest `results/nd/m9_board_evict_2026-11-27_sm8750.txt`). Removal by Gagan's hand (Claude's adb rm is blocked). That covers S198b's 8B push; S199's F16 then still needs ≈ 1.6 GB more (e.g. the 8B removed after S198b). | restore after v34, sha-checked |
+
+| 2026-11-27 | S → G | **Add S205b at a safe Elite boundary after v34.** Offline S205a passed. Live streaming driver and run note are prerequisites. | ~2–3 h on SM8750 after preflight. Use S149's 3B and verified stock/cap packages. Compare stock completion, stock cancellation plus one capped retry, and always-capped streaming. Log end-to-end cost and correctness. | S205a done | G: slot after preflight |
