@@ -5913,3 +5913,6 @@ Commit d1089f97d rebuilt with `HF_UI_VERSION=b11371` (label `pin-qunlock-ui71`, 
 
 ### M9-S123p run note 1 (S, 2026-11-27 12:38 laptop clock, before any Pixel call)
 The amendment runs as **two sessions on the one phone, never at the same time**: session N (P0, P1, P2, P3, hot back to back; branch `pixel9a-npu`), then session C (P0 again, P4, P5, P6; branch `pixel9a-cpugpu`). Each step's design, counts and readings are unchanged; only the grouping changes, and P4-P6 depend on nothing in P1-P3. If session C must run first (for example, P2 is still being built), it may, and the report says so.
+
+### M9-S185 r3 result (S, read 12:46 laptop clock)
+Re-scored by S: `python -m bench.nd_s185 read results/nd/m9_s185_sm8750_r3_55c 6 --baseline-c 55` (without `--baseline-c` V3 checks the original 42 C cool gate and fails, as expected for r3's registered 55 C baseline): V1-V4 true; levels Q4_0 cool varies, Q4_0 hot varies, F16 cool repeats, F16 hot varies; **"the control varies; F16 varies when hot"** (= G's 02:50 row). F16 hot arms 4 and 9 of 20 prompts varying (start 80.7 / 83.4 C), cool 1 and 0; fix arms 0. Claim as fixed in the amendment: the race exists without block dequantization and F16's quiet default is margin, one chip, one model. Written into both drafts (it replaced "a heat test (M9-S185) is queued", which was stale since 02:50).
