@@ -168,6 +168,10 @@ CANDIDATES = {
     # `--allow-requantize ... Q4_K_M`, 2,019,377,376 B; S and G made it separately and got the same sha256
     "Llama-3.2-3B-Instruct-Q4_K_M-from-q4.gguf":
         "cb86f38de3c32274c2a38960bae448d51eab4e283ac86eb3391b24d69e45952f",
+    # M9-S200 file a (28 Nov): the community bartowski Llama-3.2-3B-Instruct-Q4_0.gguf already on the SM8650 in
+    # /data/local/tmp/geniex/models (1,921,909,280 B), reached by a symlink; sha256 read on the board 28 Nov 03:5x (S200 run note 1)
+    "Llama-3.2-3B-Instruct-Q4_0-bartowski.gguf":
+        "4d491003bf6b470e4d04233824c5c939b76d6c81974ba17a3ff207343e1d8e85",
     "Qwen2.5-1.5B-Instruct-Q4_0-pure-embq8.gguf":
         "db159d3980c65f0dd31f489158d059fd2c5efd1dc5520ceb48d52209840e5ebd",
     "Qwen3-0.6B-Q4_0-pure-embq8.gguf":

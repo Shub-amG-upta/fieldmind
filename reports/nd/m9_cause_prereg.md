@@ -6077,3 +6077,18 @@ M9-S195d build commit: 99f2676e6c99e089a1c3387d940b4daa1e377861
 M9-S195e build commit: bf459be305bb9270154334f8d292854e01331e63
 
 ## Amendment M9-S195e (pointer only: see "## Amendment M9-S195d (and M9-S195e)" above)
+
+### M9-S194 result (S, read 2026-11-28 03:5x laptop clock): **no reading — invalid (V1 and V3 fail)**
+- Ran 22:43-02:00 on the SM8650, all 12 arms, 120 / 120 ok rows each (V4 true), 4 threads, 17 / 17 layers on HTP0 (V2 true); cap line in the four C arms only, as expected.
+- **V1 fails:** the capped F16 arms are not repeat-stable: Ch_a and Ch_b each have 2 of 12 prompts varying, all log-prob only (varying_tokens 0 in both). Capped Q4_0 (C4_a, C4_b): 0 / 12. So the reference for F16 is not defined by the registered rule.
+- **V3 fails:** all four hot arms reached the 65.5 C top-up target (top-up end 65.5 / 65.5 / 66.7 / 65.9 C, 10-12 passes, 315-431 s), but the start reading taken right after the top-up, which V3 gates, was 56.2 / 57.0 / 58.1 / 57.4 C. The cause of the 8-9 C gap between the two readings is **not tested** and is not attributed here. Cool arms passed (gate 31.8-34.9 C).
+- **Reported only (not a reading):** prompts varying of 12, a / b: D4c 9 / 10, D4h 11 / 12, Dhc 3 / 4, Dhh 5 / 10, C4 0 / 0, Ch 2 / 2 (log-prob only). Token-changing prompts: D4c 2 / 3, D4h 3 / 3, all F16 arms 0.
+- Any rerun is a new registration (start-reading rule and F16 reference rule would have to be fixed first).
+
+### M9-S197a result (S, 2026-11-28): **not run: the heater is unsafe on this board**
+- Driver started 02:00:39 after S194; plan W W R R …; step 0 (10-min heater check, no model call) started at cpu_max_c 53.6 C and reached **92.3 C** (≥ 90 C registered limit) → "not run: heater unsafe" at 02:10:44, as registered. No model call. S197b (SM8750) is unaffected and runs in G's queue v36.
+
+### M9-S200 run note 1 (S, 2026-11-28 03:5x laptop clock, BEFORE any M9-S200 call)
+- **File a sha.** Read on the idle SM8650: `/data/local/tmp/geniex/models/Llama-3.2-3B-Instruct-Q4_0.gguf`, 1,921,909,280 B (= the size in the driver), sha256 `4d491003bf6b470e4d04233824c5c939b76d6c81974ba17a3ff207343e1d8e85`; added to `bench.board.CANDIDATES` as `Llama-3.2-3B-Instruct-Q4_0-bartowski.gguf` (the symlink name). It is the community file as found on the board; it is not compared with a download (no second source checked).
+- **Board space for file b (standing rule: back up, sha-check, then delete).** /data has 2.2 GB free; file b needs 1,926 + 600 MB. Proposed eviction: `Llama-3.2-1B-Instruct-F16-from-q4.gguf` (2,479,595,328 B; S194 is done): board sha256 = laptop copy (`device/models/`) = CANDIDATES = 17fc197b…, checked 03:5x. **Not deleted:** Claude's `adb shell rm` was blocked by the tool's permission check; the deletion waits for Shubham's hand. Until then the driver stops at its file-b room check, before any call.
+- **Start:** after the eviction, `WAIT_FOR=none-xyz-s200` (S197a ended without a call; S204 belongs to another session and has no driver here).
