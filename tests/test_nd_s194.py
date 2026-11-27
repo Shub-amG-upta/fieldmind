@@ -149,3 +149,27 @@ def test_run_arm_hot_tops_up_and_fix_env(tmp_path):
 def test_run_arm_refuses_hot_board(tmp_path):
     with pytest.raises(RuntimeError, match="unsafe"):
         S.run_arm("D4c_a", tmp_path, FakeOps([95.0]), lambda *a: [], lambda u: None, gate_c=34.0)
+
+
+def test_chip_constants_for_s199():
+    assert S.CHIPS["sm8650"] == {"hot_c": S.HOT_C, "cool_c": S.COOL_C, "threads": S.THREADS}
+    assert S.CHIPS["sm8750"] == {"hot_c": 74.5, "cool_c": 42.0, "threads": 6}
+    lane6 = LANE_OK.replace("threads 4", "threads 6")
+    rows, lanes, st = build(HOT4, starts={"D4c_a": {"gate_c": 41.0}})
+    lanes = {a: v.replace("threads 4", "threads 6") for a, v in lanes.items()}
+    for a in st:
+        if parts(a)[2] == "hot":
+            st[a]["cpu_max_c"] = 74.6
+    assert all(S.score(rows, lanes, st, **S.CHIPS["sm8750"])["validity"].values())
+    st["Dhh_a"]["cpu_max_c"] = 70.0                 # hot enough for the 8 Gen 3, not for the 8 Elite
+    assert not S.score(rows, lanes, st, **S.CHIPS["sm8750"])["validity"]["V3_start_temperatures"]
+    assert lane6
+
+
+def test_run_arm_uses_the_chips_hot_gate(tmp_path):
+    seen = []
+    def topup(ops, block, hot_c):
+        seen.append(hot_c)
+        return {"reached": True}
+    S.run_arm("D4h_a", tmp_path, FakeOps([30.0]), lambda *a: arm_rows(0), lambda u: None, gate_c=40.0, topup=topup, hot_c=74.5)
+    assert seen == [74.5]

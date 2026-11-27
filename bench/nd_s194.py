@@ -38,6 +38,9 @@ HEAT_MAX_S = 900
 FIX_ENV = "ND_HMX_NHVX=1"
 CAP_LINE = "nd hmxcap: HMX matmuls use 1 HVX threads"
 assert (VARIES_MIN, REPEAT_MAX) == (3, 1)   # S185's registered levels, reused unchanged
+# per-chip constants: sm8650 = M9-S194; sm8750 = M9-S199 (hot 74.5 C = M9-S185's, cool 42.0 C = COOL_C_SM8750, 6 threads)
+CHIPS = {"sm8650": {"hot_c": 65.5, "cool_c": 35.1, "threads": 4},
+         "sm8750": {"hot_c": 74.5, "cool_c": 42.0, "threads": 6}}
 
 
 def token_record(r: dict) -> str | None:
@@ -151,7 +154,7 @@ def heat_topup(ops, block, hot_c: float = HOT_C, max_s: float = HEAT_MAX_S, cloc
     return {"start_c": t0, "end_c": t, "passes": passes, "seconds": round(clock() - start, 1), "reached": bool(t is not None and t >= hot_c)}
 
 
-def run_arm(arm: str, out: Path, ops, block, warm, *, gate_c: float | None, topup=heat_topup) -> dict:
+def run_arm(arm: str, out: Path, ops, block, warm, *, gate_c: float | None, topup=heat_topup, hot_c: float = HOT_C) -> dict:
     kind, fmt, cond, _ = parts(arm)
     out.mkdir(parents=True, exist_ok=True)
     rows_path = out / f"{arm}.jsonl"
@@ -164,7 +167,7 @@ def run_arm(arm: str, out: Path, ops, block, warm, *, gate_c: float | None, topu
     try:
         for _ in range(WARMUP):
             warm(ops.url)
-        heat = topup(ops, block) if cond == "hot" else None
+        heat = topup(ops, block, hot_c) if cond == "hot" else None
         start = {"gate_c": gate_c, "cpu_max_c": ops.temp(), "heat_topup": heat, "laptop_time": time.strftime("%F %T")}
         (out / f"{arm}.start.json").write_text(json.dumps(start))
         rows = block(ops.url, arm, 0)
@@ -198,11 +201,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run"); r.add_argument("arm", choices=ARMS); r.add_argument("out", type=Path); r.add_argument("pkg")
-    r.add_argument("--gate-c", type=float)
-    rd = sub.add_parser("read"); rd.add_argument("out", type=Path)
+    r.add_argument("--gate-c", type=float); r.add_argument("--chip", choices=CHIPS, default="sm8650")
+    rd = sub.add_parser("read"); rd.add_argument("out", type=Path); rd.add_argument("--chip", choices=CHIPS, default="sm8650")
     a = ap.parse_args(argv)
     if a.cmd == "read":
-        print(json.dumps(read_dir(a.out), indent=1))
+        print(json.dumps(read_dir(a.out, **CHIPS[a.chip]), indent=1))
         return 0
     from bench.nd_s185_run import BoardOps
     from bench.nd_shape_run import call
@@ -210,7 +213,8 @@ def main(argv=None) -> int:
     assert len(doc["requests"]) == N_PROMPTS
     ops = BoardOps(a.pkg)
     try:
-        res = run_arm(a.arm, a.out, ops, stress_block(doc, a.out), lambda url: call(url, doc["requests"][0]["ids"]), gate_c=a.gate_c)
+        res = run_arm(a.arm, a.out, ops, stress_block(doc, a.out), lambda url: call(url, doc["requests"][0]["ids"]), gate_c=a.gate_c,
+                      hot_c=CHIPS[a.chip]["hot_c"])
     except Exception as e:
         print(json.dumps({"arm": a.arm, "fatal": f"{type(e).__name__}: {e}"}))
         return 2
