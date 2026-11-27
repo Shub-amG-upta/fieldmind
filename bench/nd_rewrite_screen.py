@@ -35,6 +35,8 @@ BISECT_RUNS = {
     "M9-S195a": ("pr-abca69200", "M9-S195a build commit"),   # master b12723, none of the PR
     "M9-S195b": ("pr-e17f76366", "M9-S195b build commit"),   # + PR commit 1 (DMA pipeline, htp_tensor_read, cache/mdev cleanup)
     "M9-S195c": ("pr-d8b42399c", "M9-S195c build commit"),   # + PR commits 1-4 (graph lowering, host solver, INT-HMX W8A8 matmul)
+    "M9-S195d": ("pr-99f2676e6", "M9-S195d build commit"),   # + PR commits 1-14 (first buildable after commit 1's blocker)
+    "M9-S195e": ("pr-bf459be30", "M9-S195e build commit"),   # + PR commits 1-15 (last backend change; 16-18 tests/scripts/docs)
 }
 LIKE_PR_MAX = 3      # registered (M9-S195): the PR head gave 1-3 of 12 prompts varying (S189b / S189c), the pin 12 of 12
 LIKE_PIN_MIN = 9

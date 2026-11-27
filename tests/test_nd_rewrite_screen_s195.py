@@ -20,4 +20,5 @@ def test_bisection_packages_are_the_registered_commits():
     assert R.BISECT_RUNS["M9-S195a"][0] == "pr-abca69200"
     assert R.BISECT_RUNS["M9-S195b"][0] == "pr-e17f76366"
     assert R.BISECT_RUNS["M9-S195c"][0] == "pr-d8b42399c"
+    assert R.BISECT_RUNS["M9-S195d"][0] == "pr-99f2676e6" and R.BISECT_RUNS["M9-S195e"][0] == "pr-bf459be30"
     assert (R.LIKE_PR_MAX, R.LIKE_PIN_MIN) == (3, 9)

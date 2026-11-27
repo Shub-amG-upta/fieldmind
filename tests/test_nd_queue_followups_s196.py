@@ -9,7 +9,7 @@ def arms(rows, answered, varying=(0, 0)):
 
 
 def test_only_s196_gets_ten_repeats():
-    assert Q.REPS_RUNS == {"M9-S196": 10} and Q.RUNS["M9-S196"] == ("matched-context", "1d9c8f40")
+    assert Q.REPS_RUNS == {"M9-S196": 10, "M9-S196r": 10} and Q.RUNS["M9-S196"] == ("matched-context", "1d9c8f40")
     assert Q.plan("matched-context")[1] == 5
 
 

@@ -26,15 +26,17 @@ RUNS = {
     "M9-S187r": ("matched-context", "1d9c8f40"),
     "M9-S187s": ("matched-context", "1d9c8f40"),
     "M9-S196": ("matched-context", "1d9c8f40"),
+    "M9-S196r": ("matched-context", "1d9c8f40"),
     "M9-S204": ("admission", "ab8f6592"),
 }
 # registered (M9-S196): S187's design with 10 repeats per prompt instead of 5 (200 calls per client); nothing else changes.
-REPS_RUNS = {"M9-S196": 10}
+REPS_RUNS = {"M9-S196": 10, "M9-S196r": 10}   # M9-S196r: the resume keeps S196's 10 repeats
 # registered (M9-S187s): resume of M9-S187r after its 22:47 USB/power drop. Runs only these arms in a new dir (C_b again
 # from call 0; S187r's partial C_b is kept, not used) and takes A_a, B_a, C_a from S187r's dir for the summary.
-RESUME_RUNS = {"M9-S187s": (("C_b", "B_b", "A_b"), "results/nd/m9_s187r_sm8750")}
+RESUME_RUNS = {"M9-S187s": (("C_b", "B_b", "A_b"), "results/nd/m9_s187r_sm8750"),
+               "M9-S196r": (("C_b", "B_b", "A_b"), "results/nd/m9_s196_sm8750")}   # M9-S196r: as S187s, after S196's 20:23 USB drop
 SAFETY_C = 95
-PAUSE_RUNS = {"M9-S187r": 60.0, "M9-S187s": 60.0, "M9-S196": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
+PAUSE_RUNS = {"M9-S187r": 60.0, "M9-S187s": 60.0, "M9-S196": 60.0, "M9-S196r": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
 PAUSE_MAX_S = 1800                # registered: a pause that has not cooled to the resume level in 30 min ends the arm
 
 

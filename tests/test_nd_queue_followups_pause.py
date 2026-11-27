@@ -57,5 +57,5 @@ def test_a_pause_that_never_cools_ends_the_arm():
 
 
 def test_the_pause_is_registered_only_for_s187r_and_its_resume():
-    assert Q.PAUSE_RUNS == {"M9-S187r": 60.0, "M9-S187s": 60.0, "M9-S196": 60.0} and Q.RUNS["M9-S187r"] == ("matched-context", "1d9c8f40")
+    assert Q.PAUSE_RUNS == {"M9-S187r": 60.0, "M9-S187s": 60.0, "M9-S196": 60.0, "M9-S196r": 60.0} and Q.RUNS["M9-S187r"] == ("matched-context", "1d9c8f40")
     assert Q.SAFETY_C == 95
