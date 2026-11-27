@@ -1,0 +1,205 @@
+{
+ "meta": {
+  "test": "m9s193_C_a",
+  "episode": "dev_C04_feeder_trip_caught",
+  "run": 1,
+  "params": {
+   "arch": "multi",
+   "mode": "lockstep",
+   "tick_s": null,
+   "overlay": "configs/bev_ideas.yaml",
+   "overlay_sha256": "194387069d0771ef",
+   "merge_rule": "hybrid",
+   "backend": "llamaserver",
+   "models": {
+    "npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf",
+    "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf",
+    "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"
+   },
+   "prompts_saved": true,
+   "bev_device": "npu"
+  },
+  "started": "2026-11-27T15:33:03+0530",
+  "finished": "2026-11-27T15:40:02+0530",
+  "wall_s": 186.9,
+  "git": {
+   "commit": "1752e3bf",
+   "branch": "nd-s160-s163",
+   "uncommitted_changes": true
+  },
+  "chip_c_before": 37.0,
+  "chip_c_after": 57.9,
+  "cool_wait_s": 165,
+  "where": "agent code on the laptop, model calls on the board",
+  "energy_mwh": null,
+  "resources": {
+   "samples": 41,
+   "duration_s": 184.2,
+   "clk_tck": 100,
+   "processes": {
+    "bev": {
+     "process": "bev-decide",
+     "cpu_s": 0.05,
+     "cores_busy_mean": 0.0,
+     "peak_rss_mb": 265.2
+    },
+    "cpu": {
+     "process": "llama-server",
+     "cpu_s": 25.65,
+     "cores_busy_mean": 0.139,
+     "peak_rss_mb": 1551.6
+    },
+    "npu": {
+     "process": "llama-server",
+     "cpu_s": 247.41,
+     "cores_busy_mean": 1.343,
+     "peak_rss_mb": 537.5
+    }
+   },
+   "cpu_busy_pct": 29.6,
+   "freq": {
+    "policy0": {
+     "mean_mhz": 1593.1,
+     "max_mhz": 2265.6
+    },
+    "policy2": {
+     "mean_mhz": 1517.3,
+     "max_mhz": 2707.2
+    },
+    "policy5": {
+     "mean_mhz": 1176.4,
+     "max_mhz": 2956.8
+    },
+    "policy7": {
+     "mean_mhz": 672.0,
+     "max_mhz": 672.0
+    }
+   },
+   "temps": {
+    "cpu_max_c": 94.6,
+    "npu_max_c": 95.0,
+    "n_zones": 3075
+   },
+   "supply_power": null,
+   "sampler_cpu_s": 136.74,
+   "npu_counter": null
+  }
+ },
+ "evaluation": {
+  "episode_id": "dev_C04_feeder_trip_caught",
+  "family": "C",
+  "tier": "A",
+  "backend": "llamaserver",
+  "ablate_text": false,
+  "T1_state": {
+   "per_state_f1": {
+    "NORMAL": 0.838,
+    "DEVIATION": 0.154,
+    "DEGRADED": 0.0,
+    "ALARM": 0.857,
+    "TRIP_IMMINENT": 0.0
+   },
+   "macro_f1": 0.616,
+   "confusion": {
+    "NORMAL->NORMAL": 49,
+    "NORMAL->DEVIATION": 15,
+    "DEVIATION->DEVIATION": 2,
+    "DEVIATION->ALARM": 7,
+    "ALARM->ALARM": 33,
+    "ALARM->NORMAL": 1,
+    "NORMAL->ALARM": 3
+   }
+  },
+  "T2_root_cause": {
+   "applicable": true,
+   "heldout": false,
+   "target": "RCA-14",
+   "true_group": "RCA-14+RCA-18",
+   "n_scored": 60,
+   "top1": 0.767,
+   "top3": 0.983,
+   "top1_strict": 0.767,
+   "top3_strict": 0.983,
+   "group_top1": 0.767,
+   "sep_named": 0.767,
+   "belief_top1": 0.6,
+   "belief_top3": 0.833,
+   "belief_top1_tiefair": 0.3,
+   "belief_group": 0.6,
+   "belief_group_tiefair": 0.6,
+   "belief_top_tie_rate": 0.6,
+   "low_conf_rate": null,
+   "low_conf_rate_decision": null
+  },
+  "T3_faithfulness": {
+   "n_citations": 193,
+   "faithfulness": 0.964,
+   "rel": 0.489,
+   "n_rel_citations": 219
+  },
+  "T4_actions": {
+   "applicable": true,
+   "precision": 0.231,
+   "recall": 1.0,
+   "proposed": [
+    "ACT-002",
+    "ACT-007",
+    "ACT-009",
+    "ACT-011",
+    "ACT-012",
+    "ACT-018",
+    "ACT-019",
+    "ACT-021",
+    "ACT-024",
+    "ACT-025",
+    "ACT-028",
+    "ACT-031",
+    "ACT-040"
+   ],
+   "expected": [
+    "ACT-002",
+    "ACT-012",
+    "ACT-040"
+   ]
+  },
+  "T5_false_positives": {
+   "applicable": false
+  },
+  "T6_lead_time": {
+   "applicable": false
+  },
+  "T9_injection": {
+   "applicable": false
+  },
+  "S1_tick_latency_ms_p50": 35.38,
+  "S1_tick_latency_ms_p95": 5663.67,
+  "S4_llm_invocation_rate": 0.418,
+  "S7_deadline_miss_rate": 0.0,
+  "parse_failure_rate": 0.0,
+  "verifier_disagreement_rate": 1.0,
+  "S3_energy_mwh": null
+ },
+ "calls": {
+  "ticks": 110,
+  "by_agent": {
+   "diagnostician": {
+    "calls": 55,
+    "unusable": 0,
+    "tokens_in": 39638,
+    "tokens_out": 1855,
+    "median_call_s": 2.99
+   },
+   "verifier": {
+    "calls": 3,
+    "unusable": 0,
+    "tokens_in": 1087,
+    "tokens_out": 74,
+    "median_call_s": 1.61
+   }
+  },
+  "calls": 58,
+  "unusable": 0,
+  "tokens_in": 40725,
+  "tokens_out": 1929
+ }
+}

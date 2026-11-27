@@ -1288,7 +1288,9 @@ detect but costs accuracy.
 cause, asks the NPU model to re-rank, validates every model answer with a gate, and merges the model's ranking into the published
 top cause with a bounded rule. Figure~\ref{fig:agent} follows a changed reply through these layers. At the default, replies
 changed on 86 of 3,560 ticks on the 8 Gen 3; the published top cause changed on 4 and the recommended actions on 4; the plant
-state and escalation never changed. With the fix every level repeated exactly, on both chips (Table~\ref{tab:agentfix}).
+state and escalation never changed. With the fix every level repeated exactly, on both chips (Table~\ref{tab:agentfix}), and so it did
+with the released fix, the HMX cap, on the 8 Gen 3: 0 of 3,560 ticks differed at any level, against 81 replies at the default in the
+same run, at about 5\,\% more wall time per episode (M9-S193).
 \textbf{How far a change travels (post hoc).} A changed reply did carry forward, but briefly. On the 8 Elite five ticks sent
 different model prompts in the two runs, each exactly one tick after a changed reply; on the 8 Gen 3 no prompt differed, but one
 changed reply kept the top cause and the actions different for two more ticks with no new reply change. Every difference had
@@ -1310,6 +1312,8 @@ run & replies & top cause & actions & plant state \\
 8 Elite default (6 thr.), 3,555 ticks & 73 & 0 & -- & 0 \\
 8 Elite fixed (3 threads) & 0 & 0 & 0 & 0 \\
 8 Gen 3 default, hot, back to back & 81 & 1 & 1 & 0 \\
+8 Gen 3 default again, 3,559 ticks & 81 & 2 & 2 & 0 \\
+8 Gen 3 HMX cap (the released fix) & 0 & 0 & 0 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table} Run hot and back to back, the top

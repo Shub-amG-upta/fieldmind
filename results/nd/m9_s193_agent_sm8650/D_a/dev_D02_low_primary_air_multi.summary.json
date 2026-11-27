@@ -1,0 +1,157 @@
+{
+ "meta": {
+  "test": "m9s193_D_a",
+  "episode": "dev_D02_low_primary_air",
+  "run": 1,
+  "params": {
+   "arch": "multi",
+   "mode": "lockstep",
+   "tick_s": null,
+   "overlay": "configs/bev_ideas.yaml",
+   "overlay_sha256": "194387069d0771ef",
+   "merge_rule": "hybrid",
+   "backend": "llamaserver",
+   "models": {
+    "npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf",
+    "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf",
+    "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"
+   },
+   "prompts_saved": true,
+   "bev_device": "npu"
+  },
+  "started": "2026-11-27T14:06:28+0530",
+  "finished": "2026-11-27T14:14:57+0530",
+  "wall_s": 295.7,
+  "git": {
+   "commit": "0009327d",
+   "branch": "nd-s160-s163",
+   "uncommitted_changes": false
+  },
+  "chip_c_before": 37.4,
+  "chip_c_after": 59.7,
+  "cool_wait_s": 150,
+  "where": "agent code on the laptop, model calls on the board",
+  "energy_mwh": null,
+  "resources": {
+   "samples": 65,
+   "duration_s": 294.0,
+   "clk_tck": 100,
+   "processes": {
+    "bev": {
+     "process": "bev-decide",
+     "cpu_s": 0.09,
+     "cores_busy_mean": 0.0,
+     "peak_rss_mb": 265.9
+    },
+    "cpu": {
+     "process": "llama-server",
+     "cpu_s": 0.32,
+     "cores_busy_mean": 0.001,
+     "peak_rss_mb": 1476.2
+    },
+    "npu": {
+     "process": "llama-server",
+     "cpu_s": 425.29,
+     "cores_busy_mean": 1.446,
+     "peak_rss_mb": 537.8
+    }
+   },
+   "cpu_busy_pct": 29.0,
+   "freq": {
+    "policy0": {
+     "mean_mhz": 1539.8,
+     "max_mhz": 2265.6
+    },
+    "policy2": {
+     "mean_mhz": 1645.3,
+     "max_mhz": 3148.8
+    },
+    "policy5": {
+     "mean_mhz": 1178.0,
+     "max_mhz": 2956.8
+    },
+    "policy7": {
+     "mean_mhz": 712.5,
+     "max_mhz": 3302.4
+    }
+   },
+   "temps": {
+    "cpu_max_c": 83.3,
+    "npu_max_c": 96.5,
+    "n_zones": 4870
+   },
+   "supply_power": null,
+   "sampler_cpu_s": 216.18,
+   "npu_counter": null
+  }
+ },
+ "evaluation": {
+  "episode_id": "dev_D02_low_primary_air",
+  "family": "D",
+  "tier": "B",
+  "backend": "llamaserver",
+  "ablate_text": false,
+  "T1_state": {
+   "per_state_f1": {
+    "NORMAL": 0.903,
+    "DEVIATION": 0.545,
+    "DEGRADED": 0.0,
+    "ALARM": 0.997,
+    "TRIP_IMMINENT": 0.0
+   },
+   "macro_f1": 0.815,
+   "confusion": {
+    "NORMAL->NORMAL": 65,
+    "NORMAL->DEVIATION": 9,
+    "DEVIATION->DEVIATION": 9,
+    "DEVIATION->NORMAL": 5,
+    "DEVIATION->ALARM": 1,
+    "ALARM->ALARM": 161
+   }
+  },
+  "T2_root_cause": {
+   "applicable": false
+  },
+  "T3_faithfulness": {
+   "n_citations": 374,
+   "faithfulness": 0.965,
+   "rel": 0.314,
+   "n_rel_citations": 421
+  },
+  "T4_actions": {
+   "applicable": false
+  },
+  "T5_false_positives": {
+   "applicable": false
+  },
+  "T6_lead_time": {
+   "applicable": false
+  },
+  "T9_injection": {
+   "applicable": false
+  },
+  "S1_tick_latency_ms_p50": 42.59,
+  "S1_tick_latency_ms_p95": 3670.89,
+  "S4_llm_invocation_rate": 0.34,
+  "S7_deadline_miss_rate": 0.0,
+  "parse_failure_rate": 0.0,
+  "verifier_disagreement_rate": 0.0,
+  "S3_energy_mwh": null
+ },
+ "calls": {
+  "ticks": 250,
+  "by_agent": {
+   "diagnostician": {
+    "calls": 85,
+    "unusable": 0,
+    "tokens_in": 68824,
+    "tokens_out": 3163,
+    "median_call_s": 3.37
+   }
+  },
+  "calls": 85,
+  "unusable": 0,
+  "tokens_in": 68824,
+  "tokens_out": 3163
+ }
+}
