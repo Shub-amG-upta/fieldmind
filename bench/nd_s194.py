@@ -57,10 +57,10 @@ def varying_tokens(rows: list[dict]) -> int:
     return sum(len(v) > 1 for v in recs.values())
 
 
-def fix_agrees(rows_a: list[dict], rows_b: list[dict], n_prompts: int = N_PROMPTS) -> tuple[dict, bool]:
+def fix_agrees(rows_a: list[dict], rows_b: list[dict], n_prompts: int = N_PROMPTS, rec=record) -> tuple[dict, bool]:
     ref: dict = {}
     for r in rows_a + rows_b:
-        k = record(r)
+        k = rec(r)
         if k is not None:
             ref.setdefault(r["id"], set()).add(k)
     ok = len(ref) == n_prompts and all(len(v) == 1 for v in ref.values())
@@ -79,18 +79,22 @@ def complete(rows: list[dict], n_prompts: int = N_PROMPTS, reps: int = REPS) -> 
 
 
 def score(rows: dict, lanes: dict, starts: dict, *, hot_c: float = HOT_C, cool_c: float = COOL_C,
-          threads: int = THREADS, layers: int = LAYERS, n_prompts: int = N_PROMPTS, reps: int = REPS) -> dict:
-    out: dict = {"arms": {}}
+          threads: int = THREADS, layers: int = LAYERS, n_prompts: int = N_PROMPTS, reps: int = REPS, rules: str = "s194") -> dict:
+    """rules "s194": as registered. rules "s194r" (amendment M9-S194r): V1 compares the C arms by token ids only (log-probabilities
+    ignored, Shubham's 27 Nov rule), and V3 for a hot arm reads the top-up's own end reading (the one that ended the top-up)."""
+    assert rules in ("s194", "s194r")
+    rec = token_record if rules == "s194r" else record
+    out: dict = {"arms": {}, "rules": rules}
     refs, v1 = {}, True
     for f in ("4", "h"):
-        refs[f], ok = fix_agrees(rows[f"C{f}_a"], rows[f"C{f}_b"], n_prompts)
+        refs[f], ok = fix_agrees(rows[f"C{f}_a"], rows[f"C{f}_b"], n_prompts, rec)
         v1 &= ok
     v3 = True
     for a in ARMS:
         _, _, cond, _ = parts(a)
         st = starts.get(a) or {}
         if cond == "hot":
-            t = st.get("cpu_max_c")
+            t = (st.get("heat_topup") or {}).get("end_c") if rules == "s194r" else st.get("cpu_max_c")
             v3 &= t is not None and math.isfinite(t) and hot_c <= t < SAFE_C
         elif cond == "cool":
             g = st.get("gate_c")
@@ -108,7 +112,8 @@ def score(rows: dict, lanes: dict, starts: dict, *, hot_c: float = HOT_C, cool_c
         st = starts.get(a) or {}
         out["arms"][a] = {"varying": varying(rs), "varying_tokens": varying_tokens(rs), "calls": len(rs),
                           "gate_c": st.get("gate_c"), "start_c": st.get("cpu_max_c"),
-                          "changed": sum(record(r) != refs[f].get(r["id"]) for r in rs) if k == "D" else None,
+                          "changed": sum(rec(r) != refs[f].get(r["id"]) for r in rs) if k == "D" else None,
+                          "topup_end_c": (st.get("heat_topup") or {}).get("end_c"),
                           "median_s": round(lat[len(lat) // 2] / 1000, 3) if lat else None}
     if not all(val.values()):
         out["reading"] = "no reading: invalid (" + ", ".join(x for x, ok in val.items() if not ok) + ")"
@@ -203,9 +208,10 @@ def main(argv=None) -> int:
     r = sub.add_parser("run"); r.add_argument("arm", choices=ARMS); r.add_argument("out", type=Path); r.add_argument("pkg")
     r.add_argument("--gate-c", type=float); r.add_argument("--chip", choices=CHIPS, default="sm8650")
     rd = sub.add_parser("read"); rd.add_argument("out", type=Path); rd.add_argument("--chip", choices=CHIPS, default="sm8650")
+    rd.add_argument("--rules", choices=("s194", "s194r"), default="s194")
     a = ap.parse_args(argv)
     if a.cmd == "read":
-        print(json.dumps(read_dir(a.out, **CHIPS[a.chip]), indent=1))
+        print(json.dumps(read_dir(a.out, **CHIPS[a.chip], rules=a.rules), indent=1))
         return 0
     from bench.nd_s185_run import BoardOps
     from bench.nd_shape_run import call

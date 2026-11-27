@@ -173,3 +173,36 @@ def test_run_arm_uses_the_chips_hot_gate(tmp_path):
         return {"reached": True}
     S.run_arm("D4h_a", tmp_path, FakeOps([30.0]), lambda *a: arm_rows(0), lambda u: None, gate_c=40.0, topup=topup, hot_c=74.5)
     assert seen == [74.5]
+
+
+# ---------- M9-S194r rules ----------
+
+def hot_after_topup(end_c: float, start_c: float = 57.0) -> dict:
+    return {a: {"cpu_max_c": start_c, "heat_topup": {"end_c": end_c, "reached": end_c >= 65.5}} for a in ARMS if parts(a)[2] == "hot"}
+
+
+def test_s194r_v1_ignores_logprob_only_cap_differences_but_not_token_ones():
+    rows, lanes, st = build(HOT4)
+    rows["Ch_a"] = arm_rows(2, logprob_only=True); rows["Ch_b"] = arm_rows(2, logprob_only=True)
+    assert not S.score(rows, lanes, st)["validity"]["V1_fix_records_agree"]
+    assert S.score(rows, lanes, st, rules="s194r")["validity"]["V1_fix_records_agree"]
+    rows["Ch_b"] = arm_rows(1)
+    assert not S.score(rows, lanes, st, rules="s194r")["validity"]["V1_fix_records_agree"]
+
+
+def test_s194r_v3_reads_the_topup_end_not_the_later_reading():
+    rows, lanes, st = build(HOT4, starts=hot_after_topup(65.5))
+    assert not S.score(rows, lanes, st)["validity"]["V3_start_temperatures"]
+    out = S.score(rows, lanes, st, rules="s194r")
+    assert out["validity"]["V3_start_temperatures"] and out["reading"] == "the control varies; F16 repeats when hot"
+    assert out["arms"]["D4h_a"]["topup_end_c"] == 65.5 and out["arms"]["D4h_a"]["start_c"] == 57.0
+    rows, lanes, st = build(HOT4, starts=hot_after_topup(65.4, 70.0))
+    assert not S.score(rows, lanes, st, rules="s194r")["validity"]["V3_start_temperatures"]
+    rows, lanes, st = build(HOT4)                          # no top-up record at all
+    assert not S.score(rows, lanes, st, rules="s194r")["validity"]["V3_start_temperatures"]
+
+
+def test_s194r_levels_still_count_logprob_only_differences():
+    rows, lanes, st = build(HOT4, starts=hot_after_topup(66.0))
+    rows["Dhh_a"] = arm_rows(4, logprob_only=True); rows["Dhh_b"] = arm_rows(4, logprob_only=True)
+    assert S.score(rows, lanes, st, rules="s194r")["R2_F16_hot"] == "F16 varies when hot"
