@@ -160,6 +160,10 @@ CANDIDATES = {
     # sha256 from results/nd/m9_sweep_models/<name>.json (re-checked by bench/fix_sweep_records.py)
     "Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf":
         "e98128a58563d115801200e1a4d2099fb72beb5c7151357d4b9b96cddb92bbe5",
+    # M9-S194 (27 Nov): F16 made from the Q4_0 above (same weight values), host llama-quantize 99b95488c
+    # `--allow-requantize <q4> <f16> F16`, 2357 MiB; amendment M9-S194 in reports/nd/m9_cause_prereg.md
+    "Llama-3.2-1B-Instruct-F16-from-q4.gguf":
+        "17fc197bc4dd7231ddb5b7bef4aab2ae64c9b46e75470724e27299c6e5647e85",
     "Qwen2.5-1.5B-Instruct-Q4_0-pure-embq8.gguf":
         "db159d3980c65f0dd31f489158d059fd2c5efd1dc5520ceb48d52209840e5ebd",
     "Qwen3-0.6B-Q4_0-pure-embq8.gguf":
