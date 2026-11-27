@@ -5953,3 +5953,6 @@ M9-S195a build commit: abca6920035ed77c1d80eaf23d066e9d3a7c5b23
 M9-S195b build commit: e17f76366f156d06616cb2dd0747e4ffcd40ab2b
 M9-S195c build commit: d8b42399c3a4dd6a91428bc47a39bd44c4000299
 **Driver:** `results/nd/chain_s195_sm8650.sh`: waits for M9-S193 to end (no Docker beside a board run), builds the three packages in order, quits Docker, stages each on the SM8650 (every board sha256 = MANIFEST, `--version` = the commit; deletes nothing), 10 min, then the screen. A package that fails to build is recorded "not buildable" with its log, not retried silently. **Slot:** builds about 20:30 to 02:00*, screens about 02:00 to 07:00* (28 Nov); M9-S194 moves after them.
+
+### M9-S196 run note 1 (G, claim; fixed 2026-11-27 14:5x laptop clock, BEFORE any M9-S196 call)
+- **M9-S196 claimed by G** (SM8750 1d9c8f40), S's queue (TASKS 13:03 / 13:12: G5d, then S196). G5d ended 13:28; board idle and cool (cpu_max_c 33.0 C at 14:38), no model process. Dry run: A_a (`-c 2048`, 1 client), B_a (`-np 2`, 1 client), C_a, C_b (`-np 2`, 2 clients), B_b, A_b; HMX cap (`nd_m3/pin-hmxsel`, on the board); 200 calls per client. S's command unchanged: `bench.nd_queue_followups matched-context --run-id M9-S196 --serial 1d9c8f40 --out results/nd/m9_s196_sm8750 --execute` (`results/nd/queue_g_sm8750_v32.sh`).
