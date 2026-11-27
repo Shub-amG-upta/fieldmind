@@ -24,12 +24,15 @@ RUNS = {
     "M9-S188": ("gsm8k-tokens", "ab8f6592"),
     "M9-S187r": ("matched-context", "1d9c8f40"),
     "M9-S187s": ("matched-context", "1d9c8f40"),
+    "M9-S196": ("matched-context", "1d9c8f40"),
 }
+# registered (M9-S196): S187's design with 10 repeats per prompt instead of 5 (200 calls per client); nothing else changes.
+REPS_RUNS = {"M9-S196": 10}
 # registered (M9-S187s): resume of M9-S187r after its 22:47 USB/power drop. Runs only these arms in a new dir (C_b again
 # from call 0; S187r's partial C_b is kept, not used) and takes A_a, B_a, C_a from S187r's dir for the summary.
 RESUME_RUNS = {"M9-S187s": (("C_b", "B_b", "A_b"), "results/nd/m9_s187r_sm8750")}
 SAFETY_C = 95
-PAUSE_RUNS = {"M9-S187r": 60.0, "M9-S187s": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
+PAUSE_RUNS = {"M9-S187r": 60.0, "M9-S187s": 60.0, "M9-S196": 60.0}   # registered (M9-S187r): at SAFETY_C, pause new calls until cpu_max_c <= this, then continue
 PAUSE_MAX_S = 1800                # registered: a pause that has not cooled to the resume level in 30 min ends the arm
 
 
@@ -250,11 +253,11 @@ def run_arm(root, serial, args, parallel, capped, study, label, requests, reps, 
     return results
 
 
-def matched_result(arms):
+def matched_result(arms, rows=100):
     expected = {"A_a", "B_a", "C_a", "C_b", "B_b", "A_b"}
     valid = set(arms) == expected and all(
         set(result) == ({"A", "B", "overlap"} if label.startswith("C") else {"A"}) and
-        all(info["rows"] == 100 and info["answered"] >= 90
+        all(info["rows"] == rows and info["answered"] >= 0.9 * rows
             for client, info in result.items() if client in ("A", "B"))
         and result.get("overlap", 1) >= 0.8
         for label, result in arms.items()
@@ -290,6 +293,7 @@ def main():
     if RUNS.get(args.run_id) != (args.study, args.serial):
         parser.error("run ID does not match the requested study and board")
     requests, reps, arms = plan(args.study)
+    reps = REPS_RUNS.get(args.run_id, reps)
     arms, prior = resume_plan(args.run_id, arms)
     if not args.execute:
         for label, flags, parallel, capped in arms:
@@ -319,7 +323,7 @@ def main():
     if prior is not None:
         done = [label for label, *_ in plan(args.study)[2] if label not in results]
         results = {**prior_scores(prior, done), **results}
-    summary = matched_result(results) if args.study == "matched-context" else {"arms": results}
+    summary = matched_result(results, len(requests) * reps) if args.study == "matched-context" else {"arms": results}
     (args.out / "summary.json").write_text(json.dumps({"run_id": args.run_id, **summary}, indent=2))
 
 
