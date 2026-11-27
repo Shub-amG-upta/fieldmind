@@ -80,3 +80,13 @@ def test_layer_count_is_the_models_own():
     assert lane_ok("D_a", lane)["all_layers_on_npu"] is False          # default is the 1B's 17
     assert lane_ok("D_a", lane, 29)["all_layers_on_npu"] is True
     assert lane_ok("D_a", lane.replace("29/29", "28/29"), 29)["all_layers_on_npu"] is False
+
+
+def test_thread_count_is_the_chips_own():
+    """M9-G5d: the 8 Elite runs six HVX threads; the check must follow the argument, default 4 (G5, G5b, G5c unchanged)."""
+    from bench.nd_g5 import lane_ok
+    elite = ("ggml-hex: HTP0 hwinfo: threads 6, hvx 6\nload_tensors: offloaded 29/29 layers to GPU\n"
+             "load_tensors:         HTP0 model buffer size =  1911.90 MiB\n")
+    assert lane_ok("D_a", elite, 29)["threads"] is False
+    assert lane_ok("D_a", elite, 29, 6)["threads"] is True
+    assert lane_ok("D_a", elite.replace("threads 6,", "threads 4,"), 29, 6)["threads"] is False
