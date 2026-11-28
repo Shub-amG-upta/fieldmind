@@ -6123,3 +6123,7 @@ M9-S195e build commit: bf459be305bb9270154334f8d292854e01331e63
 - **Limit recorded:** the two C arms ran hot (board 94-102 C, the 95 C pause holding calls; C_a 152 pauses), A / B cool, so on this chip the run does not separate overlap from heat. Into both drafts (overlap sentence) with that limit.
 
 ### M9-S197b (G, SM8750): not run: heater unsafe (90.3 C in step 0, no model call), as S197a on the SM8650. H2 (heat at equal rest) has no run on either chip.
+
+### M9-S195d result (S, 2026-11-28 08:14 laptop clock): **"like the PR"** → M9-S195e not run (registered condition)
+- SM8650, 4 threads, pr-99f2676e6 staged from G's package (22 files equal by sha256 on the board, `--version` commit 99f2676e6). Prompts varying of 12: P_a 12 (106 of 120 calls changed), **Q_a 2 (2 calls), Q_b 1 (1 call)**, P_b 12 (105); all arms valid, no garbage, text unchanged in Q arms.
+- Registered meaning: the reduction lies within PR commits 1-14, which do not build one by one; reported as "within commits 1-14", no further point. Into both drafts (PR paragraph).
