@@ -45,3 +45,11 @@ def test_divergence_at_token_10_is_early_and_extra_rows_are_invalid():
     assert out["arms"]["D_a"]["varying_only_after_16"] == 0
     r = {a: rows(0) for a in S.ARMS}; r["D_a"] = r["D_a"] + r["D_a"][:10]
     assert S.score(r)["reading"] == "no reading: invalid"
+
+
+def test_null_top_logprobs_do_not_crash_and_are_counted():
+    r = {a: rows(0) for a in S.ARMS}
+    r["D_a"] = rows(5); r["D_b"] = rows(4)
+    r["D_a"][0]["tokens"][1]["top"] = {1: None, 2: None}
+    out = S.score(r)
+    assert out["arms"]["D_a"]["tokens_with_null_top"] == 1 and out["R1"] == "long answers vary and the cap holds"

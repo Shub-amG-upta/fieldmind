@@ -35,7 +35,7 @@ def first_diff(a: list[int], b: list[int]) -> int | None:
 
 
 def gap(t: dict) -> float | None:
-    v = sorted((t.get("top") or {}).values(), reverse=True)
+    v = sorted((x for x in (t.get("top") or {}).values() if x is not None), reverse=True)   # run note: null log-probs excluded
     return v[0] - v[1] if len(v) >= 2 else None
 
 
@@ -62,8 +62,10 @@ def arm_stats(rows: list[dict]) -> dict:
                         first_gaps.append(min(gs))
                     break
     ok = sum(1 for r in rows if r.get("status") == "ok")
+    null_top = sum(any(x is None for x in (t.get("top") or {}).values()) for r in rows for t in (r.get("tokens") or []))
     return {"calls": len(rows), "ok": ok, "prompts": len(by), "varying": varying, "varying_only_after_16": late_only,
-            "first_divergence_tokens": sorted(firsts), "first_gaps": first_gaps, "all_gaps": all_gaps}
+            "first_divergence_tokens": sorted(firsts), "tokens_with_null_top": null_top,
+            "first_gaps": first_gaps, "all_gaps": all_gaps}
 
 
 def level(a: int, b: int) -> str:

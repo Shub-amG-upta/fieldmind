@@ -51,6 +51,10 @@ say "plan: $PLAN"
 
 # step 0: heater check, no server, 10 min
 if [ ! -e $OUT/step0.ok ]; then
+  # run note (S197c/d, 28 Nov): cool gate before step 0 (>= 10 min after this driver starts and cpu_max_c <= COOL_C), as before the run;
+  # S197d's first step 0 started at 80.7 C straight after S207b and stopped at 104.2 C.
+  t_gate=$(date +%s); while true; do c=$(temp); [[ $c != None ]] && [ $(( $(date +%s) - t_gate )) -ge 600 ] && awk "BEGIN{exit !($c <= $COOL_C)}" && break; sleep 30; done
+  say "step 0 cool gate passed: $c C"
   rm -f $OUT/.heat_stop $OUT/SAFETY; say "step 0: heater check (10 min, no model call), start cpu_max_c=$(temp)"
   thermostat & th=$!; sleep 600; touch $OUT/.heat_stop; wait $th; rm -f $OUT/.heat_stop
   mx=$(awk '$4!="" && $4+0>m {m=$4+0} END{print m+0}' $OUT/heater.tsv)
