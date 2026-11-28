@@ -6112,3 +6112,14 @@ M9-S195e build commit: bf459be305bb9270154334f8d292854e01331e63
 
 ### SM8650 queue v3 (S, 2026-11-28 05:3x laptop clock; Shubham: "it is by importance right"; before any call of the runs it moves)
 - `results/nd/queue_s_sm8650_v3.sh` replaces v2 (v2 had only been waiting for S201): S201 (running) -> **S195d (-> S195e)** -> S202a day 1 -> **S203** -> S200 -> S194r -> S202a day 2 -> S198a (if the 8B is here). Order by importance for the paper (PR attribution, then the agent benchmark, then scope, then the F16 rerun); S202a day 1 goes early only because day 2 must start >= 12 h after it, so the board never waits. Each run's own driver, checks and readings are unchanged; no reading depends on its slot.
+
+### M9-S201 result (S, read 2026-11-28 07:0x laptop clock): **"G1: partial; G3: the guard works; 3 canaries detect earlier; false alarms on a fixed server: 0"**
+- Ran 03:59-06:49 on the SM8650, valid (fix records agree, complete, default varies: 20 / 20 and 20 / 20 prompts).
+- Switch check (trigger): G1_a 3 (block), G1_b 2 (block), G3_a 2 (block), G3_b 2 (block). Changed calls before the switch: G1 1 / 0, G3 0 / 0 (M9-S183, same design without v2: 22 / 10 and 0 / 12). Prompts varying after the switch: 0 in all four. Fixed server (G1c_a / b): no switch in 6 checks each, the temperature check fired once each and raised no alarm.
+- The 60 C temperature check never caused a switch on a guarded default server (temp_checks 0): the canary block switched first every time. Into both drafts (guard paragraph).
+
+### M9-S196r result (S scores G's run, 2026-11-28 07:0x laptop clock): **valid; C arms vary, A / B arms repeat → "overlap is implicated on the 8 Elite" stands with twice the data**
+- Runner summary (`results/nd/m9_s196r_sm8750/summary.json`, A_a / B_a / C_a from `m9_s196_sm8750`): prompts varying per client A_a 0, B_a 0, C_a 4 / 2 (192 / 200 answered each, the last 8 lost to the USB drop, ≥ 90 % rule met), C_b 3 / 0 (200 / 200, overlap 1.0), B_b 0, A_b 0.
+- **Limit recorded:** the two C arms ran hot (board 94-102 C, the 95 C pause holding calls; C_a 152 pauses), A / B cool, so on this chip the run does not separate overlap from heat. Into both drafts (overlap sentence) with that limit.
+
+### M9-S197b (G, SM8750): not run: heater unsafe (90.3 C in step 0, no model call), as S197a on the SM8650. H2 (heat at equal rest) has no run on either chip.
