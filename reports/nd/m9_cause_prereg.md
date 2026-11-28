@@ -6171,3 +6171,7 @@ M9-S203v2's design, readings, dev check and code unchanged; model Llama-3.2-1B-I
 
 ### SM8650 queue v7 (S, 2026-11-28 11:37 laptop clock; Shubham: "the short tasks which take 1-2 hours do them first"; before any call of the runs it moves)
 - `results/nd/queue_s_sm8650_v7.sh` replaces v6 (only waiting for S203): S203 (running) -> S200 -> S197c -> S194r -> S207 -> S202a day 2 (its own >= 12 h rule) -> S203v2 -> S203v2e -> S203v2c -> S198a (8B only). Order by run length, shortest first; each run's driver, checks and readings unchanged; no reading depends on its slot. The SM8750 queue v37 is not reordered (S203v2b has been running since 10:59).
+
+### M9-S203 result (S, 2026-11-28 12:4x laptop clock): **"a changed answer changes the agent's path"** (registered reading), with a weak agent
+- SM8650, 3B, 10 runs D C C D D C C D D C (09:06-12:12), 20 games each, no failed call. D: 15 / 20 games split, first split step median 12 (2 to 29); C: 0 / 20. Wins 0 in every run.
+- Health (post hoc): median 2 distinct commands per game in every run; 'Nothing happens' 0.42-0.45 of steps. Limits as M9-S203b (one room, 18 of one task type, degenerate agent). Into both drafts beside S203b.
