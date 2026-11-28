@@ -6220,3 +6220,10 @@ F16 / Q4_0 median call time 1.45×. **Recorded beside the reading:** counted by 
 
 ### M9-S207 result (S, SM8650, 2026-11-28 22:5x laptop clock; `bench.nd_s207`, as registered): **"long answers vary and the cap holds; divergence starts at near-ties"**
 Ran 19:25-22:39, valid (120 / 120 ok per arm, 4 threads, cap line only in C arms, cool start each arm 32.5-34.7 C, ends 65.5 C). Prompts varying by tokens: D_a 12, C_a 0, C_b 0, D_b 11; first change after token 16 only: D_a 4, D_b 1. Null-top tokens 0 in every arm (no '@' garbage on this chip). R2: 23 first divergences, median gap 0.044 nats vs 2.41 over all tokens, one-sided Mann-Whitney p 1.3e-12. Matches S207b (SM8750). Into both drafts after S207b. Raw data `results/nd/m9_s207_sm8650/`.
+
+### M9-S202 result, both chips (S, 2026-11-28 23:5x laptop clock; `bench.nd_s202 score day1 day2`, as registered): **"the calibrated law predicts the next day"** on the 8 Gen 3 (S202a) and the 8 Elite (S202b, G's run)
+| chip | day 1 fit a / b per 10 C (298 calls) | day-2 counted bins: observed / predicted (calls) | inside |
+|---|---|---|---|
+| SM8650 | 0.81 / 3.707 | 50 C 18 / 21.5 (53); 60 C 204 / 198.0 (240) | 2 / 2 |
+| SM8750 | -0.13 / 1.053 | 60 C 15 / 13.9 (22); 70 C 98 / 98.1 (117); 80 C 136 / 132.5 (149) | 3 / 3 |
+Bins under 20 calls (not counted): SM8650 40 C 0 / 0.1; SM8750 40 C 0 / 0.3, 50 C 1 / 2.9. Day 2 SM8650 ran 22:49-23:27 (cool start 32.4 C), day 1 ended 09:02 (>= 12 h). **Post hoc (not a reading):** with a constant p per bin, every counted bin is also inside two binomial SDs alone (largest |obs-pred| / 2SD: SM8650 60 C 6.0 / 11.8), so none relies on the 15-call floor. Into both drafts (margin-law paragraph). Raw data `results/nd/m9_s202_sm8650/` (S202b's pushed by G).
