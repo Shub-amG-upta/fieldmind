@@ -1,5 +1,5 @@
 #!/bin/zsh
-# SM8650 queue v4 (S, 2026-11-28 10:0x; replaces v3 mid-run, Shubham: "add s203v2"). M9-S201, S195d, S202a day 1 are done and S203 is
+# SM8650 queue v4 (S, 2026-11-28 09:5x; replaces v3 mid-run, Shubham: "add s203v2"). M9-S201, S195d, S202a day 1 are done and S203 is
 # running under v3's own call (it keeps running; v4 only waits for it). Order now: wait for M9-S203 -> M9-S203v2 (dev check, then 8 runs)
 #        -> M9-S200 -> M9-S194r (evicts the S200 Q4_K_M file first, backed up) -> M9-S202a day 2 (driver waits >= 12 h after day 1)
 #        -> M9-S198a (only if an 8B laptop copy is present: evicts two backed-up files first).
