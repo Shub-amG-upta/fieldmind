@@ -6217,3 +6217,6 @@ Valid under s194r (V1 C arms agree by tokens; V2 threads / NPU; V3 hot top-up en
 | F16 cap (Ch) | 2 / 2 (log-prob only) | 0 / 0 | — |
 
 F16 / Q4_0 median call time 1.45×. **Recorded beside the reading:** counted by tokens, F16's default changes the text of 1 prompt in one hot arm and none cool, so on the 8 Gen 3 F16 variation is mostly in log-probabilities. Into both drafts (Format section, after M9-S185). Raw data `results/nd/m9_s194r_sm8650/`.
+
+### M9-S207 result (S, SM8650, 2026-11-28 22:5x laptop clock; `bench.nd_s207`, as registered): **"long answers vary and the cap holds; divergence starts at near-ties"**
+Ran 19:25-22:39, valid (120 / 120 ok per arm, 4 threads, cap line only in C arms, cool start each arm 32.5-34.7 C, ends 65.5 C). Prompts varying by tokens: D_a 12, C_a 0, C_b 0, D_b 11; first change after token 16 only: D_a 4, D_b 1. Null-top tokens 0 in every arm (no '@' garbage on this chip). R2: 23 first divergences, median gap 0.044 nats vs 2.41 over all tokens, one-sided Mann-Whitney p 1.3e-12. Matches S207b (SM8750). Into both drafts after S207b. Raw data `results/nd/m9_s207_sm8650/`.
