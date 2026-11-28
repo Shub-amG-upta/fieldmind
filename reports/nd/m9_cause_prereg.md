@@ -6168,3 +6168,6 @@ M9-S203v2's design, readings, dev check and code unchanged; model Llama-3.2-1B-I
 - **Code.** `bench/nd_s203v2.py`: `balanced_games`, `--split balanced`, `score(..., n_games)` (default 20: S203v2 / v2b scoring unchanged). Driver flag `S203V2_SET=balanced` (output `results/nd/m9_s203v2_bal_<chip>`). Tests +2 (9 pass; S203's 5 pass): room cycling on a fake game tree; scoring with the given game count. Mutations, each caught: two games per room visit (room cycling test); completeness back to 20 (game-count test).
 - **Does not affect S203 / S203v2 / S203v2b:** their game list, prompt, harness path and scoring are unchanged (the new code paths run only with `--split balanced` / `--n-games`).
 - **Slot:** SM8650 queue v6 right after M9-S203v2 (~8 h*); SM8750 (S203v2f): offered to G after v37.
+
+### SM8650 queue v7 (S, 2026-11-28 11:37 laptop clock; Shubham: "the short tasks which take 1-2 hours do them first"; before any call of the runs it moves)
+- `results/nd/queue_s_sm8650_v7.sh` replaces v6 (only waiting for S203): S203 (running) -> S200 -> S197c -> S194r -> S207 -> S202a day 2 (its own >= 12 h rule) -> S203v2 -> S203v2e -> S203v2c -> S198a (8B only). Order by run length, shortest first; each run's driver, checks and readings unchanged; no reading depends on its slot. The SM8750 queue v37 is not reordered (S203v2b has been running since 10:59).
