@@ -7,7 +7,7 @@
 # (D = pinned package, default 4 threads; C = pin-hmxcap with ND_HMX_NHVX=1), one server start per run, >= 10 min and cpu_max_c <= 35.1 C
 # before every run (as M9-S193). Harness bench/nd_s203.py under ~/alfworld-venv312 (Python 3.12; TextWorld fails on 3.13). Deletes nothing.
 # M9-S203b (8 Elite): the same with chip sm8750 (6 threads, cool 42.0 C, pin-hmxcap v79).
-#   [WAIT_FOR=<pattern>] nohup caffeinate -dimsu zsh results/nd/run_m9_s203v2.sh [sm8650|sm8750] > results/nd/m9_s203v2_<chip>.out 2>&1 < /dev/null &
+#   [S203V2_1B=1] [WAIT_FOR=<pattern>] nohup caffeinate -dimsu zsh results/nd/run_m9_s203v2.sh [sm8650|sm8750] > results/nd/m9_s203v2_<chip>.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
 CHIP=${1:-sm8650}
@@ -21,6 +21,10 @@ WAIT_FOR=${WAIT_FOR:-"none-xyz-s203v2"}; DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%
 OUT=results/nd/m9_s203v2_$CHIP; mkdir -p $OUT; LOG=$OUT/run.log
 PY=(env -u PYTHONPATH .venv/bin/python); AW=(env -u PYTHONPATH $HOME/alfworld-venv312/bin/python)
 MODEL=Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf; CAP=/data/local/tmp/llm/nd_m3/pin-hmxcap
+if [[ ${S203V2_1B:-0} == 1 ]]; then   # M9-S203v2c (SM8650) / S203v2d (SM8750): the same with Llama 3.2 1B Q4_0 (e98128a5...)
+  MODEL=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf; [[ $CHIP == sm8650 ]] && RID=M9-S203v2c || RID=M9-S203v2d
+  OUT=results/nd/m9_s203v2_1b_$CHIP; mkdir -p $OUT; LOG=$OUT/run.log
+fi
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 temp() { "${PY[@]}" -m bench.board temp < /dev/null 2>/dev/null | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin).get("cpu_max_c"))'; }
 say "$RID driver start ($CHIP); waiting for: $WAIT_FOR"
