@@ -57,7 +57,7 @@ if [ ! -e $OUT/step0.ok ]; then
   say "step 0 cool gate passed: $c C"
   rm -f $OUT/.heat_stop $OUT/SAFETY; say "step 0: heater check (10 min, no model call), start cpu_max_c=$(temp)"
   thermostat & th=$!; sleep 600; touch $OUT/.heat_stop; wait $th; rm -f $OUT/.heat_stop
-  mx=$(awk '$4!="" && $4+0>m {m=$4+0} END{print m+0}' $OUT/heater.tsv)
+  mx=$(awk '$3!="" && $3+0>m {m=$3+0} END{print m+0}' $OUT/heater.tsv)
   [ -e $OUT/SAFETY ] && { say "not run: the heater is unsafe on this board (reached $mx C in step 0)"; exit 0; }
   say "step 0 ok: max cpu_max_c $mx C with the thermostat"; mv $OUT/heater.tsv $OUT/step0_heater.tsv; touch $OUT/step0.ok
 fi
