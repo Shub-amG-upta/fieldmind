@@ -6156,3 +6156,7 @@ M9-S203v2's design, readings, dev check and code unchanged; model Llama-3.2-1B-I
 ### Queues (S, 2026-11-28 10:30 laptop clock)
 - **SM8650 queue v5** (`results/nd/queue_s_sm8650_v5.sh`, replaces v4, which was only waiting): S203 (running) -> S203v2 -> S207 -> S200 -> S194r -> S202a day 2 -> S203v2c -> S197c -> S198a (only with an 8B laptop copy).
 - **SM8750 queue v37 for G** (`results/nd/queue_g_sm8750_v37.sh`): waits for S203b; if S202b day 2 has no rows it stops v35 and its sleeping day-2 driver (no call made, no traps), then S203v2b -> S202b day 2 -> S207b -> S203v2d -> S197d -> S198b -> S199 (each of the last two stops at its own space check if the board is still full).
+
+### M9-S203b result (S scores G's run, 2026-11-28 11:1x laptop clock): **"a changed answer changes the agent's path"** (registered reading), with a weak agent
+- SM8750, 3B, 10 runs D C C D D C C D D C, all 20 games each. D: 19 / 20 games split between runs, first split step median 2 (step 0 in 8 games); C: 0 / 20. Wins: 0 in every run.
+- **Limits recorded:** the agent is degenerate (G4 health, post hoc: median 2 distinct commands per game; 'Nothing happens' 0.45 of steps in C runs, 0.59-0.82 in D runs); the 20 games (S203's registered list, first 20 by sorted path) are all in one room (scene 308) and 18 are one task type (look_at_obj_in_light). So the run shows path changes, not task-success changes; S203v2 / v2b / v2c / v2d (registered) test a playing agent. Into both drafts with these limits.
