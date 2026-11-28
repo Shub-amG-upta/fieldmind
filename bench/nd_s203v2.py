@@ -151,6 +151,33 @@ def run_game(env, call, demo: str) -> dict:
     return {"steps": steps, "won": won}
 
 
+PER_TYPE = 4      # M9-S203v2e: 4 games per task type x 6 types = 24
+
+
+def balanced_games(data_dir: str, per_type: int = PER_TYPE) -> list[str]:
+    """M9-S203v2e: valid_unseen, S203's filters; per task type, cycle through that type's rooms (scene number, sorted) and take the
+    next game by sorted path in each, until per_type games. Fixed by rule before any S203v2e call."""
+    root = Path(data_dir) / "json_2.1.1" / "valid_unseen"
+    by: dict = {}
+    for traj in sorted(root.rglob("traj_data.json")):
+        d = traj.parent
+        if "movable" in str(d) or "Sliced" in str(d) or not (d / "game.tw-pddl").exists():
+            continue
+        tt = json.loads(traj.read_text()).get("task_type")
+        if tt in S.TASK_TYPES and json.loads((d / "game.tw-pddl").read_text()).get("solvable"):
+            scene = d.parent.name.split("-")[-1]
+            by.setdefault(tt, {}).setdefault(scene, []).append(str(d / "game.tw-pddl"))
+    out = []
+    for tt in sorted(by):
+        rooms = sorted(by[tt], key=lambda x: int(x)) ; picked, k = [], 0
+        while len(picked) < per_type and any(by[tt][r] for r in rooms):
+            r = rooms[k % len(rooms)]; k += 1
+            if by[tt][r]:
+                picked.append(by[tt][r].pop(0))
+        out += picked
+    return out
+
+
 def dev_games(data_dir: str, n: int = 3) -> list[str]:
     """Train games for the laptop prompt check: the first solvable train game of three task types, after the demo game."""
     root, out, used = Path(data_dir) / "json_2.1.1" / "train", [], {v.split("/")[0] for v in DEMO_GAMES.values()}   # demo scenes
@@ -209,7 +236,7 @@ def mann_whitney_less(x: list[float], y: list[float]) -> float:
     return 0.5 * math.erfc(-z / math.sqrt(2))
 
 
-def score(runs: dict[str, dict[str, dict]]) -> dict:
+def score(runs: dict[str, dict[str, dict]], n_games: int = S.N_GAMES) -> dict:
     """runs: label -> game -> {"won": bool, "steps": [...]}; labels D* (default) and C* (cap)."""
     out: dict = {}
     near_first, all_gaps = [], []
@@ -275,7 +302,7 @@ def score(runs: dict[str, dict[str, dict]]) -> dict:
                      "splits_with_identical_prompt_first_difference": [first_diff_prompt_same, first_diff_total],
                      "split_game_ids": split_games}
     d, c = out["D"]["games_split"], out["C"]["games_split"]
-    complete = (out["D"]["runs"] == 4 and out["C"]["runs"] == 4 and out["D"]["games"] == S.N_GAMES and out["C"]["games"] == S.N_GAMES
+    complete = (out["D"]["runs"] == 4 and out["C"]["runs"] == 4 and out["D"]["games"] == n_games and out["C"]["games"] == n_games
                 and all(out[k]["errors"] <= 0.01 * max(out[k]["calls"], 1) for k in ("D", "C")))
     if not complete:
         out["reading"] = "no reading: incomplete"
@@ -313,16 +340,16 @@ def main(argv=None) -> int:
     r = sub.add_parser("run"); r.add_argument("label"); r.add_argument("out", type=Path)
     r.add_argument("--url", default="http://127.0.0.1:8080")
     r.add_argument("--data", default=os.environ.get("ALFWORLD_DATA", str(Path.home() / "alfworld-data")))
-    r.add_argument("--split", choices=("valid_unseen", "dev"), default="valid_unseen")
-    s = sub.add_parser("score"); s.add_argument("out", type=Path)
+    r.add_argument("--split", choices=("valid_unseen", "dev", "balanced"), default="valid_unseen")
+    s = sub.add_parser("score"); s.add_argument("out", type=Path); s.add_argument("--n-games", type=int, default=S.N_GAMES)
     a = ap.parse_args(argv)
     if a.cmd == "score":
-        print(json.dumps(score(load_runs(a.out)), indent=1)); return 0
+        print(json.dumps(score(load_runs(a.out), a.n_games), indent=1)); return 0
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{a.label}.jsonl"
     if path.exists():
         print(f"{path} exists: a run is never overwritten"); return 1
-    gl = S.games(a.data) if a.split == "valid_unseen" else dev_games(a.data)
+    gl = S.games(a.data) if a.split == "valid_unseen" else balanced_games(a.data) if a.split == "balanced" else dev_games(a.data)
     if a.split == "valid_unseen" and len(gl) < S.N_GAMES:
         print(f"only {len(gl)} games found under {a.data}"); return 1
     demos: dict = {}

@@ -100,3 +100,24 @@ def test_a_split_after_a_prompt_change_is_not_counted_as_identical_prompt():
     out = V.score(r)
     assert out["D"]["splits_with_identical_prompt_first_difference"] == [0, 9]
     assert out["mechanism"]["reading"] == "no reading: no first differences"
+
+
+def test_balanced_games_cycle_rooms_per_type(tmp_path):
+    import json as J
+    root = tmp_path / "json_2.1.1" / "valid_unseen"
+    spec = {"pick_and_place_simple": {"10": 3, "219": 1, "308": 2}, "look_at_obj_in_light": {"308": 6}}
+    for tt, rooms in spec.items():
+        for room, n in rooms.items():
+            for i in range(n):
+                d = root / f"{tt}-Obj-None-Rec-{room}" / f"trial_{i}"
+                d.mkdir(parents=True)
+                (d / "traj_data.json").write_text(J.dumps({"task_type": tt}))
+                (d / "game.tw-pddl").write_text(J.dumps({"solvable": True}))
+    g = V.balanced_games(str(tmp_path), per_type=4)
+    rooms = [x.split("/")[-3].split("-")[-1] for x in g]
+    assert len(g) == 8 and rooms[:4] == ["308"] * 4 and rooms[4:] == ["10", "219", "308", "10"]
+
+
+def test_score_uses_the_given_game_count():
+    r = world(3, 0, n=24)
+    assert V.score(r)["reading"] == "no reading: incomplete" and V.score(r, 24)["reading"] == "a changed answer changes the agent's path"
