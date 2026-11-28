@@ -6230,3 +6230,6 @@ Bins under 20 calls (not counted): SM8650 40 C 0 / 0.1; SM8750 40 C 0 / 0.3, 50 
 
 ### M9-S203v2 (SM8650, 3B): not run: prompt fails the dev check (23:38:22) → M9-S203v2e not run (registered dependency)
 Dev check: 3 games, median distinct commands 8, admissible share 0.778 (needs >= 0.8), share with top-2 log-probs 1.0, wins 0 → rejected. Closer than the 8 Elite (0.29) but under the registered line; no prompt change, no re-run. Raw `results/nd/m9_s203v2_sm8650/dev/DEV.jsonl`.
+
+### SM8650 queue v8 (S, 2026-11-29 02:3x laptop clock; before any M9-S198a call)
+Queue v7 ended 23:49 (S203v2c not run: dev check 3 games, median 4 distinct commands, admissible 0.167, rejected; S198a skipped, no 8B laptop copy). `results/nd/queue_s_sm8650_v8.sh` waits for the 8B laptop copy (G sends the file S198b used), then runs v7's S198a step unchanged (the two sha-checked evictions, then `run_m9_s198.sh sm8650`). G asked (TASKS 02:2x) to run S199 on the SM8750 after S198b by evicting the 8B there (backup-then-delete, Gagan's "continue running please").
