@@ -6203,3 +6203,17 @@ Driver ended 15:23:55. Valid on both files (complete, answered, 4 threads, all 2
 **M9-S197d rerun (SM8750): same reading** (G): block 1 (W) 12 rows, single reading 103.5 C (median 87.2) -> SAFETY.
 **What this says (not a reading):** on both chips the `yes` heater plus model calls passes the registered safety limits within the first block; the readings alternate ~64 / ~95 C every 5 s (SM8650 heater.tsv), so the median of 5 crosses 90 C once three of five are high. S197's heat-versus-overlap question stays with S196r ("overlap holds; the C arms ran hot, so overlap and heat are not separated"). Any further S197 run needs a new registration (e.g. a lower thermostat set point) and S's OK for a changed safety limit; none is queued.
 **Driver fix (after the run ended):** step-0 log line now prints the max reading (`$3`), checked on this run's step0_heater.tsv: 94.2 C.
+
+### M9-S194r result (S, 2026-11-28 19:5x laptop clock; `nd_s194 read --rules s194r`, as registered): **"the control varies; F16 varies when hot"**
+Valid under s194r (V1 C arms agree by tokens; V2 threads / NPU; V3 hot top-up ends 65.5-65.9 C, cool gates ≤ 34.9 C; V4 complete). Under S194's rules the same data is "no reading: invalid (V1, V3)" (`reading_s194rules.json`), reported.
+
+| arm pair | prompts varying (full records), a / b | token-changing prompts, a / b | level |
+|---|---|---|---|
+| Q4_0 default cool (D4c) | 9 / 10 | 2 / 1 | varies |
+| Q4_0 default hot (D4h) | 11 / 11 | 4 / 3 | varies |
+| F16 default cool (Dhc) | 2 / 4 | 0 / 0 | partly |
+| F16 default hot (Dhh) | 7 / 6 | 1 / 0 | varies |
+| Q4_0 cap (C4) | 0 / 0 | 0 / 0 | — |
+| F16 cap (Ch) | 2 / 2 (log-prob only) | 0 / 0 | — |
+
+F16 / Q4_0 median call time 1.45×. **Recorded beside the reading:** counted by tokens, F16's default changes the text of 1 prompt in one hot arm and none cool, so on the 8 Gen 3 F16 variation is mostly in log-probabilities. Into both drafts (Format section, after M9-S185). Raw data `results/nd/m9_s194r_sm8650/`.
