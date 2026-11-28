@@ -6227,3 +6227,6 @@ Ran 19:25-22:39, valid (120 / 120 ok per arm, 4 threads, cap line only in C arms
 | SM8650 | 0.81 / 3.707 | 50 C 18 / 21.5 (53); 60 C 204 / 198.0 (240) | 2 / 2 |
 | SM8750 | -0.13 / 1.053 | 60 C 15 / 13.9 (22); 70 C 98 / 98.1 (117); 80 C 136 / 132.5 (149) | 3 / 3 |
 Bins under 20 calls (not counted): SM8650 40 C 0 / 0.1; SM8750 40 C 0 / 0.3, 50 C 1 / 2.9. Day 2 SM8650 ran 22:49-23:27 (cool start 32.4 C), day 1 ended 09:02 (>= 12 h). **Post hoc (not a reading):** with a constant p per bin, every counted bin is also inside two binomial SDs alone (largest |obs-pred| / 2SD: SM8650 60 C 6.0 / 11.8), so none relies on the 15-call floor. Into both drafts (margin-law paragraph). Raw data `results/nd/m9_s202_sm8650/` (S202b's pushed by G).
+
+### M9-S203v2 (SM8650, 3B): not run: prompt fails the dev check (23:38:22) → M9-S203v2e not run (registered dependency)
+Dev check: 3 games, median distinct commands 8, admissible share 0.778 (needs >= 0.8), share with top-2 log-probs 1.0, wins 0 → rejected. Closer than the 8 Elite (0.29) but under the registered line; no prompt change, no re-run. Raw `results/nd/m9_s203v2_sm8650/dev/DEV.jsonl`.
