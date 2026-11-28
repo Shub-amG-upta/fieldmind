@@ -6185,3 +6185,15 @@ M9-S203v2's design, readings, dev check and code unchanged; model Llama-3.2-1B-I
 
 ### M9-S197c / S197d run note (S, 2026-11-28 14:2x, before any S197c call; S197d's first step 0 made no model call)
 - S197d's step 0 began at 80.7 C straight after S207b (no cool gate before step 0) and stopped at 104.2 C. Fix in `run_m9_s197c.sh`: the board's cool gate (>= 10 min and cpu_max_c <= COOL_C) before step 0, as before the run. Heater, thermostat, safety, plan and readings unchanged. S197d may be rerun with it (its folder from the first try is kept).
+
+### M9-S200 result (S, 2026-11-28 15:5x laptop clock; G5 rule `nd_g5 read <dir> 29`, as registered)
+Driver ended 15:23:55. Valid on both files (complete, answered, 4 threads, all 29 layers on the NPU incl. output, cap line in every capped lane). Hot back to back: cpu_max_c median ~70 C in every arm.
+
+| file | D_a varying / odd | C_a | C_b | D_b | default odd / counted | cap odd / counted | p (two-sided) | cap upper 95 % / call | reading |
+|---|---|---|---|---|---|---|---|---|---|
+| a community "Q4_0" (bartowski, 4d491003…) | 12 / 286 | 0 / 0 | 0 / 0 | 12 / 286 | 572 / 596 | 0 / 596 | 1.4e-314 | 0.50 % | hot, back to back: the cap repeats; the default varies more than the cap |
+| b Q4_K_M from our Q4_0 (cb86f38d…) | 12 / 286 | 0 / 0 | 0 / 0 | 12 / 286 | 572 / 596 | 0 / 596 | 1.4e-314 | 0.50 % | same |
+
+**Meaning (registered):** the result holds for the file users download (a) and for a K-quant (b). The equal counts across files were checked: different files in the lane logs and different log-probs in the rows (first token -0.3666 vs -0.3533); the counts coincide because every prompt varies at the default in both files. In both drafts (Format section, the "not pure" and limits paragraphs). Raw data `results/nd/m9_s200_sm8650/`.
+
+**Logging slip in `run_m9_s197c.sh` (G found it, 15:2x):** the step-0 line prints awk `$4` of heater.tsv, which is the thermostat flag (1), not the reading (`$3`); "max cpu_max_c 1 C" in S197d's log is that slip. Data files are right. The driver is fixed after M9-S197c (now running on it) ends; no reading uses this line.
