@@ -15,7 +15,7 @@ case $CHIP in
   *) echo "usage: run_m9_s198.sh sm8650|sm8750"; exit 2 ;;
 esac
 SAFE_C=90; WAIT_FOR=${WAIT_FOR:-"none-xyz-s198"}; EIGHTB_SRC=${EIGHTB_SRC:-}
-OUT=results/nd/m9_s198_$CHIP; mkdir -p $OUT; LOG=$OUT/run.log
+OUT=${S198_OUT:-results/nd/m9_s198_$CHIP}; RID=${S198_RID:-$RID}; mkdir -p $OUT; LOG=$OUT/run.log   # S198_OUT / S198_RID: M9-S198c replication (G, 2026-11-29), default unchanged
 PY=(env -u PYTHONPATH .venv/bin/python)
 IDS=reports/data/nd_stress_ids.json; MODEL=Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf; P=/data/local/tmp/llm/nd_m3/pin-hmxcap; G=/data/local/tmp/llm
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
