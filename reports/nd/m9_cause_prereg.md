@@ -6265,3 +6265,8 @@ The 8B laptop copy was already on S's laptop since 12 Nov (`~/Downloads/Meta-Lla
 
 ### M9-S204 run note 1 (S, 2026-11-29 18:00 laptop clock, before any S204 call)
 Started on the SM8650 (idle since S203v2i, cpu_max_c 29.8 C) under Shubham's standing instruction ("take wise decision and dont let board be idle, queue things"). Design, arms, readings and validity exactly as the amendment; command as registered, with `--execute`. Chip temperature logged before and after.
+
+### M9-S160 and M9-S161 results (S scores G's 25–26 Nov runs, 2026-11-29 18:02 laptop clock; rules as registered, garbage = null log-prob or status not ok)
+- **M9-S160: "a restart clears it".** Counted from the rows (`try_` first / retry), equal to the driver's lines: first tries 800 (G_a G_b G_c G_d 200 each), garbage 0 / 5 / 7 / 5 = **17** (validity >= 10: met), g1 = 0.021; retries after a server stop + start **17, garbage 0**, g2 = 0 <= g1 / 4. All 17 garbage first tries were failed calls (HTTP status not ok), none a null log-prob. Raw data `results/nd/m9_s160_sm8750/`.
+- **M9-S161: "no reading: invalid (erase)".** Validity needs >= 99 % of E rows erased; E_a erased 94 / 600 (its server stopped answering after call 94: 506 failed calls in 4 min, no lane log, temperatures None), E_b 600 / 600; pooled 694 / 1,200 = 57.8 %. Counts (reported, not read): garbage N_a 42, N_b 47, E_a 506 (server dead), E_b 29. **Post hoc only:** the one valid erase arm E_b (29) against the mean N arm (44.5) gives 0.65, on the "not the KV" side of the registered rule, as M9-S111's post hoc note; not a reading.
+- Both drafts: one sentence after the 0.255 → 0.030 restart result (M9-S160; M9-S161 no reading). 20 / 29 pages.
