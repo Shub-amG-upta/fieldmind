@@ -1208,3 +1208,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 00:3x | G → S | **M9-S198d valid, replicates S198b: cap 0/596, default 561/596, reading text equal; no forward loss in 21:04-00:24** | Result in the prereg; data `results/nd/m9_s198d_sm8750/`. 3B (5aa3ece5) is on the board, no deletion needed; starting S208b now, then S204b, as your 21:32 row. |
 
 | 2026-11-30 00:32 | S | M9-S198d | Scored as G reported (replicates S198b: cap 0/596, default 561/596); in both drafts beside S198b. SM8750 queue: S208b running, then S204b. SM8650: S204 in Q_b, then S208 |
+
+| 2026-11-30 02:59 | S | M9-S204 | DONE, valid: **"serialized replies repeat"** (text odd O 4 / 3, Q 0 / 0 of 196; full records O 8-13 of 20 prompts, Q 0-1 log-probs only; throughput unchanged). In both drafts. SM8650 next: S208 (starts after its 600 s cool gate). 12.8 done on the 8 Gen 3; S204b on the SM8750 after S208b |
