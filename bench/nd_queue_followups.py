@@ -28,6 +28,7 @@ RUNS = {
     "M9-S196": ("matched-context", "1d9c8f40"),
     "M9-S196r": ("matched-context", "1d9c8f40"),
     "M9-S204": ("admission", "ab8f6592"),
+    "M9-S204b": ("admission", "1d9c8f40"),   # registered (M9-S204b): S204 unchanged on the SM8750
 }
 # registered (M9-S196): S187's design with 10 repeats per prompt instead of 5 (200 calls per client); nothing else changes.
 REPS_RUNS = {"M9-S196": 10, "M9-S196r": 10}   # M9-S196r: the resume keeps S196's 10 repeats

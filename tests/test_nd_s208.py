@@ -14,8 +14,8 @@ def _rows(vary_warm=0, vary_cold=0, n_prompts=20, reps=5, date=s.DATE, status="o
     return rows
 
 
-def _lane(arm, small):
-    head = "hwinfo: threads 4\n" if arm.startswith("D") else "hwinfo: threads 4\n" + s.CAP_LINE + " (session 4)\n"
+def _lane(arm, small, th=4):
+    head = f"hwinfo: threads {th}\n" if arm.startswith("D") else f"hwinfo: threads {th}\n" + s.CAP_LINE + " (session 4)\n"
     evals = ["prompt eval time =      10.0 ms /     1 tokens"] * small + ["prompt eval time =     900.0 ms /   700 tokens"] * (200 - small)
     return head + "\n".join(evals)
 
@@ -87,3 +87,10 @@ def test_fix_failing_in_the_second_cold_arm_only_is_invalid():
     m = _arms()
     m["F_n_b"] = s.arm_metrics(_rows(vary_warm=1), _lane("F_n_b", 0))
     assert "V3_fix_holds_cold" in s.score(m)["reading"]
+
+
+def test_sm8750_default_threads_six():
+    m = {a: s.arm_metrics(_rows(vary_warm=(6 if a.startswith("D") else 0), vary_cold=(6 if a.startswith("D") else 0)),
+                          _lane(a, 100 if "_c_" in a else 0, th=6)) for a in s.ARMS}
+    assert s.score(m, threads=6)["reading"] == "the fix holds with the cache"
+    assert "V2_lanes" in s.score(m)["reading"]          # default 4 threads still required unless asked

@@ -7,7 +7,7 @@ an identical warm copy right after it (id "<n>w"). With cache_prompt on, the war
 copy and evaluates only the last token(s), so its reply is computed from a cached prefix.
 
     python -m bench.nd_s208 build <out request file>
-    python -m bench.nd_s208 read <out dir>
+    python -m bench.nd_s208 read <out dir> [default threads, 4; M9-S208b on the SM8750: 6]
 """
 from __future__ import annotations
 
@@ -72,11 +72,11 @@ def arm_metrics(rows: list[dict], lane: str) -> dict:
             "warm_cold_modal_equal": modal_equal(rows)}
 
 
-def score(m: dict[str, dict]) -> dict:
+def score(m: dict[str, dict], threads: int = DEF_THREADS) -> dict:
     out: dict = {"arms": m}
     v = {
         "V1_complete": all(a in m and m[a]["calls"] == CALLS and m[a]["ok"] >= OK_SHARE * CALLS for a in ARMS),
-        "V2_lanes": all(a in m and (m[a]["cap_line"] if a.startswith("F") else (m[a]["threads"] == DEF_THREADS and not m[a]["cap_line"]))
+        "V2_lanes": all(a in m and (m[a]["cap_line"] if a.startswith("F") else (m[a]["threads"] == threads and not m[a]["cap_line"]))
                         for a in ARMS),
         "V3_fix_holds_cold": all(a in m and m[a]["warm_varying"] == 0 and m[a]["cold_varying"] == 0 for a in ("F_n_a", "F_n_b")),
         "V4_cache_acts": all(a in m and m[a]["small_prompt_evals"] >= WARM_MIN for a in ARMS if "_c_" in a)
@@ -99,7 +99,7 @@ def score(m: dict[str, dict]) -> dict:
     return out
 
 
-def read_dir(d: Path) -> dict:
+def read_dir(d: Path, threads: int = DEF_THREADS) -> dict:
     m = {}
     for a in ARMS:
         f = d / f"{a}.jsonl"
@@ -107,7 +107,7 @@ def read_dir(d: Path) -> dict:
             rows = [json.loads(x) for x in open(f) if x.strip()]
             lane = (d / f"{a}.lane.log").read_text(errors="ignore") if (d / f"{a}.lane.log").exists() else ""
             m[a] = arm_metrics(rows, lane)
-    return score(m)
+    return score(m, threads)
 
 
 def main(argv=None) -> int:
@@ -117,8 +117,8 @@ def main(argv=None) -> int:
         Path(argv[1]).write_text(json.dumps(doc, indent=1))
         print(len(doc["requests"]), "requests")
         return 0
-    if len(argv) == 2 and argv[0] == "read":
-        print(json.dumps(read_dir(Path(argv[1])), indent=1))
+    if len(argv) in (2, 3) and argv[0] == "read":   # M9-S208b: optional default-arm thread count (SM8750: 6)
+        print(json.dumps(read_dir(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS), indent=1))
         return 0
     print(__doc__)
     return 2
