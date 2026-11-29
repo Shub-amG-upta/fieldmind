@@ -91,9 +91,12 @@ rs=[json.loads(l) for l in open('$OUT/dev/DEV.jsonl') if l.strip()]
 acts=sorted(len({s['action'] for s in r['steps']}) for r in rs); st=[s for r in rs for s in r['steps']]
 med=acts[len(acts)//2] if acts else 0; adm=sum(s['admissible'] for s in st)/max(len(st),1)
 lp=sum(bool(s.get('tokens')) and len(s['tokens'][0].get('top') or [])==2 for s in st)/max(len(st),1)
-print(len(rs), med, round(adm,3), round(lp,3), sum(r['won'] for r in rs), 'accepted' if len(rs)==3 and med>=5 and adm>=0.8 and lp>=0.9 else 'rejected')" 2>/dev/null)
+okr=sum(s.get('status')=='ok' for s in st)/max(len(st),1)
+print(len(rs), med, round(adm,3), round(lp,3), sum(r['won'] for r in rs), ('void' if okr<0.9 else 'accepted' if len(rs)==3 and med>=5 and adm>=0.8 and lp>=0.9 else 'rejected'), 'answered', round(okr,3))" 2>/dev/null)
   say "dev check (games, median distinct commands, admissible share, share with top-2 log-probs, wins, verdict): $dv"
-  [[ $dv == *accepted ]] || { say "not run: prompt fails the dev check"; exit 0; }
+  # run note (29 Nov, after S203v2g / h): a dev check with < 90 % of calls answered says nothing about the prompt; it is void, not "rejected"
+  [[ $dv == *void* ]] && { say "not run: dev check void (fewer than 90 % of calls answered: server or USB failure)"; mv $OUT/dev/DEV.jsonl $OUT/dev/DEV.void_$(date +%H%M).jsonl; exit 0; }
+  [[ $dv == *accepted* ]] || { say "not run: prompt fails the dev check"; exit 0; }
   echo "$dv" > $OUT/dev/accepted.txt
 fi
 i=0
