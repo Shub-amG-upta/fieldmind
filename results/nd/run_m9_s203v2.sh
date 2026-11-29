@@ -7,7 +7,9 @@
 # (D = pinned package, default 4 threads; C = pin-hmxcap with ND_HMX_NHVX=1), one server start per run, >= 10 min and cpu_max_c <= 35.1 C
 # before every run (as M9-S193). Harness bench/nd_s203.py under ~/alfworld-venv312 (Python 3.12; TextWorld fails on 3.13). Deletes nothing.
 # M9-S203b (8 Elite): the same with chip sm8750 (6 threads, cool 42.0 C, pin-hmxcap v79).
-#   [S203V2_1B=1 | S203V2_SET=balanced] [WAIT_FOR=<pattern>] nohup caffeinate -dimsu zsh results/nd/run_m9_s203v2.sh [sm8650|sm8750] > results/nd/m9_s203v2_<chip>.out 2>&1 < /dev/null &
+# M9-S203v2g / S203v2h (8B, S203V2_8B=1; with S203V2_SET=balanced: M9-S203v2i / S203v2j): the same with Llama 3.1 8B Q4_0, pushed
+# from EIGHTB_SRC (sha-checked, as M9-S198) if it is not on the board; output m9_s203v2_8b[_bal]_<chip>.
+#   [S203V2_1B=1 | S203V2_8B=1] [S203V2_SET=balanced] [WAIT_FOR=<pattern>] nohup caffeinate -dimsu zsh results/nd/run_m9_s203v2.sh [sm8650|sm8750] > results/nd/m9_s203v2_<chip>.out 2>&1 < /dev/null &
 set -u
 cd "${0:A:h}/../.."
 CHIP=${1:-sm8650}
@@ -25,11 +27,21 @@ if [[ ${S203V2_1B:-0} == 1 ]]; then   # M9-S203v2c (SM8650) / S203v2d (SM8750): 
   MODEL=Llama-3.2-1B-Instruct-Q4_0-pure-embq8.gguf; [[ $CHIP == sm8650 ]] && RID=M9-S203v2c || RID=M9-S203v2d
   OUT=results/nd/m9_s203v2_1b_$CHIP; mkdir -p $OUT; LOG=$OUT/run.log
 fi
+BASE=results/nd/m9_s203v2_$CHIP; TAG=""
+if [[ ${S203V2_8B:-0} == 1 ]]; then   # M9-S203v2g (SM8650) / S203v2h (SM8750): the same with Llama 3.1 8B Q4_0 (CANDIDATES sha)
+  [[ ${S203V2_1B:-0} == 1 ]] && { echo "S203V2_1B and S203V2_8B together: not registered"; exit 2; }
+  MODEL=Meta-Llama-3.1-8B-Instruct-Q4_0-pure-embq8.gguf; [[ $CHIP == sm8650 ]] && RID=M9-S203v2g || RID=M9-S203v2h; HEAD='^## Amendment M9-S203v2g'
+  TAG=8b_; BASE=results/nd/m9_s203v2_8b_$CHIP; OUT=$BASE; mkdir -p $OUT; LOG=$OUT/run.log
+  EIGHTB_SRC=${EIGHTB_SRC:-$HOME/fieldmind-build/gguf/$MODEL}
+  DEADLINE=$(date -j -f '%Y-%m-%d %H:%M:%S' '2026-12-03 20:00:00' +%s)   # registered for g-j (runs ~1.5-2 h each*)
+fi
 SPLIT=valid_unseen; NG=20
 if [[ ${S203V2_SET:-} == balanced ]]; then   # M9-S203v2e (SM8650) / S203v2f (SM8750): 24 games, 4 per task type (balanced_games)
-  [[ $CHIP == sm8650 ]] && RID=M9-S203v2e || RID=M9-S203v2f; SPLIT=balanced; NG=24
-  OUT=results/nd/m9_s203v2_bal_$CHIP; mkdir -p $OUT/dev; LOG=$OUT/run.log
-  acc=results/nd/m9_s203v2_$CHIP/dev/accepted.txt   # same prompt and model: S203v2's dev verdict on this chip decides
+  [[ ${S203V2_1B:-0} == 1 ]] && { echo "S203V2_1B with balanced: not registered"; exit 2; }
+  if [[ -n $TAG ]]; then [[ $CHIP == sm8650 ]] && RID=M9-S203v2i || RID=M9-S203v2j
+  else [[ $CHIP == sm8650 ]] && RID=M9-S203v2e || RID=M9-S203v2f; fi; SPLIT=balanced; NG=24
+  OUT=results/nd/m9_s203v2_${TAG}bal_$CHIP; mkdir -p $OUT/dev; LOG=$OUT/run.log
+  acc=$BASE/dev/accepted.txt   # same prompt and model: that model's main dev verdict on this chip decides
   [ -s $acc ] && cp $acc $OUT/dev/accepted.txt
 fi
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
@@ -46,6 +58,17 @@ while pgrep -f "$WAIT_FOR" > /dev/null; do sleep 60; done
 soc=$(adb shell getprop ro.soc.model < /dev/null | tr -d '\r'); [[ $soc == $SOC* ]] || { say "board is $soc; stop"; exit 1; }
 [ "$(adb shell sha256sum $CAP/lib/libggml-hexagon.so < /dev/null | cut -c1-16)" = fec6e353f829c62f ] || { say "pin-hmxcap differs or missing; stop"; exit 1; }
 while [[ -n "$(adb shell pidof llama-server genie-t2t-run < /dev/null 2>/dev/null | tr -d '\r')" ]]; do sleep 60; done
+if [[ $TAG == 8b_ ]]; then   # 8B on the board, as M9-S198's driver: push from the laptop copy only if sha = CANDIDATES; never deletes
+  G=/data/local/tmp/llm; WANT=$("${PY[@]}" -c "from bench.board import CANDIDATES as C; print(C['$MODEL'])")
+  if [[ "$(adb shell "sha256sum $G/$MODEL 2>/dev/null" < /dev/null | tr -d '\r' | cut -d' ' -f1)" != $WANT ]]; then
+    [[ -s $EIGHTB_SRC && "$(shasum -a 256 $EIGHTB_SRC | cut -d' ' -f1)" == $WANT ]] || { say "not run yet: 8B not on the board and no laptop copy with sha $WANT (EIGHTB_SRC)"; exit 1; }
+    need=$(( $(stat -f %z $EIGHTB_SRC) / 1048576 + 600 )); fr=$(adb shell df -k /data < /dev/null | tail -1 | awk '{print int($4/1024)}')
+    [ "$fr" -gt "$need" ] || { say "board free ${fr} MB < ${need} MB for the 8B; stop (nothing deleted)"; exit 1; }
+    adb push $EIGHTB_SRC $G/ < /dev/null | tail -1 >> $LOG
+    [[ "$(adb shell sha256sum $G/$MODEL < /dev/null | tr -d '\r' | cut -d' ' -f1)" == $WANT ]] || { say "8B: board sha256 mismatch after push; stop"; exit 1; }
+    say "8B pushed and checked on the board"
+  fi
+fi
 start_lane() {   # kind label -> server up and lane checked, or exit
   local kind=$1 label=$2 cap hw
   if [[ $kind == C ]]; then ND_LANE_ENV="ND_HMX_NHVX=1" "${PY[@]}" -m bench.board start npu $MODEL $CAP > $OUT/$label.start.txt 2>&1 < /dev/null
