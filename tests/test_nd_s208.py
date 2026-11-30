@@ -164,3 +164,34 @@ def test_e_on_s208_data_repeats_itself():
     d = Path("results/nd/m9_s208_sm8650")
     if d.exists():
         assert s.read_dir_c(d, e=True)["reading"] == "S208's set repeats"
+
+
+def _frows(changed=(), n=60):
+    rows = []
+    for rep in range(5):
+        for p in range(n):
+            for kind in ("c", "w"):
+                rows.append({"id": f"{p}{kind}", "status": "ok", "tokens": [{"id": 1, "logprob": -0.1, "top": {}}],
+                             "reply": "B" if (kind == "w" and p in changed) else "A", "date_string": s.DATE})
+    return rows
+
+
+def test_f_sixty_prompts_counts_and_reads(tmp_path):
+    import json as _j
+    for a in s.C_ARMS:
+        rows = _frows((5, 50) if a.startswith("F_c") else ())
+        (tmp_path / f"{a}.jsonl").write_text("\n".join(_j.dumps(r) for r in rows))
+        (tmp_path / f"{a}.lane.log").write_text(_lane(a, 300 if "_c_" in a else 0))
+    out = s.read_dir_f(tmp_path)
+    assert out["reading"] == "the cache changes the answer, repeatably" and out["estimate"]["F_c_a"] == "2 of 60"
+
+
+def test_f_twenty_prompt_arm_is_incomplete_for_sixty():
+    rows = {a: _frows(n=20) for a in s.C_ARMS}
+    out = s.score_c(rows, {a: _lane(a, 100 if "_c_" in a else 0) for a in rows}, n=60)
+    assert "V1_complete" in out["reading"]
+
+
+def test_f_build_takes_requests_40_to_99():
+    doc = s.build({"requests": [{"id": i, "prompt": f"p{i}"} for i in range(100)]}, s.F_START, s.F_N)
+    assert len(doc["requests"]) == 120 and doc["requests"][0]["id"] == "40c" and doc["requests"][-1]["id"] == "99w"

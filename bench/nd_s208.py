@@ -35,9 +35,9 @@ DEF_THREADS = 4
 DATE = "26 Jul 2024"
 
 
-def build(source: dict, start: int = 0) -> dict:
+def build(source: dict, start: int = 0, n: int = N_PROMPTS) -> dict:
     reqs = []
-    for r in source["requests"][start:start + N_PROMPTS]:
+    for r in source["requests"][start:start + n]:
         reqs.append(dict(r, id=f"{r['id']}c"))
         reqs.append(dict(r, id=f"{r['id']}w"))
     return {"source": SOURCE, "design": "M9-S208 cold/warm pairs", "requests": reqs}
@@ -115,16 +115,16 @@ def modal_text(rows: list[dict], kind: str | None = None) -> dict:
     return {k: v.most_common(1)[0][0] for k, v in c.items()}
 
 
-def score_c(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = DEF_THREADS) -> dict:
+def score_c(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = DEF_THREADS, n: int = N_PROMPTS) -> dict:
     m = {a: arm_metrics(rows[a], lanes.get(a, "")) for a in C_ARMS if a in rows}
     ref = modal_text(rows["F_n_a"]) if "F_n_a" in rows else {}
     ref_b = modal_text(rows["F_n_b"]) if "F_n_b" in rows else {}
     differ = {a: sorted(k for k, t in modal_text(rows[a], "w").items() if ref.get(k) != t) for a in ("F_c_a", "F_c_b") if a in rows}
     v = {
-        "V1_complete": all(a in m and m[a]["calls"] == CALLS and m[a]["ok"] >= OK_SHARE * CALLS for a in C_ARMS),
+        "V1_complete": all(a in m and m[a]["calls"] == REPS * n * 2 and m[a]["ok"] >= OK_SHARE * REPS * n * 2 for a in C_ARMS),
         "V2_lanes": all(a in m and m[a]["cap_line"] and m[a]["threads"] == threads for a in C_ARMS),
         "V3_fix_holds_cold": all(a in m and m[a]["warm_varying"] == 0 and m[a]["cold_varying"] == 0 for a in ("F_n_a", "F_n_b")),
-        "V3b_reference_agrees": bool(ref) and ref == ref_b and len(ref) == N_PROMPTS,
+        "V3b_reference_agrees": bool(ref) and ref == ref_b and len(ref) == n,
         "V4_cache_acts": all(a in m and m[a]["small_prompt_evals"] >= WARM_MIN for a in ("F_c_a", "F_c_b"))
                          and all(a in m and m[a]["small_prompt_evals"] == 0 for a in ("F_n_a", "F_n_b")),
         "V5_date": all(a in m and m[a]["unpinned"] == 0 for a in C_ARMS),
@@ -173,6 +173,23 @@ def score_e(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = D
     return out
 
 
+# M9-S208f: breadth. S208c's design on 60 new agent prompts (requests 40-99 of nd_requests.json): how often does the cache
+# change the answer? Same reading as S208c, plus the count reported as the estimate.
+F_SOURCE, F_START, F_N = "reports/data/nd_requests.json", 40, 60
+
+
+def read_dir_f(d: Path, threads: int = DEF_THREADS) -> dict:
+    rows, lanes = {}, {}
+    for a in C_ARMS:
+        if (d / f"{a}.jsonl").exists():
+            rows[a] = [json.loads(x) for x in open(d / f"{a}.jsonl") if x.strip()]
+            lanes[a] = (d / f"{a}.lane.log").read_text(errors="ignore") if (d / f"{a}.lane.log").exists() else ""
+    out = score_c(rows, lanes, threads, F_N)
+    if "warm_differs_from_uncached" in out and not out["reading"].startswith("no reading"):
+        out["estimate"] = {a: f"{len(v)} of {F_N}" for a, v in out["warm_differs_from_uncached"].items()}
+    return out
+
+
 def read_dir(d: Path, threads: int = DEF_THREADS) -> dict:
     m = {}
     for a in ARMS:
@@ -196,6 +213,15 @@ def main(argv=None) -> int:
         doc.update(source=C_SOURCE, design="M9-S208c cold/warm pairs, requests 20-39")
         Path(argv[1]).write_text(json.dumps(doc, indent=1))
         print(len(doc["requests"]), "requests")
+        return 0
+    if len(argv) == 2 and argv[0] == "build-f":
+        doc = build(json.loads(Path(F_SOURCE).read_text()), F_START, F_N)
+        doc.update(source=F_SOURCE, design="M9-S208f cold/warm pairs, requests 40-99")
+        Path(argv[1]).write_text(json.dumps(doc, indent=1))
+        print(len(doc["requests"]), "requests")
+        return 0
+    if len(argv) in (2, 3) and argv[0] == "read-f":
+        print(json.dumps(read_dir_f(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS), indent=1))
         return 0
     if len(argv) in (2, 3) and argv[0] == "read-e":
         print(json.dumps(read_dir_c(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS, e=True), indent=1))
