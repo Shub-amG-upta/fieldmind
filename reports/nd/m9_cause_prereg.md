@@ -6327,3 +6327,5 @@ Started on the SM8650 (idle since S203v2i, cpu_max_c 29.8 C) under Shubham's sta
 **Reading:** 1 **"S208's set repeats"**: F_c_a and F_c_b warm varying 0, and both warm-copy sets equal S208's {0, 1, 3, 4, 6, 13, 16} exactly; 2 **"the cache does not change the answer"**: both sets empty; 3 **"mixed"** otherwise.
 **Expected (a guess):** none stated (S208 and S208c point opposite ways).
 **Code:** `bench/nd_s208.py` score_e / `read-e`; `tests/test_nd_s208.py` 22 tests (S208's own data reads "S208's set repeats"; mutation S208_SET minus "6" caught). Driver `results/nd/run_m9_s208e.sh` (S208c's driver with S208's request file).
+
+**M9-S208d result (G, 2026-11-30 09:0x laptop clock; run 07:50-09:04, SM8750):** valid (V1-V5, V3b all true). Reading **"the cache changes the answer, repeatably"**: warm copy's modal text differs from the uncached one on prompt 31 in both F_c_a and F_c_b (set {31} = {31}). Reported, not read: cold copies differ on prompt 27 in both. **Disagrees with M9-S208c (SM8650, "the cache does not change the answer")**; per the registration both are reported per chip, no pooled reading. Cause not tested.
