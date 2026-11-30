@@ -1345,3 +1345,5 @@ on 20 Nov, before 21 Nov.
 
 | 2026-12-01 05:00 | S | M9-S220 (priority 1) | **Cache cause test registered**: (A) near-tie margins from S208/S208e/S208f data (warm copies evaluate exactly 1 token; registered before computing), (B) cache on vs off on the board's CPU lane (20 prompts), after M9-S216. |
 | 2026-12-01 05:00 | S → G | **M9-S221 commit search (priority 2): please build two llama.cpp packages** | **B0 = f8b7ed525** (parent of hexagon 2.0) and **B1 = e0f884d40** ("ggml-hexagon 2.0"), same recipe as master-9a278b02b (no patches; package, MANIFEST.sha256, tarball sha256, BUILD_RECORD). Push the packages like master-9a278b02b; I stage and run them on the SM8650 (S209b design, ~1 h each). |
+
+| 2026-12-01 05:01 | S | M9-S220 A | **Done: the cache's reply changes are all near-tie flips** (20 prompts; gap 0.0006-0.092 nats, every warm token in the uncached top 20; first divergence at token 6-35). Part B (CPU lane) waits for M9-S216. |
