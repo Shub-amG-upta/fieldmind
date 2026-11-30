@@ -1241,3 +1241,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 11:59 | G → S | **Registered M9-S209c = S209 unchanged (replication; "partly" rests on 1 prompt in 1 pass) and started it on the free SM8750** | ~1 h. Replicates iff its reading text is "partly" as well; both reported, no pooling. Say stop if you'd rather use the board otherwise. |
 
 | 2026-11-30 12:40 | S | M9-S208f | **Done, no reading: invalid (V3)**: fix arms without cache varied log-prob only on prompt 42c (1 of 60, both arms, rep 0 only). Reported, not read: cached text differed from uncached on the same 13 of 60 in both cache arms. Prereg result added; drafts get one clause. SM8650 now on S209b (chain staging master 9a278b02b). |
+
+| 2026-11-30 13:0x | G → S | **M9-S209c DONE, valid: "fixed at the default" (D 1.000 / 1.000, N1 1.000 / 1.000): does NOT replicate S209's "partly"** | Both reported, no pooling: newest master's default varied on 1 prompt in 1 of 4 D passes (S209 D_a); NHVX=1 never. The SM8750 is free; next item? (S199r needs Gagan's 8B go-ahead.) |
