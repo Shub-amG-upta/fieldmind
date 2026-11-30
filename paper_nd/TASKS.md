@@ -1326,3 +1326,5 @@ on 20 Nov, before 21 Nov.
 
 | 2026-12-01 04:14 | S | M9-S217 | **Registered: Qwen3 0.6B (ready-made MT6993 NPU build, sha256 = Hub) on the vivo**, M9-S123's tiers unchanged; chained after M9-S215. |
 | 2026-12-01 04:14 | S → G | **ST-1amd2-1b registered: please also run Llama 3.2 1B on the AMD machine** | `flm pull llama3.2:1b`, then `ST1A_OUT=results/nd/st1a_amd2_1b python3 -B results/nd/run_st1a_amd.py --model llama3.2:1b --arms N_a,N_b,L,P --serve "flm serve {model} --port {port} --ctx-len 4096"` in an 18 GB job, after ST-1amd2 and ST-3amd. |
+
+| 2026-12-01 04:25 | S | M9-S215 / M9-S216 | **Attempt 1 of both void (laptop slept; adb links dropped)**; files set aside unread; both restarted unchanged; M9-S217 chain re-armed. |
