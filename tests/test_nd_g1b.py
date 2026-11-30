@@ -123,3 +123,32 @@ def test_invalid_if_not_held():
 
 def test_invalid_if_many_calls_failed():
     assert nd_g1b.read(synthetic(fail=60))["validity"]["answered"] is False
+
+
+def _pairs_rows(drop_seq=(), empty_seq=(), n=12):
+    """Both modes, six prompts, n pairs per prompt and mode; drop_seq / empty_seq: ids whose sequential replies failed / are empty."""
+    rows, t = [], 0.0
+    for s in range(n * 6):
+        for mode in ("con", "seq"):
+            for slot, k in (("A", s % 6), ("B", (s + 3) % 6)):
+                i = f"T1400_s{k}"
+                bad = mode == "seq" and i in drop_seq
+                emp = mode == "seq" and i in empty_seq
+                rows.append({"id": i, "mode": mode, "step": s, "slot": slot, "start_cpu_c": 50.0,
+                             "status": "error" if bad else "ok", "reply": None if bad else "  " if emp else f"a{k}",
+                             "t_start_s": t, "t_end_s": t + 1.0})
+                t += 0.0 if mode == "con" and slot == "A" else 2.0
+    return rows
+
+
+def test_s213r_prompt_with_no_answered_sequential_call_is_invalid_references():
+    assert nd_g1b.read(_pairs_rows())["validity"]["references"]
+    v = nd_g1b.read(_pairs_rows(drop_seq=("T1400_s2",)))["validity"]
+    assert not v["references"]
+
+
+def test_s213r_empty_reply_is_not_answered():
+    out = nd_g1b.read(_pairs_rows(empty_seq=("T1400_s1",)))
+    assert out["sequential"]["answered"] == 144 - 24 and not out["validity"]["references"] and not out["validity"]["answered"]
+    assert out["concurrent"]["changed"] == 24          # no reference -> counted changed; invalid, so no reading
+    assert out["reading"].startswith("no reading")

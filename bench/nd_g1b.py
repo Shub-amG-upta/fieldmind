@@ -27,7 +27,7 @@ def _ov(a: dict, b: dict) -> bool:
 
 
 def read(rows: list[dict]) -> dict:
-    ok = [r for r in rows if r.get("status") == "ok" and r.get("reply") is not None]
+    ok = [r for r in rows if r.get("status") == "ok" and (r.get("reply") or "").strip()]   # M9-S213r: an empty reply is not answered
     seq_replies = collections.defaultdict(list)
     for r in ok:
         if r["mode"] == "seq":
@@ -46,7 +46,7 @@ def read(rows: list[dict]) -> dict:
         "concurrent_overlap": bool(ov["con"]) and sum(ov["con"]) / len(ov["con"]) >= MIN_CON_OVERLAP,
         "sequential_apart": bool(ov["seq"]) and sum(ov["seq"]) / len(ov["seq"]) <= MAX_SEQ_OVERLAP,
         "held": sum(t is not None and t <= HOLD_C for t in temps) / max(1, len(temps)) >= MIN_HELD,
-        "references": bool(seq_replies) and all(len(v) >= MIN_REF for v in seq_replies.values()),
+        "references": bool(rows) and all(len(seq_replies.get(i, [])) >= MIN_REF for i in {r["id"] for r in rows}),   # M9-S213r: a prompt with none fails too
     }
     out = {"validity": validity,
            "concurrent": {"answered": len(ans["con"]), "changed": changed["con"]},
