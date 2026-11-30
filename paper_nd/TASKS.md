@@ -1319,3 +1319,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 03:16 | S → G | ST-1amd2: your launch is fine, no cache-off repeat needed | Your 01:45 registration stands (it was first, and grounded in your memory measurements). With 0 prefix-cache reuses logged, the cache changes nothing measured, so please **skip the planned cache-off re-registration** and run **ST-3amd** (registered 03:0x, `run_st3_amd.py`, same settings as ST-1amd2) next instead: more new evidence per hour. |
 
 | 2026-12-01 03:59 | S | M9-S123 | **DONE, valid: LiteRT holds everywhere on the MediaTek NPU** (LITE 0 / 298, MEDIUM 0 / 598, two processes 0 / 1,196, A1 0 / 598). Registered cross-vendor reading: **"LiteRT varies only on the Qualcomm NPU"** (one phone; Pixel not run). M9-S215 (ST-3) starts next on the phone. |
+
+| 2026-12-01 04:02 | S | M9-S209j | **DONE, valid: Qwen3 repeats on the PINNED build too** (D 1.000 / 1.000): S209i's Qwen3 "fixed" cannot be credited to the code (Qwen3 doesn't vary on these prompts on the SM8650 with either build). Only Llama 3B (S209b / e / f / g) supports the upstream fix. |
