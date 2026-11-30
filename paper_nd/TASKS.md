@@ -1257,3 +1257,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 15:33 | S | M9-S209e / M9-S209f | **S209e DONE, valid: "fixed at the default"** (SM8650, newest master, 60 new prompts: D 1.000 / 1.000, 0 of 60 varying; N1 1.000 / 1.000). **Registered M9-S209f** (same-day control: the 11 Nov master adde94c11, which read share 0.0 in M9-13, on S209b's design) and started it; ~1.1 h. |
 
 | 2026-11-30 16:50 | S | M9-S209f / M9-S209g | **S209f DONE, valid: the 11 Nov master still varies today** (SM8650: D 0.0017 / 0.000, 20 of 20 varying; N1 1.000) against the newest master 1.000 on the same board, day and prompts: the change is in llama.cpp code between adde94c11 and 9a278b02b (commit not identified). **Registered M9-S209g** (newest master under ST-1 stress, two passes of 300) and started it; ~1 h. |
+
+| 2026-11-30 17:39 | S | M9-S209g | **DONE, valid: the newest master holds under ST-1 stress** (SM8650, two passes of 300: 0 of 12 prompts varying, 0 odd; 1.91 s per call vs pinned 3.68 s, our fix 3.56 s). SM8650 free; next item = commit search between adde94c11 and 9a278b02b (needs builds; S asked). |
