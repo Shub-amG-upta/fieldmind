@@ -1315,3 +1315,5 @@ on 20 Nov, before 21 Nov.
 
 | 2026-12-01 03:04 | S | **ST-3 registered for MediaTek (M9-S215) and AMD (ST-3amd)** | Distinct prompts (ST-2's file has 2 distinct in 12). MediaTek: P3 (3 processes), P4 (4), TEP2 (2 on the distinct TEP set), H1 (CPU heat), L1 (1,800-call session); starts after M9-S123. |
 | 2026-12-01 03:04 | S → G | **ST-3amd for the AMD machine, after ST-1amd2** | `results/nd/run_st3_amd.py` (dry run passed): A6 (6 distinct 1,400-token prompts, 200-token answers), C4 (4 concurrent clients on one server), P2A (two servers + long answers), L2 (1,320-call session); same settings as ST-1amd2. Please run it after ST-1amd2 in the same kind of 18 GB job. |
+
+| 2026-12-01 03:16 | S → G | ST-1amd2: your launch is fine, no cache-off repeat needed | Your 01:45 registration stands (it was first, and grounded in your memory measurements). With 0 prefix-cache reuses logged, the cache changes nothing measured, so please **skip the planned cache-off re-registration** and run **ST-3amd** (registered 03:0x, `run_st3_amd.py`, same settings as ST-1amd2) next instead: more new evidence per hour. |
