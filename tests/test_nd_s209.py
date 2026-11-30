@@ -84,3 +84,21 @@ def test_first_two_calls_set_aside():
         x["tokens"][0]["logprob"] = -0.5; x["tokens"][0]["top"] = {"7": -0.5}
     st = s.arm_stats(r)
     assert st["share"] == 1.0 and st["varying"] == 0
+
+
+def test_s209d_sixty_prompts_need_300_rows():
+    full = {a: rows(a, n=300) for a in s.ARMS}
+    assert s.read(full, lanes(), want=300)["validity"]["complete"]
+    short = dict(full, D_b=rows("D_b", n=299))
+    assert "complete" in s.read(short, lanes(), want=300)["reading"]
+    assert s.read(short, lanes())["validity"]["complete"]          # default want stays 100 (S209 / S209c unchanged)
+
+
+def test_cli_prompts_argument_maps_to_rows(tmp_path):
+    import json, subprocess, sys
+    for a in s.ARMS:
+        (tmp_path / f"{a}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows(a, n=299)))
+        (tmp_path / f"{a}.lane.log").write_text(lanes()[a])
+    out = lambda *x: json.loads(subprocess.run([sys.executable, "-m", "bench.nd_s209", "read", str(tmp_path), "29", *x],
+                                               capture_output=True, text=True, check=True).stdout)
+    assert out()["validity"]["complete"] and not out("60")["validity"]["complete"]

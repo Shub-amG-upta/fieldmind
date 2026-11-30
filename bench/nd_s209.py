@@ -2,7 +2,7 @@
 GGML_HEXAGON_NHVX=1. M9-S59's design and reading on four arms D_a N1_a N1_b D_b.
 
     python -m bench.nd_s209 lane <lane.log> [layers]          preflight: the lane-log lines this scorer parses
-    python -m bench.nd_s209 read <out dir> [layers]           reading (layers: Llama 3.2 3B = 29)
+    python -m bench.nd_s209 read <out dir> [layers] [prompts] reading (layers: Llama 3.2 3B = 29; prompts default 20, M9-S209d 60)
 
 Per arm (as M9-S59's driver): rows[2:] (first 2 set aside), bench.nd_probs.analyse -> share_bit_identical (M9-17 primary);
 prompts varying (more than one bit-level record, bench.nd_tune.record_hash); failed calls; median call seconds.
@@ -20,7 +20,7 @@ from bench.nd_probs import analyse
 from bench.nd_tune import record_hash
 
 ARMS = ("D_a", "N1_a", "N1_b", "D_b")
-WANT = 100
+WANT = 100          # rows per arm = prompts x 5 (M9-S209: 20 x 5); M9-S209d passes 60 prompts -> 300
 SKIP = 2
 MIN_OK = 0.95
 LAYERS = 29
@@ -60,10 +60,10 @@ def arm_stats(rows: list[dict]) -> dict:
             "median_s": round(statistics.median(secs), 3) if secs else None}
 
 
-def read(rows: dict[str, list[dict]], lanes: dict[str, str], layers: int = LAYERS) -> dict:
+def read(rows: dict[str, list[dict]], lanes: dict[str, str], layers: int = LAYERS, want: int = WANT) -> dict:
     st = {a: arm_stats(rows[a]) for a in ARMS if a in rows}
     validity = {
-        "complete": all(a in st and st[a]["rows"] >= WANT for a in ARMS),
+        "complete": all(a in st and st[a]["rows"] >= want for a in ARMS),
         "answered": all(a in st and (st[a]["rows"] - st[a]["failed"]) / max(st[a]["rows"], 1) >= MIN_OK for a in ARMS),
         "lanes": all(lane_ok(a, lanes.get(a, ""), layers) for a in ARMS),
         "shares": all(a in st and st[a]["share"] is not None for a in ARMS),
@@ -82,10 +82,10 @@ def read(rows: dict[str, list[dict]], lanes: dict[str, str], layers: int = LAYER
     return out
 
 
-def read_dir(d: Path, layers: int = LAYERS) -> dict:
+def read_dir(d: Path, layers: int = LAYERS, want: int = WANT) -> dict:
     rows = {a: [json.loads(x) for x in open(d / f"{a}.jsonl") if x.strip()] for a in ARMS if (d / f"{a}.jsonl").exists()}
     lanes = {a: (d / f"{a}.lane.log").read_text(errors="ignore") for a in ARMS if (d / f"{a}.lane.log").exists()}
-    return read(rows, lanes, layers)
+    return read(rows, lanes, layers, want)
 
 
 if __name__ == "__main__":
@@ -94,6 +94,6 @@ if __name__ == "__main__":
         x = lane_lines(Path(a[1]).read_text(errors="ignore"), int(a[2]) if len(a) > 2 else LAYERS)
         print(json.dumps(x)); sys.exit(0 if None not in x.values() and x["all_layers"] and x["htp0_mib"] > 0 else 1)
     elif len(a) >= 2 and a[0] == "read":
-        print(json.dumps(read_dir(Path(a[1]), int(a[2]) if len(a) > 2 else LAYERS), indent=1))
+        print(json.dumps(read_dir(Path(a[1]), int(a[2]) if len(a) > 2 else LAYERS, 5 * int(a[3]) if len(a) > 3 else WANT), indent=1))
     else:
         print(__doc__)
