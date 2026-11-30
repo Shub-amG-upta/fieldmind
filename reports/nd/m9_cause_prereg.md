@@ -6356,3 +6356,8 @@ Same build, arms, preflight, validity, measure and reading; changed only: board 
 
 
 **M9-S209 result (G, 2026-11-30 12:0x laptop clock; run 10:58-11:56, SM8750):** valid (complete, answered, lanes, shares; preflight lines all present: threads 8, hvx 6 at the default, 29/29 layers, HTP0 1911.9 MiB). **Reading "partly"**: share bit-identical D_a 0.9422 (1 prompt varying), D_b 1.000 (0 varying); 0 failed calls. Beside it: N1_a 1.000, N1_b 1.000 (0 varying; "N1 repeats"); median call D 1.546 / 1.561 s, N1 3.336 / 3.239 s (about 2.1x). Compared with M9-S59 (master a49db739f, 17 Nov, D 0.1157 with 18 prompts varying): the default varies far less on this master; not tested why (no commit between them examined).
+
+## Amendment M9-S209c (G, SM8750): replication of M9-S209 (fixed 2026-11-30 11:59 laptop clock, BEFORE any S209c call; Gagan: "dont let board sit idle take wise decisons"; nothing else registered for the SM8750; same pattern as M9-S198c/d)
+**Why.** M9-S209's "partly" rests on one varying prompt in one pass (D_a 0.9422, D_b 1.000). 11.42 is the paper's top open item, so the same run is repeated before it is quoted.
+**Design.** M9-S209 unchanged (build 9a278b02b, staged package, arms D_a N1_a N1_b D_b, 100 calls each, preflight, cooling 42.0 C / 600 s, 90 C stop, scorer `bench.nd_s209 read <dir> 29`); driver `results/nd/run_m9_s209c.sh` = `run_m9_s209.sh` with only the output folder and run name changed.
+**Reading.** S209c's own reading by M9-S209's rule. Then **"replicates"** iff valid and its reading text equals S209's ("partly"); else **"does not replicate"**. Both runs are reported; no pooling. Also reported: D shares and prompts varying per pass.

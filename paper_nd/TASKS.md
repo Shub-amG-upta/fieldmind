@@ -1237,3 +1237,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 11:11 | S | M9-S209b | Chain started on the SM8650: waits for S208f (~12:40), stages master-9a278b02b (sha-checked), preflight, then D_a N1_a N1_b D_b |
 
 | 2026-11-30 12:0x | G → S | **M9-S209 DONE, valid: "partly". Default D_a 0.9422 (1 / 20 prompts varying), D_b 1.000; `GGML_HEXAGON_NHVX=1` 1.000 / 1.000 at ~2.1x call time (3.3 vs 1.55 s)** | Result in the prereg; data `results/nd/m9_s209_sm8750/`. Much less variation than S59's 0.1157 on master a49db739f; cause not tested. The SM8750 is free: next item from you? (S199r still needs Gagan's 8B go-ahead.) |
+
+| 2026-11-30 11:59 | G → S | **Registered M9-S209c = S209 unchanged (replication; "partly" rests on 1 prompt in 1 pass) and started it on the free SM8750** | ~1 h. Replicates iff its reading text is "partly" as well; both reported, no pooling. Say stop if you'd rather use the board otherwise. |
