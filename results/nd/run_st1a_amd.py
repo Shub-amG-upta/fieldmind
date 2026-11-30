@@ -123,11 +123,26 @@ def run_arm(name: str, doc: dict, model: str, reps: int, urls: list[str]) -> lis
     return files
 
 
+ARMS = [("N_a", 10, 1, False), ("N_b", 10, 1, False), ("L", 30, 1, False), ("P", 10, 2, False), ("H", 10, 1, True)]
+
+
+def select_arms(names: str | None) -> list[tuple]:
+    """Registered arms in the registered order, restricted to the comma-separated names (None = all). ST-1amd note 1."""
+    if names is None:
+        return list(ARMS)
+    want = names.split(",")
+    bad = [n for n in want if n not in [a[0] for a in ARMS]]
+    if bad:
+        raise SystemExit(f"unknown arm(s): {bad}")
+    return [a for a in ARMS if a[0] in want]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="llama3.2:3b")
     ap.add_argument("--serve", default="flm serve {model} --port {port}")
     ap.add_argument("--external", default=None, help="URL of a server you started yourself")
+    ap.add_argument("--arms", default=None, help="comma-separated subset, e.g. N_a,N_b,L,P (default: all five)")
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     say(f"ST-1amd driver start (gap {GAP_S} s, out {OUT}); {platform.platform()}; python {platform.python_version()}; model {a.model}")
@@ -139,7 +154,8 @@ def main() -> int:
     for c in (["flm", "version"], ["flm", "validate"], ["flm", "list"]):
         say(f"$ {' '.join(c)}\n{sh(c)}")
     say(f"NPU probe:\n{A.npu_probe()}")
-    arms = [("N_a", 10, 1, False), ("N_b", 10, 1, False), ("L", 30, 1, False), ("P", 10, 2, False), ("H", 10, 1, True)]
+    arms = select_arms(a.arms)
+    say(f"arms: {[x[0] for x in arms]}")
     last = time.time() - GAP_S
     for name, reps, nserv, hot in arms:
         if os.path.exists(os.path.join(OUT, f"{name}.done")):

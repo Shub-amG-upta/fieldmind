@@ -85,3 +85,16 @@ def test_empty_arm_is_fails():
 def test_text_level_without_logprobs_still_scores(tmp_path):
     rows = [{**r, "tokens": []} for r in _run(tmp_path, "N", vary_ids=("A7",))]
     assert A.arm_reading([rows])["reading"] == "varies"
+
+
+def test_driver_arm_subset_keeps_registered_order():
+    import importlib.util
+    import os
+    import pytest
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "nd", "run_st1a_amd.py")
+    spec = importlib.util.spec_from_file_location("run_st1a_amd", p)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    assert m.select_arms("P,L,N_b,N_a") == [("N_a", 10, 1, False), ("N_b", 10, 1, False), ("L", 30, 1, False), ("P", 10, 2, False)]
+    assert [a[0] for a in m.select_arms(None)] == ["N_a", "N_b", "L", "P", "H"]
+    with pytest.raises(SystemExit):
+        m.select_arms("N_a,X")
