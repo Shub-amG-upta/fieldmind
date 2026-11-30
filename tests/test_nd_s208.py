@@ -137,3 +137,30 @@ def test_c_build_uses_requests_20_to_39():
     src = {"requests": [{"id": i, "prompt": f"p{i}"} for i in range(50)]}
     doc = s.build(src, s.C_START)
     assert doc["requests"][0]["id"] == "20c" and doc["requests"][-1]["id"] == "39w" and len(doc["requests"]) == 40
+
+
+def _e(changed_a, changed_b, vary=0):
+    rows = {"F_n_a": _crows(), "F_n_b": _crows(), "F_c_a": _crows(changed_a, vary, "B"), "F_c_b": _crows(changed_b, vary, "B")}
+    return s.score_e(rows, {a: _lane(a, 100 if "_c_" in a else 0) for a in rows})
+
+
+S208_IDS = tuple(int(x) for x in s.S208_SET)
+
+
+def test_e_s208_set_repeats():
+    assert _e(S208_IDS, S208_IDS)["reading"] == "S208's set repeats"
+
+
+def test_e_other_set_is_mixed():
+    assert _e(S208_IDS[:-1], S208_IDS[:-1])["reading"] == "mixed"
+
+
+def test_e_none_changes():
+    assert _e((), ())["reading"] == "the cache does not change the answer"
+
+
+def test_e_on_s208_data_repeats_itself():
+    from pathlib import Path
+    d = Path("results/nd/m9_s208_sm8650")
+    if d.exists():
+        assert s.read_dir_c(d, e=True)["reading"] == "S208's set repeats"

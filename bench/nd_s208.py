@@ -145,13 +145,32 @@ def score_c(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = D
     return out
 
 
-def read_dir_c(d: Path, threads: int = DEF_THREADS) -> dict:
+def read_dir_c(d: Path, threads: int = DEF_THREADS, e: bool = False) -> dict:
     rows, lanes = {}, {}
     for a in C_ARMS:
         if (d / f"{a}.jsonl").exists():
             rows[a] = [json.loads(x) for x in open(d / f"{a}.jsonl") if x.strip()]
             lanes[a] = (d / f"{a}.lane.log").read_text(errors="ignore") if (d / f"{a}.lane.log").exists() else ""
-    return score_c(rows, lanes, threads)
+    return (score_e if e else score_c)(rows, lanes, threads)
+
+
+# M9-S208e: S208c's fix-arm design on S208's own prompts (nd_s208_cachepairs.json): does S208's post hoc set come back?
+S208_SET = ["0", "1", "13", "16", "3", "4", "6"]      # S208 post hoc: warm text differs from uncached on these (both arms)
+
+
+def score_e(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = DEF_THREADS) -> dict:
+    out = score_c(rows, lanes, threads)
+    if out["reading"].startswith("no reading"):
+        return out
+    d = out["warm_differs_from_uncached"]
+    rep = all(out["arms"][a]["warm_varying"] == 0 for a in ("F_c_a", "F_c_b"))
+    if rep and d["F_c_a"] == d["F_c_b"] == S208_SET:
+        out["reading"] = "S208's set repeats"
+    elif not d["F_c_a"] and not d["F_c_b"]:
+        out["reading"] = "the cache does not change the answer"
+    else:
+        out["reading"] = "mixed"
+    return out
 
 
 def read_dir(d: Path, threads: int = DEF_THREADS) -> dict:
@@ -177,6 +196,9 @@ def main(argv=None) -> int:
         doc.update(source=C_SOURCE, design="M9-S208c cold/warm pairs, requests 20-39")
         Path(argv[1]).write_text(json.dumps(doc, indent=1))
         print(len(doc["requests"]), "requests")
+        return 0
+    if len(argv) in (2, 3) and argv[0] == "read-e":
+        print(json.dumps(read_dir_c(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS, e=True), indent=1))
         return 0
     if len(argv) in (2, 3) and argv[0] == "read-c":
         print(json.dumps(read_dir_c(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS), indent=1))
