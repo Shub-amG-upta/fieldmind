@@ -94,3 +94,46 @@ def test_sm8750_default_threads_six():
                           _lane(a, 100 if "_c_" in a else 0, th=6)) for a in s.ARMS}
     assert s.score(m, threads=6)["reading"] == "the fix holds with the cache"
     assert "V2_lanes" in s.score(m)["reading"]          # default 4 threads still required unless asked
+
+
+def _crows(changed=(), vary=0, reply_w="A"):
+    rows = []
+    for rep in range(5):
+        for p in range(20):
+            for kind in ("c", "w"):
+                txt = (reply_w if (kind == "w" and p in changed) else "A") + ("" if not (p < vary and kind == "w") else str(rep))
+                tok = [{"id": 1, "logprob": -0.1 - (0.01 * rep if (p < vary and kind == "w") else 0), "top": {}}]
+                rows.append({"id": f"{p}{kind}", "status": "ok", "tokens": tok, "reply": txt, "date_string": s.DATE})
+    return rows
+
+
+def _c(changed_a=(), changed_b=(), vary=0, small=100):
+    rows = {"F_n_a": _crows(), "F_n_b": _crows(), "F_c_a": _crows(changed_a, vary, "B"), "F_c_b": _crows(changed_b, vary, "B")}
+    lanes = {a: _lane(a, small if "_c_" in a else 0) for a in rows}
+    return s.score_c(rows, lanes)
+
+
+def test_c_cache_changes_answer_repeatably():
+    assert _c((4, 6), (4, 6))["reading"] == "the cache changes the answer, repeatably"
+
+
+def test_c_cache_does_not_change():
+    assert _c()["reading"] == "the cache does not change the answer"
+
+
+def test_c_different_sets_is_mixed():
+    assert _c((4, 6), (4,))["reading"] == "mixed"
+
+
+def test_c_varying_warm_is_mixed_not_repeatable():
+    assert _c((4, 6), (4, 6), vary=1)["reading"] == "mixed"
+
+
+def test_c_cache_not_acting_is_invalid():
+    assert "V4_cache_acts" in _c((4,), (4,), small=79)["reading"]
+
+
+def test_c_build_uses_requests_20_to_39():
+    src = {"requests": [{"id": i, "prompt": f"p{i}"} for i in range(50)]}
+    doc = s.build(src, s.C_START)
+    assert doc["requests"][0]["id"] == "20c" and doc["requests"][-1]["id"] == "39w" and len(doc["requests"]) == 40

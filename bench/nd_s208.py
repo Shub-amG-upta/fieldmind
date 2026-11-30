@@ -8,6 +8,8 @@ copy and evaluates only the last token(s), so its reply is computed from a cache
 
     python -m bench.nd_s208 build <out request file>
     python -m bench.nd_s208 read <out dir> [default threads, 4; M9-S208b on the SM8750: 6]
+    python -m bench.nd_s208 build-c <out request file>      # M9-S208c
+    python -m bench.nd_s208 read-c <out dir> [threads]       # M9-S208c
 """
 from __future__ import annotations
 
@@ -33,9 +35,9 @@ DEF_THREADS = 4
 DATE = "26 Jul 2024"
 
 
-def build(source: dict) -> dict:
+def build(source: dict, start: int = 0) -> dict:
     reqs = []
-    for r in source["requests"][:N_PROMPTS]:
+    for r in source["requests"][start:start + N_PROMPTS]:
         reqs.append(dict(r, id=f"{r['id']}c"))
         reqs.append(dict(r, id=f"{r['id']}w"))
     return {"source": SOURCE, "design": "M9-S208 cold/warm pairs", "requests": reqs}
@@ -99,6 +101,59 @@ def score(m: dict[str, dict], threads: int = DEF_THREADS) -> dict:
     return out
 
 
+# M9-S208c (forward test of S208's post hoc observation): with the fix on, does the cache change the answer, repeatably?
+C_ARMS = ("F_n_a", "F_c_a", "F_c_b", "F_n_b")
+C_SOURCE, C_START = "reports/data/nd_m2_first50.json", 20     # requests 20-39: none shared with nd_m9_first20.json
+
+
+def modal_text(rows: list[dict], kind: str | None = None) -> dict:
+    from collections import Counter
+    c: dict = {}
+    for r in rows[SET_ASIDE:]:
+        if r.get("status") == "ok" and (kind is None or str(r["id"]).endswith(kind)):
+            c.setdefault(str(r["id"])[:-1], Counter())[r.get("reply")] += 1
+    return {k: v.most_common(1)[0][0] for k, v in c.items()}
+
+
+def score_c(rows: dict[str, list[dict]], lanes: dict[str, str], threads: int = DEF_THREADS) -> dict:
+    m = {a: arm_metrics(rows[a], lanes.get(a, "")) for a in C_ARMS if a in rows}
+    ref = modal_text(rows["F_n_a"]) if "F_n_a" in rows else {}
+    ref_b = modal_text(rows["F_n_b"]) if "F_n_b" in rows else {}
+    differ = {a: sorted(k for k, t in modal_text(rows[a], "w").items() if ref.get(k) != t) for a in ("F_c_a", "F_c_b") if a in rows}
+    v = {
+        "V1_complete": all(a in m and m[a]["calls"] == CALLS and m[a]["ok"] >= OK_SHARE * CALLS for a in C_ARMS),
+        "V2_lanes": all(a in m and m[a]["cap_line"] and m[a]["threads"] == threads for a in C_ARMS),
+        "V3_fix_holds_cold": all(a in m and m[a]["warm_varying"] == 0 and m[a]["cold_varying"] == 0 for a in ("F_n_a", "F_n_b")),
+        "V3b_reference_agrees": bool(ref) and ref == ref_b and len(ref) == N_PROMPTS,
+        "V4_cache_acts": all(a in m and m[a]["small_prompt_evals"] >= WARM_MIN for a in ("F_c_a", "F_c_b"))
+                         and all(a in m and m[a]["small_prompt_evals"] == 0 for a in ("F_n_a", "F_n_b")),
+        "V5_date": all(a in m and m[a]["unpinned"] == 0 for a in C_ARMS),
+    }
+    out: dict = {"arms": m, "validity": v, "warm_differs_from_uncached": differ}
+    if not all(v.values()):
+        out["reading"] = "no reading: invalid (" + ", ".join(k for k, ok in v.items() if not ok) + ")"
+        return out
+    a, b = differ["F_c_a"], differ["F_c_b"]
+    if m["F_c_a"]["warm_varying"] == m["F_c_b"]["warm_varying"] == 0 and a and a == b:
+        out["reading"] = "the cache changes the answer, repeatably"
+    elif not a and not b:
+        out["reading"] = "the cache does not change the answer"
+    else:
+        out["reading"] = "mixed"
+    out["cold_differs_from_uncached"] = {x: sorted(k for k, t in modal_text(rows[x], "c").items() if ref.get(k) != t)
+                                         for x in ("F_c_a", "F_c_b")}
+    return out
+
+
+def read_dir_c(d: Path, threads: int = DEF_THREADS) -> dict:
+    rows, lanes = {}, {}
+    for a in C_ARMS:
+        if (d / f"{a}.jsonl").exists():
+            rows[a] = [json.loads(x) for x in open(d / f"{a}.jsonl") if x.strip()]
+            lanes[a] = (d / f"{a}.lane.log").read_text(errors="ignore") if (d / f"{a}.lane.log").exists() else ""
+    return score_c(rows, lanes, threads)
+
+
 def read_dir(d: Path, threads: int = DEF_THREADS) -> dict:
     m = {}
     for a in ARMS:
@@ -116,6 +171,15 @@ def main(argv=None) -> int:
         doc = build(json.loads(Path(SOURCE).read_text()))
         Path(argv[1]).write_text(json.dumps(doc, indent=1))
         print(len(doc["requests"]), "requests")
+        return 0
+    if len(argv) == 2 and argv[0] == "build-c":
+        doc = build(json.loads(Path(C_SOURCE).read_text()), C_START)
+        doc.update(source=C_SOURCE, design="M9-S208c cold/warm pairs, requests 20-39")
+        Path(argv[1]).write_text(json.dumps(doc, indent=1))
+        print(len(doc["requests"]), "requests")
+        return 0
+    if len(argv) in (2, 3) and argv[0] == "read-c":
+        print(json.dumps(read_dir_c(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS), indent=1))
         return 0
     if len(argv) in (2, 3) and argv[0] == "read":   # M9-S208b: optional default-arm thread count (SM8750: 6)
         print(json.dumps(read_dir(Path(argv[1]), int(argv[2]) if len(argv) == 3 else DEF_THREADS), indent=1))

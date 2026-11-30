@@ -1461,7 +1461,7 @@ We build every model with a fixed recipe and accept a server only if
 its startup log shows every layer on the NPU, which the default log level does not print.
 
 \textbf{Server-side caches.} With the default host prompt cache, the 3\,B model filled the board's memory after about 36 calls and
-the next call stalled; with prompt caching on, results also depend on what was cached. We disable both.
+the next call stalled. With prompt caching on and the fix in place, replies still repeat (M9-S208, registered, 8 Gen 3: every prompt sent twice in a row so the second copy is served from the cache; 0 of 20 prompts varied over the cached copies in either of two arms, against 20 of 20 at the default), but which reply comes back depends on what was cached: on 7 of 20 prompts the cached reply's text differs from the uncached reply, on the same 7 prompts in both arms (post hoc, cause not tested; a forward test on 20 new prompts is registered, M9-S208c). We disable both.
 
 \textbf{Heat and order.} Temperature rises over a session and changes the result (\S\ref{sec:often}). Cooling to a fixed
 temperature before every arm, palindromic arm orders, and randomised hot and cool blocks were all needed to separate heat from

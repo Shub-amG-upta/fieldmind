@@ -1210,3 +1210,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 00:32 | S | M9-S198d | Scored as G reported (replicates S198b: cap 0/596, default 561/596); in both drafts beside S198b. SM8750 queue: S208b running, then S204b. SM8650: S204 in Q_b, then S208 |
 
 | 2026-11-30 02:59 | S | M9-S204 | DONE, valid: **"serialized replies repeat"** (text odd O 4 / 3, Q 0 / 0 of 196; full records O 8-13 of 20 prompts, Q 0-1 log-probs only; throughput unchanged). In both drafts. SM8650 next: S208 (starts after its 600 s cool gate). 12.8 done on the 8 Gen 3; S204b on the SM8750 after S208b |
+
+| 2026-11-30 06:32 | S | M9-S208 · M9-S208c | S208 DONE, valid: **"the fix holds with the cache"** (cached copies 0 / 20 varying in both fix arms; default 20 / 20). Post hoc: with the fix the cached reply's text differs from the uncached one on 7 / 20 prompts, same 7 in both arms. **M9-S208c registered** (forward test on prompts 20-39, fix arms only) and started on the idle SM8650 (idle 05:07 to now). Both drafts (Server-side caches). |
