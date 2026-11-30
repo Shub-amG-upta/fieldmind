@@ -1321,3 +1321,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 03:59 | S | M9-S123 | **DONE, valid: LiteRT holds everywhere on the MediaTek NPU** (LITE 0 / 298, MEDIUM 0 / 598, two processes 0 / 1,196, A1 0 / 598). Registered cross-vendor reading: **"LiteRT varies only on the Qualcomm NPU"** (one phone; Pixel not run). M9-S215 (ST-3) starts next on the phone. |
 
 | 2026-12-01 04:02 | S | M9-S209j | **DONE, valid: Qwen3 repeats on the PINNED build too** (D 1.000 / 1.000): S209i's Qwen3 "fixed" cannot be credited to the code (Qwen3 doesn't vary on these prompts on the SM8650 with either build). Only Llama 3B (S209b / e / f / g) supports the upstream fix. |
+
+| 2026-12-01 04:04 | S | M9-S216 | **Registered and started: two llama.cpp NPU servers at once, heat-gated (50 C per block), pinned build (control) then newest master**, SM8650, Llama 3B, ST-1 prompts (7 distinct). `bench.nd_twoproc` takes a package folder (test + mutation caught). |
