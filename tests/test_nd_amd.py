@@ -98,3 +98,14 @@ def test_driver_arm_subset_keeps_registered_order():
     assert [a[0] for a in m.select_arms(None)] == ["N_a", "N_b", "L", "P", "H"]
     with pytest.raises(SystemExit):
         m.select_arms("N_a,X")
+
+
+def test_http_error_records_the_server_text(tmp_path):
+    import io
+    import urllib.error
+    def poster(url, b):
+        raise urllib.error.HTTPError(url, 500, "Internal Server Error", {}, io.BytesIO(b"npu boom"))
+    out = tmp_path / "x.jsonl"
+    A.run({"requests": [{"id": "a", "prompt": "hi"}]}, "u", "m", "s", 1, str(out), poster=poster)
+    r = A.load(str(out))[0]
+    assert r["status"] == "error" and r["error_body"] == "npu boom"

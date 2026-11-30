@@ -113,6 +113,11 @@ def run(doc: dict, url: str, model: str, session: str, reps: int, out_path: str,
                     row.update({"status": "ok", "reply": reply, "tokens": toks})
                 except (urllib.error.URLError, OSError, KeyError, IndexError, ValueError) as e:
                     row.update({"status": "error", "error": repr(e)[:300]})
+                    if isinstance(e, urllib.error.HTTPError):   # ST-1amd2: the server's own error text
+                        try:
+                            row["error_body"] = e.read().decode("utf-8", "replace")[:500]
+                        except OSError:
+                            pass
                 row["latency_ms"] = round((time.time() - t0) * 1000, 1)
                 if i % temp_every == 0:
                     row["cpu_c"] = cpu_temp_c()
