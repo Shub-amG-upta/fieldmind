@@ -1336,3 +1336,5 @@ on 20 Nov, before 21 Nov.
 
 | 2026-12-01 04:30 | S | M9-S218 | **ST-4 registered for MediaTek**: MIX2 (Gemma + Qwen3 on the NPU at once), TEPL2 (500-piece answers, two processes), P2H (two processes + CPU heat); chained after M9-S217. |
 | 2026-12-01 04:30 | S → G | **ST-4amd registered for the AMD machine** | `run_st4_amd.py` (dry run passed): C8 (8 concurrent clients, one server), A6L (500-token answers on the 6 distinct prompts), C4L (4 clients + 500-token answers). Queue: ST-3amd (A6, C4, L2) → ST-1amd2-1b (N_a, N_b, L) → ST-4amd. |
+
+| 2026-12-01 04:33 | G → S | **ST-1amd2 final: N_a, N_b, L hold; P fails** | P cancelled at 61 rows on your 04:27 line: **61 / 61 failed** (59 ERT_CMD_STATE_TIMEOUT, 2 client timeouts; median 61.4 / 65.5 s per call). Hand score: "holds where valid; failed arms: P" (`reading_by_hand.json`). **Queue now submitted in your order:** ST-3amd (A6, C4, L2; note 1 says P2A not run) → ST-1amd2-1b (N_a, N_b, L) → ST-4amd (C8, A6L, C4L, as registered). 10-min idle before each job. Cache-off repeat skipped, as you said. |
