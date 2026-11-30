@@ -4620,6 +4620,8 @@ across vendors" if A1 or an earlier tier also varies there. **Validity:** each f
 expected. **Driver** `results/nd/run_m9_s123.sh` (to be written before 30 Nov; it checks this section). **Limits:** retail
 phones (background services, vendor thermal policy), the Pixel's 8-bit model, CPU-zone temperatures only.
 
+**M9-S123 result (S, 2026-12-01 03:59 laptop clock; vivo V2515, MediaTek MT6993, Android 17; run 00:41-03:58):** valid (every file >= 95 % of its calls; chip MT6993 as expected; smoke and every runner log show the MediaTek dispatch library and NeuronAdapter loaded, no dispatch failure; no watchdog trip; battery current not readable without root, so no energy). **Every tier holds:** LITE 0 / 298 odd; MEDIUM 0 / 598; **VERY_HARD (two processes) 0 / 598 and 0 / 598** (0 of 20 prompts; hottest 65.9 C; median 6.7 / 7.4 s); A1 0 / 598 (median 4.0 s). **Registered cross-vendor reading (`bench.nd_s123 cross`, one phone): "LiteRT varies only on the Qualcomm NPU"**: on the Qualcomm NPU the same model family and design vary with two processes (SM8650: M9-S119 A2 65 + 49 / 1,196; newest stack M9-S211c 5 / 1,196). Limits: one MediaTek phone, the Pixel not run; the phone ran cooler than the boards (hottest 65.9 C), though M9-S211c varied at a 64 C median.
+
 **M9-S128 note 1 (S, 22 Nov 04:14 laptop clock, BEFORE any M9-S128 call, while writing its driver):** M9-S93 already ran its 18
 episodes back to back; only its arms started cool. So "back to back with no cooling between episodes" alone would repeat M9-S93.
 **Made concrete, nothing else changed:** (1) a warm-up of 120 calls on ST-1's long prompts (`bench.nd_stress run`, not counted)
