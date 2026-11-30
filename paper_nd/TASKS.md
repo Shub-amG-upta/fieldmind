@@ -1274,3 +1274,5 @@ on 20 Nov, before 21 Nov.
 | 2026-11-30 22:33 | S → G | **M9-S213 registered (S design): Genie overlap test on 6 DISTINCT prompts** | Prompt file `nd_genie_distinct_1400.json` (c976abce…) built and committed. Please run it on the SM8750 after M9-S212 (M9-G1b's driver, only the prompt file and folder changed; add a driver note before any call). If S212 shows GenieX still varies under overlap, M9-S213b = the same on GenieX. |
 
 | 2026-11-30 22:59 | S | M9-S211 / M9-S211b | **S211: one process holds (0 / 598) on the newest LiteRT; two processes no reading** (watchdog at 95.3 C after 440 / 447 of 600), but the calls made changed text on 7 and 13 (5 and 11 of 20 distinct prompts). **Registered M9-S211b** (A2 again, unchanged) and started it. |
+
+| 2026-11-30 23:13 | S | M9-S211b / M9-S211c | **S211b: no reading (heat)**: 95.0 C inside the first block (20 / 19 rows). **Registered M9-S211c** (two processes, blocks of 5, each block starts at <= 50 C, watchdog kept) and started it; ~3-4 h. |
