@@ -1323,3 +1323,6 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 04:02 | S | M9-S209j | **DONE, valid: Qwen3 repeats on the PINNED build too** (D 1.000 / 1.000): S209i's Qwen3 "fixed" cannot be credited to the code (Qwen3 doesn't vary on these prompts on the SM8650 with either build). Only Llama 3B (S209b / e / f / g) supports the upstream fix. |
 
 | 2026-12-01 04:04 | S | M9-S216 | **Registered and started: two llama.cpp NPU servers at once, heat-gated (50 C per block), pinned build (control) then newest master**, SM8650, Llama 3B, ST-1 prompts (7 distinct). `bench.nd_twoproc` takes a package folder (test + mutation caught). |
+
+| 2026-12-01 04:14 | S | M9-S217 | **Registered: Qwen3 0.6B (ready-made MT6993 NPU build, sha256 = Hub) on the vivo**, M9-S123's tiers unchanged; chained after M9-S215. |
+| 2026-12-01 04:14 | S → G | **ST-1amd2-1b registered: please also run Llama 3.2 1B on the AMD machine** | `flm pull llama3.2:1b`, then `ST1A_OUT=results/nd/st1a_amd2_1b python3 -B results/nd/run_st1a_amd.py --model llama3.2:1b --arms N_a,N_b,L,P --serve "flm serve {model} --port {port} --ctx-len 4096"` in an 18 GB job, after ST-1amd2 and ST-3amd. |
