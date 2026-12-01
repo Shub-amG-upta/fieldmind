@@ -444,9 +444,10 @@ change one part of the backend at a time. Finally we test whether the effect is 
 For each line of Table~\ref{tab:not} we registered a contrast and got the opposite outcome on the same files. Precision is not the
 cause. When we ran with one HVX thread, every call was bit-identical on both chips. No single operation is the cause. We checked
 every backend operation on its own, including the model's largest 4-bit multiply, and found 0 of 5,250 cases that changed. We
-repeated one multiply 500 times and it was always identical. The race needs the whole model graph. Missing memory barriers are not
-the cause either. We built a version with a full barrier at every hand-off between HVX threads and HMX (58 barriers instead of 29),
-and it varied as before.
+repeated one multiply 500 times and it was always identical. The race needs the whole model graph. Adding memory barriers does not
+remove it either. We built a version with a full barrier at every hand-off between HVX threads and HMX (58 barriers instead of 29),
+and it varied as before. A single barrier after each HMX job, before the HVX threads read its result, also left 20 of 20 prompts
+varying.
 
 \begin{table}[t]
 \caption{Explanations we ruled out (registered contrasts).}
@@ -458,7 +459,7 @@ candidate & what we did and what happened \\
 \midrule
 precision, weight format & one thread: bit-identical. 8-bit and F16 also vary \\
 one operation & 0 / 5,250 audit cases. 0 / 500 repeats of one multiply \\
-missing memory barriers & doubled the barriers (29 to 58): no change \\
+a missing barrier, alone & added barriers (29 to 58, or one after the HMX job): no change \\
 a worker running a task twice & a counter in every worker: never happened \\
 operator fusion, batching & turned them off: no change \\
 session age & a restart does not lower the rate \\
