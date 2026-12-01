@@ -158,6 +158,8 @@ CANDIDATES = {
     # 16-bit conversion sha256 equal to RUNLOG_q8_builds.txt where logged)
     "Qwen2.5-0.5B-Instruct-F16.gguf":
         "292bc382b832908d8110acdc072bde696c3caa866e0fd81e0be1daf3d95d497c",
+    "Qwen3-1.7B-F16.gguf":
+        "6c9ed5485ede06ddf0adbcafdc381f43f5e8343850ad61e5218ce530e37c3197",
     "gemma-3-1b-it-qat-F16.gguf":
         "d97c8071d8303260bcb962e2473b9a746e7d4000718a9a5776e51de40024306a",
     # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;

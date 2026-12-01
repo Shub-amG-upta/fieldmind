@@ -18,12 +18,18 @@ $B/venv-convert/bin/python $L/convert_hf_to_gguf.py $src --outtype auto --outfil
 s=$(shasum -a 256 $mid | cut -d' ' -f1)
 echo "$name 16-bit: $(stat -f %z $mid) B $s (logged: $want)"
 if [[ $want != - && $s != $want ]]; then echo "$name: 16-bit sha256 differs from the logged one; stop"; exit 2; fi
+# S226_DEL_SRC=1: delete the downloaded safetensors once the 16-bit file is checked (laptop space; re-downloadable by revision)
+if [[ ${S226_DEL_SRC:-0} == 1 ]]; then rm $src/*.safetensors; echo "$name: source safetensors deleted"; fi
 echo "$(date '+%F %T') $name: quantize F16"
 $L/build-host/bin/llama-quantize "$@" $mid $O/$name-F16.gguf F16 > $O/$name.f16.log 2>&1
 echo "$name F16: $(stat -f %z $O/$name-F16.gguf) B $(shasum -a 256 $O/$name-F16.gguf | cut -d' ' -f1)"
+# a full disk truncates the output silently (llama-quantize does not check its writes; 1 Dec, Qwen3: 628 MB of 4.07 GB):
+# BF16 -> F16 keeps every byte count, so the F16 file must be exactly as large as the 16-bit file
+[[ $(stat -f %z $O/$name-F16.gguf) == $(stat -f %z $mid) ]] || { echo "$name: F16 size differs from the 16-bit size (truncated?); stop"; exit 4; }
 if [[ ${S226_Q8:-0} == 1 ]]; then
   $L/build-host/bin/llama-quantize --pure "$@" $mid $O/$name-Q8_0-pure.gguf Q8_0 > $O/$name.q8.log 2>&1
   echo "$name Q8_0: $(stat -f %z $O/$name-Q8_0-pure.gguf) B $(shasum -a 256 $O/$name-Q8_0-pure.gguf | cut -d' ' -f1)"
+  grep -q "quant size" $O/$name.q8.log && want_q8=$(awk '/quant size/{print $(NF-3)}' $O/$name.q8.log) && echo "$name Q8_0: log says quant size $want_q8 MiB"
 fi
 rm $mid
 echo "$(date '+%F %T') $name: done"
