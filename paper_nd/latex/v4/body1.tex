@@ -297,13 +297,14 @@ Qwen2.5-3B & 20 & 19 & 0 \\
 \finding{2}{The variation is present in ordinary use (about one agent reply in 40). Long prompts, which are normal for agents and
 assistants, make it far more frequent: short test prompts always repeated, prompts of 700 tokens or more never did.}
 
-\subsection{Heat causes it, and short tests miss it}
+\subsection{Heat makes it more frequent, and short tests miss it}
 \label{sec:heat}
 Temperature and session age rise together, so a correlation with heat proves little. We therefore assigned heat at random. In one
 server session we ran blocks of 12 calls. Before each block, a coin that we fixed before the run decided whether the block started
 at once (hot) or only after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
-against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 we sized a larger run in advance for statistical
-power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high. It
+against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
+conclusive ($p = 0.042$ and $p = 0.116$; the second read ``no heat effect'' by its registered rule). We therefore sized a larger run
+in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high. It
 does not create the race. When we restarted the server, which resets session age but not temperature, the rate did not fall.
 
 A warm chip is not a lab condition. It is what any sustained use produces, and an agent that calls the model every few seconds is
