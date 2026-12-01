@@ -5,6 +5,7 @@
 \input{../figures/nd24/marginlaw_params.tex} % \mlA \mlB \mlC, written by figures/nd24/fig_marginlaw.py
 \usetikzlibrary{positioning,arrows.meta,fit,shapes.misc,shapes.geometric}
 \usepackage{booktabs}
+\usepackage{float} % [H] for the appendix tables (v4.1)
 \usepackage{array}\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage{enumitem}
 \usepackage{xcolor}
@@ -14,6 +15,18 @@
 \definecolor{ctrlgray}{HTML}{8C8C8C}
 \definecolor{racered}{HTML}{C0392B}
 \definecolor{toolgreen}{HTML}{2E8B57}
+\definecolor{softred}{HTML}{F2C4BE}
+\definecolor{softgreen}{HTML}{CDE8D6}
+% One chart style for every plot (1 Dec, v4.1): open axes, light grid, direct labels. Red = changed or default, green = fixed,
+% blue = neutral measurement, grey = controls.
+\pgfplotsset{
+  nd/.style={axis lines*=left, axis line style={black!55}, tick style={black!55}, major tick length=2pt,
+    tick label style={font=\scriptsize, color=black!80}, label style={font=\footnotesize},
+    title style={font=\footnotesize\bfseries, yshift=-1mm}, ymajorgrids, grid style={black!10, line width=0.3pt},
+    legend style={font=\scriptsize, draw=none, fill=white, fill opacity=0.9, text opacity=1}, legend cell align=left},
+  ndval/.style={nodes near coords, every node near coord/.append style={font=\scriptsize, color=black!75}},
+}
+\tikzset{ndnote/.style={font=\scriptsize, align=left, inner sep=1pt}}
 \newcommand{\pending}[1]{\textcolor{red}{[pending: #1]}}
 % A finding box: a numbered, one- or two-sentence takeaway at the end of a subsection.
 \newcommand{\finding}[2]{\par\smallskip\noindent\colorbox{npublue!7}{\parbox{\dimexpr\columnwidth-2\fboxsep\relax}{\small\textbf{Finding #1.} #2}}\par\smallskip}
@@ -22,3 +35,7 @@
 \renewcommand\footnotetextcopyrightpermission[1]{}
 \pagestyle{plain}
 \acmConference[MobiSys '27]{Draft v4, 1 Dec 2026}{}{}
+% Appendix references: "Appendix X" in the full draft, "the appendix of the full version" in paper.tex (which defines \appx first).
+\providecommand{\appx}[1]{Appendix~\ref{#1}}
+% Let TeX stretch a line slightly rather than run it into the margin (v4.1).
+\setlength{\emergencystretch}{1.5em}

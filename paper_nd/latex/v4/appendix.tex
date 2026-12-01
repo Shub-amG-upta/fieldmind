@@ -1,4 +1,563 @@
-% Appendix of the full draft (not part of the 12 pages). Tables taken from Draft B (cutoff 17 Nov 2026), labels prefixed app:.
+% Appendix of the full draft (not part of the 12 pages). v4.1 (1 Dec 2026 evening): expanded from Draft B (cutoff 17 Nov 2026).
+% Every table and chart here comes from Draft B, the registration file reports/nd/m9_cause_prereg.md, the released code
+% (tools/ndguard), or a script in paper_nd/figures/nd24/. No new run. Same style rules as the body.
+
+\section{One Registration in Full}
+\label{app:prereg}
+Every run in this paper was written down and committed before its first call (\S\ref{sec:method}). To show what that means in
+practice, Table~\ref{app:s183} gives the registration of the first NDGuard run (M9-S183, 8 Gen 3), shortened but with every rule
+kept. We fixed it on 25 November 2026 at 04:22, before any call. The 8 Elite run (M9-S184) used the same text with the chip's
+constants. After the run, the driver's check file failed to write, and we reconstructed it from the run log. We recorded this as a
+dated note and did not re-register.
+
+\begin{table*}[!htbp]
+\caption{The registration of M9-S183, as committed before the first call (shortened).}
+\label{app:s183}
+\footnotesize
+\begin{tabular}{@{}p{2.6cm}p{14.4cm}@{}}
+\toprule
+part & what we fixed in advance \\
+\midrule
+question & Does the released program detect the race and switch the fix on by itself, with the released fix kit? Do three canary
+prompts detect earlier than one? \\
+software & \texttt{tools/ndguard} at the commit the driver records. The driver refuses to start if that folder has uncommitted
+changes. Fix kit \texttt{pin-fixkit} (commit 6da564e17, 26 files), checked on the board by SHA-256 before every arm. \\
+model and controls & Llama 3.2 3B Q4\_0. Default threads (4 on the 8 Gen 3, 6 on the 8 Elite). Date pinned. Cooling to
+35.1\,\textdegree C (8 Gen 3) or 42.0\,\textdegree C (8 Elite) and at least 10 minutes before every arm. Temperature logged every
+2\,s. Two warm-up calls of the canary prompt after every server start, sent and not used. \\
+arms & Ten arms in palindromic order: C\_a D\_a G1\_a G3\_a G1c\_a $|$ G1c\_b G3\_b G1\_b D\_b C\_b. Each arm is 5 blocks of the 20 agent
+prompts (100 calls). C: the fix for the whole session, no guard. D: the default, no guard. G1: default start, guard with one canary.
+G3: default start, guard with three canaries. G1c: fix on from the start, guard with one canary (to count false alarms). \\
+measures & A call is \emph{changed} if its full record differs from the fix record of its prompt (from C\_a and C\_b, which must agree).
+\emph{sw\_check}: the block check at which the guard switched (6 if never). \emph{exposure}: changed calls in the blocks before the
+switch. \emph{after\_varying}: prompts with any changed call from the switch block on. \\
+readings & R1 (per variant, both arms): ``works'' if sw\_check $\le 2$ and after\_varying $\le 1$ in both arms, ``does not work'' if an
+arm never switches or has after\_varying $\ge 3$, else ``partial''. R2: ``3 canaries detect earlier'' if sw\_check(G3) $\le$
+sw\_check(G1) in both passes and $<$ in one. R3: false alarms on the G1c arms, as counted. R4: ``the default varies'' if both D arms
+have at least 3 of 20 prompts varying. If the default repeats, R1 and R2 give no reading. R5: ``the kit's fix holds'' if both C arms
+have at most 1 prompt varying. \\
+validity & V1 the two C arms agree. V2 the package equals the manifest at every start. V3 every lane log shows the registered threads,
+every layer offloaded, a nonzero NPU buffer, and the fix line off or on exactly as the arm requires. V4 each G arm has 5 guard events
+and a restart exactly where an event says ``switched''. V5 the driver log holds the NDGuard commit. Any failure gives ``no reading''. \\
+claim allowed & If R1 reads ``works'' or ``partial'' for G1, the paper may say that NDGuard switches within N checks on the released
+kit, with N the largest sw\_check, for this chip, model and prompt set only. \\
+our guess & G1 switches at the 2nd or 3rd check. G3 earlier or equal. No false alarms. \\
+limits & One model and one chip per run. Two passes per variant, so R2 has little power. The canary prompts are the first three of
+the file, a choice and not derived. The blocks before a switch are unprotected by design. Heat is controlled only by the cooling
+rule. \\
+\midrule
+outcome & R1: ``partial'' with one canary (switch at checks 3 and 2), ``works'' with three (1 and 2). R2: three canaries detect
+earlier. R3: no false alarm in 10 checks. R4: the default varies. R5: the kit's fix holds (Table~\ref{tab:detect}b). \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{The Code of Fix A and NDGuard}
+\label{app:code}
+Figure~\ref{app:codefig} shows the whole of Fix A and the decision logic of NDGuard. Fix A changes one line in
+\texttt{ggml\_hexagon\_precompute\_hmx\_mm\_params} of \texttt{ggml/src/ggml-hexagon/ggml-hexagon.cpp} on llama.cpp b11371. It reads an
+environment variable once and caps the HVX threads of the HMX matrix multiplies only. Every other operation keeps the session's thread
+count. It also prints one line at start-up, which NDGuard reads to confirm that the fix is on. The NDGuard policy is standard-library
+Python. The remedy (restart with the fix, or stop a second process) is passed in by the caller, so the same code serves every
+runtime. Its tests and the scorers of every NDGuard run are in the repository, and each scorer was checked by deliberately breaking
+one rule and confirming that a test failed.
+
+\begin{figure*}[!htbp]
+\centering
+\begin{minipage}{0.98\textwidth}
+\textbf{(a) Fix A}, \texttt{0001-ndguard-fix-kit.patch} (the only functional change):
+\scriptsize
+\begin{verbatim}
+-    const int n_threads = (int)sess->n_threads;
++    static const int nd_hmx_cap = [] { const char * e = getenv("ND_HMX_NHVX"); return e ? atoi(e) : 0; }();
++    const int n_threads = (nd_hmx_cap > 0) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads;
++    static bool nd_hmx_logged = false;
++    if (!nd_hmx_logged) { nd_hmx_logged = true; fprintf(stderr, "nd hmxcap: HMX matmuls use %d HVX threads (session %d, "
++                          "ND_HMX_NHVX=%d, ND_HMX_MATCH=(all))\n", n_threads, (int) sess->n_threads, nd_hmx_cap); }
+\end{verbatim}
+\normalsize
+\textbf{(b) NDGuard's decision logic}, \texttt{tools/ndguard/ndguard/core.py} (docstrings shortened):
+\scriptsize
+\begin{verbatim}
+BLOCK = 20                       # one block = one pass of the 20 agent prompts
+FIX_ENV = {"ND_HMX_NHVX": "1"}   # the switch for llama.cpp's Hexagon backend: HMX matrix multiplies on one thread
+
+def record(call):                # the exact token record of a call, or None if the call failed
+    if call.get("status") != "ok" or not call.get("tokens"):
+        return None
+    return json.dumps(call["tokens"], sort_keys=True)
+
+def canary_verdict(a, b):        # a failed call counts as "differ": a server that fails its canary is not trusted
+    ka, kb = record(a), record(b)
+    return "equal" if ka is not None and ka == kb else "differ"
+
+@dataclass
+class Policy:
+    capped: bool = False         # is the server already running with the remedy?
+    block: int = 0; switches: int = 0; false_alarms: int = 0
+    log: list = field(default_factory=list)
+
+    def check(self, a, b):       # one canary pair -> "go", "switch" (apply the remedy, then after_switch) or "logged"
+        v = canary_verdict(a, b); k = self.block; self.block += 1
+        if v == "equal":          act = "go"
+        elif not self.capped:     act = "switch"
+        else:                     act = "logged"; self.false_alarms += 1
+        self.log.append({"block": k, "canary_equal": v == "equal", "action": act})
+        return act
+
+    def after_switch(self, a, b):  # after the remedy: record the switch, re-check the pair, never switch twice
+        self.capped = True; self.switches += 1
+        ok = canary_verdict(a, b) == "equal"
+        self.log[-1]["canary_after_equal"] = ok
+        return ok
+\end{verbatim}
+\end{minipage}
+\normalsize
+\caption{The code of the two systems tools. (a) Fix A in full. (b) NDGuard's runtime-independent policy. The proxy, the restart with
+the startup-log check, and the LiteRT remedy are in the same package.}
+\label{app:codefig}
+\Description{Two code listings: a six-line C++ patch that caps the HVX threads of HMX matrix multiplies through an environment variable, and a short Python class that compares two canary answers and decides to go, switch or log.}
+\end{figure*}
+
+\section{The Monitoring Agent}
+\label{app:agent}
+Figure~\ref{app:agentarch} shows the agent of \S\ref{sec:conseq}. Only one box calls the model. Every other box is deterministic code.
+The model sees facts, not raw numbers, and answers only with identifiers. The gate checks those identifiers against the facts the code
+emitted, so a changed answer can rank causes differently but cannot cite evidence that does not exist. The merge rule lets the model
+move the belief by a bounded amount instead of replacing it, so one changed reply shifts the ranking only when causes are already
+close. The plant state and escalation come from facts alone.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize, node distance=2.6mm,
+  det/.style={rectangle, rounded corners=1pt, draw=ctrlgray, fill=ctrlgray!8, thick, minimum height=6mm, inner sep=2pt, align=center},
+  llm/.style={rectangle, rounded corners=1pt, draw=npublue, fill=npublue!10, very thick, minimum height=6mm, inner sep=2pt, align=center},
+  arr/.style={-{Stealth[length=1.5mm]}, gray!70!black}]
+\node[det] (sens) {sensors\\$\to$ facts};
+\node[det, right=of sens] (ret) {retrieve\\causes};
+\node[det, right=of ret] (bel) {belief\\(log-odds)};
+\node[llm, right=of bel] (mod) {NPU model\\re-ranks};
+\node[det, below=5mm of mod] (gate) {gate:\\cited facts?};
+\node[det, left=of gate] (merge) {bounded\\merge};
+\node[det, left=of merge] (pub) {top cause,\\actions};
+\node[det, below=5mm of sens] (state) {plant state,\\escalation};
+\draw[arr] (sens) -- (ret); \draw[arr] (ret) -- (bel); \draw[arr] (bel) -- (mod); \draw[arr] (mod) -- (gate);
+\draw[arr] (gate) -- (merge); \draw[arr] (merge) -- (pub); \draw[arr] (bel) -- (merge); \draw[arr] (sens) -- (state);
+\end{tikzpicture}
+\caption{The monitoring agent. Grey: deterministic code. Blue: the only model call. The gate and the merge rule decide how far a
+changed model answer can travel. The plant state never sees the model.}
+\label{app:agentarch}
+\Description{Pipeline from sensors to facts, retrieval, belief, NPU model, gate, bounded merge and the published decision, with the plant state computed from facts only.}
+\end{figure}
+
+Table~\ref{app:agentfix} lists every registered run of the agent, and Table~\ref{app:merge} replays one pair of identical runs under
+five merge rules. When we ran the agent hot and back to back, the top cause changed on only 1 tick, against 4 when cool ($p = 0.97$),
+so the gate and the merge rule absorbed almost all of the extra variation. The bounded rule did not trade accuracy for stability.
+Over 791 scored ticks the deployed rule reached a group top-1 accuracy of 0.546 in all three runs, against 0.491 to 0.497 when the
+model's answer wins and 0.446 with no model at all. The model adds accuracy. Letting it decide alone adds both error and variation.
+Re-ask policies on top of the default (retry, cross-check, abstain) still changed 1 to 6 decisions in 600, because checks catch failed
+calls, not answers that are well formed but different.
+
+\begin{table}[H]
+\caption{The agent, 18 episodes run twice (registered, date pinned): ticks that differ between the two runs.}
+\label{app:agentfix}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+run & replies & top cause & actions & state \\
+\midrule
+8 Gen 3 default (4 thr.), 3,560 ticks & 86 & 4 & 4 & 0 \\
+8 Gen 3 Fix B (1 thread) & 0 & 0 & 0 & 0 \\
+8 Elite default (6 thr.), 3,555 ticks & 73 & 0 & -- & 0 \\
+8 Elite Fix B (3 threads) & 0 & 0 & 0 & 0 \\
+8 Gen 3 default, hot, back to back & 81 & 1 & 1 & 0 \\
+8 Gen 3 default again, 3,559 ticks & 81 & 2 & 2 & 0 \\
+8 Gen 3 Fix A & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{The same recorded model answers replayed under five merge rules (8 Gen 3, two identical runs, 3,559 ticks).}
+\label{app:merge}
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+merge rule & top cause differs & right $\leftrightarrow$ wrong \\
+\midrule
+model's rank-1 wins & 13 & 4 \\
+hybrid (deployed) & 7 & 0 \\
+model nudges the belief & 0 & 0 \\
+model breaks ties only & 0 & 0 \\
+belief only (no model) & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{More on the Risk Model}
+\label{app:risk}
+\textbf{Per bin.} Table~\ref{app:riskbins} gives the numbers behind Figure~\ref{fig:risk}. For each wait and 5\,\textdegree C bin of
+the held-out pass it lists the calls, the changed calls, the observed share and the share the frozen model gives at the bin's centre.
+Most calls fall between 70 and 85\,\textdegree C, the plateau that a warm chip reaches. The model is least precise in the cool bins,
+which hold few calls.
+
+\begin{table}[H]
+\caption{Held-out pass of the risk-model run (8 Gen 3, M9-S172), per wait and temperature bin. ``model'' is Equation~\ref{eq:risk}
+with the frozen constants at the bin's centre. Bins hold calls with a temperature sample, so a wait's bins can add up to fewer than
+its 298 calls. Written by \texttt{tab\_riskbins.py}.}
+\label{app:riskbins}
+\footnotesize
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+wait & bin (\textdegree C) & calls & changed & share & model \\
+\midrule
+\csname @@input\endcsname ../figures/nd24/riskbins_table.tex
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Temperature only, the next day.} This is the version an operator can use, because it needs no wait. We registered it as
+M9-S202. Each day we ran one session of 300 calls at the default, from a cool start into the hot plateau. We fitted the model on day 1
+and predicted day 2, at least 12 hours later. The constants differ by chip ($b = 3.7$ per 10\,\textdegree C on the 8 Gen 3 and 1.05 on
+the 8 Elite). Every day-2 bin with at least 20 calls fell inside the registered band (Table~\ref{app:day2}).
+
+\begin{table}[H]
+\caption{Temperature-only risk model, fitted on day 1 and tested on day 2 (registered, M9-S202): changed calls observed and predicted
+in each day-2 bin with at least 20 calls.}
+\label{app:day2}
+\footnotesize
+\begin{tabular}{@{}llrr@{}}
+\toprule
+chip & bin & observed & predicted \\
+\midrule
+8 Gen 3 & 50\,\textdegree C & 18 & 21.5 \\
+8 Gen 3 & 60\,\textdegree C & 204 & 198 \\
+8 Elite & 60\,\textdegree C & 15 & 13.9 \\
+8 Elite & 70\,\textdegree C & 98 & 98.1 \\
+8 Elite & 80\,\textdegree C & 136 & 132.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{A fresh 8 Elite session.} We froze the 8 Elite's own model from its first pass and applied it to a new session (2,314 calls,
+1,226 changed). The reading was ``partly''. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
+arm counts were close (observed against predicted: 222 and 230 at 0\,\textmu s, 166 and 179 at 30\,\textmu s, 54 and 42 and 52 and 45 at
+100\,\textmu s). One arm was off: 161 observed against 126 predicted at 60\,\textmu s in the second pass.
+
+\textbf{What did not carry over.} Before the risk model we tried two other predictors, and we report them because they failed forward
+tests. The first was a per-token rate. On the agent prompts (630 to 815 tokens) the share of clean calls fits $\exp(-\lambda L)$ with
+$\lambda$ of 1.35 per 1,000 prompt tokens on the 8 Gen 3 and 1.28 on the 8 Elite. On plant-process prompts of 250 to 2,000 tokens,
+however, calls started cool were clean 98 to 100\,\% of the time even at 2,000 tokens, where the rate predicted 7 to 29\,\%. Only warm
+2,000-token calls were hit (75\,\% clean). The rate describes the agent prompts at their usual temperature, not prompts in general. The
+second was a margin law that flags the replies with the smallest gap between the two most likely tokens. It ranked settings correctly
+and found the changing prompts in three of four arms, but missed the rate in two of four (Table~\ref{app:pred}). Re-asking the
+20\,\% of replies it flags caught 42\,\% and 91\,\% of changes on the 8 Gen 3, but only 25 to 35\,\% on the 8 Elite, where broken
+``@'' replies dominate and are not driven by margins.
+
+\begin{table}[H]
+\caption{The earlier margin law, tested on unseen prompts (registered): predicted and observed change rate, and the flag.}
+\label{app:pred}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+chip, threads & predicted & observed & which prompts & flag 20\,\% catches \\
+\midrule
+v75, 4 (default) & 0.125 & 0.076 & AUC 0.72 & 42\,\% \\
+v75, 3 & 0.078 & 0.053 & AUC 0.88 & 91\,\% \\
+v79, 6 (default) & 0.356 & 0.471 & fails & 25\,\% \\
+v79, 5 & 0.062 & 0.049 & passes & 35\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Model size.} Across 7 models per chip, the share of clean replies falls with model size (Spearman 0.96 on the 8 Gen 3, 0.89 on
+the 8 Elite, post hoc). We then fixed bands for two models never run on these boards. OLMo-2 1B fell inside its band on both chips
+(clean share 1.00 and 0.86). Granite-3.3 2B fell below on both (0.35 and 0.23, against bands from 0.74 and 0.35). Size does not
+predict a new model's risk. The stress protocol or the phone checker has to measure it.
+
+\section{NDGuard, Block by Block}
+\label{app:guard}
+Table~\ref{app:guardblocks} gives the per-block counts behind Figure~\ref{fig:guard}, for each pass separately. The unguarded default
+shows why a canary sent early can miss the race. In the first block of the 8 Gen 3 only 3 of 20 calls changed, against 17 to 20 in
+every later block. Before the released program we tested the same policy with research scripts (Table~\ref{app:canary}). Its reading
+was ``partial'' on both chips. On the 8 Elite the canary once missed a race that was already there: in the first 40 calls of one
+default run 15 of 20 prompts varied while both canary pairs came out equal.
+
+\begin{table}[H]
+\caption{Changed calls per block of 20 in the NDGuard runs (M9-S183 on the 8 Gen 3, M9-S184 on the 8 Elite), pass a / pass b.
+D: no guard. G1, G3: guard with one or three canaries. Computed by \texttt{fig\_guard.py}.}
+\label{app:guardblocks}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+arm & block 1 & 2 & 3 & 4 & 5 \\
+\midrule
+8 Gen 3, D & 3 / 3 & 17 / 17 & 17 / 19 & 20 / 20 & 20 / 20 \\
+8 Gen 3, G1 & 4 / 10 & 18 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
+8 Gen 3, G3 & 0 / 12 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
+8 Elite, D & 10 / 10 & 12 / 16 & 10 / 15 & 17 / 16 & 16 / 16 \\
+8 Elite, G1 & 11 / 11 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
+8 Elite, G3 & 0 / 10 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{The canary policy with research scripts, before the released program (registered).}
+\label{app:canary}
+\footnotesize
+\begin{tabular}{@{}p{3.5cm}p{1.9cm}p{1.9cm}@{}}
+\toprule
+ & 8 Gen 3 & 8 Elite \\
+\midrule
+canary pair that switched (starts at the default) & 2nd / 3rd & 3rd / 2nd \\
+prompts varying after the switch (of 20) & 0 / 0 & 0 / 0 \\
+false alarms on a server already fixed & 0 of 10 checks & 0 of 10 checks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{More Results}
+\label{app:extra}
+\textbf{Near ties.} A corruption of 0.0004 nats changes the reply text only where the model is nearly undecided.
+Figure~\ref{app:margins} compares the gap between the two most likely next tokens at the first token where two repeated replies part
+(372 splits) with the same gap at every scored position (16,944). 91\,\% of splits happen where the gap is below 0.1 nats, against
+16\,\% of ordinary positions (medians 0.024 and 2.08 nats). This is why about one record change in six or seven reaches the text, why
+longer answers change more often, and why one-letter answers rarely change.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[nd, width=\columnwidth, height=3.8cm, ybar, bar width=12pt, ymin=0, ymax=112, ylabel={positions (\%)},
+  xtick={1,2,3}, xticklabels={{gap $<$ 0.01},{gap $<$ 0.1},{gap $<$ 1.0}}, xlabel={gap between the top two tokens (nats)},
+  ndval, legend style={at={(0.02,0.97)}, anchor=north west}, enlarge x limits=0.25, ytick={0,25,50,75,100}]
+\addplot[fill=racered!80, draw=none] coordinates {(1,24)(2,91)(3,97)};
+\addplot[fill=ctrlgray!70, draw=none] coordinates {(1,13)(2,16)(3,38)};
+\legend{where two replies split, every position}
+\end{axis}
+\end{tikzpicture}
+\vspace{-2mm}
+\caption{Replies split only where the model was almost undecided (8 Gen 3, Llama 3.2 3B, 100 agent prompts $\times$ 5): cumulative
+share of positions by the gap between the top two tokens.}
+\label{app:margins}
+\Description{At split points 24, 91 and 97 percent have gaps below 0.01, 0.1 and 1 nats. At all positions 13, 16 and 38 percent.}
+\end{figure}
+
+\textbf{The changed answers.} At the level of token ids, the changed answers are not random. They fall into a few alternatives per
+prompt that recur across days, and some also appear on the other chip (Figure~\ref{app:alternatives}, Table~\ref{app:answers}). On the
+8 Gen 3, 379 changed answers formed only 42 distinct token sequences. Their log-probabilities, however, never repeat exactly, which is
+why every changed record is a one-off (Figure~\ref{fig:clean}). On the three prompts where the two chips' fixed answers differ, the race
+moved one chip to the other chip's answer. So the variation is of the same kind as the difference between two correct devices, but
+which answer one gets depends on the chip's state at that moment.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.9cm}, nd, width=\columnwidth, height=3.1cm,
+  xmin=0.3, xmax=20.7, xtick={1,...,20}, ymin=0]
+\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Gen 3 (v75)}, ylabel={changed calls}, xticklabels={},
+  legend style={at={(0.5,1.30)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
+\addplot[fill=npublue, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_both] {../figures/nd24/alternatives.dat};
+\addplot[fill=npublue!35, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_only] {../figures/nd24/alternatives.dat};
+\addplot[fill=fixorange, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=other_both] {../figures/nd24/alternatives.dat};
+\addplot[fill=fixorange!35, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=other_only] {../figures/nd24/alternatives.dat};
+\legend{{most common, also on other chip},{most common, this chip only},{others, also on other chip},{others, this chip only}}
+\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Elite (v79)}, ylabel={changed calls}, xlabel={prompt}]
+\addplot[fill=npublue, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=top_both] {../figures/nd24/alternatives.dat};
+\addplot[fill=npublue!35, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=top_only] {../figures/nd24/alternatives.dat};
+\addplot[fill=fixorange, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=other_both] {../figures/nd24/alternatives.dat};
+\addplot[fill=fixorange!35, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=other_only] {../figures/nd24/alternatives.dat};
+\end{groupplot}
+\end{tikzpicture}
+\vspace{-2mm}
+\caption{The changed answers are few and repeat (post hoc, Llama 3.2 3B, 20 agent prompts, all default arms of the runs with a fix
+arm). Per prompt, calls whose token ids differ from the chip's fixed answer, split into the prompt's most common alternative (blue)
+and the others (orange). Dark: the same alternative also occurs on the other chip. Computed by \texttt{fig\_alternatives.py}.}
+\label{app:alternatives}
+\Description{Two stacked bar charts of changed calls per prompt on the 8 Gen 3 and the 8 Elite, most calls falling in each prompt's most common alternative.}
+\end{figure}
+
+\textbf{How the race grows with heat.} We grouped the calls of the heat-against-age runs (Table~\ref{app:age}) by the chip
+temperature at the start of each pass (Figure~\ref{app:dose}, post hoc). Below 75\,\textdegree C no call changed. Above
+85\,\textdegree C 17.3\,\% did. The randomised test in \S\ref{sec:heat} shows that this relation is causal.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[nd, width=\columnwidth, height=3.7cm, ybar, bar width=15pt, ymin=0, ymax=21, ylabel={changed calls (\%)},
+  xtick={1,...,5}, xticklabels={{$<$75},{75--80},{80--83},{83--85},{$>$85}}, xlabel={chip temperature at pass start (\textdegree C)},
+  ndval, enlarge x limits=0.12]
+\addplot[fill=racered!80, draw=none] coordinates {(1,0)(2,1.0)(3,2.6)(4,10.8)(5,17.3)};
+\end{axis}
+\end{tikzpicture}
+\vspace{-2mm}
+\caption{Changed calls by chip temperature (8 Elite, wait build, post hoc grouping of the runs in Table~\ref{app:age}, 508, 96, 114, 158
+and 300 calls per band).}
+\label{app:dose}
+\Description{Changed-call percentage rises with temperature: 0 below 75 C, then 1.0, 2.6, 10.8 and 17.3 above 85 C.}
+\end{figure}
+
+\textbf{Broken replies on the 8 Elite.} The spread in Figure~\ref{fig:teaser} has a visible part. Table~\ref{app:gsm} lists, for each of
+the ten passes, the accuracy and the number of replies that collapsed into ``@'' tokens. With the fix no pass had a broken reply.
+
+\begin{table}[H]
+\caption{GSM8K on the 8 Elite, the ten identical passes of Figure~\ref{fig:teaser} (100 questions each): accuracy and broken
+(``@'') replies at the default. With the fix every pass scored 0.72 with no broken reply.}
+\label{app:gsm}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{5}{c}{session 1} & \multicolumn{5}{c}{session 2} \\
+pass & 1 & 2 & 3 & 4 & 5 & 1 & 2 & 3 & 4 & 5 \\
+\midrule
+accuracy & 0.57 & 0.32 & 0.33 & 0.14 & 0.13 & 0.57 & 0.63 & 0.19 & 0.38 & 0.31 \\
+broken & 24 & 58 & 57 & 77 & 81 & 23 & 10 & 73 & 52 & 59 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Equal to the fix, and recurrence.} Table~\ref{app:clean} gives the counts behind Figure~\ref{fig:clean}. Changed calls that
+recur means calls whose full record, log-probabilities included, appears more than once.
+
+\begin{table}[H]
+\caption{Default calls bit-identical to the fixed configuration's answer, and how many of the other calls ever recur (post hoc).}
+\label{app:clean}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+data set & equal to the fix & changed calls that recur \\
+\midrule
+agent prompts, 8 Gen 3 & 75 / 196 (38\,\%) & 0 / 121 \\
+agent prompts, 8 Elite & 69 / 171 (40\,\%) & 0 / 102 \\
+seeded sampling, 8 Elite & 76 / 194 (39\,\%) & 0 / 118 \\
+300-call sessions, 8 Elite & 156 / 591 (26\,\%) & 0 / 435 \\
+stress, 8 Gen 3 / 8 Elite / 8 Gen 2 & 2\,\% / 9\,\% / 98\,\% & 0 / 2 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Which multiplies, with time.} Table~\ref{app:which} adds the median call time to Figure~\ref{fig:ablation}c. The feed-forward
+multiplies are the largest in the model (3072\,$\times$\,8192 against 3072\,$\times$\,3072 or 1024 for attention). We did not test why
+size matters. Fixing attention alone raised the clean share from 17\,\% to 31\,\% (post hoc, $p = 0.003$), which we cannot yet explain.
+
+\begin{table}[H]
+\caption{Which multiplies carry the race (8 Gen 3, registered, Llama 3.2 3B, 20 agent prompts $\times$ 5, two passes).}
+\label{app:which}
+\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+on one thread & prompts varying & equal to fix & median call \\
+\midrule
+none (default) & 20, 20 & 17\,\% & 2.90\,s \\
+attention projections & 20, 20 & 31\,\% & 2.88\,s \\
+\textbf{feed-forward} & \textbf{0, 0} & \textbf{100\,\%} & 2.97\,s \\
+every HMX multiply (Fix A) & 0, 0 & -- & 3.04\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Energy per call.} Table~\ref{app:energy} gives the fuel-gauge readings behind the energy ratios of Fix B. Fewer threads cost
+energy roughly in proportion to time. The board CPU costs 2.3 to 3.1$\times$ the NPU.
+
+\begin{table}[H]
+\caption{Energy per call, Llama 3.2 3B, 60 agent calls per arm (fuel-gauge readings, as read, and ratio to the default).}
+\label{app:energy}
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+setting & 8 Gen 3 (J, ratio) & 8 Elite (J, ratio) \\
+\midrule
+default (4 / 6 threads) & 0.171, 1.00 & 0.055, 1.00 \\
+3 threads & 0.174, 1.02 & 0.048, 0.87 \\
+1 thread & 0.305, 1.78 & 0.101, 1.84 \\
+board CPU & 0.530, 3.10 & 0.127, 2.31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Changed calls run slightly slower.} For the same prompt, tokens and arm, changed calls took 4.1\,\% longer at the median (508 of
+580 groups, 18 runs, both chips). Most of that is heat and call position. With per-call temperature in the model (1,872 calls), changed
+calls were still 1.0\,\% slower (s.e.\ 0.17). The race happens on calls where something ran a little late, as a timing race should. As
+a detector this is useless (AUC 0.56).
+
+\section{What the Variation Costs a User}
+\label{app:user}
+Table~\ref{app:usertab} collects the consequences in one place.
+
+\begin{table*}[!htbp]
+\caption{What the variation costs a user, in one place.}
+\label{app:usertab}
+\footnotesize
+\begin{tabular}{@{}p{3.6cm}p{13.2cm}@{}}
+\toprule
+consequence & number \\
+\midrule
+a benchmark score depends on the run & 8 Elite default GSM8K 0.13--0.63 across identical passes. With the fix 0.72 every pass \\
+one pass ranks two settings wrongly & 8 Elite: a 10-point gap reversed in 37\,\% of single-pass comparisons (26 passes per side to rank them). 8 Gen 3: 1--2-point gaps reversed in 6--32\,\%. With the fix 0\,\% \\
+right answers turn wrong, silently & 2--3 of 100 GSM8K questions per data set have a fluent right and a fluent wrong reply across identical runs, both chips \\
+most changes are invisible & 8 Gen 3: 20 of 54 differing GSM8K replies change the final answer, none flagged. The 8 Elite's broken replies are visible, its other changes are not \\
+it costs more, not only accuracy & 8 Elite default: 1.43$\times$ the time and 1.53$\times$ the energy per correct GSM8K answer, against the fix \\
+it reaches an agent's decisions & default: top cause changed on 4 / 3,560 ticks (8 Gen 3). With a model-wins merge rule: 13, 4 of them right $\leftrightarrow$ wrong. With the fix 0 \\
+short tests miss it & a fresh cool session is 75--100\,\% race-free for about 20 calls, then the race switches on (Figure~\ref{fig:heat}b) \\
+what you get instead & not noise: one of a few alternatives that recur across days (42 distinct for 379 changes on the 8 Gen 3), several shared with the other chip \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Pitfalls in Measuring NPU Repeatability}
+\label{app:pitfalls}
+Four problems silently corrupted our early measurements. Each is easy to miss and worth checking on any device.
+
+\textbf{The device date is an input.} The chat templates of current models write the device's date into the system prompt. The
+boards' clocks reset on every reboot, so a reboot can change the prompt. Changing only that date line changed about one reply in
+five. An early observation that ``the CPU changes its answers after a reboot'' was entirely this effect, and a later boot on the
+original date matched exactly. Pin the date, or send token ids.
+
+\textbf{``Q4\_0'' files are not pure.} Published files labelled Q4\_0 contain tensors in other formats (Q4\_1, Q6\_K). On the 8 Gen 3
+the race and the fix behaved the same with the community 3B file as with ours. We built every model with a fixed recipe and accepted a
+server only if its startup log showed every layer on the NPU, which the default log level does not print.
+
+\textbf{Server-side caches.} With the default host prompt cache, the 3B model filled the board's memory after about 36 calls and the next
+call stalled. With prompt caching on and the fix in place, replies still repeated (0 of 20 prompts varied over the cached copies,
+against 20 of 20 at the default, M9-S208). Caching can still change which reply comes back, the same way every time. On one prompt set
+the cached reply differed from the uncached one on 7 of 20 prompts, the same 7 in both arms, and a registered rerun returned exactly
+those 7. Every such change is a near tie. A cached copy re-evaluates only the prompt's last token, alone (300 of 300 warm evaluations),
+while the uncached copy evaluates it inside a batch of 231 to 743 tokens. At the first differing token the cached choice sat 0.0006 to
+0.092 nats below the uncached one (M9-S220). The board's CPU did the same, on 10 of 20 prompts, each time repeatably. This is the
+batch-shape dependence known from GPUs~\cite{tm2025}, not the NPU race. It changes the answer, but not from run to run. We disabled both
+caches.
+
+\textbf{Heat and order.} Temperature rises over a session and changes the result. We needed cooling to a fixed temperature before
+every arm, palindromic arm orders, and randomised hot and cool blocks to separate heat from session age and from the setting under
+test.
+
+\section{Recommendations}
+\label{app:advice}
+\begin{enumerate}[leftmargin=*,itemsep=1pt,topsep=2pt]
+\item \textbf{Test repeatability the way the model is used.} Use prompts as long as the real ones, call back to back until the chip is
+warm, run each prompt at least twice, and compare token records, not only text. Our stress protocol and phone checker do this in one
+command.
+\item \textbf{On llama.cpp's Hexagon backend, run the HMX matrix multiplies on one thread (Fix A).} It removes the variation on three
+generations at 6 to 10\,\% and returns the model's own answer.
+\item \textbf{Serve one request per server, and expect other NPU users.} On LiteRT a second process is the trigger, and an app cannot
+see it.
+\item \textbf{Pin anything the template takes from the device,} such as the date.
+\item \textbf{Watch the temperature.} Heat causes more variation on both chips, and the risk model turns a temperature reading into an
+expected change rate.
+\item \textbf{Report spread, not one pass.} Averaged metrics such as perplexity will not reveal the problem.
+\item \textbf{If no fix is available, run NDGuard.} A canary pair every 20 calls finds the race within a few checks at 10\,\% extra calls.
+\item \textbf{Let checked, deterministic layers own decisions,} and let the model move them by a bounded amount.
+\item \textbf{Budget for the fix. It is cheap.} Fix A costs 6 to 10\,\% more time per call, and on the 8 Elite it is cheaper per correct
+answer than the default. Re-asking or voting costs 20\,\% to 3$\times$ and does not remove the race.
+\end{enumerate}
+
+\clearpage
 \section{Model Files and Their Checks}
 \label{app:files}
 Table~\ref{tab:formats} lists every model file: its weight format, the first eight hex digits of its SHA-256, and how we checked
@@ -6,15 +565,16 @@ that it ran on the device.
 
 \input{full/quantization_table.tex}
 
+\clearpage
 \section{Detailed Tables}
 \label{app:tables}
 This appendix gives the full tables behind the main text: the evidence for the cause step by step (Table~\ref{app:chain}), the cost of
 every mitigation (Table~\ref{app:cost}), the weight formats (Table~\ref{app:format}), the Genie and LiteRT runs
 (Tables~\ref{app:genie} and~\ref{app:litert}), the other models (Table~\ref{app:models}), heat against session age
 (Table~\ref{app:age}), what the race does to the answers (Table~\ref{app:answers}) and where Fix A was tested (Table~\ref{app:robust}).
-In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest threads'' means Fix B.
+In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest threads'' means Fix B. ``Odd'' means changed.
 
-\begin{table*}[!htb]
+\begin{table*}[!htbp]
 \caption{The evidence chain for the llama.cpp variation: what is shown, what is inferred, what is open.}
 \label{app:chain}
 \footnotesize
@@ -41,7 +601,7 @@ In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest thr
 \end{tabular}
 \end{table*}
 
-\begin{table*}[!htb]
+\begin{table*}[!htbp]
 \caption{Cost of every mitigation, per call (time: median call, energy: fuel-gauge reading as read, ratios against the default on the
 same chip).}
 \label{app:cost}
@@ -64,10 +624,10 @@ the DMA completion barrier (\texttt{dmsyncht}) & not testable: the server aborts
 \end{tabular}
 \end{table*}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Weight format. Prompts varying (of 20) in the two default passes, with the fix, no prompt varied in any arm of any row. ``Changed'' = calls whose record differs from the fix's.}
 \label{app:format}
-\small
+\footnotesize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lllcr@{}}
 \toprule
@@ -84,7 +644,7 @@ chip & model & format & varying (default) & changed \\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Qualcomm Genie on the NPU: odd calls (reply text) under stress.}
 \label{app:genie}
 \footnotesize
@@ -104,7 +664,7 @@ run & result \\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Google LiteRT on the Qualcomm NPU (Gemma 3 1B, Google's NPU builds): prompts whose reply text varies, and odd calls.}
 \label{app:litert}
 \footnotesize
@@ -122,7 +682,7 @@ hard, two processes, from cool & 65 and 49 / 598 & 16 and 14 / 598 \\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Six further models, 20 agent prompts $\times$ 5: prompts that vary at the default thread count, and at the safe count
 (1 thread on v75, 3 on v79).}
 \label{app:models}
@@ -141,7 +701,7 @@ Qwen2.5-3B & 20 & 19 & 0 \\
 \end{tabular}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Heat vs session age (8 Elite, 100\,\textmu s wait build, 300 calls per arm, palindromic, registered).}
 \label{app:age}
 \footnotesize
@@ -156,7 +716,7 @@ cooling pause before each pass & 0 / 298, 0 / 298 & $\le$ 36\,\textdegree C \\
 \end{tabular}
 \end{table}
 
-\begin{table*}[!htb]
+\begin{table*}[!htbp]
 \caption{What the race does to the answers and the numbers (post hoc, Llama 3.2 3B, 20 agent prompts).}
 \label{app:answers}
 \footnotesize
@@ -176,7 +736,7 @@ size of the disturbance ($\max|\Delta\,\text{log-prob}|$ over the first token's 
 \end{tabular}
 \end{table*}
 
-\begin{table}[!htb]
+\begin{table}[H]
 \caption{Where the fixes were tested (calls that changed with the fix in place, registered runs).}
 \label{app:robust}
 \footnotesize

@@ -1,21 +1,22 @@
-% Paper body, part 2 (Sections 6-11). Same style rules as body1.tex.
+% Paper body, part 2 (Sections 6-11). Same style rules as body1.tex. v4.1 (1 Dec evening): first person, normal-use framing, charts redrawn.
 
 % ---------------------------------------------------------------- Design
 \section{The Toolkit: Design}
 \label{sec:design}
-The findings give four practical needs. Developers who can change the runtime need a fix that returns the model's own answer at low
+Our findings give four practical needs. Developers who can change the runtime need a fix that returns the model's own answer at low
 cost. Operators need to know when the risk is high. Users of closed runtimes, which cannot be fixed from outside, need to notice the
 problem while it happens. Everyone needs a way to test a new device. We built one tool for each need (Figure~\ref{fig:system}c).
-Two rules guided the design. A tool must not change the application that calls the model. And a tool must not hide a change that
+Two rules guided our design. A tool must not change the application that calls the model. And a tool must not hide a change that
 it cannot remove.
 
 \subsection{Prevent: two fixes}
 Finding~5 points to a direct remedy: take the extra threads out of the HMX multiply. We offer two ways to do so.
 
-\emph{Fix A} runs only the HMX matrix multiplies on one HVX thread and leaves every other operation on the default threads. It is a
-one-line change in the multiply's thread split, switched on at start-up by an environment variable, and released as a one-patch kit
-on llama.cpp b11371. Because the threads only split element-wise steps (\S\ref{sec:background}), Fix A does not change the
-arithmetic. It returns the default's own race-free answer bit for bit (Finding~6).
+\emph{Fix A} runs only the HMX matrix multiplies on one HVX thread and leaves every other operation on the default threads. We wrote
+it as a one-line change in the multiply's thread split, switched on at start-up by an environment variable, and released it as a
+one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only split element-wise steps
+(\S\ref{sec:background}), Fix A does not change the arithmetic. It returns the default's own race-free answer bit for bit
+(Finding~6).
 
 \emph{Fix B} uses the fewest HVX threads that stay safe for the whole model: 1 on v75 and 3 on v79 for Llama 3.2 3B. It needs no
 rebuild, only the existing thread setting. Its answers repeat, but on every prompt they differ from the default's race-free answer.
@@ -23,54 +24,57 @@ Only Fix A returns the model's own answer. Fix B is the choice when a user canno
 
 \subsection{Predict: a risk model}
 A fix helps only if someone applies it. Operators who cannot apply one want to know when answers are likely to change, for example to
-schedule cooling or to re-check results made in a hot period. The mechanism suggests what the risk depends on. A wait at the output
-hand-off gives the late write more time to land, and heat seems to erode that slack. We therefore fixed the form of the model before
-fitting it:
+schedule cooling or to re-check results made in a hot period. Because sustained use warms the chip, this is a question about normal
+operation, not about rare events. The mechanism suggests what the risk depends on. A wait at the output hand-off gives the late
+write more time to land, and heat seems to erode that slack. We therefore fixed the form of the model before we fitted it:
 \begin{equation}
 P(\text{call changes}) = \sigma\!\left(a + b\,\frac{T - 60}{10} - c\,\frac{\text{wait}}{100}\right),
 \label{eq:risk}
 \end{equation}
 where $\sigma$ is the logistic function, $T$ is the CPU temperature at the call in \textdegree C, and wait is a delay inserted before
-the output copy in microseconds. The wait term serves as a test of the mechanism. In deployment no wait is inserted, and the model
-reduces to temperature alone. Its constants $a$, $b$, $c$ are fitted on one run of each chip.
+the output copy in microseconds. We use the wait term as a test of the mechanism. In deployment no wait is inserted, and the model
+reduces to temperature alone. We fit its constants $a$, $b$, $c$ on one run of each chip.
 
 \subsection{Detect: NDGuard}
 Closed runtimes such as Genie and LiteRT cannot be patched. What a user can do is notice when answers have started to change and
-then act. NDGuard does this from outside the runtime. It sits between the application and the runtime as a proxy that speaks the same
-OpenAI-style API, so the application does not change. Before every block of 20 calls it sends a fixed canary prompt twice and
-compares the two answers. The check relies on Finding~6. While the race is off, a prompt has one answer, so the two canary answers
-agree. While it is on, each call can be corrupted in its own way, so the pair can differ.
+then act. NDGuard does this from outside the runtime. We built it as a proxy that sits between the application and the runtime and
+speaks the same OpenAI-style API, so the application does not change. Before every block of 20 calls it sends a fixed canary prompt
+twice and compares the two answers. The check relies on Finding~6. While the race is off, a prompt has one answer, so the two canary
+answers agree. While it is on, each call can be corrupted in its own way, so the pair can differ.
 
-The decision logic is small and does not depend on the runtime. If the pair is equal, NDGuard serves the block. If the pair differs,
-it applies a remedy and checks the canary again. If a pair differs after the remedy, NDGuard logs it as a false alarm or a failed
-remedy and does not switch again. Only the remedy depends on the runtime. For llama.cpp, NDGuard restarts the server with Fix A,
-sends two warm-up calls, and checks the startup log to confirm that the fix is on. It refuses to switch on a build that has no
-fix. For LiteRT, whose trigger is a second NPU process, the remedy is to stop the second process. Checking with three canary prompts
-instead of one finds the race sooner but costs more. One canary pair adds 2 calls per 20 (10\,\%), three add 30\,\%.
+The decision logic is small and does not depend on the runtime (\appx{app:code} lists it). If the pair is equal, NDGuard
+serves the block. If the pair differs, it applies a remedy and checks the canary again. If a pair differs after the remedy, NDGuard
+logs it as a false alarm or a failed remedy and does not switch again. Only the remedy depends on the runtime. For llama.cpp,
+NDGuard restarts the server with Fix A, sends two warm-up calls, and checks the startup log to confirm that the fix is on. It refuses
+to switch on a build that has no fix. For LiteRT, whose trigger is a second NPU process, the remedy is to stop the second process.
+Checking with three canary prompts instead of one finds the race sooner but costs more. One canary pair adds 2 calls per 20
+(10\,\%), three add 30\,\%.
 
 \subsection{Test a device}
 \emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method}, as token ids so that no template can insert a date, 300
-times back to back in one server session. It logs the chip temperature and reports changed calls at the record and text levels.
-It takes about 30 minutes per runtime on a phone-class device. \emph{The phone checker} probes an Android phone without root access.
-It reads the chip and the NPU libraries, reads temperatures from the thermal service when the sysfs zones are hidden, copies a LiteRT
-runtime and model to the phone's temporary folder, confirms that a call runs on the NPU, and runs a short test with one and then
-two processes. \emph{The race-free-answer test} needs two configurations. If the default's changed calls never recur and its most
-common answer equals the other configuration's answer, the variation is a corruption race. If the changes form a few recurring
-answers, it is more likely a choice between code paths, as in Schl\"ogl et al.~\cite{schlogl2023}.
+times back to back in one server session. It reproduces normal agent use in a short time: long prompts on a chip that warms up. It
+logs the chip temperature and reports changed calls at the record and text levels. It takes about 30 minutes per runtime on a
+phone-class device. \emph{The phone checker} probes an Android phone without root access. It reads the chip and the NPU libraries,
+reads temperatures from the thermal service when the sysfs zones are hidden, copies a LiteRT runtime and model to the phone's
+temporary folder, confirms that a call runs on the NPU, and runs a short test with one and then two processes. \emph{The
+race-free-answer test} needs two configurations. If the default's changed calls never recur and its most common answer equals the
+other configuration's answer, the variation is a corruption race. If the changes form a few recurring answers, it is more likely a
+choice between code paths, as in Schl\"ogl et al.~\cite{schlogl2023}.
 
 % ---------------------------------------------------------------- Evaluation
 \section{Evaluation}
 \label{sec:eval}
-We evaluate each tool with registered runs. For the fixes we ask whether they remove the variation, on which chips and under which
-conditions, and at what cost. For the risk model we ask whether a model fitted on one run predicts another. For NDGuard we ask how
+We evaluated each tool with registered runs. For the fixes we asked whether they remove the variation, on which chips and under which
+conditions, and at what cost. For the risk model we asked whether a model fitted on one run predicts another. For NDGuard we asked how
 soon it switches, whether the remedy holds and whether it raises false alarms.
 
 \subsection{The fixes}
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
 generations. It cost 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about
-20\,\% on cool 2,500-token prompts. Fix B also held everywhere but cost up to 2.1$\times$ on the 8 Gen 3. Capping the HMX threads at
-3 instead of 1 left 18 of 18 prompts varying on the 8 Elite, so a partial cap is not enough. A wait before the output copy is a
-useful probe but leaks on the 8 Elite. Re-asking risky replies and majority votes cost 20\,\% to 3$\times$ and do not remove the race.
+20\,\% on cool 2,500-token prompts. Fix B also held everywhere but cost up to 2.1$\times$ on the 8 Gen 3. When we capped the HMX
+threads at 3 instead of 1, 18 of 18 prompts still varied on the 8 Elite, so a partial cap is not enough. A wait before the output
+copy is a useful probe but leaks on the 8 Elite. Re-asking risky replies and majority votes cost 20\,\% to 3$\times$ and do not
+remove the race.
 
 \begin{table}[t]
 \caption{Fixes and alternatives (registered). ``Removes it'' = no prompt varies in either pass. Time and energy are per call,
@@ -92,14 +96,15 @@ majority vote of 3 & no & 3$\times$ & $\approx$3$\times$ \\
 \end{tabular}
 \end{table}
 
-\textbf{Where Fix A holds.} We tested it under every condition that made the default worse. It changed no call under background CPU
-load (0 of 596), with seeded sampling, on prompts up to 2,500 tokens, with 8-bit and 16-bit weights, and with the community ``Q4\_0''
-and Q4\_K\_M files (0 of 596 in each, against 572 at the default). Run hot and back to back, it changed 0 of 596 calls for the 3B,
-Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3 (against 571, 497 and 427 at the default), 0 of 596 for the 3B on the 8 Elite (against
-553), and no token on the 8 Gen 2 phone (against 20). With Llama 3.1 8B, the largest model we ran, it gave one answer per prompt at
-about 5\,\% extra time. In the monitoring agent it changed 0 of 3,560 ticks, against 81 at the default in the same run. One case is
-not covered. When two clients send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20
-prompts on the 8 Gen 3), while one client on the same server repeats.
+\textbf{Where Fix A holds.} We tested it under every condition that made the default worse, including the normal-use conditions of
+long prompts and a hot chip. It changed no call under background CPU load (0 of 596), with seeded sampling, on prompts up to 2,500
+tokens, with 8-bit and 16-bit weights, and with the community ``Q4\_0'' and Q4\_K\_M files (0 of 596 in each, against 572 at the
+default). When we ran it hot and back to back, it changed 0 of 596 calls for the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3
+(against 571, 497 and 427 at the default), 0 of 596 for the 3B on the 8 Elite (against 553), and no token on the 8 Gen 2 phone
+(against 20). With Llama 3.1 8B, the largest model we ran, it gave one answer per prompt at about 5\,\% extra time. In the monitoring
+agent it changed 0 of 3,560 ticks, against 81 at the default in the same run. We found one case it does not cover. When two clients
+send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
+client on the same server repeats.
 
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
 Fix A per correct GSM8K answer, because its broken replies waste whole calls.
@@ -110,54 +115,61 @@ into the hot plateau, twice in palindromic order. We fitted Equation~\ref{eq:ris
 (Figure~\ref{fig:risk}). The fit gave $a = 0.80$, $b = 2.0$ and $c = 5.9$, with the signs the mechanism predicts. All four held-out
 arms fell inside the band we fixed in advance (the larger of two standard deviations and 15 calls). The observed and predicted
 numbers of changed calls out of 298 were 26 and 38 at 100\,\textmu s, 177 and 165 at 60\,\textmu s, 251 and 249 at 30\,\textmu s,
-and 277 and 286 at 0\,\textmu s. The same form fitted on the 8 Elite's own first pass also held on its second pass in all four arms,
-with different constants ($a = -1.61$, $b = 1.01$, $c = 3.67$). Heat counts about half as much there.
+and 277 and 286 at 0\,\textmu s. We fitted the same form on the 8 Elite's own first pass, and it also held on its second pass in all
+four arms, with different constants ($a = -1.61$, $b = 1.01$, $c = 3.67$). Heat counts about half as much there.
 
-\textbf{New sessions and the next day.} The 8 Gen 3 model, frozen and applied to a new session, held again, with every arm within
-10 calls of the prediction. On a new 8 Elite session it read ``partly'', with three arms close and one off. For deployment, the
+\textbf{New sessions and the next day.} We froze the 8 Gen 3 model and applied it to a new session. It held again, with every arm
+within 10 calls of the prediction. On a new 8 Elite session it read ``partly'', with three arms close and one off. For deployment, the
 temperature-only version is what matters. We fitted it on one day and predicted a session at least 12 hours later. Every day-2 bin
 with at least 20 calls fell inside the band on both chips (for example 204 observed against 198 predicted at 60\,\textdegree C on
-the 8 Gen 3).
+the 8 Gen 3, \appx{app:risk}).
 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=4 by 1, horizontal sep=1.0cm, y descriptions at=edge left},
-  width=0.245\textwidth, height=3.7cm, xmin=50, xmax=90, ymin=-0.03, ymax=1.03, xtick={50,60,70,80,90},
-  ytick={0,0.25,0.5,0.75,1}, tick label style={font=\scriptsize}, label style={font=\footnotesize}, title style={font=\footnotesize},
-  xlabel={CPU temperature (\textdegree C)}, ymajorgrids, grid style={gray!20}]
-\nextgroupplot[title={wait 0\,\textmu s}, ylabel={share of calls changed}]
-\addplot[toolgreen, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*0/100)))};
-\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==0 ? x : nan}, error bars/.cd, y dir=both, y explicit]
+\begin{groupplot}[group style={group size=4 by 1, horizontal sep=0.7cm, y descriptions at=edge left}, nd,
+  width=0.255\textwidth, height=4.0cm, xmin=52, xmax=90, ymin=-0.03, ymax=1.08, xtick={55,65,75,85},
+  ytick={0,0.25,0.5,0.75,1}, xlabel={CPU temperature (\textdegree C)}, clip=false]
+\nextgroupplot[title={wait 0\,\textmu s}, ylabel={share of calls changed},
+  legend to name=risklegend, legend columns=2, legend style={/tikz/every even column/.append style={column sep=8pt}}]
+\addplot[fixorange, line width=1.3pt, domain=52:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*0/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.6pt, x filter/.expression={\thisrow{wait}==0 ? x : nan}, error bars/.cd, y dir=both, y explicit, error bar style={npublue!60}]
   table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\legend{model (frozen), held-out data}
+\node[ndnote, anchor=south east, fill=white] at (rel axis cs:0.98,0.04) {seen 277\\predicted 286};
 \nextgroupplot[title={wait 30\,\textmu s}]
-\addplot[toolgreen, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*30/100)))};
-\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==30 ? x : nan}, error bars/.cd, y dir=both, y explicit]
+\addplot[fixorange, line width=1.3pt, domain=52:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*30/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.6pt, x filter/.expression={\thisrow{wait}==30 ? x : nan}, error bars/.cd, y dir=both, y explicit, error bar style={npublue!60}]
   table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\node[ndnote, anchor=south east, fill=white] at (rel axis cs:0.98,0.04) {seen 251\\predicted 249};
 \nextgroupplot[title={wait 60\,\textmu s}]
-\addplot[toolgreen, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*60/100)))};
-\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==60 ? x : nan}, error bars/.cd, y dir=both, y explicit]
+\addplot[fixorange, line width=1.3pt, domain=52:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*60/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.6pt, x filter/.expression={\thisrow{wait}==60 ? x : nan}, error bars/.cd, y dir=both, y explicit, error bar style={npublue!60}]
   table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\node[ndnote, anchor=north west, fill=white] at (rel axis cs:0.03,0.96) {seen 177\\predicted 165};
 \nextgroupplot[title={wait 100\,\textmu s}]
-\addplot[toolgreen, thick, domain=50:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*100/100)))};
-\addplot[npublue, only marks, mark=*, mark size=1.5pt, x filter/.expression={\thisrow{wait}==100 ? x : nan}, error bars/.cd, y dir=both, y explicit]
+\addplot[fixorange, line width=1.3pt, domain=52:90, samples=41] {1/(1+exp(-(\mlA + \mlB*(x-60)/10 - \mlC*100/100)))};
+\addplot[npublue, only marks, mark=*, mark size=1.6pt, x filter/.expression={\thisrow{wait}==100 ? x : nan}, error bars/.cd, y dir=both, y explicit, error bar style={npublue!60}]
   table[x=Tmid, y=share, y error minus=errminus, y error plus=errplus] {../figures/nd24/marginlaw_bins.dat};
+\node[ndnote, anchor=north west, fill=white] at (rel axis cs:0.03,0.96) {seen 26\\predicted 38};
 \end{groupplot}
-\end{tikzpicture}
-\vspace{-2mm}
+\end{tikzpicture}\\[-0.5mm]
+\pgfplotslegendfromname{risklegend}
+\vspace{-1mm}
 \caption{The risk model on held-out data (8 Gen 3, registered). Points: share of changed calls in 5\,\textdegree C bins of the second
 pass, which the model never saw (Wilson 95\,\% intervals). Lines: Equation~\ref{eq:risk} with constants frozen from the first pass
-($a = 0.80$, $b = 2.0$, $c = 5.9$).}
+($a = 0.80$, $b = 2.0$, $c = 5.9$). Boxes: changed calls of 298 in each held-out arm. Hotter calls change more, and a longer wait
+moves the curve to the right, as the mechanism predicts.}
 \label{fig:risk}
 \Description{Four panels for waits of 0, 30, 60 and 100 microseconds: the share of changed calls rises with temperature and falls with wait, and the fitted curves pass through the held-out points.}
 \end{figure*}
 
 \textbf{Ablation: what the model needs.} Table~\ref{tab:detect}a scores simpler models on the same held-out pass. Temperature and
-wait together beat either one alone, and adding the identity of the prompt adds nothing. Shuffling temperatures within each arm drops
-the area under the curve from 0.918 to 0.836, so the temperature term carries real information. \textbf{The constants are per chip.}
-The 8 Gen 3 model applied unchanged to the 8 Elite ranked calls well (AUC 0.835) but predicted the wrong counts. \textbf{Model size is
-not a usable predictor.} Before running two new models we fixed a band for each from model size. One fell inside on both chips, the
-other fell below on both. The risk of a new model has to be measured.
+wait together beat either one alone, and adding the identity of the prompt adds nothing. When we shuffled temperatures within each
+arm, the area under the curve dropped from 0.918 to 0.836, so the temperature term carries real information. \textbf{The constants
+are per chip.} When we applied the 8 Gen 3 model unchanged to the 8 Elite, it ranked calls well (AUC 0.835) but predicted the wrong
+counts. \textbf{Model size is not a usable predictor.} Before we ran two new models we fixed a band for each from model size. One fell
+inside on both chips, the other fell below on both. The risk of a new model has to be measured.
 
 \begin{table}[t]
 \caption{Detection ablations. (a) Risk model inputs, fitted on pass a and scored on the 1,192 calls of pass b (8 Gen 3, post hoc
@@ -178,6 +190,7 @@ temperature only & 0.210 & 0.611 & 0.655 \\
 \end{tabular}
 
 \smallskip
+\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}llccc@{}}
 \toprule
 \multicolumn{5}{@{}l}{\textbf{(b) NDGuard}} \\
@@ -195,52 +208,55 @@ chip, runtime & canaries & switch at & changed before & varying after \\
 \end{table}
 
 \subsection{NDGuard}
-We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}). Each run had five blocks of the
-20 agent prompts. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite. With one canary, NDGuard switched at the
-2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite. With three canaries it switched at the 1st or 2nd. After every switch
-no prompt varied. On a server that already had the fix, NDGuard raised no false alarm in 10 checks on either chip. By the registered
-rule (switch by the 2nd check and at most one prompt varying afterwards, in both passes), three canaries ``work'' on both chips, and
-one canary ``works'' on the 8 Elite and is ``partial'' on the 8 Gen 3.
+We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}). Each run had five blocks of
+the 20 agent prompts. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the
+8 Elite. With one canary, NDGuard switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite. With three canaries
+it switched at the 1st or 2nd. After every switch no prompt varied. On a server that already had the fix, NDGuard raised no false
+alarm in 10 checks on either chip. By our registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both
+passes), three canaries ``work'' on both chips, and one canary ``works'' on the 8 Elite and is ``partial'' on the 8 Gen 3.
 
 The checks come late for a simple reason that Finding~3 predicts. A fresh server is calm at first, so a canary sent before the race
-starts reads ``equal''. A second version therefore sends the most race-prone prompt as the canary and adds one check when the chip
-first reaches 60\,\textdegree C. Across its four guarded runs only one call changed before a switch, against 44 in the first version.
-The temperature check never caused a switch, because the canary always switched first.
+starts reads ``equal''. We therefore built a second version. It sends the most race-prone prompt as the canary and adds one check
+when the chip first reaches 60\,\textdegree C. Across its four guarded runs only one call changed before a switch, against 44 in the
+first version. The temperature check never caused a switch, because the canary always switched first.
 
-\textbf{A closed runtime.} To test the claim that the decision logic does not depend on the runtime, we registered the same policy in
-front of LiteRT with two processes on the 8 Gen 3, with ``stop the second process'' as the remedy. \pending{Result of M9-S227 (registered
-1 Dec, running after M9-S226). A Genie version with ``run calls one at a time'' as the remedy is registered for the 8 Elite (M9-S227b).}
+\textbf{A closed runtime.} To test our claim that the decision logic does not depend on the runtime, we registered the same policy in
+front of LiteRT with two processes on the 8 Gen 3, with ``stop the second process'' as the remedy. \pending{Result of M9-S227
+(registered 1 Dec, running after M9-S226). A Genie version with ``run calls one at a time'' as the remedy is registered for the 8
+Elite (M9-S227b).}
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.55cm, y descriptions at=edge left}, width=0.56\columnwidth, height=3.6cm,
-  xmin=0.6, xmax=5.4, ymin=-1, ymax=21, xtick={1,...,5}, xlabel={block of 20 calls}, tick label style={font=\scriptsize},
-  label style={font=\footnotesize}, title style={font=\footnotesize, yshift=-1.5mm}, ymajorgrids, grid style={gray!20}]
-\nextgroupplot[title={8 Gen 3}, ylabel={changed calls}, legend style={font=\tiny, at={(0.97,0.55)}, anchor=east, draw=none, fill=white, fill opacity=0.85, text opacity=1}]
-\addplot[racered, very thick, mark=*, mark size=1.4pt] table[x=block, y expr=(\thisrow{v75_D_a}+\thisrow{v75_D_b})/2] {../figures/nd24/guard.dat};
-\addplot[toolgreen, thick, mark=square*, mark size=1.4pt] table[x=block, y expr=(\thisrow{v75_G1_a}+\thisrow{v75_G1_b})/2] {../figures/nd24/guard.dat};
-\addplot[toolgreen, thick, dashed, mark=triangle*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v75_G3_a}+\thisrow{v75_G3_b})/2] {../figures/nd24/guard.dat};
-\legend{no guard, 1 canary, 3 canaries}
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.45cm, y descriptions at=edge left}, nd, width=0.58\columnwidth,
+  height=4.0cm, xmin=0.6, xmax=5.4, ymin=-1, ymax=21.5, xtick={1,...,5}, xlabel={block of 20 calls}, ytick={0,5,10,15,20}]
+\nextgroupplot[title={8 Gen 3}, ylabel={changed calls per block},
+  legend to name=guardlegend, legend columns=3, legend style={/tikz/every even column/.append style={column sep=8pt}}]
+\addplot[racered, line width=1.4pt, mark=*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v75_D_a}+\thisrow{v75_D_b})/2] {../figures/nd24/guard.dat};
+\addplot[npublue, line width=1.2pt, mark=square*, mark size=1.5pt] table[x=block, y expr=(\thisrow{v75_G1_a}+\thisrow{v75_G1_b})/2] {../figures/nd24/guard.dat};
+\addplot[toolgreen, line width=1.2pt, dashed, mark=triangle*, mark size=1.9pt] table[x=block, y expr=(\thisrow{v75_G3_a}+\thisrow{v75_G3_b})/2] {../figures/nd24/guard.dat};
+\legend{no guard, NDGuard with 1 canary, NDGuard with 3 canaries}
 \nextgroupplot[title={8 Elite}]
-\addplot[racered, very thick, mark=*, mark size=1.4pt] table[x=block, y expr=(\thisrow{v79_D_a}+\thisrow{v79_D_b})/2] {../figures/nd24/guard.dat};
-\addplot[toolgreen, thick, mark=square*, mark size=1.4pt] table[x=block, y expr=(\thisrow{v79_G1_a}+\thisrow{v79_G1_b})/2] {../figures/nd24/guard.dat};
-\addplot[toolgreen, thick, dashed, mark=triangle*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v79_G3_a}+\thisrow{v79_G3_b})/2] {../figures/nd24/guard.dat};
+\addplot[racered, line width=1.4pt, mark=*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v79_D_a}+\thisrow{v79_D_b})/2] {../figures/nd24/guard.dat};
+\addplot[npublue, line width=1.2pt, mark=square*, mark size=1.5pt] table[x=block, y expr=(\thisrow{v79_G1_a}+\thisrow{v79_G1_b})/2] {../figures/nd24/guard.dat};
+\addplot[toolgreen, line width=1.2pt, dashed, mark=triangle*, mark size=1.9pt] table[x=block, y expr=(\thisrow{v79_G3_a}+\thisrow{v79_G3_b})/2] {../figures/nd24/guard.dat};
+\node[ndnote, anchor=south, text=toolgreen!70!black] at (axis cs:3.5,2.2) {after the switch: 0};
 \end{groupplot}
-\end{tikzpicture}
+\end{tikzpicture}\\[-0.5mm]
+\pgfplotslegendfromname{guardlegend}
 \vspace{-2mm}
-\caption{NDGuard on llama.cpp: changed calls per block of 20 (mean of two passes), compared with the fix's answer. Without the guard the
-race grows after the first block. With it, changes stop at the switch (registered runs, per-block counts computed post hoc by
-\texttt{fig\_guard.py}).}
+\caption{NDGuard on llama.cpp: changed calls per block of 20 (mean of two passes), compared with the fix's answer. Without the guard
+the race grows after the first block. With it, changes stop at the switch and stay at zero (registered runs, per-block counts
+computed post hoc by \texttt{fig\_guard.py}).}
 \label{fig:guard}
 \Description{Two line charts. Without the guard changed calls rise from about 3 to 20 per block on the 8 Gen 3 and stay between 10 and 16 on the 8 Elite. With one or three canaries they fall to zero after the first or second block.}
 \end{figure}
 
 \subsection{The device tests}
-The stress tests behind Figure~\ref{fig:runtimes} ran on seven devices and six runtimes. They found the variation on all three
+We ran the stress tests behind Figure~\ref{fig:runtimes} on seven devices and six runtimes. They found the variation on all three
 Qualcomm runtimes and on none of the others. The race-free-answer test separated llama.cpp's race from a valid reordering
-(Figure~\ref{fig:clean}). It also shows how other effects differ. The prompt cache, for example, changes some replies the same way
-every time, which marks a different code path rather than a race (\S\ref{sec:discussion}).
+(Figure~\ref{fig:clean}). It also showed us how other effects differ. The prompt cache, for example, changes some replies the same
+way every time, which marks a different code path rather than a race (\S\ref{sec:discussion}).
 
 % ---------------------------------------------------------------- Consequences
 \begin{table*}[t]
@@ -266,14 +282,14 @@ Wang et al.~\cite{wang2023} & server CPU & -- & yes & yes & hardware defect & co
 
 \section{What It Breaks}
 \label{sec:conseq}
-\textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). When we
-compared two settings that differ by 10 points using one pass each, the order came out wrong in 37\,\% of comparisons. Ranking them
-reliably took 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to 32\,\% of single-pass comparisons.
-With the fix, none were. For scale, ten 7B models trained from different random seeds differ by only 0.41 points on
+\textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). We
+compared two settings that differ by 10 points using one pass each, and the order came out wrong in 37\,\% of comparisons. Ranking
+them reliably took 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to 32\,\% of single-pass
+comparisons. With the fix, none were. For scale, ten 7B models trained from different random seeds differ by only 0.41 points on
 GSM8K~\cite{madaan2024}. A single phone-NPU pass can be much noisier than the noise researchers usually plan for.
 
-\textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers is visibly broken. 20 of 54 differing GSM8K replies changed
-the final answer, and on 2 to 3 of 100 questions per data set identical calls gave both a right and a wrong answer
+\textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers we saw was visibly broken. 20 of 54 differing GSM8K replies
+changed the final answer, and on 2 to 3 of 100 questions per data set identical calls gave both a right and a wrong answer
 (Figure~\ref{fig:example}). Nothing flags them.
 
 \begin{figure}[t]
@@ -282,47 +298,46 @@ the final answer, and on 2 to 3 of 100 questions per data set identical calls ga
 \textbf{Question.} John visits his parents twice a month. It takes him 2 hours to drive there at a speed of 70 mph. Considering the
 round trip, how many miles a month does he drive when visiting his parents?\par\smallskip
 \textbf{Call A.} \ldots Round-trip distance = 2 hours * 70 mph = 140 miles \textbf{(one way)}. Total round-trip distance = 140 miles
-* 2 = 280 miles. Since John visits his parents twice a month \ldots \textbf{\#\#\#\# 560} \hfill \textcolor{toolgreen}{right}\par\smallskip
+* 2 = 280 miles. Since John visits his parents twice a month \ldots \textbf{\#\#\#\# 560} \hfill \textcolor{toolgreen}{\textbf{right}}\par\smallskip
 \textbf{Call B.} \ldots Round-trip distance = 2 hours * 70 mph = 140 miles. Since John visits his parents twice a month, we multiply
 the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280 miles. \textbf{\#\#\#\# 280} \hfill
-\textcolor{racered}{wrong}
+\textcolor{racered}{\textbf{wrong}}
 \end{minipage}}
 \caption{Two identical greedy calls on the 8 Gen 3 NPU (llama.cpp default, Llama 3.2 3B). Both answers are fluent. One is wrong.}
 \label{fig:example}
 \Description{Two model answers to the same GSM8K question. One includes "(one way)" and answers 560, the other omits it and answers 280.}
 \end{figure}
 
-\textbf{Agents.} We ran a monitoring agent for an industrial boiler. Every 5 seconds, deterministic code turns about 4,300 sensor
-values into named facts. A retriever proposes candidate causes, a belief layer keeps a score per cause, and the NPU model re-ranks the
-candidates by citing fact identifiers. A gate rejects any answer that cites a fact the code did not emit, and a merge rule limits how
-far the model's ranking can move the published top cause. We ran 18 episodes twice and compared the two runs tick by tick
-(Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks on the 8 Gen 3. The published top cause
-changed on 4 and the recommended actions on 4. The plant state and escalation, which are computed from facts alone, never changed.
-With the fix, nothing changed at any level on either chip. On a public agent benchmark, ALFWorld, runs at the default took different
-paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
+\textbf{Agents.} We built and ran a monitoring agent for an industrial boiler. Every 5 seconds, deterministic code turns about
+4,300 sensor values into named facts. A retriever proposes candidate causes, a belief layer keeps a score per cause, and the NPU
+model re-ranks the candidates by citing fact identifiers. A gate rejects any answer that cites a fact the code did not emit, and a
+merge rule limits how far the model's ranking can move the published top cause (\appx{app:agent}). This is the normal
+workload we described in \S\ref{sec:method}: a prompt of about 1,000 tokens, sent every few seconds, for hours. We ran 18 episodes
+twice and compared the two runs tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
+on the 8 Gen 3. The published top cause changed on 4 and the recommended actions on 4. The plant state and escalation, which are
+computed from facts alone, never changed. With the fix, nothing changed at any level on either chip. On a public agent benchmark,
+ALFWorld, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[width=\columnwidth, height=3.5cm, ybar, bar width=10pt, ymin=0, ymax=100,
-  ylabel={ticks that differ}, symbolic x coords={reply text, top cause, actions, plant state},
-  xtick=data, tick label style={font=\scriptsize}, label style={font=\footnotesize}, nodes near coords,
-  nodes near coords style={font=\scriptsize}, legend style={font=\scriptsize, at={(0.98,0.97)}, anchor=north east, draw=none},
-  ymajorgrids, grid style={gray!20}, enlarge x limits=0.15]
-\addplot[fill=racered!80, draw=none] coordinates {(reply text,86)(top cause,4)(actions,4)(plant state,0)};
-\addplot[fill=toolgreen, draw=none] coordinates {(reply text,0)(top cause,0)(actions,0)(plant state,0)};
-\legend{default, with the fix}
+\begin{axis}[nd, scale only axis, width=0.52\columnwidth, height=2.5cm, xbar, bar width=8pt, bar shift=0pt, xmin=0, xmax=100,
+  xlabel={ticks that differ between two identical runs (of 3,560)}, ymajorgrids=false, xmajorgrids, ytick={1,2,3,4},
+  ytick style={draw=none}, yticklabels={{plant state (facts only)},{recommended actions},{published top cause},{model reply text}},
+  ymin=0.4, ymax=4.6, nodes near coords, every node near coord/.append style={font=\scriptsize\bfseries, color=black!75, anchor=west}, clip=false]
+\addplot[fill=racered!80, draw=none] coordinates {(86,4)(4,3)(4,2)(0,1)};
+\node[ndnote, anchor=west, text=black!65] at (axis cs:40,2) {gate and merge rule\\stop 82 of 86 changes};
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{How far a changed reply travels in the monitoring agent (8 Gen 3, 18 episodes run twice, 3,560 aligned ticks, registered).
-Checked layers stop most changes. The fix removes all of them.}
+\caption{How far a changed reply travels in the monitoring agent at llama.cpp's default (8 Gen 3, 18 episodes run twice, 3,560
+aligned ticks, registered). Checked layers stop most changes. With the fix every bar is 0.}
 \label{fig:agent}
-\Description{Bars: default reply text 86, top cause 4, actions 4, plant state 0; with the fix all zero.}
+\Description{Horizontal bars: model reply text 86, published top cause 4, recommended actions 4, plant state 0; with the fix all zero.}
 \end{figure}
 
 The merge rule decides how far a change travels. We replayed the same recorded answers under five rules. When the model's top answer
-simply wins, the top cause differed on 13 ticks, and 4 of those flipped between right and wrong. With the deployed rule it differed on
+simply wins, the top cause differed on 13 ticks, and 4 of those flipped between right and wrong. With our deployed rule it differed on
 7, with no flip. When the model can only nudge the belief or break ties, it differed on none. The lesson for agents on phone NPUs is to
 treat a model answer as evidence to weigh, and to let checked, deterministic layers own the decision.
 
@@ -337,18 +352,21 @@ generations because the hardware ``changed the associativity of some of the comp
 consistency, not determinism. Vendors should state whether their NPU path is repeatable and should not let one app's NPU use change
 another app's answers without a signal.
 
-\textbf{For people who measure.} Four things corrupted our early measurements. The date line in the chat template changed one reply in
-five until we pinned it. Published ``Q4\_0'' files contain other tensor types. The host prompt cache filled the board's memory after
-about 36 calls. And a cached copy of a prompt evaluates its last token in a different batch shape, which changes some replies, the
-same way every time, on the CPU as well. None of these is the NPU race, but each can be mistaken for it.
+\textbf{For people who measure.} Test the way the model will be used. A check of a few short prompts on a cool device will pass,
+because that is the one case in which answers repeat. Use prompts as long as the real ones, call the model back to back until the chip
+is warm, and only then compare answers. We also found four things that corrupted our early measurements. The date line in the chat
+template changed one reply in five until we pinned it. Published ``Q4\_0'' files contain other tensor types. The host prompt cache
+filled the board's memory after about 36 calls. And a cached copy of a prompt evaluates its last token in a different batch shape,
+which changes some replies, the same way every time, on the CPU as well. None of these is the NPU race, but each can be mistaken for
+it (\appx{app:pitfalls}).
 
-\textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most numbers come from
-Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. The cause is located but not shown at the level of one instruction.
-Heat was set by scheduling cooling pauses, not by an independent heater, so ``hot'' also means ``no idle time''. The risk model's
-constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and no tool covers two clients
-sharing one server at the same time. Genie and LiteRT are closed, so we report their triggers, not their causes. The plant data of the
-agent are synthetic, and the agent runs on a laptop with only model calls on the device. Our llama.cpp results cover builds up to 17
-November 2026.
+\textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
+come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
+of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so ``hot'' also means ``no idle time''.
+The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and no tool
+covers two clients sharing one server at the same time. Genie and LiteRT are closed, so we report their triggers, not their causes.
+The plant data of the agent are synthetic, and the agent runs on a laptop with only model calls on the device. Our llama.cpp results
+cover builds up to 17 November 2026.
 
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
@@ -380,7 +398,7 @@ LLM services vary in accuracy~\cite{atil2024}. These studies assume that inferen
 
 \textbf{Upstream reports.} llama.cpp has seen related defects on the same backend~\cite{llamacpp}: nondeterministic flash-attention results
 on v75 (\#26759, fixed in our build by \#27042), a worker running a task twice (\#29606, handled by \#29785 in our build) and changing
-logits after DMA buffer reuse on v81 (\#29977, \#30067). A build with \#30067 still varies, and the task-twice cause is refuted on both
+logits after DMA buffer reuse on v81 (\#29977, \#30067). A build with \#30067 still varies, and we refuted the task-twice cause on both
 chips.
 
 Table~\ref{tab:novelty} places the closest work side by side.
@@ -390,9 +408,10 @@ Table~\ref{tab:novelty} places the closest work side by side.
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
 Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt. On three Snapdragon generations, every
-runtime we tested changed answers under conditions a phone meets in normal use, while CPUs, GPUs and four other vendors' NPUs repeated
-exactly. In llama.cpp the cause is a data race at the hand-offs inside the HMX matrix multiply, and a one-line change removes it at 6 to
-10\,\% cost while returning the model's own answer. Where the code cannot be changed, a risk model tells when to worry and NDGuard
-notices the change while it happens. Until runtimes promise repeatable answers, benchmarks on phone NPUs should report spread over
-repeated passes, and agents should let checked layers own their decisions. We release the fixes, NDGuard, the stress protocol and the
-phone checker so that any device can be tested in a day.
+runtime we tested changed answers under the conditions of normal use: long prompts on a chip that warms up. CPUs, GPUs and four
+other vendors' NPUs repeated exactly. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
+and a one-line change removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
+model tells when to worry and NDGuard notices the change while it happens. Until runtimes promise repeatable answers, benchmarks on
+phone NPUs should report spread over repeated passes and test with real prompt lengths after warm-up, and agents should let checked
+layers own their decisions. We release the fixes, NDGuard, the stress protocol and the phone checker so that any device can be tested
+in a day.
