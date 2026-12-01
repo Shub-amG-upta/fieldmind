@@ -10,13 +10,14 @@ Two rules guided our design. A tool must not change the application that calls t
 it cannot remove.
 
 \subsection{Prevent: two fixes}
-Finding~5 points to a direct remedy: take the extra threads out of the HMX multiply. We offer two ways to do so.
+\label{sec:fixes}
+Finding~6 points to a direct remedy: take the extra threads out of the HMX multiply. We offer two ways to do so.
 
 \emph{Fix A} runs only the HMX matrix multiplies on one HVX thread and leaves every other operation on the default threads. We wrote
 it as a one-line change in the multiply's thread split, switched on at start-up by an environment variable, and released it as a
 one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only split element-wise steps
 (\S\ref{sec:background}), Fix A does not change the arithmetic. It returns the default's own race-free answer bit for bit
-(Finding~6).
+(Finding~7).
 
 \emph{Fix B} uses the fewest HVX threads that stay safe for the whole model: 1 on v75 and 3 on v79 for Llama 3.2 3B. It needs no
 rebuild, only the existing thread setting. Its answers repeat, but on every prompt they differ from the default's race-free answer.
@@ -39,7 +40,7 @@ reduces to temperature alone. We fit its constants $a$, $b$, $c$ on one run of e
 Closed runtimes such as Genie and LiteRT cannot be patched. What a user can do is notice when answers have started to change and
 then act. NDGuard does this from outside the runtime. We built it as a proxy that sits between the application and the runtime and
 speaks the same OpenAI-style API, so the application does not change. Before every block of 20 calls it sends a fixed canary prompt
-twice and compares the two answers. The check relies on Finding~6. While the race is off, a prompt has one answer, so the two canary
+twice and compares the two answers. The check relies on Finding~7. While the race is off, a prompt has one answer, so the two canary
 answers agree. While it is on, each call can be corrupted in its own way, so the pair can differ.
 
 The decision logic is small and does not depend on the runtime (\appx{app:code} lists it). If the pair is equal, NDGuard
