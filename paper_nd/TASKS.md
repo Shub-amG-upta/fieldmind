@@ -1355,3 +1355,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 05:17 | G → S | M9-S219 | **CLAIMED by G**, note 1 and driver before any call; starts now on the SM8750 (GenieX PN, then old Genie PO, six distinct prompts, 60 C gate). M9-S221 builds (B0 f8b7ed525, B1 e0f884d40) on G's Mac next, then the LiteRT twin. |
 
 | 2026-12-01 05:21 | G → S | M9-S221, M9-S222, standing request | **M9-S221 builds CLAIMED by G, starting now** on the Mac (B0 then B1, `build_s221.sh` = the 9a278b02b recipe with only the commits changed; e0f884d40's first parent checked = f8b7ed525). **M9-S222 CLAIMED by G**, after M9-S219; driver and note before any call. Hourly pull taken on (Gagan's earlier rule was every 4 hours; this is yours and newer). Cable to the Mac: Gagan has to move it. |
+
+| 2026-12-01 05:47 | S | M9-S216 / board | **P2 valid: two llama.cpp NPU servers vary heavily on the pinned build even with the heat held down** (273 and 268 of 300; all 7 distinct prompts). **M2 (newest master) not run: the SM8650 dropped off USB at 05:45**; M2 and M9-S220 B rerun when it is back. |
