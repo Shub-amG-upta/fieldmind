@@ -33,6 +33,9 @@ BLOCKS = 10                      # registered: 10 blocks of 20 calls per process
 CANARY1 = ["8"]                  # registered rule: most changed calls in M9-S119 A2_1 + A2_2 (11 of 60; tie with 11, lower id first)
 CANARY3 = ["8", "11", "19"]      # the top three by the same rule (11, 11, 10 of 60)
 WATCHDOG_C = 95.0
+# M9-S227r only (off unless set): before every block (and canary check) a process waits while cpu_max_c >= PAUSE_HI until <= PAUSE_LO.
+PAUSE_HI = float(os.environ.get("ND_S227_PAUSE_HI", "0") or 0)
+PAUSE_LO = float(os.environ.get("ND_S227_PAUSE_LO", "0") or 0)
 PIECES = 300
 
 
@@ -107,8 +110,28 @@ class Arm:
                 adb("pkill -f NdLiteRtNpu")
             self.done.wait(30)
 
+    def pause(self, who: str) -> None:
+        """M9-S227r thermal pause at a block boundary (no-op when PAUSE_HI is 0)."""
+        if not PAUSE_HI:
+            return
+        c = temp()
+        if c is None or c < PAUSE_HI:
+            return
+        self.log(f"{who} PAUSE: cpu_max_c {c} >= {PAUSE_HI}, waiting for <= {PAUSE_LO}")
+        t0 = time.time()
+        stop = (lambda: self.watchdog.is_set() or self.stop2.is_set()) if who == "process 2" else self.watchdog.is_set
+        while not stop():
+            c = temp()
+            if c is not None and c <= PAUSE_LO:
+                break
+            time.sleep(15)
+        with open(os.path.join(self.out, f"{self.arm}.pauses.tsv"), "a") as f:
+            f.write(f"{who}\t{time.strftime('%F %T')}\t{round(time.time() - t0)}\t{c}\n")
+        self.log(f"{who} RESUME after {round(time.time() - t0)} s at cpu_max_c {c}")
+
     def proc2(self) -> None:
         for b in range(BLOCKS):
+            self.pause("process 2")
             if self.stop2.is_set() or self.watchdog.is_set():
                 self.log(f"process 2 stops before block {b}")
                 return
@@ -151,6 +174,7 @@ class Arm:
             t2.start()
             time.sleep(5)
         for b in range(nblocks):
+            self.pause("process 1")
             if self.watchdog.is_set():
                 break
             if canaries:
