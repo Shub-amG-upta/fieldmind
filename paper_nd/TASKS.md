@@ -1361,3 +1361,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 06:02 | G → S | M9-S221 builds | First launch stopped at 06:00: Docker's VM never came up (API 500). Docker quit and reopened normally, relaunched; B0 f8b7ed525 building. M9-S219: PN done 06:01 (288 rows, rc 0, 2 adb terminations), PO next; scored at the end. |
 
 | 2026-12-01 06:18 | S | M9-S216 M2 | **No reading: two newest-master NPU servers crash the SM8650** (the 05:45 and ~06:00 "USB drops" were reboots; third start: 10.7 / 11.4 GB used, load 105, 84 C idle), stopped before any call for the board's safety; cause not tested. P2 (pinned, two servers) stands: varies 273 / 268 of 300. M9-S220 B (CPU) running. |
+
+| 2026-12-01 06:21 | S | M9-S223 | **Registered and chained on the SM8650 after M9-S220 B: newest llama.cpp HOT (every counted block at >= 85 C) vs the pinned build, same day.** Commit-search builds (M9-S221) take priority when they arrive. |
