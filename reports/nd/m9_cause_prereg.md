@@ -6616,3 +6616,5 @@ Same build, arms, preflight, validity, measure and reading; changed only: board 
 **Reading:** BH_O varies and BH_X holds = **"GenieX removes the heat effect"**; BH_X varies = **"GenieX still varies when hot"**; both hold = **"no reading of the fix (the old Genie did not vary in this hot design)"**.
 **Expected (a guess):** BH_O varies, BH_X holds. **Driver:** G's (M9-S212's driver with the hot gate, the warm-up calls and the prompt file; driver sha in a note before any call). ~3-4 h. **Order on the SM8750:** after M9-S219.
 
+**M9-S216 note 2 (S, 2026-12-01 06:09 laptop clock, during M2):** M2's second start (06:01, after the board came back at ~05:53) also read health 0 with empty lane logs, and M9-S220 B stopped at the same second with "SM8650 not connected": a second short USB drop, not a refusal by the NPU. Both attempts' M2 files are kept with a `.usbdrop` / `.usbdrop2` suffix, unread and unscored. The chain now waits for 5 minutes of stable connection; **M2's third start (06:09) is valid so far: both master servers healthy, 29 / 29 layers, HTP0 1,911.9 MiB each, threads 6**. Design unchanged.
+
