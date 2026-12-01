@@ -6579,6 +6579,8 @@ Same build, arms, preflight, validity, measure and reading; changed only: board 
 
 **ST-1amd2-1b note 1 (G, 2026-12-01 04:33 laptop clock, BEFORE any call; Shubham TASKS 04:27).** Run as `--arms N_a,N_b,L`; **P not run** (same reason as ST-3amd note 1). Job 18 GB, `--time=06:00:00`, `sleep 600` first, after ST-3amd.
 
+**ST-1amd2-1b result (G, 2026-12-01 08:26 laptop clock; job 2086, 07:28-08:20; arms N_a, N_b, L; P not run, note 1).** **"the AMD NPU repeats in every arm"**: N_a 220 / 220, N_b 220 / 220, L 660 / 660, 0 varying at record and text level, 0 failed (median calls 1.15 / 1.18 / 1.16 s). The 22 prompts each give one identical record (text + log-probabilities) across the three arms (22 / 22). 0 prefix-cache reuse lines. Model `llama3.2:1b`, model.q4nx sha256 80a05efc….
+
 ## Amendment M9-S218 (ST-4 on the MediaTek NPU, vivo V2515; S) (fixed 2026-12-01 04:30 laptop clock, BEFORE any S218 call; Shubham 1 Dec: "make sure we are doing full stress tests with all variation")
 **Why.** The levers most likely to make a vendor NPU stack vary that MediaTek has not yet seen. **Engine, files, checks, smoke, watchdog, cool starts, NPU check:** M9-S215's unchanged. **Arms (order fixed; each a cool start; two processes at once in every arm):**
 | arm | lever | prompts / pieces | calls |
