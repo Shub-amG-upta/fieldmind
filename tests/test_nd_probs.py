@@ -192,3 +192,17 @@ def test_slot_erase_off_by_default_and_called_after_every_call_when_on(monkeypat
     monkeypatch.setenv("ND_ERASE_SLOT", "yes")
     with pytest.raises(SystemExit):
         nd_probs.erase_slot()
+
+
+def test_per_request_sampling_overrides_only_that_request(monkeypatch):
+    """M9-S229: a request's own "sampling" dict sets its decoding settings; others stay greedy; unknown keys stop."""
+    import pytest
+    from bench import nd_probs
+    monkeypatch.delenv("ND_SAMPLING", raising=False)
+    plain = nd_probs.body({"prompt": "p", "max_tokens": 5})
+    assert (plain["temperature"], plain["seed"]) == (0.0, 0) and "top_k" not in plain
+    s = {"temperature": 0.8, "seed": 42, "top_k": 0, "top_p": 1.0, "min_p": 0.0}
+    b = nd_probs.body({"prompt": "p", "max_tokens": 5, "sampling": s})
+    assert {k: b[k] for k in s} == s
+    with pytest.raises(SystemExit):
+        nd_probs.body({"prompt": "p", "max_tokens": 5, "sampling": {"temp": 1}})

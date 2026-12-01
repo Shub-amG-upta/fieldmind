@@ -75,6 +75,12 @@ def body(req: dict, top_k: int = TOP_K) -> dict:
     smp = sampling()
     if smp:
         b["temperature"], b["seed"] = smp
+    # M9-S229: a request may carry its own decoding settings ({"temperature", "seed", "top_k", "top_p", "min_p"}); they
+    # override the defaults and ND_SAMPLING for that request only. Requests without the key are unchanged.
+    for k, v in (req.get("sampling") or {}).items():
+        if k not in ("temperature", "seed", "top_k", "top_p", "min_p"):
+            raise SystemExit(f"request {req.get('id')}: unknown sampling key {k!r}")
+        b[k] = v
     if cache_prompt():
         b["cache_prompt"] = True
     return b
