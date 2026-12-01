@@ -69,7 +69,8 @@ A stress protocol and a phone checker answer this in a day.
 
 \smallskip\noindent\textbf{Contributions.}
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \textbf{Measurement.} The first study of run-to-run answer changes on phone NPUs. We cover three Hexagon generations, three
+\item \textbf{Measurement.} The first study of whether a phone NPU gives the same answer twice. Earlier work measured its speed,
+its accuracy, or how its answers differ from other devices; none repeated one request to compare the answers. We cover three Hexagon generations, three
 runtimes on the same NPU and controls on four other vendors, and we registered every experiment before its first call (\S\ref{sec:problem}).
 \item \textbf{Cause.} For llama.cpp, we locate a data race at two hand-offs inside the HMX multiply. We show it by ablations of the
 thread count, the step, the layer type and the hand-off, and by a test that separates a race from reordering (\S\ref{sec:cause}).
@@ -392,7 +393,9 @@ audits and safety reviews assume.
 
 This run was the mildest case we measured: two short runs from a cool chip. In four models the two default runs agreed with each other
 and differed only from the one-thread answer, which is a slightly different computation (\S\ref{sec:fixes}). Only the 3B changed between
-its two runs (11 of 80 prompts). Sustained, hot use raises the rate (\S\ref{sec:heat}). Full numbers with 95\,\% intervals are in
+its two runs (11 of 80 prompts). If you compare with Table~\ref{tab:models}, Llama 1B shows 0 there and 12 here. Both are
+right: Table~\ref{tab:models} counts only default runs that disagree with each other, while Figure~\ref{fig:quant} also counts a steady
+difference from the one-thread answer. Sustained, hot use raises the rate (\S\ref{sec:heat}). Full numbers with 95\,\% intervals are in
 \appx{app:quant}.
 
 \begin{figure}[t]
