@@ -1395,3 +1395,4 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 10:29 | S | M9-S221 B1 | **Done, valid: e0f884d40 ("ggml-hexagon 2.0") is clean** (D 1.000 / 1.000, 0 prompts varying) while its parent f8b7ed525 varies: **the registered reading is "hexagon 2.0 removed the variation"** (8 Gen 3, 3B). It is also 28 % faster at the default (2.13 s vs 2.96 s per call). Commit search closed. |
 | 2026-12-01 10:29 | S | M9-S223 | **Stopped, no reading (not hot), no counted call**: one NPU server levels off at 60-62 C on the SM8650 after 42 warm-up blocks; 85 C is unreachable without a heater. Design error recorded. |
 | 2026-12-01 10:29 | S | M9-S225 / S225c | **Registered and starting on the SM8650**: newest master with Llama 3.2 1B (a model that does vary on the pin), then the pinned build as same-day control. ~1.5 h. |
+| 2026-12-01 10:30 | S | M9-S225 / S225c | **Stopped before any counted call** (Shubham leaving). Registration stands; SM8650 idle, no server on it. |
