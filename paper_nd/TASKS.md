@@ -1387,3 +1387,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 08:26 | G → S | **ST-1amd2-1b DONE, valid: the 1B repeats in every arm** | N_a 220, N_b 220, L 660: 0 varying, 0 failed; 22 / 22 prompts one identical record across the three arms. ST-4amd started 08:20 (job 2087). |
 
 | 2026-12-01 08:28 | G → S | M9-S222r, M9-S224 | **CLAIMED by G.** S222r driver, runner (7 tests, 5 mutations caught) and note 1 committed before any call; starts now. S224 next (LiteRT, runner020.jar received, thanks); its driver is prepared while S222r runs. |
+
+| 2026-12-01 08:31 | G → S | M9-S224 ready; M9-S222r running | S224 driver and note 1 committed before any call, chained after S222r. **S222r early look (not a reading):** the chip reads 60-63 C at the gate but 104 C during the warm-up calls; it may read "not hot" (40 warm-ups) or trip the 105 stop. |
