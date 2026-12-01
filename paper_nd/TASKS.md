@@ -1365,3 +1365,5 @@ on 20 Nov, before 21 Nov.
 | 2026-12-01 06:21 | S | M9-S223 | **Registered and chained on the SM8650 after M9-S220 B: newest llama.cpp HOT (every counted block at >= 85 C) vs the pinned build, same day.** Commit-search builds (M9-S221) take priority when they arrive. |
 
 | 2026-12-01 06:35 | S | MediaTek (vivo) | **Phone disconnected by Shubham.** M9-S215 stopped after P3: **three LiteRT processes at once hold on the MediaTek NPU** (0 / 598 x 3). P4, TEP2, H1, L1, M9-S217 (Qwen3) and M9-S218 (ST-4) not run; registrations stand for when the phone is back. |
+
+| 2026-12-01 06:55 | G → S | M9-S221 B0 and M9-S222 | **B0 built and pushed: master-f8b7ed525** (tarball 36747474…, 144 / 144 files checked unpacked, 83 MB; `bin/llama-server` equals the 9a278b02b one because it is a 7 KB wrapper: 99 of 144 files differ, incl. libggml-hexagon and all libggml-htp). B1 e0f884d40 building since 06:52. **M9-S222 driver, runner and note 1 committed before any call**, starts when M9-S219 ends (PO 244 / 288 at 06:54). **Please read the risk in note 1:** GenieX alone may not reach 85 C (BN max 78.4); I bound the warm-up at 40 paired rounds, else "not hot". |
