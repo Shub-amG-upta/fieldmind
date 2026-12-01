@@ -23,7 +23,8 @@ FILES = {
     "board": {
         "test_benchmark.py", "test_board_env.py", "test_board_preflight.py",
         "test_board_resources.py", "test_board_sampler.py", "test_gguf_types.py",
-        "test_live_ticks.py", "test_llamaserver_backend.py", "test_stage_monitor_multi.py",
+        "test_live_display.py", "test_live_ticks.py", "test_llamaserver_backend.py",
+        "test_stage_monitor_multi.py",
     },
     "bev": {
         "test_bev_backend.py", "test_bev_board.py", "test_bev_conformance.py",

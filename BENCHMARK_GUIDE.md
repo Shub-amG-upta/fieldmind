@@ -70,6 +70,10 @@ Every option is listed by `scripts/benchmark.sh --help`.
 | `--cool-max S` | ... but wait at most S seconds (default 900). |
 | `--plain` | Print one line per tick instead of the full-screen monitor (for logs or pipes). |
 | `--no-live-resources` | Do not read the board's temperature and memory samples during an episode (one `adb` call every 2 s). The monitor's BOARD row and `cpu°C npu°C memMB rssMB` columns stay empty; the per-tick numbers are still saved after the episode. Not part of the test's settings; each run's summary records it (`meta.live_resources`). |
+| `--demo` | A demonstration for an audience, **not a benchmark**: the run goes to `results/demo/<time>/<test name>/` (ignored by git, with its own RUN_LOG), never to `results/benchmarks/`. The monitor is also served as a web page and opened on the board's own screen (section 4a). The board's browser and screen load the chip, so a demo's timings and temperatures are not comparable with a benchmark's. |
+| `--display-port P` | `--demo`: the page's port on the laptop and, through `adb reverse`, on the board (default 8090). |
+| `--no-phone` | `--demo`: serve the page but leave the board's screen alone (open `http://localhost:8090` on the laptop). |
+| `--phone-browser PKG` | `--demo`: open the page in this board browser package instead of the board's default. |
 
 ---
 
@@ -127,6 +131,32 @@ and reads nothing, so it only checks the plumbing):
 scripts/benchmark.sh try1 dev_C01_wet_coal --backend mock
 scripts/benchmark.sh try_bev dev_A01_fcv_seize --arch bev --backend mock
 ```
+
+---
+
+## 4a. Showing the run on the board's screen (`--demo`)
+
+```
+scripts/benchmark.sh demo1 ep_A01_fcv_seize --arch bev --demo
+```
+
+The laptop serves the page (`bench/live_display.py`, `bench/display/`); `adb reverse tcp:8090 tcp:8090` makes the board's
+`localhost:8090` the laptop's, over USB, and the runner opens it in the board's browser, keeps the screen on while on USB
+and puts both back afterwards. If the board drops off USB, the port is put back within 10 s and the page reconnects by
+itself. Tap ⛶ on the page for full screen. **Stage** is the audience view (plant state, top cause and the facts it cites,
+actions, the units busy or idle, the score so far, one strip cell per tick); **Monitor** is this terminal's monitor. When
+the episodes are done the page keeps the final state until you press Enter in the terminal.
+
+Before the board is there, on the laptop, a saved board run replayed (one tick a second; labelled REPLAY on the page):
+
+```
+.venv/bin/python -m bench.live_display preview results/benchmarks/bev3_armB/ep_A01_fcv_seize_multi.run.json.gz
+```
+
+It opens `http://localhost:8090/preview`: the page at the board's size in landscape and portrait. Enter the board's
+`adb shell wm size` and `adb shell wm density` there (the default 2400 × 1080 at 420 dpi is an assumption). Options:
+`--tick-s 0.3` (faster), `--stop-at-tick 84` (freeze), `--loop`, `--phone` (also show the replay on the board's screen).
+`--backend mock --demo` runs the page live on the laptop too, but a mock episode takes seconds and is plumbing only.
 
 ---
 

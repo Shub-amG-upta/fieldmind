@@ -58,6 +58,14 @@ kept as <stem>.interrupted-<time>.*, and the same command resumes.
 BACKEND mock (--backend mock) runs on the laptop without the board, into
 results/benchmarks_mock/: plumbing only, never an agent result.
 
+--demo: a demonstration, not a benchmark. Same run and board protocol, but the
+folder is results/demo/<time>/<test name>/ (ignored by git; RUN_LOG there too),
+nothing goes to results/benchmarks/, and the stage monitor is also served as a
+web page (bench/live_display.py) on --display-port and opened on the board's
+own screen through adb reverse (--no-phone: served only). The board's browser,
+screen and the page's polling load the board, so a demo's timings and chip
+temperatures are not comparable with a benchmark's.
+
 Host-side tool; imports fieldmind/ read-only.
 =============================================================================
 """
@@ -90,6 +98,7 @@ from bench.stage_monitor_multi import (Screen, SlotPoller, _c,     # noqa: E402
 
 PY = str(ROOT / ".venv/bin/python")
 ROOT_RESULTS: Path | None = None   # tests only: where test folders go instead of results/
+DEMO_ROOT: Path | None = None      # tests only: where --demo folders go instead of results/demo/
 SINGLE_MODEL = "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf"   # the single agent's board model (Phase 0b)
 DEFAULT_OVERLAY = {"multi": "configs/fast.yaml", "bev": "configs/bev3.yaml"}
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -920,7 +929,8 @@ def top_lines(r: Runner) -> list[str]:
     with r.lock:
         cur, phase, i = r.current, r.phase, r.index
     mock = "MOCK BACKEND (plumbing only, NOT an agent result) · " if not r.board else ""
-    out = [f"{mock}BENCHMARK {r.test.name} → {_rel(r.test.dir)}/ · episode {i + 1} of "
+    kind = "DEMO (not a benchmark result)" if getattr(r.args, "demo", False) else "BENCHMARK"
+    out = [f"{mock}{kind} {r.test.name} → {_rel(r.test.dir)}/ · episode {i + 1} of "
            f"{len(r.episodes)}: {r.episodes[i]} · {phase}"]
     out += [f"  {l}" for l in r.done_lines[-4:]]
     return out
@@ -954,6 +964,55 @@ def plain(r: Runner) -> None:
                 print(LiveTickWriter.line(json.loads(line)), flush=True)
             pos += end
         time.sleep(0.5)
+
+
+def start_display(args, cfg: dict, screen_arch: str, poller, runner: "Runner"):
+    """--demo: serve the monitor as a web page (its own Screen over the same tick
+    file; the terminal's is not shared across threads) and open it on the board."""
+    from bench import live_display
+    dscreen = Screen(cfg, screen_arch, args.tick_s, poller, lockstep=args.mode == "lockstep")
+    mock = args.backend == "mock"
+
+    def source() -> dict:
+        with runner.lock:
+            cur = dict(runner.current) if runner.current else None
+        top = top_lines(runner)
+        out = {"screen": None, "top": top, "mode": "mock" if mock else "live",
+               "label": ("MOCK backend: plumbing only, NOT an agent result (the mock re-ranks "
+                         "retrieved cases and does no reasoning)" if mock else
+                         "Live from the QIDK board · demonstration run, not a benchmark result"),
+               "waiting": top[0] if top else "starting"}
+        if cur and (cur["ticks"].exists() or cur["finished"]
+                    or (dscreen.tail is not None and dscreen.tail.path == cur["ticks"])):
+            dscreen.follow(cur["ticks"], cur["ep"], samples=cur.get("samples"), res=cur.get("res"))
+            out.update(screen=dscreen, finished=cur["finished"])
+        return out
+    try:
+        display = live_display.Display(source, args.display_port).start()
+    except OSError as e:
+        raise SystemExit(f"--demo: port {args.display_port} is in use ({e}); pass --display-port")
+    print(f"demo page: {display.url} (laptop preview: {display.url}preview)", flush=True)
+    phone = None
+    if runner.board and not args.no_phone:
+        phone = live_display.phone_open(args.display_port, browser=args.phone_browser)
+        print(f"board screen: {'opened ' + phone['url'] if phone['ok'] else phone['why']}", flush=True)
+        if phone.get("serial"):
+            phone["keeper"] = live_display.ReverseKeeper(args.display_port, phone["serial"])
+            phone["keeper"].start()
+        runlog(runner.test, "display", port=args.display_port, phone_ok=phone["ok"],
+               phone_why=phone.get("why"))
+        if not phone["ok"]:
+            time.sleep(3)                  # let the message be read before the monitor takes over
+    return display, phone
+
+
+def stop_display(args, display, phone) -> None:
+    from bench import live_display
+    if phone is not None:
+        if phone.get("keeper") is not None:
+            phone["keeper"].halt.set()
+        live_display.phone_close(args.display_port, phone)
+    display.stop()
 
 
 def main() -> int:
@@ -997,6 +1056,15 @@ def main() -> int:
                     help="per episode: how many times to wait for an unplugged board and start the "
                          "episode again before stopping (default 20)")
     ap.add_argument("--refresh", type=float, default=0.5)
+    ap.add_argument("--demo", action="store_true",
+                    help="a demonstration: results/demo/<time>/ (not results/benchmarks/), the "
+                         "monitor served as a web page and opened on the board's screen")
+    ap.add_argument("--display-port", type=int, default=8090,
+                    help="--demo: the page's port, on the laptop and (adb reverse) on the board")
+    ap.add_argument("--no-phone", action="store_true",
+                    help="--demo: serve the page but leave the board's screen alone")
+    ap.add_argument("--phone-browser", default=None,
+                    help="--demo: the board browser's package (default: the board's default browser)")
     args = ap.parse_args()
 
     if not NAME_RE.match(args.name):
@@ -1018,6 +1086,8 @@ def main() -> int:
                              + "\n  ".join(b[:150] for b in busy))
     root = ROOT_RESULTS or ROOT / ("results/benchmarks" if args.backend == "llamaserver"
                                    else "results/benchmarks_mock")
+    if args.demo:                       # never beside the benchmarks, never in their RUN_LOG
+        root = (DEMO_ROOT or ROOT / "results/demo") / stamp()
     test = Test(root, args.name, params)
     runlog(test, "batch_start", command="scripts/benchmark.sh " + " ".join(sys.argv[1:]),
            git=git_state(), episodes=len(episodes), params=params)
@@ -1035,6 +1105,9 @@ def main() -> int:
                    if not k.endswith("_threshold") and isinstance(v, str))
     screen_arch = "bevideas" if args.arch == "multi" and ideas_on else args.arch
     screen = Screen(cfg, screen_arch, args.tick_s, poller, lockstep=args.mode == "lockstep")
+    display, phone = None, None
+    if args.demo:
+        display, phone = start_display(args, cfg, screen_arch, poller, runner)
     runner.start()
     stopped = False
     term = sys.stdout
@@ -1081,6 +1154,14 @@ def main() -> int:
         print("\n" + res.read_text())
     print(f"results: {_rel(test.dir)}/" + ("   (stopped by Ctrl-C: the same command "
                                                        "resumes)" if stopped else ""))
+    if display is not None:
+        if tty and not stopped:             # the page keeps the final state up for the audience
+            print(f"demo page still up at {display.url}: press Enter to close it", flush=True)
+            try:
+                input()
+            except (KeyboardInterrupt, EOFError):
+                pass
+        stop_display(args, display, phone)
     return 1 if runner.error else (130 if stopped else 0)
 
 
