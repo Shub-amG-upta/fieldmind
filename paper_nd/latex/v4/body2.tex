@@ -317,7 +317,7 @@ workload we described in \S\ref{sec:method}: a prompt of about 1,000 tokens, sen
 twice and compared the two runs tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
 on the 8 Gen 3. The published top cause changed on 4 and the recommended actions on 4. The plant state and escalation, which are
 computed from facts alone, never changed. With the fix, nothing changed at any level on either chip. On a public agent benchmark,
-ALFWorld, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
+ALFWorld~\cite{shridhar2021}, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
 
 \begin{figure}[t]
 \centering
@@ -381,6 +381,11 @@ typically guaranteed''~\cite{cooper2026}. Zhuang et al.\ measure the cost of for
 The closest study of inference is Schl\"ogl et al.~\cite{schlogl2023}. On 75 platforms, CPUs never varied from run to run. GPUs did,
 because the convolution algorithm was chosen by timing at the start of each session, and each choice was itself deterministic. They
 explicitly ruled out races. We find the opposite case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat.
+Changing the number format or the kernel also changes greedy outputs. BF16 against FP16 changed 49 to 100\,\% of prompts~\cite{du2026},
+and two INT8 kernels that each repeated themselves agreed on no sequence~\cite{chen2026alibi}. Across seven hardware classes, including
+Qualcomm's Hexagon NPU, INT8 outputs differ whenever two targets use different integer kernels~\cite{shin2026}. These are questions of
+consistency across settings or devices. Several of these works, like ours, find that flips happen at small gaps between the two most
+likely tokens, and MarginGate re-checks only such steps to make batched GPU decoding repeatable~\cite{chu2026,chen2026alibi,du2026}.
 
 \textbf{LLMs on phone NPUs.} Cai et al.\ measure five runtimes on four Snapdragon phones and report perplexity above 1,000 for some
 llama.cpp NPU configurations~\cite{cai2026}. They repeat configurations for throughput only. Li et al.\ analyse llama.cpp's NPU path stage
@@ -392,7 +397,7 @@ submission~\cite{reddi2022}. None of these repeats a call to check whether the a
 \textbf{Silent errors and heat.} Large CPU fleets show wrong results with no error signal, made more likely by heat and missed by short
 tests~\cite{hochschild2021,wang2023}. Those errors come from defective hardware. Ours come from software and appear on every chip of a
 generation. Stress testing exposes weak-memory bugs in GPU programs~\cite{sorensen2016}, and AccelSync describes the same class of hazard
-in other NPUs' kernels~\cite{an2026}.
+in other NPUs' kernels, and its authors once saw nondeterministic outputs on Huawei's Ascend 910B2 under one driver version~\cite{an2026}.
 
 \textbf{Evaluations.} Benchmark noise from random training seeds is well measured~\cite{madaan2024}, and repeated temperature-0 calls to cloud
 LLM services vary in accuracy~\cite{atil2024}. These studies assume that inference itself repeats.

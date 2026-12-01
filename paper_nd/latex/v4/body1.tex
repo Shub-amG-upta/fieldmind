@@ -92,7 +92,7 @@ queue, and software must flush caches by hand~\cite{codrescu2014,hao2026}. We te
 
 \textbf{Three ways to run a model on it.} \emph{llama.cpp's Hexagon backend} is open source. It runs GGUF model files through its
 own HVX and HMX code, and the number of HVX threads is a user setting (4 by default on v75, 6 on v79). \emph{Genie} is Qualcomm's
-runtime. It runs models exported through Qualcomm's AI Hub on closed QNN kernels. \emph{LiteRT-LM} is Google's runtime. It runs
+runtime. It runs models exported through Qualcomm's AI Hub on closed QNN kernels. \emph{LiteRT-LM} is Google's runtime~\cite{runtimes}. It runs
 Google-compiled models through a vendor library and gives the app no NPU setting. All three use fixed shapes and quantized weights.
 None of them promises repeatable output.
 
@@ -117,7 +117,7 @@ measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of eac
 differently under another build. Every llama.cpp result uses builds up to 17 November 2026. We make no claim about later builds.
 
 \begin{table}[t]
-\caption{Devices and software. Release dates marked ``tbc'' are still to be confirmed from the vendor's release notes.}
+\caption{Devices and software (runtime sources~\cite{runtimes}; model families: Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates marked ``tbc'' are still to be confirmed from the vendor's release notes.}
 \label{tab:stack}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
@@ -141,7 +141,7 @@ MacBook, Apple M5 & Core ML on the Neural Engine, llama.cpp on Metal & Llama 3.2
 
 \textbf{Workloads.} We used five kinds of prompts. (i) The prompts of a monitoring agent for an industrial boiler, about 1,000
 tokens each, in sets of 20, 100 and 200. The plant data are synthetic. (ii) Long prompts of 50 to 2,500 tokens cut from the
-Tennessee Eastman prompts of FaultExplainer. (iii) 100 GSM8K questions with worked answers and 300 MMLU questions with one-letter
+Tennessee Eastman~\cite{downs1993} prompts of FaultExplainer~\cite{khan2025}. (iii) 100 GSM8K questions~\cite{cobbe2021} with worked answers and 300 MMLU questions~\cite{hendrycks2021} with one-letter
 answers. (iv) Perplexity on 100 chunks of 512 tokens. (v) Our stress protocol: 12 long prompts of 1,400 and 2,500 tokens, sent as
 token ids, called 300 times back to back in one server session.
 
@@ -374,7 +374,8 @@ same file run on one thread, the setting with no race. We looked at two things: 
 diagnosis, which is what an engineer acts on. Figure~\ref{fig:quant} shows the result. There are four points.
 
 \emph{Quantization changes the words far more.} Switching to 4-bit changed the reply text on 72 to 80 of 80 prompts in four models,
-and on 21 in Gemma. The race changed 4 to 20. In every model the gap is larger than the statistical uncertainty.
+and on 21 in Gemma. The race changed 4 to 20. In every model the gap is larger than the statistical uncertainty. This matches GPU
+work, where switching between two 16-bit formats changed 49 to 100\,\% of greedy outputs~\cite{du2026}.
 
 \emph{Neither one often changes the diagnosis.} In four models the top diagnosis changed on at most 10 of 80 prompts with 4-bit
 weights and at most 2 with the race. The fifth, Qwen2.5 0.5B, is not a real exception. Its 16-bit file always put the first
@@ -576,7 +577,7 @@ it. This is the signature of a data race, not of a valid reordering.}
 \subsection{What stays open}
 We have located the race and characterised it, but we have not observed it at the level of one instruction. Every probe that could
 see the late write also changes the timing and moves the race. We built a probe that checked every output tile. It found no wrong copy
-in 793,810 tiles, while the variation dropped with the probe in place. We could build one documented barrier instruction into the
+in 793,810 tiles, while the variation dropped with the probe in place. We could build one documented barrier instruction~\cite{hexprm} into the
 backend (\texttt{dmsyncht}), but it made the server abort on the first prompt on both chips, so we could not test it. For Genie and
 LiteRT we can report only triggers. Both ship as closed binaries, so we could not inspect, patch or rebuild them, and we make no claim
 that they share llama.cpp's cause.
