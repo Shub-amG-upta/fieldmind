@@ -1,0 +1,207 @@
+% Appendix of the full draft (not part of the 12 pages). Tables taken from Draft B (cutoff 17 Nov 2026), labels prefixed app:.
+\section{Model Files and Their Checks}
+\label{app:files}
+Table~\ref{tab:formats} lists every model file: its weight format, the first eight hex digits of its SHA-256, and how we checked
+that it ran on the device.
+
+\input{full/quantization_table.tex}
+
+\section{Detailed Tables}
+\label{app:tables}
+This appendix gives the full tables behind the main text: the evidence for the cause step by step (Table~\ref{app:chain}), the cost of
+every mitigation (Table~\ref{app:cost}), the weight formats (Table~\ref{app:format}), the Genie and LiteRT runs
+(Tables~\ref{app:genie} and~\ref{app:litert}), the other models (Table~\ref{app:models}), heat against session age
+(Table~\ref{app:age}), what the race does to the answers (Table~\ref{app:answers}) and where Fix A was tested (Table~\ref{app:robust}).
+In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest threads'' means Fix B.
+
+\begin{table*}[!htb]
+\caption{The evidence chain for the llama.cpp variation: what is shown, what is inferred, what is open.}
+\label{app:chain}
+\footnotesize
+\begin{tabular}{@{}rp{3.3cm}p{2.5cm}p{10.0cm}@{}}
+\toprule
+& claim & status & evidence \\
+\midrule
+1 & the variation is in the NPU path, not the model or the prompt & shown & board CPU, Adreno GPU, Mac Metal and LiteRT on the CPU: 0 everywhere on the same files, 8-bit varies like 4-bit \\
+2 & it needs HMX & shown (both chips) & micro-batch 4 (no HMX) bit-identical, 5 (HMX) varies on every call, moving the multiply off HMX removes it on v79 \\
+3 & it needs more than a chip- and model-specific number of HVX threads & shown & registered thread sweeps, two passes each (Figure~\ref{fig:ablation}) \\
+4 & capping only the HVX threads that feed HMX is enough & shown (3 chips) & HMX matrix multiplies on one thread (cap 1): 0 / 0 varying on v75, v79, v73, holds under load, sampling, other models, two servers, stress (Section~\ref{sec:eval}) \\
+5 & it starts in the prompt pass & shown & 99.5\,\% of first differences in prefill \\
+6 & it needs a full graph, not one operation & shown (negative) & 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies, short chains rarely, never reproducibly \\
+7 & it is a data race, not floating-point reordering & supported by three lines & (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading), (b) data: the fix returns the default's own race-free answer bit for bit (38--40\,\% of default calls equal it, 1,342 / 1,344 changed calls are one-offs, post hoc), (c) timing: a 100\,\textmu s wait before the output copy fixes v75 up to $\sim$1,400 tokens, and a tile probe finds 0 wrong copies while the share falls, so observing it moves it \\
+8 & heat amplifies it & shown on both chips (registered) & randomised blocks: v79 $p = 0.005$, v75 $p = 0.042$, $p = 0.116$ (registered ``no heat effect''), then the powered run: hot 464 / 478 against cool 423 / 480 odd, $\mathbf{p = 5\times 10^{-8}}$ (first 4 calls of each block, registered secondary: $p = 8\times 10^{-14}$). Post hoc, the ``cool'' blocks stay cool for only $\sim$4 long prompts: on those calls cool against hot is 0.52 against 0.84, 0.47 against 0.83, 0.63 against 0.90 odd ($p$ 0.0001, 0.00006, 0.0007), and the odds rise $\times$1.9--2.8 per 10\,\textdegree C. The powered run tested this as its registered secondary (above). \\
+9 & which HMX matmuls carry it & shown, chip-specific & v75: the feed-forward matmuls, v79: both classes are needed and the remainder lies outside the feed-forward layers and the output head (token embedding 20 / 20, feed-forward + token embedding 5 / 6 varying) \\
+10 & which stage of the multiply & shown (pairs) & one stage on one thread: v75 none, v79 the output copy, \textbf{dequantization + output copy together on one thread remove it on both chips} (on v79 also activation + output, not activation + dequantization) \\
+11 & which hand-off & shown by placement & one 100\,\textmu s wait per arm: \textbf{before the output copy 0 / 0 on both chips}, after the DMA and after dequantization 1--3 prompts on v75, 0--1 on v79, on the HMX thread before \texttt{done} 4 / 2 on v75, 0 / 0 on v79, once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 ``one hand-off: output'', v79 ``several hand-offs: a timing effect'' \\
+12 & what it is not & refuted (registered) & a work-queue worker running a task twice (the counter works on both chips), a missing barrier on the producer side or the consumer side, the pipelined overlap of HMX and HVX work as the sole cause (synchronous loop 2 / 4 varying on v75, 17 / 16 on v79, over 300 warm calls on v75 16 / 20 in pass a and 20 / 20 in pass b (74 of 298 calls odd)), the idle HMX thread's HVX release (20 / 20 both chips), an HMX unlock, overlapping buffers (the layout code allocates every live buffer separately) \\
+13 & it is a timing margin that heat erodes & margin inferred, not observed, a relation of temperature and wait to the change rate forward-tested on both chips (M9-S172), constants per chip (M9-S176 ``partly'') & a fresh session on a cool chip gives the race-free answer on 75--100\,\% of its first 20 calls, then it switches on within 20--60 calls (both chips, 11 arms), shorter waits fail earlier as the chip warms (wait sweep), 100\,\textmu s held over 300 calls on v75 but not on the hotter v79 (post hoc). \textbf{Registered (v75): logit $P(\text{changed}) = 0.80 + 2.00\,(T - 60\,\text{\textdegree C})/10 - 5.91\,\mathrm{wait}/100\,\text{\textmu s}$, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100\,\textmu s), 165 vs 177 (60\,\textmu s), 249 vs 251 (30\,\textmu s), 286 vs 277 (0\,\textmu s): ``the margin law holds forward''} (2 of 4 arms within the 15-call tolerance rather than 2 SD), 8 Elite: holds forward, 4 of 4 arms within 2 SD alone (Section~\ref{sec:eval}). \\
+14 & the instruction & open & which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules, every probe that could observe the late write moves the race, the one documented candidate we could build, a DMA completion barrier (\texttt{dmsyncht}) after every DMA completion poll, is \textbf{not testable}: the server aborts on the first prompt on both chips (\texttt{dspqueue\_read failed: 0x2e}, QuRT's own \texttt{dmsyncht} wrapper is a kernel call, not the bare instruction) \\
+15 & Genie and LiteRT share the cause & not claimed & closed kernels, different triggers (heat, a second process), the claim is ``the Qualcomm NPU stack is not reliably repeatable under stress'', not ``one bug'' \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!htb]
+\caption{Cost of every mitigation, per call (time: median call, energy: fuel-gauge reading as read, ratios against the default on the
+same chip).}
+\label{app:cost}
+\footnotesize
+\begin{tabular}{@{}p{3.8cm}p{4.9cm}p{1.4cm}p{1.9cm}p{1.4cm}p{1.9cm}@{}}
+\toprule
+mitigation & removes it? & v75 time & v75 energy & v79 time & v79 energy \\
+\midrule
+\textbf{HMX matrix multiplies on one thread (the fix)} & yes, both chips & $\times$1.08 & $\mathbf{\times 1.07 / \times 1.11}$ & $\times$1.05 & $\times$1.01 / $\times$1.32 \\
+fewest threads overall (v75 1, v79 3) & yes, both chips & $\times$1.96 & $\times$1.85 / $\times$1.90 & $\times$1.10 & $\times$0.87 \\
+100\,\textmu s wait before the output copy & yes at 100 calls, erodes over long warm sessions (v79) & $\times$1.17 & $\times$1.13 / $\times$1.16 & $\times$1.20 & -- \\
+synchronous loop & no (v75 partly, v79 not) & $\times$1.01 & -- & $\times$1.00 & -- \\
+synchronous loop + output wait & yes over 300 warm calls, both chips & $\times$1.10--1.13 (first 98 calls of each arm, whole-arm medians $\times$1.13--1.16) & -- & $\times$1.08 & -- \\
+detect and switch (canary pair every 20 calls, then the fix) & yes after the switch (0 varying), switch at the 2nd--3rd check, the canary can miss & +2 calls per 20 ($\times$1.10) + the fix & -- & same & -- \\
+re-ask the riskiest 20\,\% (margin flag) & catches 42\,\% / 91\,\% of changes on v75, 25--35\,\% on v79 & $\times$1.20 calls & $\approx\times$1.2 & $\times$1.20 & $\approx\times$1.2 \\
+majority vote of 3 runs & no (GSM8K vote $\le$ +0.02 on v75) & $\times$3 & $\approx\times$3 & $\times$3 & $\approx\times$3 \\
+\textbf{per correct GSM8K answer} & -- & -- & -- & \multicolumn{2}{p{3.5cm}}{default costs $\times$1.43 time and $\times$1.53 energy against the fix (a garbage burst in one pass)} \\
+the DMA completion barrier (\texttt{dmsyncht}) & not testable: the server aborts on the first prompt on both chips (\texttt{dspqueue\_read failed: 0x2e}, 0 / 100 answered), arm void & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!htb]
+\caption{Weight format. Prompts varying (of 20) in the two default passes, with the fix, no prompt varied in any arm of any row. ``Changed'' = calls whose record differs from the fix's.}
+\label{app:format}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lllcr@{}}
+\toprule
+chip & model & format & varying (default) & changed \\
+\midrule
+8 Gen 3 & Llama 3.2 3B & Q4\_0 & 20, 20 & 157 / 196 \\
+8 Gen 3 & Llama 3.2 3B & Q8\_0 & 20, 20 & 189 / 196 \\
+8 Elite & Llama 3.2 3B & Q4\_0 & 20, 20 & 138 / 195 \\
+8 Elite & Llama 3.2 3B & Q8\_0 & 20, 20 & 134 / 196 \\
+8 Gen 3 & Gemma 3 1B & Q4\_0, Q8\_0, F16 & 0, 0 / 0, 0 / 1, 0 & 0 / 0 / 1 of 196 \\
+8 Gen 3 & Qwen3-1.7B & Q4\_0, Q8\_0 & 0, 3 / 1, 0 & 3 / 1 of 196 \\
+8 Gen 3 & Qwen2.5-0.5B & Q4\_0, Q8\_0 & 0, 0 / 0, 0 & 0 / 0 of 196 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Qualcomm Genie on the NPU: odd calls (reply text) under stress.}
+\label{app:genie}
+\footnotesize
+\begin{tabular}{@{}p{4.1cm}p{3.4cm}@{}}
+\toprule
+run & result \\
+\midrule
+8 Gen 3, Llama 3.2 3B, ST-1 + levers & 1 odd in about 1,800 calls (chip $\le$ 84.5\,\textdegree C) \\
+8 Elite, Llama 3.2 1B, ST-1 + levers & 89 odd in about 2,100, 88 above 85\,\textdegree C \\
+\quad 1,400-token prompts, long answers & 6 / 6 prompts vary, 36 odd \\
+\quad 8 threads & 8 / 12 prompts vary, 13 odd \\
+\quad 900 calls back to back & 30 odd, all after call 100 \\
+\quad 1 thread & 7 odd \\
+8 Elite: every call starts $\le$ 80\,\textdegree C vs back to back & 2 / 300 vs 10 / 300 \\
+8 Elite: two processes, overlapping vs one after another & 140 / 144 vs 1 / 144 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Google LiteRT on the Qualcomm NPU (Gemma 3 1B, Google's NPU builds): prompts whose reply text varies, and odd calls.}
+\label{app:litert}
+\footnotesize
+\begin{tabular}{@{}p{3.2cm}p{2.0cm}p{2.0cm}@{}}
+\toprule
+tier & 8 Gen 3 & 8 Elite \\
+\midrule
+light (short, 60-token answers) & 0 / 20 & 0 / 20 \\
+medium (500 tokens, 150-token answers) & 0 / 20 & 0 / 20 \\
+hard, two processes, hot & 11 and 12 / 20, 42 / 1,192 & 14 and 11 / 20, 36 / 1,196 \\
+hard, one process, back to back & 0 / 598 & 0 / 598 \\
+hard, one process, held $\le$ 50\,\textdegree C & 0 / 598 & no valid reading \\
+hard, two processes, from cool & 65 and 49 / 598 & 16 and 14 / 598 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Six further models, 20 agent prompts $\times$ 5: prompts that vary at the default thread count, and at the safe count
+(1 thread on v75, 3 on v79).}
+\label{app:models}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+model & v75 default & v79 default & safe count, both \\
+\midrule
+Qwen3-0.6B & 0 & 0 & 0 \\
+Llama 3.2 1B & 0 & 6 & 0 \\
+Qwen2.5-1.5B & 0 & 12 & 0 \\
+SmolLM2-1.7B & 2 & 20 & 0 \\
+gemma-2-2b & 12 & 18 & 0 \\
+Qwen2.5-3B & 20 & 19 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\caption{Heat vs session age (8 Elite, 100\,\textmu s wait build, 300 calls per arm, palindromic, registered).}
+\label{app:age}
+\footnotesize
+\begin{tabular}{@{}lrr@{}}
+\toprule
+arm & odd calls & chip at the end \\
+\midrule
+back to back & 40 / 298, 37 / 298 & 87\,\textdegree C \\
+restart every 60 calls & 15 / 290, 18 / 290 & 86\,\textdegree C \\
+cooling pause before each pass & 0 / 298, 0 / 298 & $\le$ 36\,\textdegree C \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[!htb]
+\caption{What the race does to the answers and the numbers (post hoc, Llama 3.2 3B, 20 agent prompts).}
+\label{app:answers}
+\footnotesize
+\begin{tabular}{@{}p{5.2cm}p{3.6cm}p{3.1cm}p{4.0cm}@{}}
+\toprule
+what & 8 Gen 3 (v75) & 8 Elite (v79) & reading \\
+\midrule
+fix's answer per prompt, across runs & identical in every run (64 prompt $\times$ chip references) & same & the fix is a stable reference \\
+fix's answers equal across chips & \multicolumn{2}{l}{17 of 20 prompts} & \\
+changed answers (token ids) / distinct & 379 / \textbf{42} & 109 / \textbf{31} & a few alternatives, not noise \\
+share of changes taken by each prompt's top alternative & 0.68 & 0.66 & \\
+runs (days) in which the top alternative recurs & 7--11 & 3--9 & repeatable \\
+alternatives that also occur on the other chip & \multicolumn{2}{l}{16 of 42 (8 Gen 3)} & shared \\
+disturbed calls with a unique first-token top-20 vector & 1,965 of 1,965 & 934 of 934 & the numbers vary continuously \\
+size of the disturbance ($\max|\Delta\,\text{log-prob}|$ over the first token's top 20), median / p90 & 0.042 / 0.081 & 0.042 / 0.085 & same size on both chips \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!htb]
+\caption{Where the fixes were tested (calls that changed with the fix in place, registered runs).}
+\label{app:robust}
+\footnotesize
+\begin{tabular}{@{}p{3.2cm}p{2.0cm}p{2.3cm}@{}}
+\toprule
+condition & fix & result \\
+\midrule
+agent prompts, 3 chips & HMX on 1 thread & 0 prompts vary \\
+300-call sessions (v79) & HMX on 1 thread & 0 / 600 \\
+ST-1 stress, 3 chips & HMX on 1 thread & 0 odd \\
+Llama 3.1 8B, agent (v79) & HMX on 1 thread & 0 prompts vary \\
+background CPU load & HMX cap (v79), 1 thr. (v75) & 0 / 596, 4 $\times$ 0 / 298 \\
+seeded sampling & HMX cap & 0 odd \\
+agent, 3,560 ticks, both chips & fewest threads & 0 decisions change \\
+Qwen3-1.7B, Llama 1B, stress & fewest threads & 0 / 318 each, both chips \\
+long prompts to 2,500, 6 models & 3 threads (v79) & holds \\
+two NPU servers (v79) & 3 threads & 0 / 600 \\
+two slots in one server (v79) & 3 threads & \textbf{varies} \\
+two slots, one client (v75) & HMX cap & 0 and 1 / 20 prompts \\
+two slots, two clients at once (v75) & HMX cap & \textbf{varies} (16--20 / 20) \\
+hot, back to back, 8 Gen 2 phone & HMX cap & 0 / 596 tokens, 1 log-prob only (default 20 / 596) \\
+hot, back to back, 8 Gen 3, 3B & HMX cap & 0 / 596 (default 571 / 596) \\
+hot, back to back, 8 Gen 3, Qwen3-1.7B & HMX cap & 0 / 596 (default 497 / 596) \\
+hot, back to back, 8 Gen 3, Llama 3.2 1B & HMX cap & 0 / 596 (default 427 / 596) \\
+hot, back to back, 8 Elite, 3B & HMX cap & 0 / 596 (default 553 / 596) \\
+\bottomrule
+\end{tabular}
+\end{table}
