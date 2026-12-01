@@ -4,6 +4,8 @@
 # (--outtype auto; every source here is BF16), compare the 16-bit sha256 with RUNLOG_q8_builds.txt where it is logged, then
 # llama-quantize to F16 (and `--pure ... Q8_0` for the 1B, as the 13 Nov Q8_0 builds). Laptop only; no board step here.
 #   bench/build_f16_s226.sh <name> <hf dir> <logged 16-bit sha256 or -> [extra llama-quantize args]
+# The HF folder must hold README.md too (the converter reads model-card metadata into the header; without it the 16-bit
+# file is 512 B smaller and its sha256 differs, found 1 Dec on Qwen2.5 0.5B).
 # Deletes only what it made: the 16-bit intermediate (after the F16 is written). The download folder is left for the caller.
 set -euo pipefail
 unset PYTHONPATH
