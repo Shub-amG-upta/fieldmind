@@ -160,6 +160,10 @@ CANDIDATES = {
         "292bc382b832908d8110acdc072bde696c3caa866e0fd81e0be1daf3d95d497c",
     "Qwen3-1.7B-F16.gguf":
         "6c9ed5485ede06ddf0adbcafdc381f43f5e8343850ad61e5218ce530e37c3197",
+    "Llama-3.2-1B-Instruct-F16.gguf":
+        "ee632fc363516565d52a65a5a9902035c16f09b0dbdbc1a85ad289f00d085a24",
+    "Llama-3.2-1B-Instruct-Q8_0-pure.gguf":
+        "9ae56e1d682502150d27b0176371d8c372f70f91d3f426c4189c8ed8250ec89c",
     "gemma-3-1b-it-qat-F16.gguf":
         "d97c8071d8303260bcb962e2473b9a746e7d4000718a9a5776e51de40024306a",
     # nondeterminism paper, #27 model sweep (M9-S46): bench/build_sweep_models.sh, Phase 0b recipe, host llama.cpp 99b95488c;
