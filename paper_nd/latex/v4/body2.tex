@@ -203,7 +203,8 @@ chip, runtime & canaries & switch at & changed before & varying after \\
  & 3, risky prompt + 60\,\textdegree C check & 2, 2 & & \\
 8 Elite, llama.cpp & 1 & 2, 2 & 11, 11 & 0, 0 \\
  & 3 & 1, 2 & 0, 10 & 0, 0 \\
-8 Gen 3, LiteRT, 2 proc. & 1 and 3 & \multicolumn{3}{l}{\pending{M9-S227, registered, queued}} \\
+8 Gen 3, LiteRT, 2 proc. & 1 & 2, 8 & 1, 31 & 0, 0 \\
+ & 3 & 4, 3 & 7, 2 & 0, 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -222,9 +223,14 @@ when the chip first reaches 60\,\textdegree C. Across its four guarded runs only
 first version. The temperature check never caused a switch, because the canary always switched first.
 
 \textbf{A closed runtime.} To test our claim that the decision logic does not depend on the runtime, we registered the same policy in
-front of LiteRT with two processes on the 8 Gen 3, with ``stop the second process'' as the remedy. \pending{Result of M9-S227
-(registered 1 Dec, running after M9-S226). A Genie version with ``run calls one at a time'' as the remedy is registered for the 8
-Elite (M9-S227b).}
+front of LiteRT with two processes on the 8 Gen 3, with ``stop the second process'' as the remedy. Unguarded, the two-process
+default varied on 12 and 16 of 20 prompts. NDGuard switched in every guarded run, and after each switch no prompt varied: with one
+canary at the 2nd and 8th check (1 and 31 changed calls before), with three at the 4th and 3rd (7 and 2). By our registered rule
+both versions are ``partial'', because the rule asks for a switch by the 2nd check in both passes, and three canaries did not switch
+earlier than one here. With one process, NDGuard raised no false alarm in 30 checks. So the same decision code switched in front of
+a closed runtime, though more slowly than in front of llama.cpp. (This is the registered rerun, M9-S227r; the first run was invalid
+because the 95\,\textdegree C watchdog stopped one arm.) A Genie version with ``run calls one at a time'' as the remedy is
+registered for the 8 Elite (M9-S227b) and waits for that board.
 
 \begin{figure}[t]
 \centering
