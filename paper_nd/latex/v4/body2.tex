@@ -220,32 +220,26 @@ chip, runtime & canaries & switch at & changed before & varying after \\
 \end{table}
 
 \subsection{NDGuard}\label{sec:eval-guard}
-We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}). Each run had five blocks of
-the 20 agent prompts. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the
-8 Elite. With one canary, NDGuard switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite. With three canaries
-it switched at the 1st or 2nd. After every switch no prompt varied. On a server that already had the fix, NDGuard raised no false
-alarm in 10 checks on either chip. By our registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both
-passes), three canaries ``work'' on both chips, and one canary ``works'' on the 8 Elite and is ``partial'' on the 8 Gen 3.
+We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}), five blocks of the 20 agent
+prompts per run. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
+One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
+every switch no prompt varied, and a server that already had the fix raised no false alarm in 10 checks on either chip. By our
+registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both passes), three canaries work on both chips,
+and one canary works on the 8 Elite and is partial on the 8 Gen 3. The checks come late because a fresh server is calm at first
+(Finding~3). A second version, which sends the most race-prone prompt as the canary and adds a check when the chip first reaches
+60\,\textdegree C, let one changed call through before a switch across its four runs, against 44.
 
-The checks come late for a simple reason that Finding~3 predicts. A fresh server is calm at first, so a canary sent before the race
-starts reads ``equal''. We therefore built a second version. It sends the most race-prone prompt as the canary and adds one check
-when the chip first reaches 60\,\textdegree C. Across its four guarded runs only one call changed before a switch, against 44 in the
-first version. The temperature check never caused a switch, because the canary always switched first.
-
-\textbf{A closed runtime.} The fixes need the source code; NDGuard should not. To test this, we put the same decision code,
-unchanged, in front of LiteRT on the 8 Gen 3. LiteRT's answers change when two processes share the NPU (12 and 16 of 20 prompts
-varied in our unguarded runs), so the remedy was to stop the second process. Two results matter. First, the logic carried over:
-NDGuard switched in every guarded run, no prompt varied after any switch, and with one process it raised no false alarm in 30
-checks. Second, it caught the change later than in front of llama.cpp. One canary switched at the 2nd and the 8th check, letting 1
-and 31 changed calls through first; three canaries switched at the 4th and the 3rd (7 and 2 calls). Our registered rule asks for a switch by the 2nd
-check in both runs, so both versions read ``partial''. The delay is what LiteRT's low change rate predicts, not a fault in the
-logic. Without a guard, only 62 of 800 calls (8\,\%) changed, so a canary pair sees a change on about one check in five, and on one
-in two with three canaries. That predicts a first switch near the 5th check with one canary and the 2nd with three; we observed 5.0
-and 3.5 on average. Every canary call that changed was caught by its pair, so the check missed nothing that was there to see.
-Catching an 8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. In short, NDGuard's decision code
-works unchanged in front of a closed runtime; how quickly it reacts depends on how often that runtime changes answers. (This is the registered rerun, M9-S227r; the first run
-was invalid because the 95\,\textdegree C watchdog stopped one arm.) A Genie version, with ``run calls one at a time'' as the
-remedy, is registered for the 8 Elite and waits for that board.
+\textbf{A closed runtime.} We put the same decision code, unchanged, in front of LiteRT on the 8 Gen 3, with stopping the second
+process as the remedy (unguarded, two processes varied 12 and 16 of 20 prompts). NDGuard switched in every guarded run, no prompt
+varied after any switch, and with one process it raised no false alarm in 30 checks. It was later than in front of llama.cpp: one
+canary switched at the 2nd and the 8th check (1 and 31 changed calls first), three at the 4th and the 3rd (7 and 2), so both read
+partial. This is what LiteRT's low change rate predicts, not a fault in the logic. Only 62 of 800 unguarded calls (8\,\%) changed, so
+a canary pair sees a change on about one check in five, and on one in two with three canaries; that predicts a first switch near the
+5th and the 2nd check, and we observed 5.0 and 3.5 on average. Every canary call that changed was caught by its pair, and catching an
+8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. NDGuard's decision code works unchanged in front of a
+closed runtime; how quickly it reacts depends on how often that runtime changes answers (registered rerun M9-S227r; the first run was
+void because the watchdog stopped one arm). A Genie version, with running calls one at a time as the remedy, is registered for the
+8 Elite.
 
 \begin{figure}[t]
 \centering
@@ -277,31 +271,10 @@ computed post hoc by \texttt{fig\_guard.py}).}
 \subsection{The device tests}
 We ran the stress tests behind Figure~\ref{fig:runtimes} on seven devices and six runtimes. They found the variation on all three
 Qualcomm runtimes and on none of the others. The race-free-answer test separated llama.cpp's race from a valid reordering
-(Figure~\ref{fig:clean}). It also showed us how other effects differ. The prompt cache, for example, changes some replies the same
+(\appx{app:extra}). It also showed us how other effects differ. The prompt cache, for example, changes some replies the same
 way every time, which marks a different code path rather than a race (\S\ref{sec:discussion}).
 
 % ---------------------------------------------------------------- Consequences
-\begin{table*}[t]
-\caption{The closest work. Only this paper repeats one request at a fixed shape on a phone NPU, locates the cause, and ships a fix and a
-run-time detector.}
-\label{tab:novelty}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}p{2.9cm}p{2.5cm}p{1.5cm}p{1.5cm}p{1.1cm}p{2.7cm}p{1.9cm}p{1.6cm}@{}}
-\toprule
-work & hardware & one request, fixed shape & repeats one setup & heat & cause & fix and cost & run-time detection \\
-\midrule
-Thinking Machines~\cite{tm2025} & server GPU & no (batched) & yes & no & batch size & yes & no \\
-Yuan et al.~\cite{yuan2025} & server GPU & no & no & no & numerics (BF16) & yes & no \\
-Schl\"ogl et al.~\cite{schlogl2023} & CPU, GPU & yes & yes & no & algorithm choice & partly & no \\
-Cooper et al.~\cite{cooper2026} & server GPU & yes & yes & no & atomic split-K & yes & no \\
-Cai et al.~\cite{cai2026} & Snapdragon NPU & yes & speed only & no & no & no & no \\
-Wang et al.~\cite{wang2023} & server CPU & -- & yes & yes & hardware defect & cooling & testing \\
-\textbf{This paper} & \textbf{Hexagon v73, v75, v79} & \textbf{yes} & \textbf{yes} & \textbf{yes, randomised} & \textbf{race at HMX hand-offs} & \textbf{Fix A, 6--10\,\%} & \textbf{NDGuard} \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
 \section{What It Breaks}
 \label{sec:conseq}
 How much the race matters depends on what is read. Long answers and benchmark scores change often; a decision made by checked
@@ -372,18 +345,15 @@ treat a model answer as evidence to weigh, and to let checked, deterministic lay
 \textbf{For runtime builders.} The llama.cpp race appears where one thread observes that the DMA engine or HMX has finished and other
 threads then read the result. A runtime that splits work around an asynchronous engine across threads needs an ordering guarantee on
 the reading side, or a mode that keeps those reads on the observing thread. Fix A does the latter at 6 to 10\,\%. We found no Qualcomm
-document that promises or rules out run-to-run repeatability. Qualcomm documents only that FP16 outputs can differ between two chip
-generations because the hardware ``changed the associativity of some of the computations''~\cite{qnnhtp}, which is a statement about
-consistency, not determinism. Vendors should state whether their NPU path is repeatable and should not let one app's NPU use change
-another app's answers without a signal.
+document that promises or rules out run-to-run repeatability; Qualcomm documents only that FP16 outputs can differ between chip
+generations because the hardware changed the associativity of some computations~\cite{qnnhtp}, a statement about consistency, not
+determinism. Vendors should state whether their NPU path is repeatable and should not let one app's NPU use change another app's
+answers without a signal.
 
-\textbf{For people who measure.} Test the way the model will be used. A check of a few short prompts on a cool device will pass,
-because that is the one case in which answers repeat. Use prompts as long as the real ones, call the model back to back until the chip
-is warm, and only then compare answers. We also found four things that corrupted our early measurements. The date line in the chat
-template changed one reply in five until we pinned it. Published ``Q4\_0'' files contain other tensor types. The host prompt cache
-filled the board's memory after about 36 calls. And a cached copy of a prompt evaluates its last token in a different batch shape,
-which changes some replies, the same way every time, on the CPU as well. None of these is the NPU race, but each can be mistaken for
-it (\appx{app:pitfalls}).
+\textbf{For people who measure.} Test the way the model will be used: a few short prompts on a cool device will pass, because that
+is the one case in which answers repeat. Use prompts as long as the real ones and call the model back to back until the chip is warm
+before comparing answers. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
+each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}).
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
 overlap caused, in all three: run the NPU work one at a time. Two llama.cpp clients on one server changed 7 of 392 replies when their
@@ -395,7 +365,7 @@ changed some calls when hot, with one process running one call at a time (\S\ref
 
 \textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
 come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
-of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so ``hot'' also means ``no idle time''.
+of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so \emph{hot} also means \emph{no idle time}.
 The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and two clients
 sharing one server at the same time need their requests admitted one at a time, which Fix A alone does not do; NDGuard's proxy does this by design, as it forwards one request at a time. Genie and LiteRT are closed, so we report their triggers and a remedy that works in front of them, not their causes.
 The plant data of the agent are synthetic, and the agent runs on a laptop with only model calls on the device. Our llama.cpp results
@@ -404,44 +374,31 @@ cover builds up to 17 November 2026.
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
 \label{sec:related}
-\textbf{Nondeterminism on GPUs and CPUs.} Thinking Machines show that LLM serving varies mainly because the batch around a request
-changes, and that typical forward-pass kernels repeat exactly~\cite{tm2025}. Yuan et al.\ show that changing the batch size, the GPU
-count or the GPU type changes greedy outputs in BF16~\cite{yuan2025}. They do not repeat one configuration. Cooper et al.\ find that
-split-K reductions with atomic adds gave 50 different results in 50 runs, and note that ``run-to-run determinism on a single device is
-typically guaranteed''~\cite{cooper2026}. Zhuang et al.\ measure the cost of forcing determinism in GPU training, up to
-7.46$\times$~\cite{zhuang2022}, and Shanmugavelu et al.\ show that deterministic parallel sums can cost little~\cite{shanmugavelu2024}.
-The closest study of inference is Schl\"ogl et al.~\cite{schlogl2023}. On 75 platforms, CPUs never varied from run to run. GPUs did,
-because the convolution algorithm was chosen by timing at the start of each session, and each choice was itself deterministic. They
-explicitly ruled out races. We find the opposite case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat.
-Changing the number format or the kernel also changes greedy outputs. BF16 against FP16 changed 49 to 100\,\% of prompts~\cite{du2026},
-and two INT8 kernels that each repeated themselves agreed on no sequence~\cite{chen2026alibi}. Across seven hardware classes, including
-Qualcomm's Hexagon NPU, INT8 outputs differ whenever two targets use different integer kernels~\cite{shin2026}. These are questions of
-consistency across settings or devices. Several of these works, like ours, find that flips happen at small gaps between the two most
-likely tokens, and MarginGate re-checks only such steps to make batched GPU decoding repeatable~\cite{chu2026,chen2026alibi,du2026}.
+\textbf{Nondeterminism on GPUs and CPUs.} LLM serving on GPUs varies mainly because the batch around a request changes, while typical
+forward-pass kernels repeat exactly~\cite{tm2025}; batch size, GPU count and GPU type change greedy outputs~\cite{yuan2025}. Split-K
+reductions with atomic adds can differ on every run, yet ``run-to-run determinism on a single device is typically
+guaranteed''~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, and deterministic
+parallel sums can cost little~\cite{shanmugavelu2024}. The closest study of inference, on 75 platforms, found that CPUs never varied and
+that GPUs varied only through a per-session choice of algorithm, and explicitly ruled out races~\cite{schlogl2023}. We find the opposite
+case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat. Changing the number format or the kernel also changes
+greedy outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026}, but these are questions of consistency across settings, not of
+repeating one. Like several of these works, we find that flips happen at small gaps between the two most likely tokens, and MarginGate
+re-checks only such steps~\cite{chu2026,chen2026alibi,du2026}.
 
 \textbf{LLMs on phone NPUs.} Cai et al.\ measure five runtimes on four Snapdragon phones and report perplexity above 1,000 for some
-llama.cpp NPU configurations~\cite{cai2026}; on our build, at their window length, we did not see it (\appx{app:cai}). They repeat configurations for throughput only. Li et al.\ analyse llama.cpp's NPU path stage
-by stage~\cite{li2026}, and Xu et al., Chen et al.\ and Hao et al.\ build faster Hexagon systems that synchronise CPU and NPU by
-hand~\cite{xu2025,chen2025,hao2026}. Murthy et al.\ track chip temperature over 100 runs of a vision-language model on the 8 Elite, for
-latency~\cite{murthy2026}. MLPerf Mobile requires each result to name the vendor's software path, but measures accuracy once per
-submission~\cite{reddi2022}. None of these repeats a call to check whether the answer stays the same.
+llama.cpp NPU configurations~\cite{cai2026}; on our build, at their window length, we did not see it (\appx{app:cai}). Others analyse
+or speed up llama.cpp's Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track chip temperature for latency~\cite{murthy2026}, or
+measure accuracy once per submission~\cite{reddi2022}. None of these repeats a call to check whether the answer stays the same.
 
-\textbf{Silent errors and heat.} Large CPU fleets show wrong results with no error signal, made more likely by heat and missed by short
-tests~\cite{hochschild2021,wang2023}. Those errors come from defective hardware. Ours come from software and appear on every chip of a
+\textbf{Silent errors, heat and evaluations.} Large CPU fleets return wrong results with no error signal, more often when hot and missed
+by short tests~\cite{hochschild2021,wang2023}; those errors come from defective hardware, ours from software on every chip of a
 generation. Stress testing exposes weak-memory bugs in GPU programs~\cite{sorensen2016}, and AccelSync describes the same class of hazard
-in other NPUs' kernels, and its authors once saw nondeterministic outputs on Huawei's Ascend 910B2 under one driver version~\cite{an2026}.
+in other NPUs' kernels, once seeing nondeterministic outputs on Huawei's Ascend~\cite{an2026}. Benchmark noise from training
+seeds~\cite{madaan2024} and the variation of cloud temperature-0 calls~\cite{atil2024} are measured assuming that inference itself repeats.
 
-\textbf{Evaluations.} Benchmark noise from random training seeds is well measured~\cite{madaan2024}, and repeated temperature-0 calls to cloud
-LLM services vary in accuracy~\cite{atil2024}. These studies assume that inference itself repeats.
-
-\textbf{Upstream reports.} llama.cpp has seen related defects on the same backend~\cite{llamacpp}: nondeterministic flash-attention results
-on v75 (\#26759, fixed in our build by \#27042), a worker running a task twice (\#29606, handled by \#29785 in our build) and changing
-logits after DMA buffer reuse on v81 (\#29977, \#30067). A build with \#30067 still varies, and we refuted the task-twice cause on both
-chips.
-
-Table~\ref{tab:novelty} places the closest work side by side.
-
-
+\textbf{Upstream reports.} llama.cpp has seen related defects on this backend~\cite{llamacpp} (\#26759, \#29606, \#29977). Our build
+includes the fixes for the first two (\#27042, \#29785) and still varies with the third's (\#30067); we refuted the task-twice cause on
+both chips. \appx{app:novelty} places the closest work side by side.
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}

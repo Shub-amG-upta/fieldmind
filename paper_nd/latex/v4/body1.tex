@@ -41,29 +41,27 @@ around a request changes~\cite{tm2025,cooper2026}.
 
 We found that on Qualcomm's Hexagon NPU this belief fails, and nothing reports an error. Figure~\ref{fig:teaser} shows the clearest
 case. We sent the same 100 GSM8K questions ten times to the same model on a Snapdragon 8 Elite. At llama.cpp's default settings the
-accuracy of identical passes ranged from 13\,\% to 63\,\%. When we changed one setting it was 72\,\% every time. Part of that spread
-is visible, because about half of the default replies collapse into ``@'' tokens. The harder part is silent. On the Snapdragon 8
-Gen 3 we never saw a broken reply, yet identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong
-answer that both read well (Figure~\ref{fig:example}).
+accuracy of identical passes ranged from 13\,\% to 63\,\%; with one setting changed it was 72\,\% every time. About half of the
+default replies collapse into @ tokens, but the harder part is silent: on the Snapdragon 8 Gen 3 we never saw a broken reply, yet
+identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
+(Figure~\ref{fig:example}).
 
 We then asked how common this is. It is not one runtime, and it is not only stress. In ordinary use, about one reply in 40 of our
 monitoring agent changed between identical runs on both chips. Qualcomm's own runtime, Genie, changed answers when the chip was hot.
 Google's LiteRT changed them when two processes shared the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
 
-The conditions that make it worse are the normal ones. An agent or an assistant sends a long prompt (its instructions, tools,
-history and retrieved context) and calls the model again and again, so the chip warms up within a few
-calls~\cite{xiao2024pockets,tummalapalli2026}. The case in which answers repeat is a
-short prompt sent once to a cool chip. That is what a quick test or a demo looks like, and it is why the problem has gone unnoticed.
+The conditions that make it worse are the normal ones: an agent sends a long prompt and calls the model again and again, so the chip
+warms up within a few calls~\cite{xiao2024pockets,tummalapalli2026}. Answers repeat for a short prompt sent once to a cool chip,
+which is what a quick test or a demo looks like, and why the problem has gone unnoticed.
 
 We traced the llama.cpp case to its cause. Inside each HMX matrix multiply, several vector threads (HVX threads) hand data to
 each other and to the matrix unit (HMX). With more than one thread, a thread sometimes reads a block of data before another unit
-has finished writing it. We show that this is a data race, not a valid change in the order of additions. When we removed the extra
-threads, the backend returned the default's own most common answer bit for bit, and almost every changed answer was a one-off
-corruption of it. We also showed that heat makes the race more likely, by assigning hot and cool blocks of calls at random.
+has finished writing it. This is a data race, not a valid change in the order of additions: without the extra threads, the backend
+returned the default's own most common answer bit for bit, and almost every changed answer was a one-off corruption of it. Assigning
+hot and cool blocks of calls at random showed that heat makes the race more likely.
 
-A cause is only useful if someone can act on it. We therefore built a toolkit and evaluated each part on hardware
-(Figure~\ref{fig:system}c). Its parts answer four practical questions. \emph{Can it be prevented?} Two fixes remove it. \emph{When
+We then built a toolkit and evaluated each part on hardware (Figure~\ref{fig:system}c). It answers four practical questions. \emph{Can it be prevented?} Two fixes remove it. \emph{When
 is it likely?} A risk model predicts how often calls change from the chip temperature. \emph{Has it started right now?} NDGuard, a
 proxy, checks a short prompt twice every 20 calls and applies a remedy when the two answers differ. \emph{Does my device have it?}
 A stress protocol and a phone checker answer this in a day.
@@ -71,9 +69,8 @@ A stress protocol and a phone checker answer this in a day.
 \smallskip\noindent\textbf{Contributions.}
 \begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
 \item \textbf{Measurement.} To our knowledge, the first study of whether a phone NPU gives the same answer when asked the same
-thing twice at temperature 0. Earlier NPU studies measured speed, accuracy and agreement between devices, and implicitly assumed that
-repeated greedy calls agree; we test that assumption directly. We cover three Hexagon generations, three
-runtimes on the same NPU and controls on four other vendors, and we registered every experiment before its first call (\S\ref{sec:problem}).
+thing twice at temperature 0; earlier NPU studies assumed it. We cover three Hexagon generations, three runtimes on the same NPU and
+controls on four other vendors, and registered every experiment before its first call (\S\ref{sec:problem}).
 \item \textbf{Cause.} For llama.cpp, we locate a data race at two hand-offs inside the HMX multiply. We show it by ablations of the
 thread count, the step, the layer type and the hand-off, and by a test that separates a race from reordering (\S\ref{sec:cause}).
 \item \textbf{Toolkit.} Two fixes (6--10\,\% cost, three generations), a risk model that held on held-out runs, NDGuard, and device
@@ -115,32 +112,12 @@ chip, one setting, repeated calls.
 % ---------------------------------------------------------------- Method
 \section{Methodology}
 \label{sec:method}
-\textbf{Devices and software.} Table~\ref{tab:stack} lists every device and every runtime version we used. As in earlier
-measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of each runtime, because the same chip can behave
-differently under another build. Every llama.cpp result uses builds up to 17 November 2026. We make no claim about later builds.
-
-\begin{table}[t]
-\caption{Devices and software (runtime sources~\cite{runtimes}; model families: Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates from the vendors' release pages.}
-\label{tab:stack}
-\scriptsize
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.33\columnwidth}>{\raggedright\arraybackslash}p{0.36\columnwidth}@{}}
-\toprule
-device (chip, NPU) & runtime and version & model files \\
-\midrule
-QIDK board, Snapdragon 8 Gen 3 (SM8650), Hexagon v75 & llama.cpp b11371 (commit 99b95488c, 3 Oct 2026), master a49db739f (17 Nov 2026), built with the Snapdragon toolchain image v0.7 / v0.8 & our GGUF files, every matrix Q4\_0 (14 models, 0.5 to 8\,B), also Q8\_0 and F16 \\
-QIDK board, Snapdragon 8 Elite (SM8750), Hexagon v79 & same llama.cpp builds & same files \\
-OnePlus Open phone, Snapdragon 8 Gen 2 (SM8550), Hexagon v73 & llama.cpp b11371 & same files \\
-both QIDK boards & Genie (QAIRT 2.45 for v79, 2.33.2 for v75), GenieX v0.12.0 (24 Nov 2026, QAIRT 2.51) & AI Hub exports: Llama 3.2 3B (v75), 1B W4A16 (v79) \\
-both QIDK boards & LiteRT-LM 0.17.1 (16 Sep 2026) with QNN 2.50, LiteRT-LM 0.20.0 (23 Nov 2026) with QNN 2.52 & Google's Gemma 3 1B q4 NPU builds \\
-\midrule
-vivo X300, MediaTek Dimensity 9500 & LiteRT-LM 0.17.1 & Google's Gemma 3 1B NPU build \\
-AMD mini-PC, Ryzen AI 9 HX 470, XDNA 2 & FastFlowLM 1.0.12 & its own Llama 3.2 3B and 1B builds \\
-Intel laptop, Core Ultra (Meteor Lake) NPU & OpenVINO GenAI 2026.4.1 & Llama 3.2 3B int4 \\
-MacBook, Apple M5 & Core ML on the Neural Engine, llama.cpp on Metal & Llama 3.2 1B and 3B \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79) and a
+OnePlus Open phone (8 Gen 2, v73), with llama.cpp, Qualcomm's Genie and GenieX, and Google's LiteRT-LM, and for comparison a MediaTek
+Dimensity 9500 phone, AMD's XDNA 2 and Intel's NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and model
+file). As in earlier measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of each runtime, because the same chip
+can behave differently under another build. Every llama.cpp result uses builds up to 17 November 2026. We make no claim about later
+builds.
 
 \textbf{Workloads.} We used five kinds of prompts. (i) The prompts of a monitoring agent for an industrial boiler, about 1,000
 tokens each, in sets of 20, 100 and 200. The plant data are synthetic. (ii) Long prompts of 50 to 2,500 tokens cut from the
@@ -148,20 +125,15 @@ Tennessee Eastman~\cite{downs1993} prompts of FaultExplainer~\cite{khan2025}. (i
 answers. (iv) Perplexity on 100 chunks of 512 tokens. (v) Our stress protocol: 12 long prompts of 1,400 and 2,500 tokens, sent as
 token ids, called 300 times back to back in one server session.
 
-\textbf{Why we test long prompts on a warm chip.} We chose these workloads because long prompts and a warm chip are how an on-device
-model is normally used. They are not a corner case. An agent sends its instructions, its tool list and the retrieved context with
-every call. Our agent's prompts are about 1,000 tokens, the Tennessee Eastman prompts of FaultExplainer reach 2,500, and a chat with
-history or a question about a document grows in the same way. An agent also calls the model again and again. Ours calls it every 5
-seconds for as long as it runs, so the NPU gets no rest and the chip warms up. Others measured the same on phones. On a phone with
-the Snapdragon 8 Gen 3, the chip of our 8 Gen 3 board, ``only a few consecutive inference runs are sufficient to trigger CPU frequency
-reduction due to thermal throttling'', and with long prompts the frequency dropped within the first one or two runs~\cite{xiao2024pockets}.
-A study of sustained inference on a Galaxy S24 Ultra and an iPhone 16 Pro concluded that on phones ``thermal management supersedes
-peak compute as the primary constraint''~\cite{tummalapalli2026}. The stress protocol is this same use, compressed:
-long prompts, back to back, until the chip is warm. The exception is a short prompt sent once to a cool chip. That is what a quick
-test, a demo or a first check of a new backend looks like, and we show in \S\ref{sec:heat} that it is exactly the case in which the
-race stays hidden.
+\textbf{Why we test long prompts on a warm chip.} Long prompts and a warm chip are how an on-device model is normally used, not a
+corner case. An agent sends its instructions, tool list and retrieved context with every call (ours about 1,000 tokens,
+FaultExplainer's up to 2,500), and it calls the model again and again (ours every 5 seconds), so the chip warms up. On the Snapdragon
+8 Gen 3, a few consecutive inference runs already trigger thermal throttling, within one or two runs with long
+prompts~\cite{xiao2024pockets}, and in sustained phone inference thermal management, not peak compute, is the main
+constraint~\cite{tummalapalli2026}. The stress protocol is this use, compressed. The exception, a short prompt sent once to a cool
+chip, is what a quick test or a demo looks like, and \S\ref{sec:heat} shows that it is exactly the case in which the race stays hidden.
 
-\textbf{What ``changed'' means.} We compared each call with a reference answer for its prompt. The reference is either the most
+\textbf{What we count as changed.} We compared each call with a reference answer for its prompt. The reference is either the most
 common answer in the session or the answer of a fixed configuration, and we say which. We compared at two levels. The \emph{record}
 is the list of generated token ids together with the exact bits of the top-20 log-probabilities. The \emph{reply} is the generated
 text. A call is \emph{changed} if it differs from the reference. A prompt \emph{varies} if it gets two different results. About one
@@ -174,8 +146,8 @@ pinned the date in every run. We started every arm of an experiment after at lea
 each copy. We counted a server as running on the NPU only if its startup log showed every layer offloaded.
 
 \textbf{Registration.} Before the first call of every experiment we wrote it down and committed it to the repository: the arms and
-their order, the number of calls, the cooling rule, the measure, the rule that turns the result into a reading (for example
-``the fix holds'' if no prompt varies in either pass), our guess of the outcome, and the limits. We registered more than 150 runs.
+their order, the number of calls, the cooling rule, the measure, the rule that turns the result into a reading (for example,
+\emph{the fix holds} if no prompt varies in either pass), our guess of the outcome, and the limits. We registered more than 150 runs.
 When a watchdog, a USB drop or a power cut stopped a run, we reported it as void and did not repair it. We label analyses done after
 the fact as \emph{post hoc}. We show one registration in full in \appx{app:prereg}.
 
@@ -373,40 +345,29 @@ the cause.}
 
 \subsection{Quantization changes more words, but the race is the harder problem}
 \label{sec:quant}
-You may ask: quantization already changes answers, so why worry about a race? We measured both on the same 80 agent prompts,
-on the 8 Gen 3, at temperature 0, with a design registered before the first call. We ran five models at 4-bit (Q4\_0), 8-bit (Q8\_0)
-and 16-bit (F16) weights. \emph{Quantization} is how often the 4-bit file gives a different answer from the 16-bit file of the same
-model. (For Qwen3 and the 3B we compared with the 8-bit file: Qwen3's 16-bit file could not be placed on the NPU, and loading the 3B's
-restarted the board twice.) The Llama chat template writes the date into every prompt, and our first run did not fix it, so we
-re-ran the Llama quantization comparison with the date fixed and use that run here (Llama 1B: 77 of 80 prompts instead of 72).
-We re-ran the Llama 1B race the same way (7 of 80 prompts instead of 12).
-\emph{The race} is how often the 4-bit file, run at its default threads, gives a different answer from the
-same file run on one thread, the setting with no race. We looked at two things: the words of the reply, and the agent's top
-diagnosis, which is what an engineer acts on. Figure~\ref{fig:quant} shows the result. There are four points.
+You may ask: quantization already changes answers, so why worry about a race? We measured both on the same 80 agent prompts on the
+8 Gen 3, at temperature 0, for five models, in a registered design. \emph{Quantization} is how often the 4-bit (Q4\_0) file answers
+differently from the 16-bit file of the same model (the 8-bit file where 16-bit could not run). \emph{The race} is how often the 4-bit
+file at its default threads answers differently from the same file on one thread, the setting with no race. We compared the reply text
+and the agent's top diagnosis, which is what an engineer acts on (Figure~\ref{fig:quant}; the design, the date-fixed Llama re-runs and
+the 8 Elite repeat are in \appx{app:quant}).
 
-\emph{Quantization changes the words far more.} Switching to 4-bit changed the reply text on 74 to 80 of 80 prompts in four models,
-and on 21 in Gemma. The race changed 4 to 20. In every model the gap is larger than the statistical uncertainty. This matches GPU
-work, where switching between two 16-bit formats changed 49 to 100\,\% of greedy outputs~\cite{du2026}.
+\emph{Quantization changes the words far more}: 74 to 80 of 80 prompts in four models and 21 in Gemma, against 4 to 20 for the race, a
+gap larger than the statistical uncertainty in every model, as on GPUs~\cite{du2026}. \emph{Neither often changes the diagnosis}: at
+most 10 of 80 prompts with 4-bit weights and 2 with the race. Qwen2.5 0.5B's 69 is not a real exception: its 16-bit file always put the
+first candidate on top and its 4-bit file the second, so it picks a position, not a cause. \emph{The race is not a 4-bit problem}: it
+appeared with 8-bit files (2 to 28 of 80 replies) and 16-bit files (0 to 4).
 
-\emph{Neither one often changes the diagnosis.} In four models the top diagnosis changed on at most 10 of 80 prompts with 4-bit
-weights and at most 2 with the race. The fifth, Qwen2.5 0.5B, is not a real exception. Its 16-bit file always put the first
-candidate on top, and its 4-bit file the second on 69 prompts. This small model picks a position, not a cause, in either format.
+\emph{The two are different kinds of problem.} A weight format is chosen once and then gives the same answer every time, so a team can
+test it, approve it and rely on it. The race changes answers after that test: the test can pass today and the next run can differ.
+Quantization is a question of accuracy; the race, of whether the same answer comes back, which is what testing, audits and safety
+reviews assume.
 
-\emph{The two are different kinds of problem.} A weight format is chosen once. The file then gives the same answer every time, so a
-team can test it, approve it and rely on it. The race changes answers after that test: the test can pass today and the next run can
-differ. Quantization is a question of accuracy. The race is a question of whether the same answer comes back, which is what testing,
-audits and safety reviews assume.
-
-\emph{The race is not a 4-bit problem.} It appeared with 8-bit files as well (2 to 28 of 80 replies) and less often with 16-bit files
-(0 to 4).
-
-This run was the mildest case we measured: two short runs from a cool chip. In four models the two default runs agreed with each other
-and differed only from the one-thread answer. That difference is not run-to-run change: the one-thread setting is a slightly
-different computation (\S\ref{sec:fixes}), and its difference repeats exactly. On the 8 Elite, a fresh server session reproduced
-the default's answers on every such prompt. Only the 3B changed between its two runs (11 of 80 prompts). If you compare with Table~\ref{tab:models}, Llama 1B shows 0 there and 7 here. Both are
-right: Table~\ref{tab:models} counts only default runs that disagree with each other, while Figure~\ref{fig:quant} also counts a steady
-difference from the one-thread answer. Sustained, hot use raises the rate (\S\ref{sec:heat}). Full numbers with 95\,\% intervals are in
-\appx{app:quant}.
+This was the mildest case we measured: two short runs from a cool chip. In four models the two default runs agreed with each other and
+differed only from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}) whose difference repeats exactly: on the
+8 Elite, a fresh server session reproduced the default's answers on every such prompt. Only the 3B changed between its two runs (11 of
+80 prompts). This is why Llama 1B shows 0 in Table~\ref{tab:models}, which counts only default runs that disagree with each other, and 7
+here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
 \begin{figure}[t]
 \centering
@@ -570,39 +531,13 @@ Changing the thread count could, in principle, change the answer in two ways. It
 or it could let a thread read data before it is ready. The code argues against the first. Inside an HMX multiply the threads only split
 element-wise steps, and HMX adds each tile in a fixed order. Our data argue against it too. If the default were a different but valid
 computation, its calls would agree with each other and differ from the fixed configuration. They do not
-(Figure~\ref{fig:clean}). Between 38\,\% and 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, and
+(\appx{app:extra}). Between 38\,\% and 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, and
 that answer is the default's most common one. Nearly every other call is a one-off. Across eight data sets, 1,342 of 1,344 changed
 calls never recur. Although each changed call is unique in its numbers, the changed answers themselves fall into a few alternatives
 that recur across days and chips (\appx{app:extra}): a tiny corruption flips a reply only at a near tie, where only one or two
 other words are possible. The changes are tiny (a median of 0.0004 nats at the first token that differs), and they turn into a different reply
 only at near ties. 91\,\% of the points where two replies split had a gap below 0.1 nats between the two most likely tokens, against
 16\,\% of all positions (\appx{app:extra}).
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}
-\begin{axis}[nd, scale only axis, width=0.55\columnwidth, height=3.6cm, xbar stacked, bar width=7pt, xmin=0, xmax=100,
-  xlabel={default calls (\%)}, ymajorgrids=false, xmajorgrids, ytick={1,...,7}, ytick style={draw=none},
-  yticklabels={{stress, 8 Gen 2},{stress, 8 Elite},{stress, 8 Gen 3},{300-call, 8 Elite},{seeded, 8 Elite},{agent, 8 Elite},{agent, 8 Gen 3}},
-  ymin=0.4, ymax=8.6, clip=false, legend style={at={(0.5,1.0)}, anchor=south, legend columns=2}]
-\addplot[fill=toolgreen, draw=none] coordinates {(98,1)(9,2)(2,3)(26,4)(39,5)(40,6)(38,7)};
-\addplot[fill=softred, draw=none] coordinates {(2,1)(91,2)(98,3)(74,4)(61,5)(60,6)(62,7)};
-\legend{equal to the fix's answer, changed (one-off corruptions)}
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,7) {38\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,6) {40\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,5) {39\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,4) {26\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,3) {2\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,2) {9\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,1) {98\,\%};
-\end{axis}
-\end{tikzpicture}
-\vspace{-2mm}
-\caption{Share of default calls bit-identical to the fixed configuration's answer (green, post hoc). The rest (red) are one-off
-corruptions of that answer: 1,342 of 1,344 changed calls never recur.}
-\label{fig:clean}
-\Description{Stacked horizontal bars: 38, 40, 39, 26, 2, 9 and 98 percent of default calls equal to the fixed answer across seven data sets, the rest changed.}
-\end{figure}
 
 \finding{7}{The default has one stable answer per prompt, the fix returns it exactly, and each change is a unique small corruption of
 it. This is the signature of a data race, not of a valid reordering.}
