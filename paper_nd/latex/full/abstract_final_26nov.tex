@@ -2,7 +2,7 @@ On-device language model agents increasingly use neural processing units (NPUs) 
 
 Across multiple generations of mobile NPUs and inference runtimes, identical inputs produce different outputs without any reported execution errors. We characterize the effects of model and decoding settings (quantization, temperature, truncation), chip heating, concurrent NPU access, and execution settings on nondeterminism. The problem often remains undetected in short inference sessions and becomes apparent as the chip heats up.
 
-Repeated GSM8K evaluations under identical settings yield accuracies ranging from 13\% to 63\%, so with this spread, single-run evaluations would misrank configurations separated by 10 percentage points in 37\% of cases. Output variations follow recurring patterns across time and hardware generations.
+Repeated GSM8K evaluations under identical settings yield accuracies ranging from 13\% to 63\%, so with this spread, single-run evaluations would misrank configurations separated by 10 percentage points in 37\% of cases. The changed answers are not random: the same few alternatives return across days and even across chips.
 
 We identify a timing race during matrix multiplication as an underlying cause of nondeterminism in one inference runtime. Our mitigation eliminates observed nondeterminism across three NPU generations at a 6--10\% performance cost on typical prompts (up to 20\% on long ones), restoring deterministic agent behavior across 3,560 evaluated steps. We release a stress-testing protocol and a diagnostic tool for detecting and characterizing inference nondeterminism on edge devices.
 
