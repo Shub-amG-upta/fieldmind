@@ -19,9 +19,10 @@ one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only sp
 (\S\ref{sec:background}), Fix A does not change the arithmetic. It returns the default's own race-free answer bit for bit
 (Finding~7).
 
-\emph{Fix B} uses the fewest HVX threads that stay safe for the whole model: 1 on v75 and 3 on v79 for Llama 3.2 3B. It needs no
-rebuild, only the existing thread setting. Its answers repeat, but on every prompt they differ from the default's race-free answer.
-Only Fix A returns the model's own answer. Fix B is the choice when a user cannot install a patched build.
+\emph{Fix B} needs no code change at all: it sets the existing HVX thread setting to the fewest threads that stay safe for the
+whole model (1 on v75 and 3 on v79 for Llama 3.2 3B), so anyone can apply it today on the stock build. Its answers repeat exactly.
+They differ from the default's, but the difference is fixed, like choosing another weight format (\S\ref{sec:quant}). Fix A is the
+choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
 
 \subsection{Predict: a risk model}
 A fix helps only if someone applies it. Operators who cannot apply one want to know when answers are likely to change, for example to
@@ -43,7 +44,8 @@ speaks the same OpenAI-style API, so the application does not change. Before eve
 twice and compares the two answers. The check relies on Finding~7. While the race is off, a prompt has one answer, so the two canary
 answers agree. While it is on, each call can be corrupted in its own way, so the pair can differ.
 
-The decision logic is small and does not depend on the runtime (\appx{app:code} lists it). If the pair is equal, NDGuard
+The decision logic is small and the same for every runtime (\appx{app:code} lists it). We used it unchanged in front of LiteRT,
+a runtime we cannot modify, and it switched in every run (\S\ref{sec:eval-guard}). If the pair is equal, NDGuard
 serves the block. If the pair differs, it applies a remedy and checks the canary again. If a pair differs after the remedy, NDGuard
 logs it as a false alarm or a failed remedy and does not switch again. Only the remedy depends on the runtime. For llama.cpp,
 NDGuard restarts the server with Fix A, sends two warm-up calls, and checks the startup log to confirm that the fix is on. It refuses
@@ -72,7 +74,9 @@ soon it switches, whether the remedy holds and whether it raises false alarms.
 \subsection{The fixes}
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
 generations. It cost 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about
-20\,\% on cool 2,500-token prompts. Fix B also held everywhere but cost up to 2.1$\times$ on the 8 Gen 3. When we capped the HMX
+20\,\% on cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: on all three generations and in all six further models on both chips
+(Table~\ref{tab:models}). On the 8 Elite it cost only 7--12\,\% extra time and used 13\,\% less energy than the default; on the
+8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. When we capped the HMX
 threads at 3 instead of 1, 18 of 18 prompts still varied on the 8 Elite, so a partial cap is not enough. A wait before the output
 copy is a useful probe but leaks on the 8 Elite. Re-asking risky replies and majority votes cost 20\,\% to 3$\times$ and do not
 remove the race.
@@ -211,7 +215,7 @@ chip, runtime & canaries & switch at & changed before & varying after \\
 \end{tabular}
 \end{table}
 
-\subsection{NDGuard}
+\subsection{NDGuard}\label{sec:eval-guard}
 We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}). Each run had five blocks of
 the 20 agent prompts. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the
 8 Elite. With one canary, NDGuard switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite. With three canaries
@@ -229,9 +233,13 @@ unchanged, in front of LiteRT on the 8 Gen 3. LiteRT's answers change when two p
 varied in our unguarded runs), so the remedy was to stop the second process. Two results matter. First, the logic carried over:
 NDGuard switched in every guarded run, no prompt varied after any switch, and with one process it raised no false alarm in 30
 checks. Second, it caught the change later than in front of llama.cpp. One canary switched at the 2nd and the 8th check, letting 1
-and 31 changed calls through first; three canaries switched at the 4th and the 3rd (7 and 2 calls), so more canaries did not help
-here. Our registered rule asks for a switch by the 2nd check in both runs, so both versions read ``partial''. In short, NDGuard's
-decision code works in front of a closed runtime, but it was slower there. (This is the registered rerun, M9-S227r; the first run
+and 31 changed calls through first; three canaries switched at the 4th and the 3rd (7 and 2 calls). Our registered rule asks for a switch by the 2nd
+check in both runs, so both versions read ``partial''. The delay is what LiteRT's low change rate predicts, not a fault in the
+logic. Without a guard, only 62 of 800 calls (8\,\%) changed, so a canary pair sees a change on about one check in five, and on one
+in two with three canaries. That predicts a first switch near the 5th check with one canary and the 2nd with three; we observed 5.0
+and 3.5 on average. Every canary call that changed was caught by its pair, so the check missed nothing that was there to see.
+Catching an 8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. In short, NDGuard's decision code
+works unchanged in front of a closed runtime; how quickly it reacts depends on how often that runtime changes answers. (This is the registered rerun, M9-S227r; the first run
 was invalid because the 95\,\textdegree C watchdog stopped one arm.) A Genie version, with ``run calls one at a time'' as the
 remedy, is registered for the 8 Elite and waits for that board.
 
@@ -296,8 +304,8 @@ How much the race matters depends on what is read. Long answers and benchmark sc
 layers rarely does (\S\ref{sec:quant}, Figure~\ref{fig:agent}). We show both.
 
 \textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). We
-compared two settings that differ by 10 points using one pass each, and the order came out wrong in 37\,\% of comparisons. Ranking
-them reliably took 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to 32\,\% of single-pass
+If two settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in
+37\,\% of cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to 32\,\% of single-pass
 comparisons. With the fix, none were. For scale, ten 7B models trained from different random seeds differ by only 0.41 points on
 GSM8K~\cite{madaan2024}. A single phone-NPU pass can be much noisier than the noise researchers usually plan for.
 

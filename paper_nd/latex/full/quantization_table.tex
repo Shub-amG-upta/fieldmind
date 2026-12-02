@@ -2,7 +2,7 @@
 % Needs \usepackage{booktabs}. Not \input anywhere. Hashes are the first 8 hex digits of the file's sha256 (bench/board.py CANDIDATES) or a vendor build id.
 \begin{table*}[!htb]
 \small
-\caption{Weight format and verification of every model file in the paper. r\,=\,our recipe (every matrix Q4\_0, token embedding Q8\_0, norms F32. ``out Q8\_0'' = a separate Q8\_0 output matrix). Id\,=\,first 8 hex of the file's sha256. Checks: S\,=\,sha256 on the device equals the registered value before the run. T\,=\,the loader's tensor-type counts match the format. L\,=\,startup log shows all layers on the device and a nonzero device buffer (layers shown). The Genie, LiteRT, Apple and Intel files are different weights from our GGUF files. ``reg.'' = registered, not yet run.}
+\caption{Weight format and verification of every model file in the paper. r\,=\,our recipe (every matrix Q4\_0, token embedding Q8\_0, norms F32. ``out Q8\_0'' = a separate Q8\_0 output matrix). Id\,=\,first 8 hex of the file's sha256. Checks: S\,=\,sha256 on the device equals the registered value before the run. T\,=\,the loader's tensor-type counts match the format. L\,=\,startup log shows all layers on the device and a nonzero device buffer (layers shown). The Genie, LiteRT, Apple and Intel files are different weights from our GGUF files.}
 \label{tab:formats}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
@@ -12,7 +12,7 @@ model & format & id & checks & chips \\
 \midrule
 \multicolumn{5}{@{}l}{\textit{llama.cpp b11371 (99b95488c), Hexagon NPU}} \\
 Llama 3.2 3B & Q4\_0 (r) & 5aa3ece5 & S T L 29/29 & v75 v79 \\
-Llama 3.2 3B & Q8\_0 (all) & d91f61ab & S T L 29/29 & v75 v79, S178 reg. \\
+Llama 3.2 3B & Q8\_0 (all) & d91f61ab & S T L 29/29 & v75 v79 \\
 Llama 3.2 1B & Q4\_0 (r) & e98128a5 & S T L 17/17 & v73 v75 v79 \\
 Qwen3-0.6B & Q4\_0 (r), out Q8\_0 & 77da93aa & S T L 29/29 & v75 v79 \\
 Qwen3-1.7B & Q4\_0 (r), out Q8\_0 & 4a4ebf10 & S T L 29/29 & v75 v79 \\
@@ -26,7 +26,7 @@ Phi-3.5-mini & Q4\_0 (r), out Q8\_0 & 952d95c2 & S T L 33/33 & v75 v79 \\
 OLMo-2 1B & Q4\_0 (r), out Q8\_0 & 39a4c7b5 & S T L 17/17 & v75 v79 \\
 Granite-3.3 2B & Q4\_0 (r) & 2c5388bd & S T L 41/41 & v75 v79 \\
 Llama 3.1 8B & Q4\_0 (r), out Q8\_0 & cc8f3ba7 & S T L 33/33 & v79 \\
-reg. (M9-S179): Gemma 3 1B, Qwen3-1.7B, Qwen2.5-0.5B & Q8\_0, Gemma also F16 & ec573a51 d97c8071 65bb9528 4e54d3d6 & reg. & reg. \\
+Gemma 3 1B, Qwen3-1.7B, Qwen2.5-0.5B (M9-S179) & Q8\_0, Gemma also F16 & ec573a51 d97c8071 65bb9528 4e54d3d6 & S L 27/27, 29/29, 25/25 & v75 v79 \\
 \midrule
 \multicolumn{5}{@{}l}{\textit{llama.cpp, same files, other processors}} \\
 Board CPU, 3B / 1B & as above & 5aa3ece5 e98128a5 & S L 0/29 & v75 v79 v73 \\
