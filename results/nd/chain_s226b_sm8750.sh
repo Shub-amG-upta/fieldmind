@@ -12,7 +12,10 @@ S=$HOME/fieldmind-build/gguf/s226; PM="/Volumes/NO NAME/fieldmind_models"; PB="/
 typeset -a PUSHED
 on() {   # on <file> <source path>
   local f=$1 p=$2 w=$(want $1)
-  adb shell ls /data/local/tmp/llm/$f < /dev/null > /dev/null 2>&1 && { say "$f already on the board; not pushed by this script, not removed later"; return; }
+  if adb shell ls /data/local/tmp/llm/$f < /dev/null > /dev/null 2>&1; then
+    grep -q "pushed $f (board sha ok)" $LOG && { PUSHED+=($f); say "$f already on the board, pushed earlier by this chain (rotate.log); removed later"; return; }
+    say "$f already on the board; not pushed by this script, not removed later"; return
+  fi
   adb push "$p" /data/local/tmp/llm/ < /dev/null > /dev/null || { say "$f: push failed; stop"; return 1; }
   [[ "$(adb shell sha256sum /data/local/tmp/llm/$f < /dev/null | cut -d' ' -f1)" == $w ]] || { say "$f: board sha differs after push; stop"; return 1; }
   PUSHED+=($f); say "pushed $f (board sha ok)"
@@ -47,6 +50,7 @@ run llama3b__Q8_0 || return 1
 off Llama-3.2-3B-Instruct-Q8_0-pure.gguf "$PM/Llama-3.2-3B-Instruct-Q8_0-pure.gguf" || return 1
 }
 batch2 && say "S226b batch 2 done"
+[[ -s results/nd/m9_s227b_sm8750/R_b.summary.json ]] && { say "S227b already done"; exit 0; }
 say "starting S227b"
 zsh results/nd/run_m9_s227b.sh > results/nd/m9_s227b_sm8750.out 2>&1 < /dev/null
 say "S227b driver exit $?"
