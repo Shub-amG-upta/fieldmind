@@ -25,14 +25,17 @@ MODELS = [(5, "llama3b", "Q8_0"), (4, "qwen3", "Q8_0"), (3, "llama1b", "F16"), (
 
 PINNED = ROOT / "results/nd/m9_s230_sm8650"   # M9-S230 part B: Llama quant pairs re-run with the template date pinned
 PINNED_MODELS = ("llama1b", "llama3b")        # registered: part B read "differs" (llama1b text), so both Llama quant shares
-                                              # come from the date-pinned rows; thread / rerun stay M9-S226's
+                                              # come from the date-pinned rows
+RACE_PINNED = ROOT / "results/nd/m9_s231_sm8650"  # M9-S231: Llama race arms with the date pinned; read "differs" for llama1b. Its 3B arms could
+RACE_PINNED_MODELS = ("llama1b",)                 # not run (SM8650 gone): 3B thread / rerun stay M9-S226's (M9-S231b amendment, paper decision)
 
 
 def counts(model: str, ref: str, lv: str) -> dict:
-    q4 = RUN / f"{model}__Q4_0"
+    q4 = (RACE_PINNED if model in RACE_PINNED_MODELS else RUN) / f"{model}__Q4_0"
     n1, dd = by_prompt(load(q4 / "N1.jsonl"), lv), by_prompt(load(q4 / "D.jsonl"), lv)
     rn1 = by_prompt(load(RUN / f"{model}__{ref}" / "N1.jsonl"), lv)
     ps = sorted(set(n1) & set(dd) & set(rn1))
+    assert model not in RACE_PINNED_MODELS or len(set(n1) & set(dd)) == len(ps), (model, lv)
     rerun = sum(len(set(dd[p])) > 1 for p in ps)
     thread = sum(len(set(dd[p])) == 1 and dd[p][0] != modal(n1[p]) for p in ps)
     quant = sum(modal(n1[p]) != modal(rn1[p]) for p in ps)
