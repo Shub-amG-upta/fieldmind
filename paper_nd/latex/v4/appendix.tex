@@ -487,6 +487,15 @@ board CPU & 0.530, 3.10 & 0.127, 2.31 \\
 calls were still 1.0\,\% slower (s.e.\ 0.17). The race happens on calls where something ran a little late, as a timing race should. As
 a detector this is useless (AUC 0.56).
 
+\textbf{Cai et al.'s perplexity failure.}\label{app:cai} Cai et al.\ report perplexity above 1,000 for Phi-3.5-mini on llama.cpp's NPU
+path with 128-token windows~\cite{cai2026}. With the same window length on our build (b11371), Phi-3.5-mini and Llama 3.2 3B matched
+the CPU within 0.03\,\% on both chips, and the default and Fix A gave identical perplexity (M9-S114, M9-S115, registered). One 3B run
+on the 8 Elite stalled: it hung rather than returning a wrong value. Their failure came from another build, and we did not reproduce
+their 84-token stride.
+
+\textbf{A restart clears failed calls.} On the 8 Elite, 17 of 800 first tries failed (the server returned an error). After a server
+restart, all 17 retries succeeded (M9-S160, registered).
+
 \section{What the Variation Costs a User}
 \label{app:user}
 Table~\ref{app:usertab} collects the consequences in one place.
@@ -593,6 +602,32 @@ Qwen3 1.7B & Q8\_0 & 74 [85--97] & 13 [10--26] & 0 / 13 & 2 [1--9] & 1 [0--7] & 
 Llama 3.2 1B & F16 & 77 [90--99] & 7 [4--17] & 0 / 7 & 0 [0--5] & 0 [0--5] & 4 & 0 \\
 Gemma 3 1B & F16 & 21 [18--37] & 4 [2--12] & 0 / 4 & 10 [7--22] & 2 [1--9] & 2 & 1 \\
 Qwen2.5 0.5B & F16 & 80 [95--100] & 16 [13--30] & 0 / 16 & 69 [77--92] & 4 [2--12] & 28 & 4 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{The 8 Elite.} We ran the same comparison on the 8 Elite (M9-S226b; the Llama files with the date fixed, M9-S231b; both
+registered). Table~\ref{app:quanttab8e} has the same columns. The verdict is the same as on the 8 Gen 3: 4-bit weights changed the
+wording far more often than the race in every model, and neither often changed the top diagnosis, except Qwen2.5 0.5B, whose top
+choice again follows position. The two 16-bit entries of 80 (Llama 3.2 1B and Qwen2.5 0.5B) are steady differences from the
+one-thread answer, not run-to-run change: both default runs agreed on every prompt, and a fresh server session reproduced them exactly
+(M9-S234).
+
+\begin{table*}[!htbp]
+\caption{Quantization next to the race, 8 Elite, 80 agent prompts, temperature 0 (M9-S226b, registered; Llama files with the date fixed, M9-S231b). Counts are prompts of 80, with 95\,\% Wilson intervals in percent.}
+\label{app:quanttab8e}
+\footnotesize
+\begin{tabular}{@{}llrrcrrrr@{}}
+\toprule
+& & \multicolumn{3}{c}{reply text} & \multicolumn{2}{c}{top diagnosis} & \multicolumn{2}{c}{race, other formats (text)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+model & reference & 4-bit vs reference & race, 4-bit & runs differ / repeat & 4-bit vs reference & race, 4-bit & 8-bit & 16-bit \\
+\midrule
+Llama 3.2 3B & Q8\_0 & 77 [90--99] & 19 [16--34] & 8 / 11 & 5 [3--14] & 1 [0--7] & 20 & -- \\
+Qwen3 1.7B & Q8\_0 & 77 [90--99] & 26 [23--43] & 12 / 14 & 0 [0--5] & 1 [0--7] & 20 & -- \\
+Llama 3.2 1B & F16 & 77 [90--99] & 11 [8--23] & 5 / 6 & 0 [0--5] & 0 [0--5] & 5 & 80 \\
+Gemma 3 1B & F16 & 22 [19--38] & 3 [1--10] & 2 / 1 & 11 [8--23] & 1 [0--7] & 4 & 0 \\
+Qwen2.5 0.5B & F16 & 80 [95--100] & 12 [9--24] & 0 / 12 & 65 [71--88] & 5 [3--14] & 24 & 80 \\
 \bottomrule
 \end{tabular}
 \end{table*}

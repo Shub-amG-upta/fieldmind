@@ -198,7 +198,7 @@ and 49 of 598 calls on the 8 Gen 3, and 16 and 14 on the 8 Elite. Its newest sta
 We found no change anywhere else under the same tests. LiteRT on a MediaTek NPU, with the same model family compiled by Google for
 that chip, held in every tier, with two and three processes (0 of 4,484 calls). So did the board CPUs and GPUs, Apple's Metal GPU,
 the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU (0 of 3,900, including a median of
-101\,\textdegree C and two processes) and AMD's XDNA 2 NPU (0 of 1,100; two processes could not run there, as every call timed out in the NPU's command queue).
+101\,\textdegree C and two processes) and AMD's XDNA 2 NPU (0 of 5,530, including 500-token answers and up to eight clients queued on one server; two processes could not run there, as every call timed out in the NPU's command queue).
 
 \begin{figure}[t]
 \centering
@@ -208,7 +208,7 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
   ytick={1,...,11}, yticklabels={{AMD XDNA 2 NPU},{MediaTek NPU, LiteRT 2--3 proc.},{Intel NPU, up to 101\,\textdegree C},{Apple Neural Engine},{board CPU and GPU, Mac Metal},{LiteRT, 8 Elite, 2 proc.},{LiteRT, 8 Gen 3, 2 proc.},{Genie, 8 Elite, hot},{llama.cpp, 8 Gen 2},{llama.cpp, 8 Gen 3},{llama.cpp, 8 Elite}},
   ymin=0.4, ymax=12.4, point meta=explicit symbolic, nodes near coords, every node near coord/.append style={font=\scriptsize, color=black!75, anchor=west}, clip=false]
 \addplot[fill=racered!80, draw=none] coordinates {(30.5,11)[91 / 298]  (14.1,10)[42 / 298]  (0.3,9)[1 / 298]  (4.2,8)[89 / 2,100]  (3.5,7)[42 / 1,192]  (3.0,6)[36 / 1,196]};
-\addplot[fill=ctrlgray, draw=none] coordinates {(0,5)[0]  (0,4)[0 / 8,072]  (0,3)[0 / 3,900]  (0,2)[0 / 4,484]  (0,1)[0 / 1,100]};
+\addplot[fill=ctrlgray, draw=none] coordinates {(0,5)[0]  (0,4)[0 / 8,072]  (0,3)[0 / 3,900]  (0,2)[0 / 4,484]  (0,1)[0 / 5,530]};
 \draw[black!40, dashed] (axis cs:0,5.5) -- (axis cs:46,5.5);
 \node[ndnote, anchor=north east, text=racered, font=\scriptsize\bfseries] at (axis cs:46,12.3) {Qualcomm NPU};
 \node[ndnote, anchor=north east, text=black!60, font=\scriptsize\bfseries] at (axis cs:46,5.35) {everything else:\\never changed};
