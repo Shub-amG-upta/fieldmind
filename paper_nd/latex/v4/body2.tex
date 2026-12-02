@@ -93,6 +93,7 @@ mitigation & removes it? & time & energy \\
 \midrule
 \textbf{Fix A}: HMX multiplies on 1 thread & \textbf{yes} on v73, v75, v79 & 1.10 / 1.06 / 1.06$\times$ & v75 1.07--1.11$\times$, v79 1.01--1.32$\times$ \\
 \textbf{Fix B}: fewest threads (1 / 3) & \textbf{yes} on v73, v75, v79, but a different answer & v75 1.6--2.1$\times$, v79 1.07--1.12$\times$ & v75 1.85--1.90$\times$, v79 0.87$\times$ \\
+\textbf{admit requests one at a time} (two clients, one two-slot server) & \textbf{yes} on the NPU and on a laptop CPU (0 of 392 replies changed on each; 7 and 6 at once) & same throughput & -- \\
 HMX threads capped at 3 & no (v79: 18 / 18 vary) & -- & -- \\
 100\,\textmu s wait before output copy & in 100-call sessions, leaks over 300 warm calls (v79) & 1.17 / 1.20$\times$ & v75 1.13--1.16$\times$ \\
 re-ask the riskiest 20\,\% & no (catches 25--91\,\%) & 1.20$\times$ & $\approx$1.2$\times$ \\
@@ -110,7 +111,10 @@ default). When we ran it hot and back to back, it changed 0 of 596 calls for the
 (against 20). With Llama 3.1 8B, the largest model we ran, it gave one answer per prompt at about 5\,\% extra time. In the monitoring
 agent it changed 0 of 3,560 ticks, against 81 at the default in the same run. We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
-client on the same server repeats.
+client on the same server repeats. Admitting the two clients' requests one at a time removed it: no reply text changed (0 of 392,
+against 7 of 392 when both were admitted at once), at the same throughput. A laptop CPU with no NPU showed the same pattern (6 of
+392 replies, against none one at a time). Serving two requests in one batch can change an answer by itself, so part of this case is
+not the NPU race.
 
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
 Fix A per correct GSM8K answer, because its broken replies waste whole calls.
@@ -383,7 +387,7 @@ it (\appx{app:pitfalls}).
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
 overlap caused, in all three: run the NPU work one at a time. Two llama.cpp clients on one server changed 7 of 392 replies when their
-requests were admitted together and 0 when admitted one at a time. Two overlapping Genie processes changed 140 of 142 calls, and 0 of
+requests were admitted together and 0 when admitted one at a time, and a laptop CPU with no NPU behaved the same way (6 and 0). Two overlapping Genie processes changed 140 of 142 calls, and 0 of
 144 when the calls ran one after another. Two LiteRT processes changed 114 of 1,196 calls, and one process alone 0 of 598. Fix A does
 the same inside a single call: it runs the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
 closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
@@ -392,8 +396,8 @@ changed some calls when hot, with one process running one call at a time (\S\ref
 \textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
 come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
 of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so ``hot'' also means ``no idle time''.
-The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and no tool
-covers two clients sharing one server at the same time. Genie and LiteRT are closed, so we report their triggers and a remedy that works in front of them, not their causes.
+The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and two clients
+sharing one server at the same time need their requests admitted one at a time, which Fix A alone does not do. Genie and LiteRT are closed, so we report their triggers and a remedy that works in front of them, not their causes.
 The plant data of the agent are synthetic, and the agent runs on a laptop with only model calls on the device. Our llama.cpp results
 cover builds up to 17 November 2026.
 
