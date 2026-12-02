@@ -52,7 +52,8 @@ Google's LiteRT changed them when two processes shared the NPU. The same LiteRT 
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
 
 The conditions that make it worse are the normal ones. An agent or an assistant sends a long prompt (its instructions, tools,
-history and retrieved context) and calls the model again and again, so the chip warms up. The case in which answers repeat is a
+history and retrieved context) and calls the model again and again, so the chip warms up within a few
+calls~\cite{xiao2024pockets,tummalapalli2026}. The case in which answers repeat is a
 short prompt sent once to a cool chip. That is what a quick test or a demo looks like, and it is why the problem has gone unnoticed.
 
 We traced the llama.cpp case to its cause. Inside each HMX matrix multiply, several vector threads (HVX threads) hand data to
@@ -151,7 +152,11 @@ token ids, called 300 times back to back in one server session.
 model is normally used. They are not a corner case. An agent sends its instructions, its tool list and the retrieved context with
 every call. Our agent's prompts are about 1,000 tokens, the Tennessee Eastman prompts of FaultExplainer reach 2,500, and a chat with
 history or a question about a document grows in the same way. An agent also calls the model again and again. Ours calls it every 5
-seconds for as long as it runs, so the NPU gets no rest and the chip warms up. The stress protocol is this same use, compressed:
+seconds for as long as it runs, so the NPU gets no rest and the chip warms up. Others measured the same on phones. On a phone with
+the Snapdragon 8 Gen 3, the chip of our 8 Gen 3 board, ``only a few consecutive inference runs are sufficient to trigger CPU frequency
+reduction due to thermal throttling'', and with long prompts the frequency dropped within the first one or two runs~\cite{xiao2024pockets}.
+A study of sustained inference on a Galaxy S24 Ultra and an iPhone 16 Pro concluded that on phones ``thermal management supersedes
+peak compute as the primary constraint''~\cite{tummalapalli2026}. The stress protocol is this same use, compressed:
 long prompts, back to back, until the chip is warm. The exception is a short prompt sent once to a cool chip. That is what a quick
 test, a demo or a first check of a new backend looks like, and we show in \S\ref{sec:heat} that it is exactly the case in which the
 race stays hidden.
@@ -436,6 +441,19 @@ whose answer changed. Switching to 4-bit changes the wording far more often than
 
 \finding{5}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
+
+\subsection{Sampling does not hide it}
+\label{sec:sampling}
+You may also ask: in real use, apps sample with a temperature above 0 instead of decoding greedily, so their answers vary anyway;
+does the race still matter? It does. A team that wants repeatable sampled answers fixes the random seed, and with a fixed seed
+sampling is as repeatable as greedy decoding: the same logits and the same seed give the same token. The race changes the logits, so
+the seed no longer helps. We tested this on the 8 Gen 3 with the 3B model, our 20 agent prompts sent 5 times each and seed 42, at four
+settings registered before the first call: temperature 0.3, 0.8 and 1.2 with the server's default top-k and top-p truncation, and
+temperature 0.8 with truncation switched off (Figure~\ref{fig:sampling}). Without the fix, every prompt varied at every setting, and
+the reply text itself changed on 8 to 15 of the 20 prompts. With Fix A (\S\ref{sec:fixes}), none varied. The share of changed
+replies differs between settings, but no setting we tried hides the race.
+
+\input{v4/fig_sampling.tex}
 
 % ---------------------------------------------------------------- The cause
 \section{The Cause in llama.cpp}
