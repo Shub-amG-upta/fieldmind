@@ -82,7 +82,7 @@ copy is a useful probe but leaks on the 8 Elite. Re-asking risky replies and maj
 remove the race.
 
 \begin{table}[t]
-\caption{Fixes and alternatives (registered). ``Removes it'' = no prompt varies in either pass. Time and energy are per call,
+\caption{Fixes and alternatives (registered). \emph{Removes it} = no prompt varies in either pass. Time and energy are per call,
 relative to the default on the same chip. Energy is the boards' fuel-gauge reading, as read.}
 \label{tab:fix}
 \scriptsize
@@ -105,7 +105,7 @@ majority vote of 3 & no & 3$\times$ & $\approx$3$\times$ \\
 \textbf{Where Fix A holds.} We tested it under every condition that made the default worse, including the normal-use conditions of
 long prompts and a hot chip. It changed no call under background CPU load (0 of 596), at any of the four sampling settings of
 Figure~\ref{fig:sampling}, on prompts up to 2,500
-tokens, with 8-bit and 16-bit weights, and with the community ``Q4\_0'' and Q4\_K\_M files (0 of 596 in each, against 572 at the
+tokens, with 8-bit and 16-bit weights, and with the community Q4\_0 and Q4\_K\_M files (0 of 596 in each, against 572 at the
 default). When we ran it hot and back to back, it changed 0 of 596 calls for the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3
 (against 571, 497 and 427 at the default), 0 of 596 for the 3B on the 8 Elite (against 553), and no token on the 8 Gen 2 phone
 (against 20). With Llama 3.1 8B, the largest model we ran, it gave one answer per prompt at about 5\,\% extra time. In the monitoring
@@ -129,7 +129,7 @@ and 277 and 286 at 0\,\textmu s. We fitted the same form on the 8 Elite's own fi
 four arms, with different constants ($a = -1.61$, $b = 1.01$, $c = 3.67$). Heat counts about half as much there.
 
 \textbf{New sessions and the next day.} We froze the 8 Gen 3 model and applied it to a new session. It held again, with every arm
-within 10 calls of the prediction. On a new 8 Elite session it read ``partly'', with three arms close and one off. For deployment, the
+within 10 calls of the prediction. On a new 8 Elite session it read \emph{partly}, with three arms close and one off. For deployment, the
 temperature-only version is what matters. We fitted it on one day and predicted a session at least 12 hours later. Every day-2 bin
 with at least 20 calls fell inside the band on both chips (for example 204 observed against 198 predicted at 60\,\textdegree C on
 the 8 Gen 3, \appx{app:risk}).
@@ -376,8 +376,8 @@ cover builds up to 17 November 2026.
 \label{sec:related}
 \textbf{Nondeterminism on GPUs and CPUs.} LLM serving on GPUs varies mainly because the batch around a request changes, while typical
 forward-pass kernels repeat exactly~\cite{tm2025}; batch size, GPU count and GPU type change greedy outputs~\cite{yuan2025}. Split-K
-reductions with atomic adds can differ on every run, yet ``run-to-run determinism on a single device is typically
-guaranteed''~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, and deterministic
+reductions with atomic adds can differ on every run, yet the authors treat run-to-run determinism on a single device as
+the usual case~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, and deterministic
 parallel sums can cost little~\cite{shanmugavelu2024}. The closest study of inference, on 75 platforms, found that CPUs never varied and
 that GPUs varied only through a per-session choice of algorithm, and explicitly ruled out races~\cite{schlogl2023}. We find the opposite
 case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat. Changing the number format or the kernel also changes

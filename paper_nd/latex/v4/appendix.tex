@@ -31,22 +31,22 @@ G3: default start, guard with three canaries. G1c: fix on from the start, guard 
 measures & A call is \emph{changed} if its full record differs from the fix record of its prompt (from C\_a and C\_b, which must agree).
 \emph{sw\_check}: the block check at which the guard switched (6 if never). \emph{exposure}: changed calls in the blocks before the
 switch. \emph{after\_varying}: prompts with any changed call from the switch block on. \\
-readings & R1 (per variant, both arms): ``works'' if sw\_check $\le 2$ and after\_varying $\le 1$ in both arms, ``does not work'' if an
-arm never switches or has after\_varying $\ge 3$, else ``partial''. R2: ``3 canaries detect earlier'' if sw\_check(G3) $\le$
-sw\_check(G1) in both passes and $<$ in one. R3: false alarms on the G1c arms, as counted. R4: ``the default varies'' if both D arms
-have at least 3 of 20 prompts varying. If the default repeats, R1 and R2 give no reading. R5: ``the kit's fix holds'' if both C arms
+readings & R1 (per variant, both arms): \emph{works} if sw\_check $\le 2$ and after\_varying $\le 1$ in both arms, \emph{does not work} if an
+arm never switches or has after\_varying $\ge 3$, else \emph{partial}. R2: \emph{3 canaries detect earlier} if sw\_check(G3) $\le$
+sw\_check(G1) in both passes and $<$ in one. R3: false alarms on the G1c arms, as counted. R4: \emph{the default varies} if both D arms
+have at least 3 of 20 prompts varying. If the default repeats, R1 and R2 give no reading. R5: \emph{the kit's fix holds} if both C arms
 have at most 1 prompt varying. \\
 validity & V1 the two C arms agree. V2 the package equals the manifest at every start. V3 every lane log shows the registered threads,
 every layer offloaded, a nonzero NPU buffer, and the fix line off or on exactly as the arm requires. V4 each G arm has 5 guard events
-and a restart exactly where an event says ``switched''. V5 the driver log holds the NDGuard commit. Any failure gives ``no reading''. \\
-claim allowed & If R1 reads ``works'' or ``partial'' for G1, the paper may say that NDGuard switches within N checks on the released
+and a restart exactly where an event says \emph{switched}. V5 the driver log holds the NDGuard commit. Any failure gives \emph{no reading}. \\
+claim allowed & If R1 reads \emph{works} or \emph{partial} for G1, the paper may say that NDGuard switches within N checks on the released
 kit, with N the largest sw\_check, for this chip, model and prompt set only. \\
 our guess & G1 switches at the 2nd or 3rd check. G3 earlier or equal. No false alarms. \\
 limits & One model and one chip per run. Two passes per variant, so R2 has little power. The canary prompts are the first three of
 the file, a choice and not derived. The blocks before a switch are unprotected by design. Heat is controlled only by the cooling
 rule. \\
 \midrule
-outcome & R1: ``partial'' with one canary (switch at checks 3 and 2), ``works'' with three (1 and 2). R2: three canaries detect
+outcome & R1: \emph{partial} with one canary (switch at checks 3 and 2), \emph{works} with three (1 and 2). R2: three canaries detect
 earlier. R3: no false alarm in 10 checks. R4: the default varies. R5: the kit's fix holds (Table~\ref{tab:detect}b). \\
 \bottomrule
 \end{tabular}
@@ -203,7 +203,7 @@ Most calls fall between 70 and 85\,\textdegree C, the plateau that a warm chip r
 which hold few calls.
 
 \begin{table}[H]
-\caption{Held-out pass of the risk-model run (8 Gen 3, M9-S172), per wait and temperature bin. ``model'' is Equation~\ref{eq:risk}
+\caption{Held-out pass of the risk-model run (8 Gen 3, M9-S172), per wait and temperature bin. \emph{model} is Equation~\ref{eq:risk}
 with the frozen constants at the bin's centre. Bins hold calls with a temperature sample, so a wait's bins can add up to fewer than
 its 298 calls. Written by \texttt{tab\_riskbins.py}.}
 \label{app:riskbins}
@@ -241,7 +241,7 @@ chip & bin & observed & predicted \\
 \end{table}
 
 \textbf{A fresh 8 Elite session.} We froze the 8 Elite's own model from its first pass and applied it to a new session (2,314 calls,
-1,226 changed). The reading was ``partly''. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
+1,226 changed). The reading was \emph{partly}. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
 arm counts were close (observed against predicted: 222 and 230 at 0\,\textmu s, 166 and 179 at 30\,\textmu s, 54 and 42 and 52 and 45 at
 100\,\textmu s). One arm was off: 161 observed against 126 predicted at 60\,\textmu s in the second pass.
 
@@ -253,7 +253,7 @@ however, calls started cool were clean 98 to 100\,\% of the time even at 2,000 t
 second was a margin law that flags the replies with the smallest gap between the two most likely tokens. It ranked settings correctly
 and found the changing prompts in three of four arms, but missed the rate in two of four (Table~\ref{app:pred}). Re-asking the
 20\,\% of replies it flags caught 42\,\% and 91\,\% of changes on the 8 Gen 3, but only 25 to 35\,\% on the 8 Elite, where broken
-``@'' replies dominate and are not driven by margins. MarginGate uses a similar margin trigger to repair batch-induced flips on
+@ replies dominate and are not driven by margins. MarginGate uses a similar margin trigger to repair batch-induced flips on
 GPUs~\cite{chu2026}.
 
 \begin{table}[H]
@@ -283,7 +283,7 @@ predict a new model's risk. The stress protocol or the phone checker has to meas
 Table~\ref{app:guardblocks} gives the per-block counts behind Figure~\ref{fig:guard}, for each pass separately. The unguarded default
 shows why a canary sent early can miss the race. In the first block of the 8 Gen 3 only 3 of 20 calls changed, against 17 to 20 in
 every later block. Before the released program we tested the same policy with research scripts (Table~\ref{app:canary}). Its reading
-was ``partial'' on both chips. On the 8 Elite the canary once missed a race that was already there: in the first 40 calls of one
+was \emph{partial} on both chips. On the 8 Elite the canary once missed a race that was already there: in the first 40 calls of one
 default run 15 of 20 prompts varied while both canary pairs came out equal.
 
 \begin{table}[H]
@@ -403,11 +403,11 @@ and 300 calls per band).}
 \end{figure}
 
 \textbf{Broken replies on the 8 Elite.} The spread in Figure~\ref{fig:teaser} has a visible part. Table~\ref{app:gsm} lists, for each of
-the ten passes, the accuracy and the number of replies that collapsed into ``@'' tokens. With the fix no pass had a broken reply.
+the ten passes, the accuracy and the number of replies that collapsed into @ tokens. With the fix no pass had a broken reply.
 
 \begin{table}[H]
 \caption{GSM8K on the 8 Elite, the ten identical passes of Figure~\ref{fig:teaser} (100 questions each): accuracy and broken
-(``@'') replies at the default. With the fix every pass scored 0.72 with no broken reply.}
+(@) replies at the default. With the fix every pass scored 0.72 with no broken reply.}
 \label{app:gsm}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
@@ -552,10 +552,10 @@ Four problems silently corrupted our early measurements. Each is easy to miss an
 
 \textbf{The device date is an input.} The chat templates of current models write the device's date into the system prompt. The
 boards' clocks reset on every reboot, so a reboot can change the prompt. Changing only that date line changed about one reply in
-five. An early observation that ``the CPU changes its answers after a reboot'' was entirely this effect, and a later boot on the
+five. An early observation that \emph{the CPU changes its answers after a reboot} was entirely this effect, and a later boot on the
 original date matched exactly. Pin the date, or send token ids.
 
-\textbf{``Q4\_0'' files are not pure.} Published files labelled Q4\_0 contain tensors in other formats (Q4\_1, Q6\_K). On the 8 Gen 3
+\textbf{Q4\_0 files are not pure.} Published files labelled Q4\_0 contain tensors in other formats (Q4\_1, Q6\_K). On the 8 Gen 3
 the race and the fix behaved the same with the community 3B file as with ours. We built every model with a fixed recipe and accepted a
 server only if its startup log showed every layer on the NPU, which the default log level does not print.
 
@@ -634,7 +634,7 @@ format ran twice at the default threads and twice on one HVX thread (80 prompts 
 every prompt. The race column splits into prompts whose two default runs disagreed with each other, and prompts whose two default runs
 agreed but differed from the one-thread answer. Qwen3's 16-bit file could not be placed on the NPU (memory mapping failed), and
 loading the 3B's 16-bit file restarted the board twice, so neither has an F16 column. The Llama template writes the date into
-every prompt and M9-S226 did not fix it, so the two Llama ``4-bit vs reference'' columns come from a registered re-run with the date
+every prompt and M9-S226 did not fix it, so the two Llama \emph{4-bit vs reference} columns come from a registered re-run with the date
 fixed (M9-S230 part B; M9-S226 had read 77 and 3 for the 3B and 72 and 0 for the 1B). Llama 1B's race columns also come from a
 registered re-run with the date fixed (M9-S231; M9-S226 had read 12 at 4-bit and 13 at 8-bit). All other columns are M9-S226's.
 
@@ -712,7 +712,7 @@ This appendix gives the full tables behind the main text: the evidence for the c
 every mitigation (Table~\ref{app:cost}), the weight formats (Table~\ref{app:format}), the Genie and LiteRT runs
 (Tables~\ref{app:genie} and~\ref{app:litert}), the other models (Table~\ref{app:models}), heat against session age
 (Table~\ref{app:age}), what the race does to the answers (Table~\ref{app:answers}) and where Fix A was tested (Table~\ref{app:robust}).
-In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest threads'' means Fix B. ``Odd'' means changed.
+In these tables \emph{HMX cap} and \emph{HMX on 1 thread} mean Fix A, and \emph{fewest threads} means Fix B. \emph{Odd} means changed.
 
 \begin{table*}[!htbp]
 \caption{The evidence chain for the llama.cpp variation: what is shown, what is inferred, what is open.}
@@ -729,14 +729,14 @@ In these tables ``HMX cap'' and ``HMX on 1 thread'' mean Fix A, and ``fewest thr
 5 & it starts in the prompt pass & shown & 99.5\,\% of first differences in prefill \\
 6 & it needs a full graph, not one operation & shown (negative) & 0 / 5,250 op-audit cases, 0 / 4,000 repeated multiplies, short chains rarely, never reproducibly \\
 7 & it is a data race, not floating-point reordering & supported by three lines & (a) code: inside an HMX multiply the thread count only splits three element-wise stages (activation conversion, weight dequantization, output copy), and HMX sums k in a fixed order, so threads cannot change the arithmetic (source reading), (b) data: the fix returns the default's own race-free answer bit for bit (38--40\,\% of default calls equal it, 1,342 / 1,344 changed calls are one-offs, post hoc), (c) timing: a 100\,\textmu s wait before the output copy fixes v75 up to $\sim$1,400 tokens, and a tile probe finds 0 wrong copies while the share falls, so observing it moves it \\
-8 & heat amplifies it & shown on both chips (registered) & randomised blocks: v79 $p = 0.005$, v75 $p = 0.042$, $p = 0.116$ (registered ``no heat effect''), then the powered run: hot 464 / 478 against cool 423 / 480 odd, $\mathbf{p = 5\times 10^{-8}}$ (first 4 calls of each block, registered secondary: $p = 8\times 10^{-14}$). Post hoc, the ``cool'' blocks stay cool for only $\sim$4 long prompts: on those calls cool against hot is 0.52 against 0.84, 0.47 against 0.83, 0.63 against 0.90 odd ($p$ 0.0001, 0.00006, 0.0007), and the odds rise $\times$1.9--2.8 per 10\,\textdegree C. The powered run tested this as its registered secondary (above). \\
+8 & heat amplifies it & shown on both chips (registered) & randomised blocks: v79 $p = 0.005$, v75 $p = 0.042$, $p = 0.116$ (registered \emph{no heat effect}), then the powered run: hot 464 / 478 against cool 423 / 480 odd, $\mathbf{p = 5\times 10^{-8}}$ (first 4 calls of each block, registered secondary: $p = 8\times 10^{-14}$). Post hoc, the \emph{cool} blocks stay cool for only $\sim$4 long prompts: on those calls cool against hot is 0.52 against 0.84, 0.47 against 0.83, 0.63 against 0.90 odd ($p$ 0.0001, 0.00006, 0.0007), and the odds rise $\times$1.9--2.8 per 10\,\textdegree C. The powered run tested this as its registered secondary (above). \\
 9 & which HMX matmuls carry it & shown, chip-specific & v75: the feed-forward matmuls, v79: both classes are needed and the remainder lies outside the feed-forward layers and the output head (token embedding 20 / 20, feed-forward + token embedding 5 / 6 varying) \\
 10 & which stage of the multiply & shown (pairs) & one stage on one thread: v75 none, v79 the output copy, \textbf{dequantization + output copy together on one thread remove it on both chips} (on v79 also activation + output, not activation + dequantization) \\
-11 & which hand-off & shown by placement & one 100\,\textmu s wait per arm: \textbf{before the output copy 0 / 0 on both chips}, after the DMA and after dequantization 1--3 prompts on v75, 0--1 on v79, on the HMX thread before \texttt{done} 4 / 2 on v75, 0 / 0 on v79, once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 ``one hand-off: output'', v79 ``several hand-offs: a timing effect'' \\
+11 & which hand-off & shown by placement & one 100\,\textmu s wait per arm: \textbf{before the output copy 0 / 0 on both chips}, after the DMA and after dequantization 1--3 prompts on v75, 0--1 on v79, on the HMX thread before \texttt{done} 4 / 2 on v75, 0 / 0 on v79, once before the loop and an HMX release-and-retake do nothing (20 / 20, both chips). Registered: v75 \emph{one hand-off: output}, v79 \emph{several hand-offs: a timing effect} \\
 12 & what it is not & refuted (registered) & a work-queue worker running a task twice (the counter works on both chips), a missing memory barrier (barriers added on the producer side, on the consumer side, or only after each HMX job: all still varied, the last on 20 / 20 prompts, M9-S228), the pipelined overlap of HMX and HVX work as the sole cause (synchronous loop 2 / 4 varying on v75, 17 / 16 on v79, over 300 warm calls on v75 16 / 20 in pass a and 20 / 20 in pass b (74 of 298 calls odd)), the idle HMX thread's HVX release (20 / 20 both chips), an HMX unlock, overlapping buffers (the layout code allocates every live buffer separately) \\
-13 & it is a timing margin that heat erodes & margin inferred, not observed, a relation of temperature and wait to the change rate forward-tested on both chips (M9-S172), constants per chip (M9-S176 ``partly'') & a fresh session on a cool chip gives the race-free answer on 75--100\,\% of its first 20 calls, then it switches on within 20--60 calls (both chips, 11 arms), shorter waits fail earlier as the chip warms (wait sweep), 100\,\textmu s held over 300 calls on v75 but not on the hotter v79 (post hoc). \textbf{Registered (v75): logit $P(\text{changed}) = 0.80 + 2.00\,(T - 60\,\text{\textdegree C})/10 - 5.91\,\mathrm{wait}/100\,\text{\textmu s}$, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100\,\textmu s), 165 vs 177 (60\,\textmu s), 249 vs 251 (30\,\textmu s), 286 vs 277 (0\,\textmu s): ``the margin law holds forward''} (2 of 4 arms within the 15-call tolerance rather than 2 SD), 8 Elite: holds forward, 4 of 4 arms within 2 SD alone (Section~\ref{sec:eval}). \\
+13 & it is a timing margin that heat erodes & margin inferred, not observed, a relation of temperature and wait to the change rate forward-tested on both chips (M9-S172), constants per chip (M9-S176 \emph{partly}) & a fresh session on a cool chip gives the race-free answer on 75--100\,\% of its first 20 calls, then it switches on within 20--60 calls (both chips, 11 arms), shorter waits fail earlier as the chip warms (wait sweep), 100\,\textmu s held over 300 calls on v75 but not on the hotter v79 (post hoc). \textbf{Registered (v75): logit $P(\text{changed}) = 0.80 + 2.00\,(T - 60\,\text{\textdegree C})/10 - 5.91\,\mathrm{wait}/100\,\text{\textmu s}$, fitted on pass a, predicted every pass-b arm: changed calls 38 vs 26 observed (100\,\textmu s), 165 vs 177 (60\,\textmu s), 249 vs 251 (30\,\textmu s), 286 vs 277 (0\,\textmu s): \emph{the margin law holds forward}} (2 of 4 arms within the 15-call tolerance rather than 2 SD), 8 Elite: holds forward, 4 of 4 arms within 2 SD alone (Section~\ref{sec:eval}). \\
 14 & the instruction & open & which completion wait or fence the backend lacks needs the Hexagon HMX / VTCM ordering rules, every probe that could observe the late write moves the race, the one documented candidate we could build, a DMA completion barrier (\texttt{dmsyncht}) after every DMA completion poll, is \textbf{not testable}: the server aborts on the first prompt on both chips (\texttt{dspqueue\_read failed: 0x2e}, QuRT's own \texttt{dmsyncht} wrapper is a kernel call, not the bare instruction) \\
-15 & Genie and LiteRT share the cause & not claimed & closed kernels, different triggers (heat, a second process), the claim is ``the Qualcomm NPU stack is not reliably repeatable under stress'', not ``one bug'' \\
+15 & Genie and LiteRT share the cause & not claimed & closed kernels, different triggers (heat, a second process), the claim is \emph{the Qualcomm NPU stack is not reliably repeatable under stress}, not \emph{one bug} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -765,7 +765,7 @@ the DMA completion barrier (\texttt{dmsyncht}) & not testable: the server aborts
 \end{table*}
 
 \begin{table}[H]
-\caption{Weight format. Prompts varying (of 20) in the two default passes, with the fix, no prompt varied in any arm of any row. ``Changed'' = calls whose record differs from the fix's.}
+\caption{Weight format. Prompts varying (of 20) in the two default passes, with the fix, no prompt varied in any arm of any row. \emph{Changed} = calls whose record differs from the fix's.}
 \label{app:format}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
