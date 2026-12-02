@@ -573,10 +573,12 @@ Table~\ref{app:quanttab} gives every number behind Figure~\ref{fig:quant}, with 
 format ran twice at the default threads and twice on one HVX thread (80 prompts each time); the one-thread runs repeated themselves on
 every prompt. The race column splits into prompts whose two default runs disagreed with each other, and prompts whose two default runs
 agreed but differed from the one-thread answer. Qwen3's 16-bit file could not be placed on the NPU (memory mapping failed), and
-loading the 3B's 16-bit file restarted the board twice, so neither has an F16 column.
+loading the 3B's 16-bit file restarted the board twice, so neither has an F16 column. The Llama template writes the date into
+every prompt and M9-S226 did not fix it, so the two Llama ``4-bit vs reference'' columns come from a registered re-run with the date
+fixed (M9-S230 part B; M9-S226 had read 77 and 3 for the 3B and 72 and 0 for the 1B). All other columns are M9-S226's.
 
 \begin{table*}[!htbp]
-\caption{Quantization next to the race, 8 Gen 3, 80 agent prompts, temperature 0 (M9-S226, registered). Counts are prompts of 80.}
+\caption{Quantization next to the race, 8 Gen 3, 80 agent prompts, temperature 0 (M9-S226, registered; Llama quantization columns M9-S230, date fixed). Counts are prompts of 80.}
 \label{app:quanttab}
 \footnotesize
 \begin{tabular}{@{}llrrcrrrr@{}}
@@ -585,9 +587,9 @@ loading the 3B's 16-bit file restarted the board twice, so neither has an F16 co
 \cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
 model & reference & 4-bit vs reference & race, 4-bit & runs differ / repeat & 4-bit vs reference & race, 4-bit & 8-bit & 16-bit \\
 \midrule
-Llama 3.2 3B & Q8\_0 & 77 [90--99] & 20 [17--35] & 11 / 9 & 3 [1--10] & 0 [0--5] & 24 & -- \\
+Llama 3.2 3B & Q8\_0 & 76 [88--98] & 20 [17--35] & 11 / 9 & 5 [3--14] & 0 [0--5] & 24 & -- \\
 Qwen3 1.7B & Q8\_0 & 74 [85--97] & 13 [10--26] & 0 / 13 & 2 [1--9] & 1 [0--7] & 14 & -- \\
-Llama 3.2 1B & F16 & 72 [81--95] & 12 [9--24] & 0 / 12 & 0 [0--5] & 0 [0--5] & 13 & 0 \\
+Llama 3.2 1B & F16 & 77 [90--99] & 12 [9--24] & 0 / 12 & 0 [0--5] & 0 [0--5] & 13 & 0 \\
 Gemma 3 1B & F16 & 21 [18--37] & 4 [2--12] & 0 / 4 & 10 [7--22] & 2 [1--9] & 2 & 1 \\
 Qwen2.5 0.5B & F16 & 80 [95--100] & 16 [13--30] & 0 / 16 & 69 [77--92] & 4 [2--12] & 28 & 4 \\
 \bottomrule

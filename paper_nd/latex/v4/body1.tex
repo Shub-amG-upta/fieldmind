@@ -372,11 +372,13 @@ You may ask: quantization already changes answers, so why worry about a race? We
 on the 8 Gen 3, at temperature 0, with a design registered before the first call. We ran five models at 4-bit (Q4\_0), 8-bit (Q8\_0)
 and 16-bit (F16) weights. \emph{Quantization} is how often the 4-bit file gives a different answer from the 16-bit file of the same
 model. (For Qwen3 and the 3B we compared with the 8-bit file: Qwen3's 16-bit file could not be placed on the NPU, and loading the 3B's
-restarted the board twice.) \emph{The race} is how often the 4-bit file, run at its default threads, gives a different answer from the
+restarted the board twice.) The Llama chat template writes the date into every prompt, and our first run did not fix it, so we
+re-ran the Llama quantization comparison with the date fixed and use that run here (Llama 1B: 77 of 80 prompts instead of 72).
+\emph{The race} is how often the 4-bit file, run at its default threads, gives a different answer from the
 same file run on one thread, the setting with no race. We looked at two things: the words of the reply, and the agent's top
 diagnosis, which is what an engineer acts on. Figure~\ref{fig:quant} shows the result. There are four points.
 
-\emph{Quantization changes the words far more.} Switching to 4-bit changed the reply text on 72 to 80 of 80 prompts in four models,
+\emph{Quantization changes the words far more.} Switching to 4-bit changed the reply text on 74 to 80 of 80 prompts in four models,
 and on 21 in Gemma. The race changed 4 to 20. In every model the gap is larger than the statistical uncertainty. This matches GPU
 work, where switching between two 16-bit formats changed 49 to 100\,\% of greedy outputs~\cite{du2026}.
 
@@ -428,7 +430,7 @@ difference from the one-thread answer. Sustained, hot use raises the rate (\S\re
 \caption{Quantization next to the race (8 Gen 3, five models, 80 agent prompts, temperature 0, registered). Bars count the prompts
 whose answer changed. Switching to 4-bit changes the wording far more often than the race. Neither often changes the diagnosis.}
 \label{fig:quant}
-\Description{Two bar charts over five models. Wording changed by 4-bit weights: 77, 74, 72, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 12, 4 and 16. Top diagnosis changed by 4-bit weights: 3, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
+\Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 12, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
 \end{figure}
 
 \finding{5}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the

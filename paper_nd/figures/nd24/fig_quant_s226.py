@@ -23,6 +23,11 @@ RUN = ROOT / "results/nd/m9_s226_sm8650"
 MODELS = [(5, "llama3b", "Q8_0"), (4, "qwen3", "Q8_0"), (3, "llama1b", "F16"), (2, "gemma1b", "F16"), (1, "qwen05", "F16")]
 
 
+PINNED = ROOT / "results/nd/m9_s230_sm8650"   # M9-S230 part B: Llama quant pairs re-run with the template date pinned
+PINNED_MODELS = ("llama1b", "llama3b")        # registered: part B read "differs" (llama1b text), so both Llama quant shares
+                                              # come from the date-pinned rows; thread / rerun stay M9-S226's
+
+
 def counts(model: str, ref: str, lv: str) -> dict:
     q4 = RUN / f"{model}__Q4_0"
     n1, dd = by_prompt(load(q4 / "N1.jsonl"), lv), by_prompt(load(q4 / "D.jsonl"), lv)
@@ -31,6 +36,12 @@ def counts(model: str, ref: str, lv: str) -> dict:
     rerun = sum(len(set(dd[p])) > 1 for p in ps)
     thread = sum(len(set(dd[p])) == 1 and dd[p][0] != modal(n1[p]) for p in ps)
     quant = sum(modal(n1[p]) != modal(rn1[p]) for p in ps)
+    if model in PINNED_MODELS:
+        pa = by_prompt(load(PINNED / f"B_{model}__Q4_0" / "N1.jsonl"), lv)
+        pb = by_prompt(load(PINNED / f"B_{model}__{ref}" / "N1.jsonl"), lv)
+        pp = sorted(set(pa) & set(pb))
+        assert len(pp) == len(ps), (model, lv, len(pp), len(ps))
+        quant = sum(modal(pa[p]) != modal(pb[p]) for p in pp)
     return {"n": len(ps), "quant": quant, "thread": thread, "rerun": rerun}
 
 
