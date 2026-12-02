@@ -381,11 +381,19 @@ filled the board's memory after about 36 calls. And a cached copy of a prompt ev
 which changes some replies, the same way every time, on the CPU as well. None of these is the NPU race, but each can be mistaken for
 it (\appx{app:pitfalls}).
 
+\textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
+overlap caused, in all three: run the NPU work one at a time. Two llama.cpp clients on one server changed 7 of 392 replies when their
+requests were admitted together and 0 when admitted one at a time. Two overlapping Genie processes changed 140 of 142 calls, and 0 of
+144 when the calls ran one after another. Two LiteRT processes changed 114 of 1,196 calls, and one process alone 0 of 598. Fix A does
+the same inside a single call: it runs the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
+closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
+changed some calls when hot, with one process running one call at a time (\S\ref{sec:onlyqc}).
+
 \textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
 come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
 of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so ``hot'' also means ``no idle time''.
 The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and no tool
-covers two clients sharing one server at the same time. Genie and LiteRT are closed, so we report their triggers, not their causes.
+covers two clients sharing one server at the same time. Genie and LiteRT are closed, so we report their triggers and a remedy that works in front of them, not their causes.
 The plant data of the agent are synthetic, and the agent runs on a laptop with only model calls on the device. Our llama.cpp results
 cover builds up to 17 November 2026.
 
