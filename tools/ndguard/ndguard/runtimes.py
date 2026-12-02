@@ -34,8 +34,10 @@ RESUME_C = 60.0                  # the cool-start gate of the Genie overlap runs
 # ---------------------------------------------------------------- what is on the NPU
 def npu_clients(serial: str, node: str = NPU_NODE, run: Callable = subprocess.run) -> list[dict]:
     """Processes (of the adb shell's uid) that hold the NPU node open: [{"pid", "cmd"}]."""
-    script = (f'for d in /proc/[0-9]*; do ls -l $d/fd 2>/dev/null | grep -q {node} && '
-              f'echo "${{d#/proc/}} $(tr "\\0" " " < $d/cmdline | cut -c1-200)"; done')
+    # One `find` over every fd link (about 0.07 s on the SM8750). The first version ran `ls` once per process (about 4 s per scan,
+    # longer than a 4.4 s Genie call) and saw no Genie process in M9-S227c's probe (S, 3 Dec 2026). Output format unchanged.
+    script = (f'for p in $(find /proc/[0-9]*/fd -lname {node} 2>/dev/null | cut -d/ -f3 | sort -u); do '
+              f'echo "$p $(tr "\\0" " " < /proc/$p/cmdline | cut -c1-200)"; done')
     p = run(["adb", "-s", serial, "shell", script], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
     out = []
     for ln in (p.stdout or "").splitlines():
