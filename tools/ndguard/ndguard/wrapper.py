@@ -19,8 +19,10 @@ from .guard import Guard, NoFixInBuild, SwitchFailed
 
 
 class GuardedClient:
-    def __init__(self, url: str, guard: Guard, call_fn: Callable = chat_call, strict: bool = False, block: int = core.BLOCK):
+    def __init__(self, url: str, guard: Guard, call_fn: Callable = chat_call, strict: bool = False, block: int = core.BLOCK,
+                 serializer=None):
         self.url, self.guard, self._call, self.strict, self.block = url, guard, call_fn, strict, block
+        self.serializer = serializer          # runtimes.SerializeCalls: once its remedy is applied, calls run under its lock
         self.calls, self.events, self.errors, self.unguarded = 0, [], [], False
         self._lock = threading.RLock()
 
@@ -42,8 +44,11 @@ class GuardedClient:
         with self._lock:
             self._check_if_due()
             self.calls += 1
-            reply = self._call(self.url, req, **kw)
+            fn = lambda: self._call(self.url, req, **kw)  # noqa: E731
+            reply = self.serializer.run(fn) if self.serializer is not None else fn()
             reply["ndguard"] = {"capped": self.guard.policy.capped, "switches": self.guard.policy.switches, "unguarded": self.unguarded}
+            if self.guard.triggers:
+                reply["ndguard"]["trigger_actions"] = self.guard.trigger_actions
             return reply
 
     def status(self) -> dict:
