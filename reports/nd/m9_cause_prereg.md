@@ -6849,3 +6849,18 @@ Same build, arms, preflight, validity, measure and reading; changed only: board 
 **What the paper does (fixed now).** If any combo reads "differs" at either level: Figure 6, §4.5's race numbers and app:quanttab's Llama race columns use the S231 counts for both Llama models, with one clause saying why (as for S230). If all hold: no change to any number; the appendix may add one clause that a date-pinned re-run gave race shares inside M9-S226's intervals. No other model is touched (Qwen and Gemma templates insert no date).
 **Our guess.** Holds for all (the race comes from the backend, not the prompt's date line); the 3B Q4_0 rerun share may move most because it is the only model whose two default runs disagreed in S226.
 **Order and time.** Starts now (SM8650 idle since M9-S230 ended at 14:52); 10 arms, ~2.5-3 h.
+
+### M9-S231 result, partial (laptop clock 16:28-16:35, 2026-12-02)
+Llama 1B: all three formats done (N1 + D, 160 rows each, valid). Llama 3B: Q4_0 N1 done (160 rows); the D arm's server **failed to start** at 16:28 after the cooling wait saw the CPU climb from 48 to 95.3 °C and fall back (nothing of ours was running then); the driver stopped (rc=1) and the SM8650 then dropped off USB (not listed by `adb devices` or macOS). 3B Q4_0 D and 3B Q8_0 are not run.
+
+| combo | level | race, date pinned (S231) | race, M9-S226 [Wilson 95 %] | reading |
+|---|---|---|---|---|
+| llama1b Q4_0 | text / json | 7 / 80 | 12 / 80 [8.8-24.4 %] | differs |
+| llama1b Q4_0 | top | 0 / 80 | 0 / 80 | holds |
+| llama1b Q8_0 | text / json | 4 / 80 | 13 / 80 [9.8-25.8 %] | differs |
+| llama1b Q8_0 | top | 0 / 80 | 0 / 80 | holds |
+| llama1b F16 | all | 0 / 80 | 0 / 80 | holds |
+| llama3b Q4_0, Q8_0 | — | — | — | no reading: not run |
+
+**Rule fired** ("differs" for a combo). Per the amendment, Figure 6, §4.5 and app:quanttab will use S231 race counts for **both** Llama models; the paper edit is held until the 3B arms finish so the figure is never half-switched. The pinned shares are lower, not higher: with the date unpinned, part of M9-S226's 1B race share was not the race. Why (e.g. arms on different calendar days) is **not tested** and not claimed.
+**Resume:** when the board is back, re-run `results/nd/run_m9_s231.sh` (it skips finished arms; 3B Q4_0 D, then 3B Q8_0 N1 + D, ~1 h).
