@@ -401,8 +401,9 @@ audits and safety reviews assume.
 (0 to 4).
 
 This run was the mildest case we measured: two short runs from a cool chip. In four models the two default runs agreed with each other
-and differed only from the one-thread answer, which is a slightly different computation (\S\ref{sec:fixes}). Only the 3B changed between
-its two runs (11 of 80 prompts). If you compare with Table~\ref{tab:models}, Llama 1B shows 0 there and 7 here. Both are
+and differed only from the one-thread answer. That difference is not run-to-run change: the one-thread setting is a slightly
+different computation (\S\ref{sec:fixes}), and its difference repeats exactly. On the 8 Elite, a fresh server session reproduced
+the default's answers on every such prompt. Only the 3B changed between its two runs (11 of 80 prompts). If you compare with Table~\ref{tab:models}, Llama 1B shows 0 there and 7 here. Both are
 right: Table~\ref{tab:models} counts only default runs that disagree with each other, while Figure~\ref{fig:quant} also counts a steady
 difference from the one-thread answer. Sustained, hot use raises the rate (\S\ref{sec:heat}). Full numbers with 95\,\% intervals are in
 \appx{app:quant}.
@@ -434,7 +435,7 @@ difference from the one-thread answer. Sustained, hot use raises the rate (\S\re
 \tikz\fill[racered!85] (0,0) rectangle (2.2mm,1.6mm); the race (same 4-bit file)}
 \vspace{-2mm}
 \caption{Quantization next to the race (8 Gen 3, five models, 80 agent prompts, temperature 0, registered). Bars count the prompts
-whose answer changed. Switching to 4-bit changes the wording far more often than the race. Neither often changes the diagnosis.}
+whose default answer differed from the one-thread answer; in four models that difference was steady rather than run-to-run (text). Switching to 4-bit changes the wording far more often than the race. Neither often changes the diagnosis.}
 \label{fig:quant}
 \Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
 \end{figure}
