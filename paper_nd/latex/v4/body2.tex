@@ -163,8 +163,7 @@ The decision logic is small and the same for every runtime (\appx{app:code} list
 a runtime we cannot modify, and it switched in every run (below). If the pair is equal, NDGuard
 serves the block; if it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
 failed remedy, with no further switch. Only the remedy depends on the runtime: for llama.cpp, a restart with Fix A, two warm-up calls
-and a check of the startup log that the fix is on (it refuses to switch on a build without the fix); for LiteRT, whose trigger is a
-second NPU process, stopping that process. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
+and a check of the startup log that the fix is on (it refuses to switch on a build without the fix); for LiteRT, whose trigger is a second NPU process, stopping that process; for Genie, running calls one at a time. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
 30\,\%.
 
 We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}; every
@@ -184,8 +183,13 @@ a canary pair sees a change on about one check in five, and on one in two with t
 5th and the 2nd check, and we observed 5.0 and 3.5 on average. Every canary call that changed was caught by its pair, and catching an
 8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. NDGuard's decision code works unchanged in front of a
 closed runtime; how quickly it reacts depends on how often that runtime changes answers (registered rerun M9-S227r; the first run was
-void because the watchdog stopped one arm). A Genie version, with running calls one at a time as the remedy, is registered for the
-8 Elite.
+void because the watchdog stopped one arm). \textbf{Genie.} In front of Genie on the 8 Elite, where two overlapping processes changed 119 and 120 of 120 calls unguarded, the same
+code switched at the first check in both runs; afterwards one prompt varied in each run (1 of 120 calls), the rate of one Genie
+process alone when hot, and with one process it raised no false alarm in 30 checks. \textbf{Watching the trigger.} Where the trigger
+is known, NDGuard can also watch it instead of waiting for a canary: it polls for a second process holding the NPU and then runs calls
+one at a time. In front of Genie this mode, with no canary, switched at the second check in both runs, letting the first block through
+because it can act only once sharing has happened; afterwards 1 and 2 prompts varied, so it reads \emph{partial}, with no false alarm
+in 10 checks. Its LiteRT path is tested off-board only.
 
 \begin{figure}[t]
 \centering
@@ -193,11 +197,11 @@ void because the watchdog stopped one arm). A Genie version, with running calls 
 \begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.45cm, y descriptions at=edge left}, nd, width=0.58\columnwidth,
   height=4.0cm, xmin=0.6, xmax=5.4, ymin=-1, ymax=21.5, xtick={1,...,5}, xlabel={block of 20 calls}, ytick={0,5,10,15,20}]
 \nextgroupplot[title={8 Gen 3}, ylabel={changed calls per block},
-  legend to name=guardlegend, legend columns=3, legend style={/tikz/every even column/.append style={column sep=8pt}}]
+  legend to name=guardlegend, legend columns=3, legend style={font=\scriptsize, /tikz/every even column/.append style={column sep=5pt}}]
 \addplot[racered, line width=1.4pt, mark=*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v75_D_a}+\thisrow{v75_D_b})/2] {../figures/nd24/guard.dat};
 \addplot[npublue, line width=1.2pt, mark=square*, mark size=1.5pt] table[x=block, y expr=(\thisrow{v75_G1_a}+\thisrow{v75_G1_b})/2] {../figures/nd24/guard.dat};
 \addplot[toolgreen, line width=1.2pt, dashed, mark=triangle*, mark size=1.9pt] table[x=block, y expr=(\thisrow{v75_G3_a}+\thisrow{v75_G3_b})/2] {../figures/nd24/guard.dat};
-\legend{no guard, NDGuard with 1 canary, NDGuard with 3 canaries}
+\legend{no guard, NDGuard: 1 canary, 3 canaries}
 \nextgroupplot[title={8 Elite}]
 \addplot[racered, line width=1.4pt, mark=*, mark size=1.6pt] table[x=block, y expr=(\thisrow{v79_D_a}+\thisrow{v79_D_b})/2] {../figures/nd24/guard.dat};
 \addplot[npublue, line width=1.2pt, mark=square*, mark size=1.5pt] table[x=block, y expr=(\thisrow{v79_G1_a}+\thisrow{v79_G1_b})/2] {../figures/nd24/guard.dat};
@@ -209,7 +213,7 @@ void because the watchdog stopped one arm). A Genie version, with running calls 
 \vspace{-2mm}
 \caption{NDGuard on llama.cpp: changed calls per block of 20 (mean of two passes), compared with the fix's answer. Without the guard
 the race grows after the first block. With it, changes stop at the switch and stay at zero (registered runs, per-block counts
-computed post hoc by \texttt{fig\_guard.py}).}
+computed post hoc from the stored runs).}
 \label{fig:guard}
 \Description{Two line charts. Without the guard changed calls rise from about 3 to 20 per block on the 8 Gen 3 and stay between 10 and 16 on the 8 Elite. With one or three canaries they fall to zero after the first or second block.}
 \end{figure}
