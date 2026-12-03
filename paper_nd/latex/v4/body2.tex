@@ -65,13 +65,11 @@ soon it switches, whether the remedy holds and whether it raises false alarms.
 
 \subsection{The fixes}
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
-generations. It cost 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about
-20\,\% on cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: on all three generations and in all six further models on both chips
+generations at 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about 20\,\% on
+cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: on all three generations and in all six further models on both chips
 (Table~\ref{tab:models}). On the 8 Elite it cost only 7--12\,\% extra time and used 13\,\% less energy than the default; on the
-8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. When we capped the HMX
-threads at 3 instead of 1, 18 of 18 prompts still varied on the 8 Elite, so a partial cap is not enough. A wait before the output
-copy is a useful probe but leaks on the 8 Elite. Re-asking risky replies and majority votes cost 20\,\% to 3$\times$ and do not
-remove the race.
+8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. A partial cap (HMX threads at 3) left 18 of 18 prompts varying on the 8 Elite; a wait before the output copy leaks there; re-asking
+risky replies and majority votes cost 20\,\% to 3$\times$ and do not remove the race.
 
 \begin{table}[t]
 \caption{Fixes and alternatives (registered). \emph{Removes it} = no prompt varies in either pass. Time and energy are per call,
@@ -94,13 +92,12 @@ majority vote of 3 & no & 3$\times$ & $\approx$3$\times$ \\
 \end{tabular}
 \end{table}
 
-\textbf{Where Fix A holds.} We tested it under every condition that made the default worse, including the normal-use conditions of
-long prompts and a hot chip. It changed no call under background CPU load (0 of 596), at any of the four sampling settings of
-Figure~\ref{fig:sampling}, on prompts up to 2,500
-tokens, with 8-bit and 16-bit weights, and with the community Q4\_0 and Q4\_K\_M files (0 of 596 in each, against 572 at the
-default). When we ran it hot and back to back, it changed 0 of 596 calls for the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3
-(against 571, 497 and 427 at the default), 0 of 596 for the 3B on the 8 Elite (against 553), and no token on the 8 Gen 2 phone
-(against 20). With Llama 3.1 8B, the largest model we ran, it gave one answer per prompt at about 5\,\% extra time. In the monitoring
+\textbf{Where Fix A holds.} Under every condition that made the default worse, Fix A changed no call: under background CPU load (0 of
+596), at all four sampling settings of Figure~\ref{fig:sampling}, on prompts up to 2,500 tokens, with 8-bit and 16-bit weights and with
+the community Q4\_0 and Q4\_K\_M files (0 of 596 each, against 572 at the default). Hot and back to back it changed 0 of 596 calls for
+the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3 (against 571, 497 and 427), 0 of 596 for the 3B on the 8 Elite (against 553) and
+no token on the 8 Gen 2 phone (against 20); with Llama 3.1 8B, our largest model, it gave one answer per prompt at about 5\,\% extra
+time. In the monitoring
 agent it changed 0 of 3,560 ticks, against 81 at the default in the same run. We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
 client on the same server repeats. Admitting the two clients' requests one at a time removed it: no reply text changed (0 of 392,
@@ -310,17 +307,15 @@ let checked, deterministic layers own the decision.
 % ---------------------------------------------------------------- Discussion
 \section{Discussion and Limitations}
 \label{sec:discussion}
-\textbf{For runtime builders.} The llama.cpp race appears where one thread observes that the DMA engine or HMX has finished and other
-threads then read the result. A runtime that splits work around an asynchronous engine across threads needs an ordering guarantee on
-the reading side, or a mode that keeps those reads on the observing thread. Fix A does the latter at 6 to 10\,\%. We found no Qualcomm
+\textbf{For runtime builders.} The llama.cpp race appears where one thread observes that the DMA engine or HMX has finished and others
+then read the result; work split across threads around an asynchronous engine needs an ordering guarantee on the reading side, or a
+mode that keeps those reads on the observing thread, as Fix A does at 6 to 10\,\%. We found no Qualcomm
 document that promises or rules out run-to-run repeatability; Qualcomm documents only that FP16 outputs can differ between chip
 generations because the hardware changed the associativity of some computations~\cite{qnnhtp}, a statement about consistency, not
-determinism. Vendors should state whether their NPU path is repeatable and should not let one app's NPU use change another app's
-answers without a signal.
+determinism. Vendors should state whether their NPU path is repeatable, and one app's NPU use should not silently change another's answers.
 
-\textbf{For people who measure.} Test the way the model will be used: a few short prompts on a cool device will pass, because that
-is the one case in which answers repeat. Use prompts as long as the real ones and call the model back to back until the chip is warm
-before comparing answers. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
+\textbf{For people who measure.} Test the way the model will be used: a few short prompts on a cool device pass, because that is the
+one case in which answers repeat; use real prompt lengths and compare answers only after the chip is warm. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
 each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}).
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
@@ -345,13 +340,11 @@ cover builds up to 17 November 2026.
 \textbf{Nondeterminism on GPUs and CPUs.} LLM serving on GPUs varies mainly because the batch around a request changes, while typical
 forward-pass kernels repeat exactly~\cite{tm2025}; batch size, GPU count and GPU type change greedy outputs~\cite{yuan2025}. Split-K
 reductions with atomic adds can differ on every run, yet the authors treat run-to-run determinism on a single device as
-the usual case~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, and deterministic
-parallel sums can cost little~\cite{shanmugavelu2024}. The closest study of inference, on 75 platforms, found that CPUs never varied and
+the usual case~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, or little with deterministic sums~\cite{shanmugavelu2024}. The closest study of inference, on 75 platforms, found that CPUs never varied and
 that GPUs varied only through a per-session choice of algorithm, and explicitly ruled out races~\cite{schlogl2023}. We find the opposite
 case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat. Changing the number format or the kernel also changes
 greedy outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026}, but these are questions of consistency across settings, not of
-repeating one. Like several of these works, we find that flips happen at small gaps between the two most likely tokens, and MarginGate
-re-checks only such steps~\cite{chu2026,chen2026alibi,du2026}.
+repeating one. Like several of these works we find flips at small gaps between the top two tokens, which MarginGate re-checks~\cite{chu2026,chen2026alibi,du2026}.
 
 \textbf{LLMs on phone NPUs.} Cai et al.\ measure five runtimes on four Snapdragon phones and report perplexity above 1,000 for some
 llama.cpp NPU configurations~\cite{cai2026}; on our build, at their window length, we did not see it (\appx{app:cai}). Others analyse
@@ -360,8 +353,7 @@ measure accuracy once per submission~\cite{reddi2022}. None of these repeats a c
 
 \textbf{Silent errors, heat and evaluations.} Large CPU fleets return wrong results with no error signal, more often when hot and missed
 by short tests~\cite{hochschild2021,wang2023}; those errors come from defective hardware, ours from software on every chip of a
-generation. Stress testing exposes weak-memory bugs in GPU programs~\cite{sorensen2016}, and AccelSync describes the same class of hazard
-in other NPUs' kernels, once seeing nondeterministic outputs on Huawei's Ascend~\cite{an2026}. Benchmark noise from training
+generation. Weak-memory bugs in GPU programs~\cite{sorensen2016} and other NPUs' kernels~\cite{an2026} are the same class of hazard. Benchmark noise from training
 seeds~\cite{madaan2024} and the variation of cloud temperature-0 calls~\cite{atil2024} are measured assuming that inference itself repeats.
 
 \textbf{Upstream reports.} llama.cpp has seen related defects on this backend~\cite{llamacpp} (\#26759, \#29606, \#29977). Our build

@@ -346,11 +346,10 @@ test it, approve it and rely on it. The race changes answers after that test: th
 Quantization is a question of accuracy; the race, of whether the same answer comes back, which is what testing, audits and safety
 reviews assume.
 
-This was the mildest case we measured: two short runs from a cool chip. In four models the two default runs agreed with each other and
-differed only from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}) whose difference repeats exactly: on the
-8 Elite, a fresh server session reproduced the default's answers on every such prompt. Only the 3B changed between its two runs (11 of
-80 prompts). This is why Llama 1B shows 0 in Table~\ref{tab:models}, which counts only default runs that disagree with each other, and 7
-here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
+This was the mildest case we measured, two short runs from a cool chip. In four models the two default runs agreed and differed only
+from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}) whose difference a fresh 8 Elite session reproduced
+on every such prompt; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
+counts only disagreeing default runs, and 7 here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
 \begin{figure}[t]
 \centering
@@ -389,14 +388,12 @@ diagnosis. But a weight format is fixed and can be tested once. The race changes
 
 \subsection{Sampling does not hide it}
 \label{sec:sampling}
-You may also ask: in real use, apps sample with a temperature above 0 instead of decoding greedily, so their answers vary anyway;
-does the race still matter? It does. A team that wants repeatable sampled answers fixes the random seed, and with a fixed seed
-sampling is as repeatable as greedy decoding: the same logits and the same seed give the same token. The race changes the logits, so
-the seed no longer helps. We tested this on the 8 Gen 3 with the 3B model, our 20 agent prompts sent 5 times each and seed 42, at four
-settings registered before the first call: temperature 0.3, 0.8 and 1.2 with the server's default top-k and top-p truncation, and
-temperature 0.8 with truncation switched off (Figure~\ref{fig:sampling}). Without the fix, every prompt varied at every setting, and
-the reply text itself changed on 8 to 15 of the 20 prompts. With Fix A (\S\ref{sec:fixes}), none varied. The share of changed
-replies differs between settings, but no setting we tried hides the race.
+Apps often sample with a temperature above 0; does the race still matter? It does. Teams that want repeatable sampled answers fix the
+seed, and with the same logits and seed sampling is as repeatable as greedy decoding; the race changes the logits, so the seed no
+longer helps. On the 8 Gen 3 with the 3B model, our 20 agent prompts sent 5 times each with seed 42, at four registered settings
+(temperature 0.3, 0.8 and 1.2 with the default top-k and top-p truncation, and 0.8 without truncation; Figure~\ref{fig:sampling}),
+every prompt varied at every setting without the fix, and the reply text changed on 8 to 15 of the 20 prompts. With Fix A
+(\S\ref{sec:fixes}) none varied: no setting we tried hides the race.
 
 \input{v4/fig_sampling.tex}
 
