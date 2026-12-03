@@ -3,21 +3,17 @@
 % ---------------------------------------------------------------- Design
 \section{The Toolkit: Design}
 \label{sec:design}
-Our findings give four practical needs. Developers who can change the runtime need a fix that returns the model's own answer at low
-cost. Operators need to know when the risk is high. Users of closed runtimes, which cannot be fixed from outside, need to notice the
-problem while it happens. Everyone needs a way to test a new device. We built one tool for each need (Figure~\ref{fig:system}c).
-Two rules guided our design. A tool must not change the application that calls the model. And a tool must not hide a change that
-it cannot remove.
+Our findings give four needs: a low-cost fix that returns the model's own answer, a way to know when the risk is high, a way to
+notice the problem in closed runtimes while it happens, and a test for new devices. We built one tool for each
+(Figure~\ref{fig:system}c), under two rules: a tool must not change the application, and must not hide a change it cannot remove.
 
 \subsection{Prevent: two fixes}
 \label{sec:fixes}
-Finding~6 points to a direct remedy: take the extra threads out of the HMX multiply. We offer two ways to do so.
-
-\emph{Fix A} runs only the HMX matrix multiplies on one HVX thread and leaves every other operation on the default threads. We wrote
-it as a one-line change in the multiply's thread split, switched on at start-up by an environment variable, and released it as a
-one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only split element-wise steps
-(\S\ref{sec:background}), Fix A does not change the arithmetic. It returns the default's own race-free answer bit for bit
-(Finding~7).
+Finding~6 points to a direct remedy: take the extra threads out of the HMX multiply. \emph{Fix A} runs only the HMX matrix
+multiplies on one HVX thread and leaves every other operation on the default threads: a one-line change in the multiply's thread split,
+switched on by an environment variable and released as a one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only
+split element-wise steps (\S\ref{sec:background}), it does not change the arithmetic and returns the default's own race-free answer
+bit for bit (Finding~7).
 
 \emph{Fix B} needs no code change at all: it sets the existing HVX thread setting to the fewest threads that stay safe for the
 whole model (1 on v75 and 3 on v79 for Llama 3.2 3B), so anyone can apply it today on the stock build. Its answers repeat exactly.
@@ -38,31 +34,27 @@ output copy in microseconds. The wait term tests the mechanism; in deployment no
 alone. We fit $a$, $b$, $c$ on one run of each chip.
 
 \subsection{Detect: NDGuard}
-Closed runtimes such as Genie and LiteRT cannot be patched. What a user can do is notice when answers have started to change and
-then act. NDGuard does this from outside the runtime. We built it as a proxy that sits between the application and the runtime and
-speaks the same OpenAI-style API, so the application does not change. Before every block of 20 calls it sends a fixed canary prompt
-twice and compares the two answers. The check relies on Finding~7. While the race is off, a prompt has one answer, so the two canary
-answers agree. While it is on, each call can be corrupted in its own way, so the pair can differ.
+Closed runtimes such as Genie and LiteRT cannot be patched, but a user can notice when answers start to change and act. NDGuard is a
+proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
+block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
+answer, so the pair agrees; while it is on, each call can be corrupted in its own way, so the pair can differ.
 
 The decision logic is small and the same for every runtime (\appx{app:code} lists it). We used it unchanged in front of LiteRT,
 a runtime we cannot modify, and it switched in every run (\S\ref{sec:eval-guard}). If the pair is equal, NDGuard
-serves the block. If the pair differs, it applies a remedy and checks the canary again. If a pair differs after the remedy, NDGuard
-logs it as a false alarm or a failed remedy and does not switch again. Only the remedy depends on the runtime. For llama.cpp,
-NDGuard restarts the server with Fix A, sends two warm-up calls, and checks the startup log to confirm that the fix is on. It refuses
-to switch on a build that has no fix. For LiteRT, whose trigger is a second NPU process, the remedy is to stop the second process.
-Checking with three canary prompts instead of one finds the race sooner but costs more. One canary pair adds 2 calls per 20
-(10\,\%), three add 30\,\%.
+serves the block; if it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
+failed remedy, with no further switch. Only the remedy depends on the runtime: for llama.cpp, a restart with Fix A, two warm-up calls
+and a check of the startup log that the fix is on (it refuses to switch on a build without the fix); for LiteRT, whose trigger is a
+second NPU process, stopping that process. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
+30\,\%.
 
 \subsection{Test a device}
-\emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method}, as token ids so that no template can insert a date, 300
-times back to back in one server session. It reproduces normal agent use in a short time: long prompts on a chip that warms up. It
-logs the chip temperature and reports changed calls at the record and text levels. It takes about 30 minutes per runtime on a
-phone-class device. \emph{The phone checker} probes an Android phone without root access. It reads the chip and the NPU libraries,
-reads temperatures from the thermal service when the sysfs zones are hidden, copies a LiteRT runtime and model to the phone's
-temporary folder, confirms that a call runs on the NPU, and runs a short test with one and then two processes. \emph{The
-race-free-answer test} needs two configurations. If the default's changed calls never recur and its most common answer equals the
-other configuration's answer, the variation is a corruption race. If the changes form a few recurring answers, it is more likely a
-choice between code paths, as in Schl\"ogl et al.~\cite{schlogl2023}.
+\emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method} as token ids, 300 times back to back in one server
+session: normal agent use, compressed, in about 30 minutes per runtime. It logs the chip temperature and reports changed calls at the
+record and text levels. \emph{The phone checker} probes an Android phone without root: it reads the chip, NPU libraries and
+temperatures, copies a LiteRT runtime and model to the phone, confirms that a call runs on the NPU, and tests one and then two
+processes. \emph{The race-free-answer test} compares two configurations: if the default's changed calls never recur and its most
+common answer equals the other's, the variation is a corruption race; a few recurring answers point instead to a choice between code
+paths~\cite{schlogl2023}.
 
 % ---------------------------------------------------------------- Evaluation
 \section{Evaluation}
@@ -254,14 +246,14 @@ way every time, which marks a different code path rather than a race (\S\ref{sec
 % ---------------------------------------------------------------- Consequences
 \section{What It Breaks}
 \label{sec:conseq}
-How much the race matters depends on what is read. Long answers and benchmark scores change often; a decision made by checked
-layers rarely does (\S\ref{sec:quant}, Figure~\ref{fig:agent}). We show both.
+How much the race matters depends on what is read: long answers and benchmark scores change often, a decision made by checked layers
+rarely does.
 
-\textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). We
-If two settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in
-37\,\% of cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to 32\,\% of single-pass
-comparisons. With the fix, none were. For scale, ten 7B models trained from different random seeds differ by only 0.41 points on
-GSM8K~\cite{madaan2024}. A single phone-NPU pass can be much noisier than the noise researchers usually plan for.
+\textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
+settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in 37\,\% of
+cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to
+32\,\% of single-pass comparisons; with the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
+GSM8K~\cite{madaan2024}, so one phone-NPU pass can be far noisier than researchers plan for.
 
 \textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers we saw was visibly broken. 20 of 54 differing GSM8K replies
 changed the final answer, and on 2 to 3 of 100 questions per data set identical calls gave both a right and a wrong answer
@@ -283,14 +275,13 @@ the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280
 \Description{Two model answers to the same GSM8K question. One includes "(one way)" and answers 560, the other omits it and answers 280.}
 \end{figure}
 
-\textbf{Agents.} We built and ran a monitoring agent for an industrial boiler. Every 5 seconds, deterministic code turns about
-4,300 sensor values into named facts. A retriever proposes candidate causes, a belief layer keeps a score per cause, and the NPU
-model re-ranks the candidates by citing fact identifiers. A gate rejects any answer that cites a fact the code did not emit, and a
-merge rule limits how far the model's ranking can move the published top cause (\appx{app:agent}). This is the normal
-workload we described in \S\ref{sec:method}: a prompt of about 1,000 tokens, sent every few seconds, for hours. We ran 18 episodes
-twice and compared the two runs tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
-on the 8 Gen 3. The published top cause changed on 4 and the recommended actions on 4. The plant state and escalation, which are
-computed from facts alone, never changed. With the fix, nothing changed at any level on either chip. On a public agent benchmark,
+\textbf{Agents.} Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds;
+a retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
+citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
+(\appx{app:agent}). This is the normal workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
+episodes twice and compared them tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
+on the 8 Gen 3, the published top cause on 4 and the recommended actions on 4; the plant state and escalation, computed from facts
+alone, never changed. With the fix, nothing changed at any level on either chip. On a public agent benchmark,
 ALFWorld~\cite{shridhar2021}, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
 
 \begin{figure}[t]
@@ -311,10 +302,10 @@ aligned ticks, registered). Checked layers stop most changes. With the fix every
 \Description{Horizontal bars: model reply text 86, published top cause 4, recommended actions 4, plant state 0; with the fix all zero.}
 \end{figure}
 
-The merge rule decides how far a change travels. We replayed the same recorded answers under five rules. When the model's top answer
-simply wins, the top cause differed on 13 ticks, and 4 of those flipped between right and wrong. With our deployed rule it differed on
-7, with no flip. When the model can only nudge the belief or break ties, it differed on none. The lesson for agents on phone NPUs is to
-treat a model answer as evidence to weigh, and to let checked, deterministic layers own the decision.
+The merge rule decides how far a change travels. Replaying the same recorded answers under five rules, the top cause differed on 13
+ticks (4 flipping between right and wrong) when the model's top answer simply wins, on 7 with no flip under our deployed rule, and on
+none when the model can only nudge the belief or break ties. Agents on phone NPUs should treat a model answer as evidence to weigh and
+let checked, deterministic layers own the decision.
 
 % ---------------------------------------------------------------- Discussion
 \section{Discussion and Limitations}
