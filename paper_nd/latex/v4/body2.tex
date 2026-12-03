@@ -189,7 +189,7 @@ process alone when hot, and with one process it raised no false alarm in 30 chec
 is known, NDGuard can also watch it instead of waiting for a canary: it polls for a second process holding the NPU and then runs calls
 one at a time. In front of Genie this mode, with no canary, switched at the second check in both runs, letting the first block through
 because it can act only once sharing has happened; afterwards 1 and 2 prompts varied, so it reads \emph{partial}, with no false alarm
-in 10 checks. Its LiteRT path is tested off-board only.
+in 10 checks. Its LiteRT path has so far been tested only with simulated device output, not on a board.
 
 \begin{figure}[t]
 \centering
@@ -244,7 +244,7 @@ cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, 
 32\,\% of single-pass comparisons; with the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
 GSM8K~\cite{madaan2024}, so one phone-NPU pass can be far noisier than researchers plan for.
 
-\textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers we saw was visibly broken. 20 of 54 differing GSM8K replies
+\textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers we saw was visibly broken. Of 54 differing GSM8K replies, 20
 changed the final answer, and on 2 to 3 of 100 questions per data set identical calls gave both a right and a wrong answer
 (Figure~\ref{fig:example}). Nothing flags them.
 
@@ -256,8 +256,8 @@ round trip, how many miles a month does he drive when visiting his parents?\par\
 \textbf{Call A.} \ldots Round-trip distance = 2 hours * 70 mph = 140 miles \textbf{(one way)}. Total round-trip distance = 140 miles
 * 2 = 280 miles. Since John visits his parents twice a month \ldots \textbf{\#\#\#\# 560} \hfill \textcolor{toolgreen}{\textbf{right}}\par\smallskip
 \textbf{Call B.} \ldots Round-trip distance = 2 hours * 70 mph = 140 miles. Since John visits his parents twice a month, we multiply
-the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280 miles. \textbf{\#\#\#\# 280} \hfill
-\textcolor{racered}{\textbf{wrong}}
+the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280 miles. \textbf{\#\#\#\# 280}\unskip\nobreak\hfil\penalty50\hskip1em\hbox{}\nobreak\hfill
+\textcolor{racered}{\textbf{wrong}}{\parfillskip=0pt\par}
 \end{minipage}}
 \caption{Two identical greedy calls on the 8 Gen 3 NPU (llama.cpp default, Llama 3.2 3B). Both answers are fluent. One is wrong.}
 \label{fig:example}

@@ -11,11 +11,11 @@
 \begin{axis}[nd, width=\columnwidth, height=4.4cm, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=0.92, clip=false,
   ylabel={GSM8K accuracy}, xlabel={identical pass (same model, same questions, same settings)},
   xtick={1,...,10}, ytick={0,0.2,0.4,0.6,0.8}, xmin=0.4, xmax=10.6]
-\addplot[fill=racered!75, draw=none, ndval, nodes near coords style={/pgf/number format/fixed, /pgf/number format/precision=2}]
-  coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)(6,0.57)(7,0.63)(8,0.19)(9,0.38)(10,0.31)};
 \draw[toolgreen, line width=1.8pt] (axis cs:0.4,0.72) -- (axis cs:10.6,0.72);
+\addplot[fill=racered!75, draw=none, ndval, nodes near coords style={/pgf/number format/fixed, /pgf/number format/precision=2, fill=white, inner sep=0.8pt}]
+  coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)(6,0.57)(7,0.63)(8,0.19)(9,0.38)(10,0.31)};
 \node[ndnote, anchor=south west, text=toolgreen!80!black, font=\scriptsize\bfseries] at (axis cs:0.45,0.735) {with the fix: 0.72 on every pass};
-\node[ndnote, anchor=north east, text=racered, font=\scriptsize\bfseries] at (axis cs:10.55,0.705) {default: 0.13 to 0.63};
+\node[ndnote, anchor=south east, text=racered, font=\scriptsize\bfseries] at (axis cs:10.55,0.735) {default: 0.13 to 0.63};
 \draw[black!35, dashed] (axis cs:5.5,0) -- (axis cs:5.5,0.90);
 \node[ndnote, text=black!55] at (axis cs:3,0.86) {session 1};
 \node[ndnote, text=black!55] at (axis cs:8,0.86) {session 2};
@@ -45,7 +45,7 @@ default replies collapse into @ tokens, but the harder part is silent: on the Sn
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
-It is not one runtime, and not only stress. In ordinary use about one reply in 40 of our monitoring agent changed between identical
+It is not one runtime, and not only stress. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
 runs on both chips; Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
 the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
@@ -174,7 +174,7 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Changed calls under each runtime's hardest test (llama.cpp: the stress protocol, LiteRT: its hardest tier). Labels give
+\caption{Changed calls under each runtime's hardest test (llama.cpp: the stress protocol, LiteRT: two processes, hot). Labels give
 changed / total calls. Red: runtimes on the Qualcomm NPU. Grey: every other path we tested.}
 \label{fig:runtimes}
 \Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0; CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
@@ -187,7 +187,7 @@ exactly, including the same LiteRT model family on a MediaTek NPU.}
 \subsection{It happens in ordinary use, and long prompts make it worse}
 From here on we focus on llama.cpp, whose code we can read and change. Table~\ref{tab:often} lists what its default did to ordinary
 work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
-on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties and changed more often: one-letter MMLU answers on 2
+on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties and changed more often: one-letter MMLU answers changed on 2
 to 4 of 300 questions, while 256-token GSM8K answers moved accuracy. Under the stress protocol the changed share rose five- to
 fifteen-fold.
 
@@ -279,7 +279,7 @@ passes a backend that varies once it is used for real.
 \begin{tikzpicture}
 \begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.05cm}, nd, height=4.2cm]
 \nextgroupplot[width=0.47\columnwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=112, ylabel={changed calls (\%)},
-  title={(a) heat, assigned at random}, xtick={1,2,3.4,4.4}, xticklabels={hot,cool,hot,cool}, xmin=0.4, xmax=5.0, clip=false,
+  title={(a) heat at random}, xtick={1,2,3.4,4.4}, xticklabels={hot,cool,hot,cool}, xmin=0.4, xmax=5.0, clip=false,
   ytick={0,25,50,75,100}]
 \addplot[fill=racered!80, draw=none, ndval, nodes near coords style={yshift=3pt}, error bars/.cd, y dir=both, y explicit, error bar style={black!60}]
   coordinates {(1,84.8) +- (0,5.3) (3.4,97.1) +- (0,1.6)};
@@ -287,7 +287,7 @@ passes a backend that varies once it is used for real.
   coordinates {(2,73.3) +- (0,6.4) (4.4,88.1) +- (0,2.9)};
 \node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:1.5,-14) {8 Elite};
 \node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:3.9,-14) {8 Gen 3};
-\nextgroupplot[width=0.56\columnwidth, xmin=0, xmax=100, ymin=-0.02, ymax=1.02, title={(b) a fresh server on a cool chip},
+\nextgroupplot[width=0.56\columnwidth, xmin=0, xmax=100, ymin=-0.02, ymax=1.02, title={(b) fresh server, cool chip},
   xtick={10,30,50,70,90}, xticklabels={{1--20},{},{41--60},{},{81--100}}, ytick={0,0.5,1}, xlabel={calls since start},
   ylabel={equal to race-free answer}, clip=false]
 \fill[softgreen!70] (axis cs:0,-0.02) rectangle (axis cs:20,1.02);
@@ -334,8 +334,8 @@ Quantization is a question of accuracy; the race, of whether the same answer com
 reviews assume.
 
 This was the mildest case we measured, two short runs from a cool chip. In four models the two default runs agreed and differed only
-from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}) whose difference a fresh 8 Elite session reproduced
-on every such prompt; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
+from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}), a difference that a fresh 8 Elite session reproduced
+for four of the five files we re-ran; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
 counts only disagreeing default runs, and 7 here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
 \begin{figure}[t]
@@ -413,8 +413,8 @@ threads read its result), still varied, the second on 20 of 20 prompts.
 \subsection{What decides it}
 We changed one part of the backend at a time and measured the share of calls equal to the race-free answer
 (Figure~\ref{fig:ablation}). \emph{HMX.} HMX takes a multiply only above four rows: with a micro-batch of 4 rows every call was
-bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. 99.5\,\%
-of first differences begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
+bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. Of the
+first differences, 99.5\,\% begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
 threads and never rose (Figure~\ref{fig:ablation}a); the safe count is 1 on v75 and 3 on v79 for Llama 3.2 3B. \emph{Layers.} On the
 8 Gen 3 the feed-forward multiplies carry the race: fixing only them gave 100\,\% of calls equal to the full fix's answer, fixing only
 the attention projections left every prompt varying (Figure~\ref{fig:ablation}b); on the 8 Elite both are involved. \emph{Steps.}
