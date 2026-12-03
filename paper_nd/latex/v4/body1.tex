@@ -428,8 +428,8 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.3cm}, nd, height=4.4cm]
-\nextgroupplot[width=0.25\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.3cm}, nd, height=3.5cm]
+\nextgroupplot[width=0.24\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
   ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false,
   legend to name=ablegend, legend columns=4, legend style={font=\scriptsize}, legend style={/tikz/every even column/.append style={column sep=8pt}}]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
@@ -438,8 +438,8 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \addplot[racered, line width=1.1pt, mark=square*, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
 \addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
 \legend{Llama 3B on v75, Qwen3 1.7B on v75, Llama 3B on v79, Qwen3 1.7B on v79}
-\nextgroupplot[width=0.26\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
-  title={(b) one step on one thread (v75)}, xtick={1,...,5}, xticklabels={{none},{act.},{deq.},{copy},{all}},
+\nextgroupplot[width=0.25\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
+  title={(b) one step on one thread}, xtick={1,...,5}, xticklabels={{none},{act.},{deq.},{copy},{all}},
   xmin=0.4, xmax=5.6, ytick={0,25,50,75,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)};
 \addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
@@ -447,8 +447,8 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:5.6,100);
 \node[ndnote, anchor=south west, text=black!65] at (axis cs:0.45,101) {the fix};
-\nextgroupplot[width=0.19\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
-  title={(c) which multiplies (v75)}, xtick={1,2,3}, xticklabels={{none},{attn.},{FFN}}, xmin=0.4, xmax=3.6,
+\nextgroupplot[width=0.18\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
+  title={(c) which multiplies}, xtick={1,2,3}, xticklabels={{none},{attn.},{FFN}}, xmin=0.4, xmax=3.6,
   ytick={0,25,50,75,100}]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,17)};
 \addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
@@ -456,30 +456,30 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:3.6,100);
 \end{groupplot}
 \end{tikzpicture}\hfill
-\begin{minipage}[b]{0.225\textwidth}\scriptsize\raggedright
+\begin{minipage}[b]{0.255\textwidth}\scriptsize\raggedright
 \textbf{(d) ruled out (registered)}\\[1pt]
-\setlength{\tabcolsep}{1pt}\renewcommand{\arraystretch}{0.95}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.44\linewidth}>{\raggedright\arraybackslash}p{0.54\linewidth}@{}}
+\setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{@{}ll@{}}
 \toprule
 candidate & result \\
 \midrule
-precision, format & one thread bit-identical; 8-bit, F16 vary \\
-one operation & 0 / 5,250 audits; 0 / 500 repeats \\
-missing barrier & barriers at every hand-off: still varies \\
-task run twice & worker counter: never \\
-fusion, batching & turned off: no change \\
-session age & a restart does not help \\
+precision, format & 1 thread: identical \\
+one operation & 0 / 5,250; 0 / 500 \\
+memory barrier & still varies \\
+task run twice & never seen \\
+fusion, batching & no change \\
+session age & restart: no change \\
 upstream \#30067 & still varies \\
-date line & separate effect, pinned \\
+date line & separate; pinned \\
 \bottomrule
 \end{tabular}
 \end{minipage}\\[-0.5mm]
 \pgfplotslegendfromname{ablegend}
 \vspace{-1mm}
-\caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) Adding HVX threads never helps, and the
-safe count depends on chip and model (green: one thread). (b) We ran one step of the HMX multiply on one thread (activations, dequantization, output copy, all three): dequantization
-matters most, and all three steps together return the fix's answer bit for bit. (c) We ran only one class of multiply (attention or feed-forward) on one
-thread: the feed-forward multiplies carry the race. (d) Explanations we ruled out with registered contrasts.}
+\caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) More HVX threads never help; the safe
+count depends on chip and model (green: one thread). (b) One step of each HMX multiply on one thread, on v75 (activations, dequantization,
+output copy, all three): all three together return the fix's answer bit for bit. (c) Only the feed-forward multiplies on one thread
+remove the race (v75). (d) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
 \label{fig:ablation}
 \Description{Three panels. Left: bit-identical share falls as HVX threads increase for two models on two chips. Middle: share equal to the fix when one step runs on one thread: none 20, activations 31, dequantization 84, output copy 53, all three 100 percent. Right: none 17, attention 31, feed-forward 100 percent.}
 \end{figure*}

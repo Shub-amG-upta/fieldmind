@@ -336,23 +336,22 @@ cover builds up to 17 November 2026.
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
 \label{sec:related}
-\textbf{GPUs and CPUs.} On GPUs, LLM outputs vary mainly because the batch around a request changes, while forward-pass kernels
-repeat~\cite{tm2025}; batch size, GPU count and type change greedy outputs~\cite{yuan2025}; split-K atomics can differ on every run,
-though single-device determinism is treated as the usual case~\cite{cooper2026}; and forcing determinism costs up to 7.46$\times$ in
-training~\cite{zhuang2022} or little with deterministic sums~\cite{shanmugavelu2024}. On 75 platforms, CPUs never varied and GPUs only
-through a per-session choice of algorithm, with races ruled out~\cite{schlogl2023}. We find the opposite on a phone NPU: a race inside
-one kernel, at batch size 1, worse with heat. Format or kernel changes also change outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026},
-but that is consistency across settings; like these works we see flips at near ties, which MarginGate re-checks~\cite{chu2026}.
-
-\textbf{Phone NPUs.} Cai et al.\ report perplexity above 1,000 for some llama.cpp NPU configurations~\cite{cai2026}, which we did not see
-on our build (\appx{app:cai}); others analyse or speed up the Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track temperature for
-latency~\cite{murthy2026} or score accuracy once~\cite{reddi2022}. None repeats a call to check that the answer stays the same.
-
-\textbf{Silent errors and evaluations.} Fleet CPUs return wrong results silently, more often when hot~\cite{hochschild2021,wang2023},
-but from defective hardware, not software; weak-memory bugs in GPU and NPU kernels are the same class of hazard~\cite{sorensen2016,an2026}.
-Benchmark noise~\cite{madaan2024,atil2024} is measured assuming that inference itself repeats. Related llama.cpp defects on this
-backend~\cite{llamacpp} (\#26759, \#29606, \#29977) are fixed in our build or leave the race in place (Figure~\ref{fig:ablation}d);
-\appx{app:novelty} compares the closest work side by side.
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt,parsep=0pt]
+\item \textbf{GPUs and CPUs.} Outputs change with the batch, not the kernel~\cite{tm2025,yuan2025}; split-K atomics can differ per
+run~\cite{cooper2026}; forcing determinism costs up to 7.46$\times$ or little~\cite{zhuang2022,shanmugavelu2024}. On 75 platforms CPUs
+never varied and GPUs only by a per-session algorithm choice, races ruled out~\cite{schlogl2023}. We find a race inside one kernel, at
+batch size 1.
+\item \textbf{Formats and kernels.} Changing them changes outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026}: consistency,
+not repeatability. Flips sit at near ties, which MarginGate re-checks~\cite{chu2026}.
+\item \textbf{Phone NPUs.} Cai et al.\ report perplexity above 1,000 on some llama.cpp NPU configurations~\cite{cai2026}, not seen on our
+build (\appx{app:cai}); others speed up or analyse the Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track
+temperature~\cite{murthy2026} or score accuracy once~\cite{reddi2022}. None repeats a call.
+\item \textbf{Silent errors.} Fleet CPUs fail silently when hot, from defective hardware~\cite{hochschild2021,wang2023}; weak-memory bugs
+in GPU and NPU kernels are the same hazard class~\cite{sorensen2016,an2026}; benchmark-noise studies assume inference
+repeats~\cite{madaan2024,atil2024}.
+\item \textbf{Upstream.} Related llama.cpp defects~\cite{llamacpp} (\#26759, \#29606, \#29977) are fixed in our build or leave the race
+in place (Figure~\ref{fig:ablation}d); \appx{app:novelty} compares the closest work.
+\end{itemize}
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
