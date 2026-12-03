@@ -28,8 +28,9 @@ cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: o
 risky replies and majority votes cost 20\,\% to 3$\times$ and do not remove the race.
 
 \begin{table}[t]
-\caption{Fixes and alternatives (registered). \emph{Removes it} = no prompt varies in either pass. Time and energy are per call,
-relative to the default on the same chip. Energy is the boards' fuel-gauge reading, as read.}
+\caption{Only the two fixes and admitting requests one at a time remove the variation; capping threads, waiting, re-asking and voting
+do not reliably (registered). \emph{Removes
+it} = no prompt varies in either pass. Time and energy per call, relative to the default on the same chip. Energy is the boards' fuel-gauge reading, as read.}
 \label{tab:fix}
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}
@@ -122,10 +123,10 @@ both chips (for example 204 observed against 198 predicted at 60\,\textdegree C 
 \end{tikzpicture}\\[-0.5mm]
 \pgfplotslegendfromname{risklegend}
 \vspace{-1mm}
-\caption{The risk model on held-out data (8 Gen 3, registered). Points: share of changed calls in 5\,\textdegree C bins of the second
-pass, which the model never saw (Wilson 95\,\% intervals). Lines: Equation~\ref{eq:risk} with constants frozen from the first pass
-($a = 0.80$, $b = 2.0$, $c = 5.9$). Boxes: changed calls of 298 in each held-out arm. Hotter calls change more, and a longer wait
-moves the curve to the right, as the mechanism predicts.}
+\caption{Hotter calls change more, and a longer wait moves the curve to the right, as the mechanism predicts (risk model on held-out
+data, 8 Gen 3, registered). Points: share of changed calls in 5\,\textdegree C bins of the second pass, which the model never saw
+(Wilson 95\,\% intervals). Lines: Equation~\ref{eq:risk} with constants frozen from the first pass ($a = 0.80$, $b = 2.0$, $c = 5.9$).
+Boxes: changed calls of 298 in each held-out arm.}
 \label{fig:risk}
 \Description{Four panels for waits of 0, 30, 60 and 100 microseconds: the share of changed calls rises with temperature and falls with wait, and the fitted curves pass through the held-out points.}
 \end{figure*}
@@ -137,7 +138,8 @@ predicted the wrong counts. Model size did not predict a new model's risk (of tw
 chips and one did not), so it has to be measured.
 
 \begin{table}[t]
-\caption{Risk model inputs, fitted on pass a and scored on the 1,192 calls of pass b (8 Gen 3, post hoc scoring).}
+\caption{Temperature and wait together predict best; the prompt's identity adds nothing. Risk model inputs, fitted on pass a and
+scored on the 1,192 calls of pass b (8 Gen 3, post hoc scoring).}
 \label{tab:detect}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
@@ -211,9 +213,9 @@ in 10 checks. Its LiteRT path has so far been tested only with simulated device 
 \end{tikzpicture}\\[-0.5mm]
 \pgfplotslegendfromname{guardlegend}
 \vspace{-2mm}
-\caption{NDGuard on llama.cpp: changed calls per block of 20 (mean of two passes), compared with the fix's answer. Without the guard
-the race grows after the first block. With it, changes stop at the switch and stay at zero (registered runs, per-block counts
-computed post hoc from the stored runs).}
+\caption{With NDGuard, changes stop at the switch and stay at zero; without it, the race grows after the first block. Changed calls per
+block of 20 on llama.cpp (mean of two passes), compared with the fix's answer (registered runs, per-block counts computed post hoc
+from the stored runs).}
 \label{fig:guard}
 \Description{Two line charts. Without the guard changed calls rise from about 3 to 20 per block on the 8 Gen 3 and stay between 10 and 16 on the 8 Elite. With one or three canaries they fall to zero after the first or second block.}
 \end{figure}
@@ -285,8 +287,8 @@ ALFWorld~\cite{shridhar2021}, default runs took different paths in 15 of 20 game
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{How far a changed reply travels in the monitoring agent at llama.cpp's default (8 Gen 3, 18 episodes run twice, 3,560
-aligned ticks, registered). Checked layers stop most changes. With the fix every bar is 0.}
+\caption{Checked layers stop most changes, and with the fix none occur. How far a changed reply travels in the monitoring agent at
+llama.cpp's default (8 Gen 3, 18 episodes run twice, 3,560 aligned ticks, registered).}
 \label{fig:agent}
 \Description{Horizontal bars: model reply text 86, published top cause 4, recommended actions 4, plant state 0; with the fix all zero.}
 \end{figure}

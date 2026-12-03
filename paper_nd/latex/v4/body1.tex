@@ -22,8 +22,8 @@
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Ten identical GSM8K passes (100 questions, Llama 3.2 3B, 4-bit, greedy) on a Snapdragon 8 Elite NPU: 13\,\% to 63\,\% at
-llama.cpp's default, 72\,\% every time with a fix.}
+\caption{The same 100 GSM8K questions, asked ten times: 13\,\% to 63\,\% correct at llama.cpp's default, 72\,\% every time with a fix
+(Snapdragon 8 Elite NPU, Llama 3.2 3B, 4-bit, greedy).}
 \label{fig:teaser}
 \Description{Bar chart of ten identical GSM8K passes: default accuracy varies between 0.13 and 0.63, the fixed setting is 0.72 on every pass.}
 \end{figure}
@@ -181,8 +181,8 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Changed calls under each runtime's hardest test (llama.cpp: the stress protocol, LiteRT: two processes, hot). Labels give
-changed / total calls. Red: runtimes on the Qualcomm NPU. Grey: every other path we tested.}
+\caption{Only runtimes on the Qualcomm NPU (red) changed answers; every other path (grey) changed none. Labels: changed / total calls
+under each runtime's hardest test (llama.cpp: the stress protocol, LiteRT: two processes, hot).}
 \label{fig:runtimes}
 \Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0; CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
 \end{figure}
@@ -224,14 +224,15 @@ Other models behaved the same way: with the 20 agent prompts repeated five times
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Prompt length on the 8 Gen 3 (three HVX threads, 6 source prompts cut at 12 lengths, registered). Prompts of up to 110
-tokens always repeated. Prompts of 700 tokens or more, the length of real agent prompts, never did.}
+\caption{Short prompts (up to 110 tokens) always repeated bit for bit; prompts of agent length (700 tokens or more) never did (8 Gen 3,
+three HVX threads, 6 source prompts cut at 12 lengths, registered).}
 \label{fig:length}
 \Description{Bit-identical share by prompt length: 1 up to 110 tokens, falling through 160 to 480 tokens, 0 from 700 tokens. The short region is shaded green and labelled short test prompts, the long region red and labelled agent and document prompts.}
 \end{figure}
 
 \begin{table}[t]
-\caption{llama.cpp at its default thread count (4 on v75, 6 on v79). Reply text unless stated.}
+\caption{Ordinary agent work changes about 2\,\% of replies; the stress protocol, 14 to 31\,\% of calls (llama.cpp, default threads:
+4 on v75, 6 on v79; reply text unless stated).}
 \label{tab:often}
 \footnotesize
 \begin{tabular}{@{}p{3.0cm}p{2.2cm}p{2.3cm}@{}}
@@ -248,7 +249,8 @@ stress protocol, 300 calls & 42 / 298 (14\,\%) & 91 / 298 (31\,\%) \\
 \end{table}
 
 \begin{table}[t]
-\caption{Six further models, 20 agent prompts $\times$ 5 (registered): prompts that vary at the default thread count, and with Fix B.}
+\caption{Five of six further models vary on at least one chip; Fix B removes the variation in all six. Prompts that vary, of 20 agent
+prompts $\times$ 5 (registered).}
 \label{tab:models}
 \footnotesize
 \begin{tabular}{@{}lrrr@{}}
@@ -309,9 +311,10 @@ passes a backend that varies once it is used for real.
 \end{groupplot}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{(a) We assigned blocks of calls hot or cool at random in one session (registered, Wilson 95\,\% intervals). Hot blocks
-changed more calls on both chips. (b) Post hoc: share of calls equal to the fixed configuration's answer, per block of 20 calls after
-a fresh start (thin lines: 7 arms on the 8 Gen 3 and 4 on the 8 Elite, thick: their mean). The first 20 calls look clean.}
+\caption{Heat makes it more frequent, and short tests miss it. (a) Hot blocks changed more calls on both chips (blocks assigned hot or
+cool at random in one session, registered, Wilson 95\,\% intervals). (b) The first 20 calls after a fresh start look clean. Post hoc:
+share of calls equal to the fixed configuration's answer per block of 20 (thin lines: 7 arms on the 8 Gen 3, 4 on the 8 Elite; thick:
+their mean).}
 \label{fig:heat}
 \Description{Left: hot blocks have more changed calls than cool blocks on both chips (84.8 vs 73.3 percent, 97.1 vs 88.1 percent). Right: right after a start about 0.9 and 0.77 of calls give the race-free answer, falling to 0.03 and 0.3 within 60 calls.}
 \end{figure}
@@ -325,8 +328,8 @@ You may ask: quantization already changes answers, so why worry about a race? We
 8 Gen 3, at temperature 0, for five models, in a registered design. \emph{Quantization} is how often the 4-bit (Q4\_0) file answers
 differently from the 16-bit file of the same model (the 8-bit file where 16-bit could not run). \emph{The race} is how often the 4-bit
 file at its default threads answers differently from the same file on one thread, the setting with no race. We compared the reply text
-and the agent's top diagnosis, which is what an engineer acts on (Figure~\ref{fig:quant}; the design, the date-fixed Llama re-runs and
-the 8 Elite repeat are in \appx{app:quant}).
+and the agent's top diagnosis, which is what an engineer acts on (the per-model figure, the design, the date-fixed Llama re-runs
+and the 8 Elite repeat are in \appx{app:quant}).
 
 \emph{Quantization changes the words far more}: 74 to 80 of 80 prompts in four models and 21 in Gemma, against 4 to 20 for the race, a
 gap larger than the statistical uncertainty in every model, as on GPUs~\cite{du2026}. \emph{Neither often changes the diagnosis}: at
@@ -344,38 +347,6 @@ from the one-thread answer, a slightly different computation (\S\ref{sec:fixes})
 for four of the five files we re-ran; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
 counts only disagreeing default runs, and 7 here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}
-\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.75cm, xticklabels at=edge bottom}, nd, width=\columnwidth,
-  height=2.85cm, ybar, /pgf/bar width=9pt, xmin=0.45, xmax=5.55, ymin=0, ymax=100, xtick={1,...,5}, ytick={0,50,100},
-  xticklabels={{Llama 3B$^\dagger$},{Qwen3 1.7B$^\dagger$},{Llama 1B},{Gemma 1B},{Qwen2.5 0.5B}},
-  xticklabel style={font=\scriptsize}, xtick style={draw=none}, ylabel={prompts of 80}, clip=false,
-  nodes near coords style={font=\scriptsize, color=black!80}]
-\nextgroupplot[title={(a) Does the wording change?}]
-\addplot[fill=npublue!85, draw=none, /pgf/bar shift=-5pt, point meta=explicit symbolic, nodes near coords]
-  table[x expr=6-\thisrow{y}, y expr=\thisrow{text_quant_k}, meta=text_quant_k] {../figures/nd24/quant_s226.dat};
-\addplot[fill=racered!85, draw=none, /pgf/bar shift=5pt, point meta=explicit symbolic, nodes near coords]
-  table[x expr=6-\thisrow{y}, y expr=\thisrow{text_race_k}, meta=text_race_k] {../figures/nd24/quant_s226.dat};
-\nextgroupplot[title={(b) Does the top diagnosis change?}]
-\addplot[fill=npublue!85, draw=none, /pgf/bar shift=-5pt, point meta=explicit symbolic, nodes near coords]
-  table[x expr=6-\thisrow{y}, y expr=\thisrow{top_quant_k}, meta=top_quant_k] {../figures/nd24/quant_s226.dat};
-\addplot[fill=racered!85, draw=none, /pgf/bar shift=5pt, point meta=explicit symbolic, nodes near coords]
-  table[x expr=6-\thisrow{y}, y expr=\thisrow{top_race_k}, meta=top_race_k] {../figures/nd24/quant_s226.dat};
-\node[ndnote, anchor=east, text=black!70, align=right] at (axis cs:4.62,60) {small model picks\\a position, not a cause};
-\end{groupplot}
-\end{tikzpicture}
-\\[0.5mm]
-{\scriptsize
-\tikz\fill[npublue!85] (0,0) rectangle (2.2mm,1.6mm); switch to 4-bit weights \qquad
-\tikz\fill[racered!85] (0,0) rectangle (2.2mm,1.6mm); the race (same 4-bit file)}
-\vspace{-2mm}
-\caption{Quantization next to the race (8 Gen 3, five models, 80 agent prompts, temperature 0, registered). Blue: 4-bit against
-16-bit weights ($^\dagger$8-bit); red: default threads against one thread, a steady difference in four models (text). 4-bit changes
-the wording far more often; neither often changes the diagnosis.}
-\label{fig:quant}
-\Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
-\end{figure}
 
 \finding{4}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
@@ -477,8 +448,8 @@ date line & separate; pinned \\
 \end{tabular}
 \end{minipage}
 \vspace{-1mm}
-\caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) Share of bit-identical calls as HVX threads
-grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (green: one thread). (b) Running one step (activations, dequantization,
+\caption{With one HVX thread every call is identical; the race needs several threads (registered ablations, 20 agent prompts $\times$ 5, two
+passes). (a) Share of bit-identical calls as HVX threads grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (green: one thread). (b) Running one step (activations, dequantization,
 output copy) or one kind of multiply (attention, feed-forward) on one thread: all steps, or the feed-forward multiplies alone, return
 the fix's answer. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
 \label{fig:ablation}

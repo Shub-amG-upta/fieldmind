@@ -950,6 +950,38 @@ that it ran on the device.
 
 \section{Quantization Next to the Race, in Full}
 \label{app:quant}
+\begin{figure}[!tbp]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.75cm, xticklabels at=edge bottom}, nd, width=\columnwidth,
+  height=2.85cm, ybar, /pgf/bar width=9pt, xmin=0.45, xmax=5.55, ymin=0, ymax=100, xtick={1,...,5}, ytick={0,50,100},
+  xticklabels={{Llama 3B$^\dagger$},{Qwen3 1.7B$^\dagger$},{Llama 1B},{Gemma 1B},{Qwen2.5 0.5B}},
+  xticklabel style={font=\scriptsize}, xtick style={draw=none}, ylabel={prompts of 80}, clip=false,
+  nodes near coords style={font=\scriptsize, color=black!80}]
+\nextgroupplot[title={(a) Does the wording change?}]
+\addplot[fill=npublue!85, draw=none, /pgf/bar shift=-5pt, point meta=explicit symbolic, nodes near coords]
+  table[x expr=6-\thisrow{y}, y expr=\thisrow{text_quant_k}, meta=text_quant_k] {../figures/nd24/quant_s226.dat};
+\addplot[fill=racered!85, draw=none, /pgf/bar shift=5pt, point meta=explicit symbolic, nodes near coords]
+  table[x expr=6-\thisrow{y}, y expr=\thisrow{text_race_k}, meta=text_race_k] {../figures/nd24/quant_s226.dat};
+\nextgroupplot[title={(b) Does the top diagnosis change?}]
+\addplot[fill=npublue!85, draw=none, /pgf/bar shift=-5pt, point meta=explicit symbolic, nodes near coords]
+  table[x expr=6-\thisrow{y}, y expr=\thisrow{top_quant_k}, meta=top_quant_k] {../figures/nd24/quant_s226.dat};
+\addplot[fill=racered!85, draw=none, /pgf/bar shift=5pt, point meta=explicit symbolic, nodes near coords]
+  table[x expr=6-\thisrow{y}, y expr=\thisrow{top_race_k}, meta=top_race_k] {../figures/nd24/quant_s226.dat};
+\node[ndnote, anchor=east, text=black!70, align=right] at (axis cs:4.62,60) {small model picks\\a position, not a cause};
+\end{groupplot}
+\end{tikzpicture}
+\\[0.5mm]
+{\scriptsize
+\tikz\fill[npublue!85] (0,0) rectangle (2.2mm,1.6mm); switch to 4-bit weights \qquad
+\tikz\fill[racered!85] (0,0) rectangle (2.2mm,1.6mm); the race (same 4-bit file)}
+\vspace{-2mm}
+\caption{4-bit weights change the wording far more often than the race, but neither often changes the diagnosis. Blue: 4-bit against
+16-bit weights ($^\dagger$8-bit); red: default threads against one thread, a steady difference in four models (text). 8 Gen 3, five
+models, 80 agent prompts, temperature 0, registered.}
+\label{fig:quant}
+\Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
+\end{figure}
 Table~\ref{app:quanttab} gives every number behind Figure~\ref{fig:quant}, with 95\,\% Wilson intervals in percent. Each model and
 format ran twice at the default threads and twice on one HVX thread (80 prompts each time); the one-thread runs repeated themselves on
 every prompt. The race column splits into prompts whose two default runs disagreed with each other, and prompts whose two default runs
