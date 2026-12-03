@@ -33,11 +33,10 @@ was 72\,\% every time.}
 
 \section{Introduction}
 \label{sec:intro}
-Small language models now run on the neural processing units (NPUs) of phones. Software built on them assumes that greedy
-decoding gives the same answer every time the same prompt is sent. Benchmarks assume it when they report a single pass. Agents
-assume it when they log, replay or cross-check a decision. Engineers assume it when they debug. For one request at a fixed shape,
-work on GPUs supports this belief. The arithmetic of a forward pass repeats exactly, and answers change mainly when the batch
-around a request changes~\cite{tm2025,cooper2026}.
+Small language models now run on the neural processing units (NPUs) of phones. Software built on them assumes that greedy decoding gives the same answer every time the same prompt is sent: benchmarks report a
+single pass, agents log, replay or cross-check decisions, and engineers debug on that assumption. For one request at a fixed shape, GPU
+work supports it: a forward pass repeats exactly, and answers change mainly when the batch around a request
+changes~\cite{tm2025,cooper2026}.
 
 We found that on Qualcomm's Hexagon NPU this belief fails, and nothing reports an error. Figure~\ref{fig:teaser} shows the clearest
 case. We sent the same 100 GSM8K questions ten times to the same model on a Snapdragon 8 Elite. At llama.cpp's default settings the
@@ -46,18 +45,17 @@ default replies collapse into @ tokens, but the harder part is silent: on the Sn
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
-We then asked how common this is. It is not one runtime, and it is not only stress. In ordinary use, about one reply in 40 of our
-monitoring agent changed between identical runs on both chips. Qualcomm's own runtime, Genie, changed answers when the chip was hot.
-Google's LiteRT changed them when two processes shared the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
+It is not one runtime, and not only stress. In ordinary use about one reply in 40 of our monitoring agent changed between identical
+runs on both chips; Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
+the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
 
 The conditions that make it worse are the normal ones: an agent sends a long prompt and calls the model again and again, so the chip
 warms up within a few calls~\cite{xiao2024pockets,tummalapalli2026}. Answers repeat for a short prompt sent once to a cool chip,
 which is what a quick test or a demo looks like, and why the problem has gone unnoticed.
 
-We traced the llama.cpp case to its cause. Inside each HMX matrix multiply, several vector threads (HVX threads) hand data to
-each other and to the matrix unit (HMX). With more than one thread, a thread sometimes reads a block of data before another unit
-has finished writing it. This is a data race, not a valid change in the order of additions: without the extra threads, the backend
+We traced the llama.cpp case to its cause: inside each HMX matrix multiply, vector threads (HVX threads) hand data to each other and
+to the matrix unit (HMX), and with more than one thread a thread sometimes reads a block before another unit has finished writing it. This is a data race, not a valid change in the order of additions: without the extra threads, the backend
 returned the default's own most common answer bit for bit, and almost every changed answer was a one-off corruption of it. Assigning
 hot and cool blocks of calls at random showed that heat makes the race more likely.
 

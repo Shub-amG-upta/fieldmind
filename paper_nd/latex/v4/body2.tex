@@ -186,14 +186,13 @@ temperature only & 0.210 & 0.611 & 0.655 \\
 \end{table}
 
 \subsection{NDGuard}\label{sec:eval-guard}
-We ran NDGuard end to end with the released fix kit (Figure~\ref{fig:guard}; every setting in \appx{app:guardtab}), five blocks of the 20 agent
-prompts per run. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
+We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}; every
+setting in \appx{app:guardtab}). Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
 One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
 every switch no prompt varied, and a server that already had the fix raised no false alarm in 10 checks on either chip. By our
 registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both passes), three canaries work on both chips,
-and one canary works on the 8 Elite and is partial on the 8 Gen 3. The checks come late because a fresh server is calm at first
-(Finding~3). A second version, which sends the most race-prone prompt as the canary and adds a check when the chip first reaches
-60\,\textdegree C, let one changed call through before a switch across its four runs, against 44.
+and one canary works on the 8 Elite and is partial on the 8 Gen 3. Checks come late because a fresh server is calm at first (Finding~3); a second version, with the most race-prone prompt as canary and
+a check when the chip first reaches 60\,\textdegree C, let one changed call through before a switch across four runs, against 44.
 
 \textbf{A closed runtime.} We put the same decision code, unchanged, in front of LiteRT on the 8 Gen 3, with stopping the second
 process as the remedy (unguarded, two processes varied 12 and 16 of 20 prompts). NDGuard switched in every guarded run, no prompt
