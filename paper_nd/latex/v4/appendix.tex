@@ -697,8 +697,10 @@ default against fixed. This is where averages hide the race (\S\ref{sec:quant}):
 the model reads what it sees and answers with one command. \emph{Why:} a public agent benchmark, so a reader can check that a changed
 answer changes an agent's path outside our own system. \emph{Size:} the first 20 games of the \texttt{valid\_unseen} split, at most 30
 steps, the last 8 steps kept in the prompt, five runs at the default and five with Fix A. \emph{Counted:} the first step at which two
-runs of the same game take different actions. \emph{Limit:} our agent was weak. It solved no game in either setting, and 18 of the 20
-games are one task type in one room, so the result shows changed paths, not changed success. \emph{Example} (8 Gen 3, game
+runs of the same game take different actions. \emph{Limit:} the 3B model was too weak to play ALFWorld. It solved no game in either setting, used a median of two different
+commands per game, and the game answered \emph{Nothing happens} to 42 to 82\,\% of its steps. A prompt with one solved example game
+did not help: both the 3B and the 1B model failed our registered short check with it. 18 of the 20 games are one task type in one
+room, so the result shows changed paths, not changed success. \emph{Example} (8 Gen 3, game
 \texttt{look\_at\_obj\_in\_light-Mug-None-DeskLamp-308}, two runs at the default):
 \wlbox{step 0: run 1 "look" | run 3 "look"\\
 step 1: run 1 "look" | run 3 "look"\\
