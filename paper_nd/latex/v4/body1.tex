@@ -315,12 +315,11 @@ first 20 or so calls, so a short test passes a backend that varies in normal, su
 
 \subsection{Quantization changes more words, but the race is the harder problem}
 \label{sec:quant}
-You may ask: quantization already changes answers, so why worry about a race? We measured both on the same 80 agent prompts on the
-8 Gen 3, at temperature 0, for five models, in a registered design. \emph{Quantization} is how often the 4-bit (Q4\_0) file answers
-differently from the 16-bit file of the same model (the 8-bit file where 16-bit could not run). \emph{The race} is how often the 4-bit
-file at its default threads answers differently from the same file on one thread, the setting with no race. We compared the reply text
-and the agent's top diagnosis, which is what an engineer acts on (Figure~\ref{fig:quant}; the design, the date-fixed Llama re-runs and
-the 8 Elite repeat are in \appx{app:quant}).
+Quantization already changes answers, so why worry about a race? We measured both on the same 80 agent prompts on the 8 Gen 3, at
+temperature 0, for five models (registered). \emph{Quantization}: the 4-bit (Q4\_0) file answers differently from the 16-bit file
+(8-bit where 16-bit could not run). \emph{The race}: the 4-bit file at its default threads answers differently from the same file on one
+thread. We compared the reply text and the agent's top diagnosis (Figure~\ref{fig:quant}; design, date-fixed re-runs and the 8 Elite
+repeat in \appx{app:quant}).
 
 \emph{Quantization changes the words far more}: 74 to 80 of 80 prompts in four models and 21 in Gemma, against 4 to 20 for the race, a
 gap larger than the statistical uncertainty in every model, as on GPUs~\cite{du2026}. \emph{Neither often changes the diagnosis}: at
@@ -328,10 +327,9 @@ most 10 of 80 prompts with 4-bit weights and 2 with the race. Qwen2.5 0.5B's 69 
 first candidate on top and its 4-bit file the second, so it picks a position, not a cause. \emph{The race is not a 4-bit problem}: it
 appeared with 8-bit files (2 to 28 of 80 replies) and 16-bit files (0 to 4).
 
-\emph{The two are different kinds of problem.} A weight format is chosen once and then gives the same answer every time, so a team can
-test it, approve it and rely on it. The race changes answers after that test: the test can pass today and the next run can differ.
-Quantization is a question of accuracy; the race, of whether the same answer comes back, which is what testing, audits and safety
-reviews assume.
+\emph{The two are different kinds of problem.} A weight format is chosen once and gives the same answer every time, so it can be
+tested and approved; the race changes answers after that test passes. Quantization is a question of accuracy; the race, of whether the
+same answer comes back, which testing, audits and safety reviews assume.
 
 This was the mildest case we measured, two short runs from a cool chip. In four models the two default runs agreed and differed only
 from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}) whose difference a fresh 8 Elite session reproduced
