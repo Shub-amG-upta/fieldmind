@@ -47,7 +47,7 @@ the file, a choice and not derived. The blocks before a switch are unprotected b
 rule. \\
 \midrule
 outcome & R1: \emph{partial} with one canary (switch at checks 3 and 2), \emph{works} with three (1 and 2). R2: three canaries detect
-earlier. R3: no false alarm in 10 checks. R4: the default varies. R5: the kit's fix holds (Table~\ref{tab:detect}b). \\
+earlier. R3: no false alarm in 10 checks. R4: the default varies. R5: the kit's fix holds (Table~\ref{app:guardtab}). \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -280,6 +280,29 @@ predict a new model's risk. The stress protocol or the phone checker has to meas
 
 \section{NDGuard, Block by Block}
 \label{app:guard}
+\begin{table}[H]
+\caption{NDGuard settings (registered, two passes each; 5 checks per pass on llama.cpp, 10 on LiteRT): the check at which NDGuard
+switched, calls changed before the switch, and prompts varying after it (of 20). LiteRT: two processes share the NPU, and the remedy
+stops the second.}
+\label{app:guardtab}
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+chip, runtime & canaries & switch at & changed before & varying after \\
+\midrule
+8 Gen 3, llama.cpp & 1 & 3, 2 & 22, 10 & 0, 0 \\
+ & 3 & 1, 2 & 0, 12 & 0, 0 \\
+ & 1, risky prompt + 60\,\textdegree C check & 3, 2 & \multicolumn{2}{c}{1 in total over four runs, 0 after} \\
+ & 3, risky prompt + 60\,\textdegree C check & 2, 2 & & \\
+8 Elite, llama.cpp & 1 & 2, 2 & 11, 11 & 0, 0 \\
+ & 3 & 1, 2 & 0, 10 & 0, 0 \\
+8 Gen 3, LiteRT, 2 proc. & 1 & 2, 8 & 1, 31 & 0, 0 \\
+ & 3 & 4, 3 & 7, 2 & 0, 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 Table~\ref{app:guardblocks} gives the per-block counts behind Figure~\ref{fig:guard}, for each pass separately. The unguarded default
 shows why a canary sent early can miss the race. In the first block of the 8 Gen 3 only 3 of 20 calls changed, against 17 to 20 in
 every later block. Before the released program we tested the same policy with research scripts (Table~\ref{app:canary}). Its reading

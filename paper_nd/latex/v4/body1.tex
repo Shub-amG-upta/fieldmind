@@ -420,47 +420,32 @@ replies differs between settings, but no setting we tried hides the race.
 % ---------------------------------------------------------------- The cause
 \section{The Cause in llama.cpp}
 \label{sec:cause}
-In this section we ask what in llama.cpp's Hexagon backend changes the answers. We first rule out common explanations. We then
-change one part of the backend at a time. Finally we test whether the effect is a race or a valid reordering of arithmetic.
+We ask what in llama.cpp's Hexagon backend changes the answers: we rule out common explanations, change one part at a time, and test
+whether the effect is a race or a valid reordering.
 
 \subsection{What it is not}
-For each line of Figure~\ref{fig:ablation}d we registered a contrast and got the opposite outcome on the same files. Precision is not the
-cause. When we ran with one HVX thread, every call was bit-identical on both chips. No single operation is the cause. We checked
-every backend operation on its own, including the model's largest 4-bit multiply, and found 0 of 5,250 cases that changed. We
-repeated one multiply 500 times and it was always identical. The race needs the whole model graph.
-
-A missing memory barrier is the usual cause of a race: one unit reads a buffer before another unit's write to it is visible. We
-tested this in two ways. First, we put a full barrier at every hand-off between the HVX threads and HMX (58 barriers instead of 29).
-Second, we added only the barrier that looked most likely to be missing: after each HMX job, before the HVX threads read its result.
-Both versions still varied, the second on 20 of 20 prompts. So ordering the hand-offs with barriers does not remove the race. The
-next subsection shows what does decide it.
+For each line of Figure~\ref{fig:ablation}d we registered a contrast and got the opposite outcome on the same files. Precision is not
+the cause: with one HVX thread every call was bit-identical on both chips. No single operation is: every backend operation checked on
+its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
+race needs the whole model graph. A missing memory barrier, the usual cause of a race, is not enough either: a full barrier at every
+hand-off between the HVX threads and HMX (58 instead of 29), or only the most likely missing one (after each HMX job, before the
+threads read its result), still varied, the second on 20 of 20 prompts.
 
 \subsection{What decides it}
-We changed one part of the backend at a time and measured the share of calls that stayed equal to the race-free answer
-(Figure~\ref{fig:ablation}).
-
-\emph{HMX.} HMX takes a multiply only above four rows. With a micro-batch of 4 rows every call was bit-identical, and with 5 every
-call varied, on both chips. When we moved the multiply off HMX, the variation disappeared on the 8 Elite. 99.5\,\% of first
-differences begin while the prompt is processed, which is when HMX runs.
-
-\emph{The HVX thread count.} The share of bit-identical calls fell as we added threads and never rose (Figure~\ref{fig:ablation}a).
-The safe count depends on the chip and the model. For Llama 3.2 3B it is 1 thread on v75 and 3 on v79.
-
-\emph{Which layers.} We built a version that runs only some multiplies on one thread. It showed that the feed-forward multiplies carry
-the race on the 8 Gen 3. Fixing only them removed it (100\,\% of calls equal to the full fix's answer). Fixing only the attention
-projections left every prompt varying (Figure~\ref{fig:ablation}c). On the 8 Elite both kinds of multiply are involved.
-
-\emph{Which step.} We built a version that runs one chosen step of every HMX multiply on a single thread, while the other steps keep
-four threads. It gave the clearest pattern (Figure~\ref{fig:ablation}b). Running dequantization on one thread raised the share of
-race-free calls from 20\,\% to 84\,\%. The output copy alone gave 53\,\%. Activation conversion changed little. Dequantization and the
-output copy together removed the race on both chips. These are exactly the steps in which one thread observes that the DMA engine or
-HMX has finished, and other threads then read the result. In activation conversion each thread reads only its own data.
-
-\emph{Which hand-off.} We built a version that inserts one 100\,\textmu s wait at a single hand-off per arm, and moved the wait from
-arm to arm. A wait before the output copy removed the variation on both chips in sessions of 100 calls (0 of 20 prompts varied in
-both passes). The same wait at other places did less or nothing. On the 8 Gen 3 the wait works from about 80\,\textmu s and holds for
-prompts up to about 1,400 tokens. On the hotter 8 Elite it leaks over long warm sessions (71 of 596 calls changed), so a wait is a
-probe, not a fix.
+We changed one part of the backend at a time and measured the share of calls equal to the race-free answer
+(Figure~\ref{fig:ablation}). \emph{HMX.} HMX takes a multiply only above four rows: with a micro-batch of 4 rows every call was
+bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. 99.5\,\%
+of first differences begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
+threads and never rose (Figure~\ref{fig:ablation}a); the safe count is 1 on v75 and 3 on v79 for Llama 3.2 3B. \emph{Layers.} On the
+8 Gen 3 the feed-forward multiplies carry the race: fixing only them gave 100\,\% of calls equal to the full fix's answer, fixing only
+the attention projections left every prompt varying (Figure~\ref{fig:ablation}c); on the 8 Elite both are involved. \emph{Steps.}
+Running one step of every HMX multiply on one thread (Figure~\ref{fig:ablation}b) raised the race-free share from 20\,\% to 84\,\% for
+dequantization and 53\,\% for the output copy; activation conversion changed little, and dequantization plus output copy removed the
+race on both chips. These are exactly the steps in which one thread observes that the DMA engine or HMX has finished and other threads
+then read the result; in activation conversion each thread reads only its own data. \emph{Hand-offs.} One 100\,\textmu s wait before
+the output copy removed the variation on both chips in 100-call sessions (0 of 20 prompts varied in both passes), while the same wait
+elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3, but leaks over long warm sessions on the 8 Elite
+(71 of 596 calls changed), so a wait is a probe, not a fix.
 
 \begin{figure*}[t]
 \centering
@@ -525,25 +510,21 @@ thread: the feed-forward multiplies carry the race. (d) Explanations we ruled ou
 multiplies, at the hand-off of dequantized weights and before the output copy.}
 
 \subsection{A race, not a reordering}
-Changing the thread count could, in principle, change the answer in two ways. It could change the order of additions in a valid way,
-or it could let a thread read data before it is ready. The code argues against the first. Inside an HMX multiply the threads only split
-element-wise steps, and HMX adds each tile in a fixed order. Our data argue against it too. If the default were a different but valid
-computation, its calls would agree with each other and differ from the fixed configuration. They do not
-(\appx{app:extra}). Between 38\,\% and 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, and
-that answer is the default's most common one. Nearly every other call is a one-off. Across eight data sets, 1,342 of 1,344 changed
-calls never recur. Although each changed call is unique in its numbers, the changed answers themselves fall into a few alternatives
-that recur across days and chips (\appx{app:extra}): a tiny corruption flips a reply only at a near tie, where only one or two
-other words are possible. The changes are tiny (a median of 0.0004 nats at the first token that differs), and they turn into a different reply
-only at near ties. 91\,\% of the points where two replies split had a gap below 0.1 nats between the two most likely tokens, against
-16\,\% of all positions (\appx{app:extra}).
+More threads could change the answer by validly reordering additions or by letting a thread read data before it is ready. The code
+argues against the first: inside an HMX multiply the threads only split element-wise steps, and HMX adds each tile in a fixed order.
+So do the data. A valid reordering would give calls that agree with each other and differ from the fixed configuration; instead,
+38\,\% to 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, which is the default's most common one,
+and nearly every other call is a one-off: across eight data sets, 1,342 of 1,344 changed calls never recur (\appx{app:extra}). The
+corruptions are tiny (a median of 0.0004 nats at the first differing token) and change a reply only at near ties: 91\,\% of the points
+where two replies split had a gap below 0.1 nats between the two most likely tokens, against 16\,\% of all positions. That is also why
+the changed answers fall into a few alternatives that recur across days and chips.
 
 \finding{7}{The default has one stable answer per prompt, the fix returns it exactly, and each change is a unique small corruption of
 it. This is the signature of a data race, not of a valid reordering.}
 
 \subsection{What stays open}
-We have located the race and characterised it, but we have not observed it at the level of one instruction. Every probe that could
-see the late write also changes the timing and moves the race. We built a probe that checked every output tile. It found no wrong copy
-in 793,810 tiles, while the variation dropped with the probe in place. We could build one documented barrier instruction~\cite{hexprm} into the
-backend (\texttt{dmsyncht}), but it made the server abort on the first prompt on both chips, so we could not test it. For Genie and
-LiteRT we can report only triggers. Both ship as closed binaries, so we could not inspect, patch or rebuild them, and we make no claim
-that they share llama.cpp's cause.
+We have not observed the race at the level of one instruction: every probe that could see the late write also changes the timing. A
+probe that checked every output tile found no wrong copy in 793,810 tiles, while the variation dropped with the probe in place. One
+documented barrier instruction~\cite{hexprm} (\texttt{dmsyncht}) made the server abort on the first prompt on both chips, so we could
+not test it. Genie and LiteRT ship as closed binaries, so we report only their triggers and make no claim that they share llama.cpp's
+cause.

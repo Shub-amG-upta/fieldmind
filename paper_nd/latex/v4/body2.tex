@@ -25,17 +25,17 @@ They differ from the default's, but the difference is fixed, like choosing anoth
 choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
 
 \subsection{Predict: a risk model}
-A fix helps only if someone applies it. Operators who cannot apply one want to know when answers are likely to change, for example to
-schedule cooling or to re-check results made in a hot period. Because sustained use warms the chip, this is a question about normal
-operation, not about rare events. The mechanism suggests what the risk depends on. A wait at the output hand-off gives the late
-write more time to land, and heat seems to erode that slack. We therefore fixed the form of the model before we fitted it:
+Operators who cannot apply a fix want to know when answers are likely to change, for example to schedule cooling or to re-check
+results from a hot period; because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs: a
+wait at the output hand-off gives the late write more time to land, and heat seems to erode that slack. We fixed the form before
+fitting it:
 \begin{equation}
 P(\text{call changes}) = \sigma\!\left(a + b\,\frac{T - 60}{10} - c\,\frac{\text{wait}}{100}\right),
 \label{eq:risk}
 \end{equation}
-where $\sigma$ is the logistic function, $T$ is the CPU temperature at the call in \textdegree C, and wait is a delay inserted before
-the output copy in microseconds. We use the wait term as a test of the mechanism. In deployment no wait is inserted, and the model
-reduces to temperature alone. We fit its constants $a$, $b$, $c$ on one run of each chip.
+where $\sigma$ is the logistic function, $T$ the CPU temperature at the call in \textdegree C, and wait a delay inserted before the
+output copy in microseconds. The wait term tests the mechanism; in deployment no wait is inserted and the model reduces to temperature
+alone. We fit $a$, $b$, $c$ on one run of each chip.
 
 \subsection{Detect: NDGuard}
 Closed runtimes such as Genie and LiteRT cannot be patched. What a user can do is notice when answers have started to change and
@@ -120,19 +120,18 @@ not the NPU race.
 Fix A per correct GSM8K answer, because its broken replies waste whole calls.
 
 \subsection{The risk model}
-\textbf{Held-out runs.} On the 8 Gen 3 we ran 300 calls at each of four waits (0, 30, 60 and 100\,\textmu s), from a cool start
-into the hot plateau, twice in palindromic order. We fitted Equation~\ref{eq:risk} on the first pass only and predicted the second
-(Figure~\ref{fig:risk}). The fit gave $a = 0.80$, $b = 2.0$ and $c = 5.9$, with the signs the mechanism predicts. All four held-out
-arms fell inside the band we fixed in advance (the larger of two standard deviations and 15 calls). The observed and predicted
-numbers of changed calls out of 298 were 26 and 38 at 100\,\textmu s, 177 and 165 at 60\,\textmu s, 251 and 249 at 30\,\textmu s,
-and 277 and 286 at 0\,\textmu s. We fitted the same form on the 8 Elite's own first pass, and it also held on its second pass in all
-four arms, with different constants ($a = -1.61$, $b = 1.01$, $c = 3.67$). Heat counts about half as much there.
+\textbf{Held-out runs.} On the 8 Gen 3 we ran 300 calls at each of four waits (0, 30, 60 and 100\,\textmu s), from a cool start into
+the hot plateau, twice in palindromic order, fitted Equation~\ref{eq:risk} on the first pass and predicted the second
+(Figure~\ref{fig:risk}). The fit gave $a = 0.80$, $b = 2.0$ and $c = 5.9$, with the signs the mechanism predicts, and all four held-out
+arms fell inside the band fixed in advance (the larger of two standard deviations and 15 calls): 26 observed against 38 predicted
+changed calls of 298 at 100\,\textmu s, 177 against 165 at 60, 251 against 249 at 30 and 277 against 286 at 0\,\textmu s. On the 8 Elite
+the same form held on its second pass in all four arms with its own constants ($a = -1.61$, $b = 1.01$, $c = 3.67$): heat counts about
+half as much there.
 
-\textbf{New sessions and the next day.} We froze the 8 Gen 3 model and applied it to a new session. It held again, with every arm
-within 10 calls of the prediction. On a new 8 Elite session it read \emph{partly}, with three arms close and one off. For deployment, the
-temperature-only version is what matters. We fitted it on one day and predicted a session at least 12 hours later. Every day-2 bin
-with at least 20 calls fell inside the band on both chips (for example 204 observed against 198 predicted at 60\,\textdegree C on
-the 8 Gen 3, \appx{app:risk}).
+\textbf{New sessions and the next day.} The frozen 8 Gen 3 model held on a new session, every arm within 10 calls of the prediction; a
+new 8 Elite session read \emph{partly}, with three arms close and one off. The temperature-only version, which is what deployment uses,
+was fitted on one day and predicted a session at least 12 hours later: every day-2 bin with at least 20 calls fell inside the band on
+both chips (for example 204 observed against 198 predicted at 60\,\textdegree C on the 8 Gen 3, \appx{app:risk}).
 
 \begin{figure*}[t]
 \centering
@@ -174,53 +173,31 @@ moves the curve to the right, as the mechanism predicts.}
 \Description{Four panels for waits of 0, 30, 60 and 100 microseconds: the share of changed calls rises with temperature and falls with wait, and the fitted curves pass through the held-out points.}
 \end{figure*}
 
-\textbf{Ablation: what the model needs.} Table~\ref{tab:detect}a scores simpler models on the same held-out pass. Temperature and
-wait together beat either one alone, and adding the identity of the prompt adds nothing. When we shuffled temperatures within each
-arm, the area under the curve dropped from 0.918 to 0.836, so the temperature term carries real information. \textbf{The constants
-are per chip.} When we applied the 8 Gen 3 model unchanged to the 8 Elite, it ranked calls well (AUC 0.835) but predicted the wrong
-counts. \textbf{Model size is not a usable predictor.} Before we ran two new models we fixed a band for each from model size. One fell
-inside on both chips, the other fell below on both. The risk of a new model has to be measured.
+\textbf{Ablations.} Temperature and wait together beat either one alone, and the prompt's identity adds nothing
+(Table~\ref{tab:detect}); shuffling temperatures within each arm lowered the area under the curve from 0.918 to 0.836, so the
+temperature term carries real information. The constants are per chip: the 8 Gen 3 model ranked 8 Elite calls well (AUC 0.835) but
+predicted the wrong counts. Model size did not predict a new model's risk (of two bands fixed in advance from size, one held on both
+chips and one did not), so it has to be measured.
 
 \begin{table}[t]
-\caption{Detection ablations. (a) Risk model inputs, fitted on pass a and scored on the 1,192 calls of pass b (8 Gen 3, post hoc
-scoring). (b) NDGuard settings (registered, two passes each; 5 checks per pass on llama.cpp, 10 on LiteRT): the check at which NDGuard
-switched, calls changed before the switch, and prompts varying after it (of 20). LiteRT: two processes share the NPU, and the
-remedy stops the second.}
+\caption{Risk model inputs, fitted on pass a and scored on the 1,192 calls of pass b (8 Gen 3, post hoc scoring).}
 \label{tab:detect}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrrr@{}}
 \toprule
-\multicolumn{4}{@{}l}{\textbf{(a) risk model}} \\
 inputs & Brier & log loss & AUC \\
 \midrule
 wait only & 0.131 & 0.422 & 0.846 \\
 temperature only & 0.210 & 0.611 & 0.655 \\
 \textbf{temperature + wait} & \textbf{0.106} & \textbf{0.347} & \textbf{0.918} \\
 + which prompt (19 indicators) & 0.106 & 0.345 & 0.919 \\
-\end{tabular}
-
-\smallskip
-\setlength{\tabcolsep}{2pt}
-\begin{tabular}{@{}llccc@{}}
-\toprule
-\multicolumn{5}{@{}l}{\textbf{(b) NDGuard}} \\
-chip, runtime & canaries & switch at & changed before & varying after \\
-\midrule
-8 Gen 3, llama.cpp & 1 & 3, 2 & 22, 10 & 0, 0 \\
- & 3 & 1, 2 & 0, 12 & 0, 0 \\
- & 1, risky prompt + 60\,\textdegree C check & 3, 2 & \multicolumn{2}{c}{1 in total over four runs, 0 after} \\
- & 3, risky prompt + 60\,\textdegree C check & 2, 2 & & \\
-8 Elite, llama.cpp & 1 & 2, 2 & 11, 11 & 0, 0 \\
- & 3 & 1, 2 & 0, 10 & 0, 0 \\
-8 Gen 3, LiteRT, 2 proc. & 1 & 2, 8 & 1, 31 & 0, 0 \\
- & 3 & 4, 3 & 7, 2 & 0, 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{NDGuard}\label{sec:eval-guard}
-We ran NDGuard end to end with the released fix kit (Table~\ref{tab:detect}b, Figure~\ref{fig:guard}), five blocks of the 20 agent
+We ran NDGuard end to end with the released fix kit (Figure~\ref{fig:guard}; every setting in \appx{app:guardtab}), five blocks of the 20 agent
 prompts per run. Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
 One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
 every switch no prompt varied, and a server that already had the fix raised no false alarm in 10 checks on either chip. By our
