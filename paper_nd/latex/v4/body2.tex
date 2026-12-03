@@ -21,7 +21,7 @@ They differ from the default's, but the difference is fixed, like choosing anoth
 choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
 
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
-generations at 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about 20\,\% on
+generations at 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions on the 8 Elite and up to about 20\,\% on
 cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: on all three generations and in all six further models on both chips
 (Table~\ref{tab:models}). On the 8 Elite it cost only 7--12\,\% extra time and used 13\,\% less energy than the default; on the
 8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. A partial cap (HMX threads at 3) left 18 of 18 prompts varying on the 8 Elite; a wait before the output copy leaks there; re-asking
@@ -167,7 +167,7 @@ and a check of the startup log that the fix is on (it refuses to switch on a bui
 30\,\%.
 
 We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}; every
-setting in \appx{app:guardtab}). Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
+setting in \appx{app:guard}). Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
 One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
 every switch no prompt varied, and a server that already had the fix raised no false alarm in 10 checks on either chip. By our
 registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both passes), three canaries work on both chips,
@@ -270,8 +270,8 @@ citations of facts the code did not emit, and a merge rule limits how far the mo
 (\appx{app:agent}). This is the normal workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
 episodes twice and compared them tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
 on the 8 Gen 3, the published top cause on 4 and the recommended actions on 4; the plant state and escalation, computed from facts
-alone, never changed. With the fix, nothing changed at any level on either chip. On a public agent benchmark,
-ALFWorld~\cite{shridhar2021}, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did.
+alone, never changed. With a fix, nothing changed at any level on either chip. On a public agent benchmark,
+ALFWorld~\cite{shridhar2021}, runs at the default took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did. The agent solved no game either way, so this shows changed paths, not changed success.
 
 \begin{figure}[t]
 \centering

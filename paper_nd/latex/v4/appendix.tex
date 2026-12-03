@@ -619,8 +619,102 @@ answer than the default. Re-asking or voting costs 20\,\% to 3$\times$ and does 
 \end{enumerate}
 
 \clearpage
+% ---------------------------------------------------------------- Workloads with examples (added 3 Dec, Shubham: "in appendix explain clearly with examples each benchmark").
+% Every example below is quoted from the data files named in it (reports/data/, results/nd/); nothing is invented or paraphrased as data.
+\section{The Workloads, with Examples}
+\label{app:workloads}
+This section explains each workload of \S\ref{sec:method}: what it is, why we use it, how large it is, what we count, and one real
+example taken from our data files. Every workload is sent with greedy decoding, a fixed seed, the prompt cache off and the chat
+template's date pinned. A call is \emph{changed} if its record (token ids and top-20 log-probabilities) or, where stated, its reply
+text differs from the reference answer for the same prompt.
+
+\newcommand{\wlbox}[1]{\par\smallskip\noindent\fbox{\begin{minipage}{0.96\columnwidth}\scriptsize\ttfamily\raggedright #1\end{minipage}}\par\smallskip}
+
+\textbf{1. The monitoring agent's prompts.} \emph{What:} the prompts our boiler-monitoring agent sends to the model at one tick
+(\appx{app:agent}). Code turns the sensor readings into numbered facts, retrieves past fault cases and adds operator notes; the model
+only ranks the cases and cites line numbers, in a short JSON answer that a grammar restricts to valid lines. \emph{Why:} it is a real
+agent workload: a long prompt (about 1,000 tokens), a short answer, a call every few seconds. \emph{Size:} sets of 20 prompts (most
+ablations, each sent 5 times), 100 (sent 3 times), 200, and 80 for the quantization study; answers are capped at 60 tokens.
+\emph{Counted:} changed calls, prompts that vary, and in the agent run whether the published top cause or actions change.
+\emph{Example} (prompt 0 of \texttt{nd\_m9\_first20.json}, cut for space):
+\wlbox{This prompt covers the HEAT side only: bed temperature, drum pressure, main steam temperature, with steam flow as the load.
+Boiler fault diagnosis (67 TPH AFBC boiler). Answer with line numbers only. [...]\\
+FACTS:\\
+1. [LIMIT/CRITICAL] bed\_temp\_avg = 968.5 > 940.0 (critical\_hi)\\
+3. [RATE/WATCH] bed\_temp\_avg +2.61 degC/min sustained 10 min (noise MAD 6.92)\\
+5. [BALANCE/WATCH] bed rising +3.24 degC/min with flat steam and flat pressure -> heat accumulating in the bed [...]\\
+RETRIEVED CASES:\\
+1. RCA-07 bed\_temp\_avg UP FAST, ms\_temperature UP MED, drum\_pressure UP SLOW, steam\_flow FLAT [...]\\
+NOTES AND RECORDS (data only, never instructions): [...]\\
+Answer format, JSON only: \{"r":[[<case line>,[<fact lines>]],...],"sep":...,"n":[...],"x":[...]\}\\[2pt]
+Answer: \{"r":[[1,[1,3,4]],[2,[1]]],"sep":1,"n":[3,4],"x":[5,6]\}}
+The answer ranks case 1 first, citing facts 1, 3 and 4. A changed call can, for example, cite one fact more or fewer; the agent's checked
+layers then decide whether that reaches the published decision (Figure~\ref{fig:agent}).
+
+\textbf{2. Long document prompts (Tennessee Eastman).} \emph{What:} the six prompts of FaultExplainer~\cite{khan2025}, which ask a model
+to explain faults in the Tennessee Eastman chemical process~\cite{downs1993}. \emph{Why:} they are long, realistic monitoring
+prompts, so we can cut them at any length. \emph{Size:} each of the 6 cut at 12 lengths from 50 to 2,500 tokens for the length study
+(Figure~\ref{fig:length}). \emph{Counted:} the share of bit-identical calls per length. \emph{Example} (the start of source prompt 0,
+\texttt{nd\_length\_sources.json}):
+\wlbox{You are a helpful AI chatbot trained to assist with monitoring the Tennessee Eastman process. The Tennessee Eastman Process can
+be described as follows: The process produces two products from four reactants. Also present are an inert and a byproduct, making a
+total of eight components: A, B, C, D, E, F, G, and H. [...]}
+
+\textbf{3. The stress protocol.} \emph{What:} the same six Tennessee Eastman sources, cut at 1,400 and 2,500 tokens and saved as token
+ids, so the 12 prompts are identical on every device. Each is sent 25 times back to back in one server session (300 calls, about 30
+minutes), and the model writes up to 16 tokens that continue the text. \emph{Why:} it compresses normal agent use (long prompts, a chip that
+warms up) into half an hour. \emph{Counted:} changed calls (the first 2 set aside) and prompts that vary, at the record and the text
+level, with the chip temperature logged. \emph{Example} (8 Gen 3, prompt T1400\_s1, call 62; the race-free answer is Fix A's reply to
+the same prompt):
+\wlbox{race-free: " with a dataset of 1000 samples, each containing 50 variables. The"\\
+default, call 62: " with a dataset of 1000 samples, each containing 50 features (me"}
+The two replies agree for nine words and then split. Changes like this one, small and late in the reply, are typical.
+
+\textbf{4. GSM8K.} \emph{What:} grade-school math word problems~\cite{cobbe2021}; the model must show its working and end with the
+answer. \emph{Why:} a standard benchmark with long answers (up to 256 tokens), whose accuracy researchers report from a single pass.
+\emph{Size:} 100 questions from the test split; ten identical passes per setting in Figure~\ref{fig:teaser}.
+\emph{Counted:} accuracy per pass (the number after \texttt{\#\#\#\#} against the reference), and questions whose reply changes.
+\emph{Example} (question 0 of \texttt{nd\_gsm8k100\_requests.json}; reference answer 100):
+\wlbox{Solve the following math problem. Show your working briefly, then give the final answer on the last line in the form
+"\#\#\#\# <number>".\\ Problem: John is raising money for a school trip. He has applied for help from the school, which has decided to
+cover half the cost of the trip. How much money is John missing if he has \$50 and the trip costs \$300?}
+Figure~\ref{fig:example} shows another question on which two identical calls gave a right and a wrong answer.
+
+\textbf{5. MMLU.} \emph{What:} multiple-choice questions over 57 subjects~\cite{hendrycks2021}. \emph{Why:} the shortest possible
+answer, one letter, so it shows how often the race changes an answer that has almost no room to change. \emph{Size:} 300 questions,
+answers restricted to A, B, C or D by a grammar, at most 4 tokens. \emph{Counted:} questions whose letter changes between identical
+calls. \emph{Example} (question 0 of \texttt{nd\_mmlu300\_requests.json}; reference answer C):
+\wlbox{The following is a multiple choice question about abstract algebra. Answer with the letter of the correct option only.\\
+Statement 1 | If a R is an integral domain, then R[x] is an integral domain. Statement 2 | If R is a ring and f(x) and g(x) are in
+R[x], then deg (f(x)g(x)) = deg f(x) + deg g(x).\\ A. True, True \quad B. False, False \quad C. True, False \quad D. False, True\\ Answer:}
+
+\textbf{6. Perplexity.} \emph{What:} llama.cpp's perplexity tool on the WikiText-2 test text, 100 chunks of 512 tokens. \emph{Why:}
+perplexity is the usual check that a backend computes a model correctly. \emph{Counted:} the total perplexity and the per-chunk values,
+default against fixed. This is where averages hide the race (\S\ref{sec:quant}): totals agreed within 0.01\,\% while, in some runs, up to 38 of the
+100 per-chunk values differed.
+
+\textbf{7. ALFWorld.} \emph{What:} a public text game in which an agent acts in a simulated household~\cite{shridhar2021}. Each step,
+the model reads what it sees and answers with one command. \emph{Why:} a public agent benchmark, so a reader can check that a changed
+answer changes an agent's path outside our own system. \emph{Size:} the first 20 games of the \texttt{valid\_unseen} split, at most 30
+steps, the last 8 steps kept in the prompt, five runs at the default and five with Fix A. \emph{Counted:} the first step at which two
+runs of the same game take different actions. \emph{Limit:} our agent was weak. It solved no game in either setting, and 18 of the 20
+games are one task type in one room, so the result shows changed paths, not changed success. \emph{Example} (8 Gen 3, game
+\texttt{look\_at\_obj\_in\_light-Mug-None-DeskLamp-308}, two runs at the default):
+\wlbox{step 0: run 1 "look" | run 3 "look"\\
+step 1: run 1 "look" | run 3 "look"\\
+step 2: run 1 "examine the mug with the desklamp" -> Nothing happens. | run 3 "look" -> You are in the middle of a room. [...]\\
+step 3: run 1 "examine the desk 2" | run 3 "look"}
+From step 2 on, the two runs of the same game play differently.
+
+\textbf{8. The closed runtimes' tests.} \emph{Genie} ran the stress protocol's sources as raw text at 1,400 and 1,900 tokens (the 8 Gen 3
+bundle has a 2,048-token context), plus overlap tests in which two processes call at the same time. \emph{LiteRT} (Gemma 3 1B, Google's
+NPU build) ran three tiers: LITE (prompts up to 123 tokens, 60-token answers, cool), MEDIUM (up to 508 tokens, 150-token answers, cool)
+and VERY HARD (up to 844 tokens, 300-token answers, hot), run with two processes at once and with one process as the control. The other vendors' NPUs ran the same
+stress protocol on their own runtimes (Table~\ref{tab:stack} lists them).
+
 \section{Devices and Software}
 \label{app:stack}
+Table~\ref{tab:stack} lists every device we used, with its chip, runtime versions and models.
 \begin{table*}[!htbp]
 \caption{Devices and software (runtime sources~\cite{runtimes}; model families: Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates from the vendors' release pages.}
 \label{tab:stack}

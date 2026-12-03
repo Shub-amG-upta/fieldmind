@@ -324,7 +324,7 @@ the 8 Elite repeat are in \appx{app:quant}).
 
 \emph{Quantization changes the words far more}: 74 to 80 of 80 prompts in four models and 21 in Gemma, against 4 to 20 for the race, a
 gap larger than the statistical uncertainty in every model, as on GPUs~\cite{du2026}. \emph{Neither often changes the diagnosis}: at
-most 10 of 80 prompts with 4-bit weights and 2 with the race. Qwen2.5 0.5B's 69 is not a real exception: its 16-bit file always put the
+most 10 of 80 prompts with 4-bit weights and 4 with the race. Qwen2.5 0.5B's 69 is not a real exception: its 16-bit file always put the
 first candidate on top and its 4-bit file the second, so it picks a position, not a cause. \emph{The race is not a 4-bit problem}: it
 appeared with 8-bit files (2 to 28 of 80 replies) and 16-bit files (0 to 4).
 
@@ -375,8 +375,8 @@ the wording far more often; neither often changes the diagnosis.}
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
 
 \subsection{Averages hide it, and the weight format does not explain it}
-Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although
-per-chunk values differed in 4 to 14 of 100 chunks: averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
+Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
+some runs the per-chunk values differed (in up to 38 of 100): averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
 (572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
 hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
@@ -422,8 +422,8 @@ Running one step of every HMX multiply on one thread (Figure~\ref{fig:ablation}b
 dequantization and 53\,\% for the output copy; activation conversion changed little, and dequantization plus output copy removed the
 race on both chips. These are exactly the steps in which one thread observes that the DMA engine or HMX has finished and other threads
 then read the result; in activation conversion each thread reads only its own data. \emph{Hand-offs.} One 100\,\textmu s wait before
-the output copy removed the variation on both chips in 100-call sessions (0 of 20 prompts varied in both passes), while the same wait
-elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3, but leaks over long warm sessions on the 8 Elite
+the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 20 prompts in both passes) and nearly so on the 8 Elite
+(0 to 3), while the same wait elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3, but leaks over long warm sessions on the 8 Elite
 (71 of 596 calls changed), so a wait is a probe, not a fix.
 
 \begin{figure*}[t]
