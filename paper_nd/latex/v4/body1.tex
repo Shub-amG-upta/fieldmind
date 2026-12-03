@@ -64,18 +64,13 @@ is it likely?} A risk model predicts how often calls change from the chip temper
 proxy, checks a short prompt twice every 20 calls and applies a remedy when the two answers differ. \emph{Does my device have it?}
 A stress protocol and a phone checker answer this in a day.
 
-\smallskip\Needspace{5\baselineskip}\noindent\textbf{Contributions.}
-\begin{itemize}[leftmargin=*,itemsep=1pt,topsep=2pt]
-\item \textbf{Measurement.} To our knowledge, the first study of whether a phone NPU gives the same answer when asked the same
-thing twice at temperature 0; earlier NPU studies assumed it. We cover three Hexagon generations, three runtimes on the same NPU and
-controls on four other vendors, and registered every experiment before its first call (\S\ref{sec:problem}).
-\item \textbf{Cause.} For llama.cpp, we locate a data race at two hand-offs inside the HMX multiply. We show it by ablations of the
-thread count, the step, the layer type and the hand-off, and by a test that separates a race from reordering (\S\ref{sec:cause}).
-\item \textbf{Toolkit.} Two fixes (6--10\,\% cost, three generations), a risk model that held on held-out runs, NDGuard, and device
-tests. We evaluated each one end to end (\S\ref{sec:design}, \S\ref{sec:eval}).
-\item \textbf{Consequences.} We show that single benchmark passes rank settings the wrong way, that right answers turn wrong
-silently, and that an agent's decisions change unless checked layers stand between the model and the decision (\S\ref{sec:conseq}).
-\end{itemize}
+\smallskip\noindent\textbf{Contributions.} \emph{Measurement:} to our knowledge, the first study of whether a phone NPU gives the same
+answer to the same request at temperature 0, which earlier NPU studies assumed, across three Hexagon generations, three runtimes on one
+NPU and four other vendors, with every experiment registered before its first call (\S\ref{sec:problem}). \emph{Cause:} a data race at
+two hand-offs inside llama.cpp's HMX multiply, shown by ablations and a race-versus-reordering test (\S\ref{sec:cause}).
+\emph{Toolkit:} two fixes (6--10\,\% cost on three generations), a risk model that held on held-out runs, NDGuard and device tests,
+each evaluated end to end (\S\ref{sec:design}, \S\ref{sec:eval}). \emph{Consequences:} single benchmark passes can misrank settings,
+right answers turn wrong silently, and an agent's decisions change unless checked layers own them (\S\ref{sec:conseq}).
 
 
 % ---------------------------------------------------------------- Background

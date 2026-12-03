@@ -336,28 +336,23 @@ cover builds up to 17 November 2026.
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
 \label{sec:related}
-\textbf{Nondeterminism on GPUs and CPUs.} LLM serving on GPUs varies mainly because the batch around a request changes, while typical
-forward-pass kernels repeat exactly~\cite{tm2025}; batch size, GPU count and GPU type change greedy outputs~\cite{yuan2025}. Split-K
-reductions with atomic adds can differ on every run, yet the authors treat run-to-run determinism on a single device as
-the usual case~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ in GPU training~\cite{zhuang2022}, or little with deterministic sums~\cite{shanmugavelu2024}. The closest study of inference, on 75 platforms, found that CPUs never varied and
-that GPUs varied only through a per-session choice of algorithm, and explicitly ruled out races~\cite{schlogl2023}. We find the opposite
-case on a phone NPU: a race inside one kernel, at batch size 1, worse with heat. Changing the number format or the kernel also changes
-greedy outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026}, but these are questions of consistency across settings, not of
-repeating one. Like several of these works we find flips at small gaps between the top two tokens, which MarginGate re-checks~\cite{chu2026,chen2026alibi,du2026}.
+\textbf{GPUs and CPUs.} On GPUs, LLM outputs vary mainly because the batch around a request changes, while forward-pass kernels
+repeat~\cite{tm2025}; batch size, GPU count and type change greedy outputs~\cite{yuan2025}; split-K atomics can differ on every run,
+though single-device determinism is treated as the usual case~\cite{cooper2026}; and forcing determinism costs up to 7.46$\times$ in
+training~\cite{zhuang2022} or little with deterministic sums~\cite{shanmugavelu2024}. On 75 platforms, CPUs never varied and GPUs only
+through a per-session choice of algorithm, with races ruled out~\cite{schlogl2023}. We find the opposite on a phone NPU: a race inside
+one kernel, at batch size 1, worse with heat. Format or kernel changes also change outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026},
+but that is consistency across settings; like these works we see flips at near ties, which MarginGate re-checks~\cite{chu2026}.
 
-\textbf{LLMs on phone NPUs.} Cai et al.\ measure five runtimes on four Snapdragon phones and report perplexity above 1,000 for some
-llama.cpp NPU configurations~\cite{cai2026}; on our build, at their window length, we did not see it (\appx{app:cai}). Others analyse
-or speed up llama.cpp's Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track chip temperature for latency~\cite{murthy2026}, or
-measure accuracy once per submission~\cite{reddi2022}. None of these repeats a call to check whether the answer stays the same.
+\textbf{Phone NPUs.} Cai et al.\ report perplexity above 1,000 for some llama.cpp NPU configurations~\cite{cai2026}, which we did not see
+on our build (\appx{app:cai}); others analyse or speed up the Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track temperature for
+latency~\cite{murthy2026} or score accuracy once~\cite{reddi2022}. None repeats a call to check that the answer stays the same.
 
-\textbf{Silent errors, heat and evaluations.} Large CPU fleets return wrong results with no error signal, more often when hot and missed
-by short tests~\cite{hochschild2021,wang2023}; those errors come from defective hardware, ours from software on every chip of a
-generation. Weak-memory bugs in GPU programs~\cite{sorensen2016} and other NPUs' kernels~\cite{an2026} are the same class of hazard. Benchmark noise from training
-seeds~\cite{madaan2024} and the variation of cloud temperature-0 calls~\cite{atil2024} are measured assuming that inference itself repeats.
-
-\textbf{Upstream reports.} llama.cpp has seen related defects on this backend~\cite{llamacpp} (\#26759, \#29606, \#29977). Our build
-includes the fixes for the first two (\#27042, \#29785) and still varies with the third's (\#30067); we refuted the task-twice cause on
-both chips. \appx{app:novelty} places the closest work side by side.
+\textbf{Silent errors and evaluations.} Fleet CPUs return wrong results silently, more often when hot~\cite{hochschild2021,wang2023},
+but from defective hardware, not software; weak-memory bugs in GPU and NPU kernels are the same class of hazard~\cite{sorensen2016,an2026}.
+Benchmark noise~\cite{madaan2024,atil2024} is measured assuming that inference itself repeats. Related llama.cpp defects on this
+backend~\cite{llamacpp} (\#26759, \#29606, \#29977) are fixed in our build or leave the race in place (Figure~\ref{fig:ablation}d);
+\appx{app:novelty} compares the closest work side by side.
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
