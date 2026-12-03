@@ -83,31 +83,26 @@ silently, and that an agent's decisions change unless checked layers stand betwe
 % ---------------------------------------------------------------- Background
 \section{Background}
 \label{sec:background}
-\textbf{The Hexagon NPU.} Qualcomm's NPU grew out of the Hexagon digital signal processor~\cite{codrescu2014}. It has scalar
-cores, vector units (HVX) that several hardware threads share, a matrix unit (HMX), a fast on-chip memory (VTCM) and a DMA engine
-that copies data into VTCM. Qualcomm describes the scalar, vector and tensor units as one fused block with a large shared memory
-since 2020~\cite{qcomwp2024}. The CPU and the NPU do not keep their caches coherent. The CPU sends work through a shared-memory
-queue, and software must flush caches by hand~\cite{codrescu2014,hao2026}. We test three generations: v73 (Snapdragon 8 Gen 2), v75
-(8 Gen 3) and v79 (8 Elite).
+\textbf{The Hexagon NPU.} Qualcomm's NPU grew out of the Hexagon digital signal processor~\cite{codrescu2014}: scalar cores, vector
+units (HVX) shared by several hardware threads, a matrix unit (HMX), a fast on-chip memory (VTCM) and a DMA engine that copies data into
+it, fused into one block since 2020~\cite{qcomwp2024}. CPU and NPU caches are not coherent; the CPU sends work through a shared-memory
+queue and software flushes caches by hand~\cite{codrescu2014,hao2026}. We test v73 (Snapdragon 8 Gen 2), v75 (8 Gen 3) and v79 (8 Elite).
 
-\textbf{Three ways to run a model on it.} \emph{llama.cpp's Hexagon backend} is open source. It runs GGUF model files through its
-own HVX and HMX code, and the number of HVX threads is a user setting (4 by default on v75, 6 on v79). \emph{Genie} is Qualcomm's
-runtime. It runs models exported through Qualcomm's AI Hub on closed QNN kernels. \emph{LiteRT-LM} is Google's runtime~\cite{runtimes}. It runs
-Google-compiled models through a vendor library and gives the app no NPU setting. All three use fixed shapes and quantized weights.
-None of them promises repeatable output.
+\textbf{Three runtimes.} \emph{llama.cpp's Hexagon backend} is open source and runs GGUF files through its own HVX and HMX code; the
+number of HVX threads is a user setting (4 by default on v75, 6 on v79). \emph{Genie}, Qualcomm's runtime, runs AI Hub exports on
+closed QNN kernels. \emph{LiteRT-LM}, Google's runtime~\cite{runtimes}, runs Google-compiled models through a vendor library with no
+NPU setting for the app. All three use fixed shapes and quantized weights, and none promises repeatable output.
 
-\textbf{One HMX matrix multiply in llama.cpp.} Figure~\ref{fig:system}b shows the steps for one chunk of a 4-bit weight matrix. The
-DMA engine copies the weights into VTCM. HVX threads turn them into 16-bit tiles (dequantization) and convert the activations. One
-queue thread runs the HMX job. HVX threads then copy the result back to memory. HMX is used only when a multiply has more than four
-rows, so it runs while the prompt is processed and not during token-by-token decoding. Two facts matter later. First, the thread
-count only changes how the element-wise steps are split. HMX adds up each output tile in a fixed order. Second, with one thread the
-steps run on the calling thread, while with more threads they are handed to a pool of workers.
+\textbf{One HMX matrix multiply in llama.cpp} (Figure~\ref{fig:system}b). The DMA engine copies a chunk of 4-bit weights into VTCM, HVX
+threads dequantize them into 16-bit tiles and convert the activations, one queue thread runs the HMX job, and HVX threads copy the
+result back to memory. HMX is used only for multiplies with more than four rows, so it runs while the prompt is processed, not during
+decoding. The thread count only changes how the element-wise steps are split, since HMX adds each output tile in a fixed order; with one
+thread the steps run on the calling thread, with more they go to a pool of workers.
 
-\textbf{When can greedy decoding change?} Floating-point addition is not associative, so adding the same numbers in another order
-can change the last bits. Such a change alters the reply only where the two most likely next tokens are almost tied~\cite{yuan2025}.
-Following Schl\"ogl et al.~\cite{schlogl2023}, we call inference \emph{deterministic} if the same input on the same device always
-gives the same output, and \emph{consistent} if it gives the same output on every device. This paper is about determinism: one
-chip, one setting, repeated calls.
+\textbf{When can greedy decoding change?} Floating-point addition is not associative, so another order of additions can change the
+last bits, and that changes the reply only where the two most likely tokens are almost tied~\cite{yuan2025}. Following Schl\"ogl et
+al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on the same device always gives the same output, and
+\emph{consistent} if it does on every device. This paper is about determinism: one chip, one setting, repeated calls.
 
 % ---------------------------------------------------------------- Method
 \section{Methodology}
@@ -133,26 +128,21 @@ prompts~\cite{xiao2024pockets}, and in sustained phone inference thermal managem
 constraint~\cite{tummalapalli2026}. The stress protocol is this use, compressed. The exception, a short prompt sent once to a cool
 chip, is what a quick test or a demo looks like, and \S\ref{sec:heat} shows that it is exactly the case in which the race stays hidden.
 
-\textbf{What we count as changed.} We compared each call with a reference answer for its prompt. The reference is either the most
-common answer in the session or the answer of a fixed configuration, and we say which. We compared at two levels. The \emph{record}
-is the list of generated token ids together with the exact bits of the top-20 log-probabilities. The \emph{reply} is the generated
-text. A call is \emph{changed} if it differs from the reference. A prompt \emph{varies} if it gets two different results. About one
-record change in six or seven also changes the text. We compare runtimes by the text.
+\textbf{What we count as changed.} Each call is compared with a reference answer for its prompt: the session's most common answer or
+a fixed configuration's answer, as stated. The \emph{record} is the generated token ids with the exact bits of the top-20
+log-probabilities; the \emph{reply} is the text. A call is \emph{changed} if it differs from the reference, and a prompt \emph{varies}
+if it gets two different results. About one record change in six or seven also changes the text; we compare runtimes by the text.
 
-\textbf{Controls.} We decoded greedily with a fixed seed and turned the prompt cache off. The chat template writes the device's date
-into every prompt, and the boards' clocks reset on reboot. Changing only that date line changed about one reply in five, so we
-pinned the date in every run. We started every arm of an experiment after at least 10 minutes of idle time and below 35 to
-42\,\textdegree C, and we ran arms in palindromic order (A B B A). We checked every model file by its SHA-256 on the device after
-each copy. We counted a server as running on the NPU only if its startup log showed every layer offloaded.
+\textbf{Controls.} We decoded greedily with a fixed seed, turned the prompt cache off, and pinned the chat template's date line
+(changing only that line changed about one reply in five, and the boards' clocks reset on reboot). Every arm started after at least
+10 minutes idle and below 35 to 42\,\textdegree C, in palindromic order (A B B A). Every model file was checked by SHA-256 on the
+device, and a server counted as on the NPU only if its startup log showed every layer offloaded.
 
-\textbf{Registration.} Before the first call of every experiment we wrote it down and committed it to the repository: the arms and
-their order, the number of calls, the cooling rule, the measure, the rule that turns the result into a reading (for example,
-\emph{the fix holds} if no prompt varies in either pass), our guess of the outcome, and the limits. We registered more than 150 runs.
-When a watchdog, a USB drop or a power cut stopped a run, we reported it as void and did not repair it. We label analyses done after
-the fact as \emph{post hoc}. We show one registration in full in \appx{app:prereg}.
-
-\textbf{Energy.} The boards expose only a fuel-gauge reading. We logged it every 100\,ms during calls and report energy per call as
-read.
+\textbf{Registration and energy.} Before the first call of every experiment we committed its arms and order, number of calls, cooling
+rule, measure, reading rule (for example, \emph{the fix holds} if no prompt varies in either pass), our guess and its limits: more than
+150 runs, one shown in full in \appx{app:prereg}. Runs stopped by a watchdog, a USB drop or a power cut are reported as void, not
+repaired, and analyses done after the fact are labelled \emph{post hoc}. Energy is the boards' fuel-gauge reading, logged every 100\,ms
+and reported per call as read.
 
 % ---------------------------------------------------------------- The problem
 \section{The Problem: Where and When Answers Change}
@@ -164,11 +154,10 @@ llama.cpp's Hexagon backend changed 31\,\% of calls on the 8 Elite and 14\,\% on
 fewer on the 8 Gen 2 phone (1 of 298). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
 we ran them one after another. Qualcomm's newer GenieX removed this overlap effect (0 of 142). On the 8 Gen 3, Genie changed only 1
-of about 1,800 calls. LiteRT held with one process, both hot and cool (0 of 598). With two processes from a cool start it changed 65
-and 49 of 598 calls on the 8 Gen 3, and 16 and 14 on the 8 Elite. Its newest stack still varied with two processes (5 of 1,196).
-
-We found no change anywhere else under the same tests. LiteRT on a MediaTek NPU, with the same model family compiled by Google for
-that chip, held in every tier, with two and three processes (0 of 4,484 calls). So did the board CPUs and GPUs, Apple's Metal GPU,
+of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598); with two processes from a cool start it changed 65 and 49 of 598 calls on the
+8 Gen 3 and 16 and 14 on the 8 Elite, and its newest stack still varied (5 of 1,196). Nothing else changed under the same tests:
+LiteRT on a MediaTek NPU, with the same model family compiled by Google for that chip, held in every tier with two and three processes
+(0 of 4,484 calls), and so did the board CPUs and GPUs, Apple's Metal GPU,
 the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU (0 of 3,900, including a median of
 101\,\textdegree C and two processes) and AMD's XDNA 2 NPU (0 of 5,530, including 500-token answers and up to eight clients queued on one server; two processes could not run there, as every call timed out in the NPU's command queue).
 
@@ -198,20 +187,18 @@ trigger: llama.cpp at its default, Genie when hot or overlapping, LiteRT with tw
 exactly, including the same LiteRT model family on a MediaTek NPU.}
 
 \subsection{It happens in ordinary use, and long prompts make it worse}
-For the rest of the paper we focus on llama.cpp, the runtime whose code we can read and change. Table~\ref{tab:often} lists what its
-default did to ordinary work. Our monitoring agent, with prompts of about 1,000 tokens and short answers, changed its reply on
-2.4\,\% of ticks on the 8 Gen 3 and 2.1\,\% on the 8 Elite. These runs had cooling pauses and no stress at all. Longer answers
-changed more often, because they cross more near ties. One-letter MMLU answers changed on 2 to 4 of 300 questions, while 256-token
-GSM8K answers moved accuracy. Under the stress protocol, the changed share rose five- to fifteen-fold.
+From here on we focus on llama.cpp, whose code we can read and change. Table~\ref{tab:often} lists what its default did to ordinary
+work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
+on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties and changed more often: one-letter MMLU answers on 2
+to 4 of 300 questions, while 256-token GSM8K answers moved accuracy. Under the stress protocol the changed share rose five- to
+fifteen-fold.
 
-Prompt length is the clearest factor, and it misleads you if you test with short prompts. We cut six source prompts
-at twelve lengths and repeated each on the 8 Gen 3 (Figure~\ref{fig:length}). Prompts of up to 110 tokens were always bit-identical.
-No prompt of 700 tokens or more was. Short test prompts therefore sit in the safe zone, while the prompts of a real agent sit in the
-zone where every prompt varies.
+Prompt length is the clearest factor. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
+(Figure~\ref{fig:length}): prompts of up to 110 tokens were always bit-identical, and no prompt of 700 tokens or more was. Short test
+prompts sit in the safe zone; a real agent's prompts sit where every prompt varies.
 
-Other models behaved the same way. With the 20 agent prompts repeated five times, 3 of 6 further models varied at the default on
-the 8 Gen 3 and 5 of 6 on the 8 Elite. On the 8 Gen 3 the models up to 1.5\,B parameters repeated on these prompts and the larger
-ones did not (Table~\ref{tab:models}).
+Other models behaved the same way: with the 20 agent prompts repeated five times, 3 of 6 further models varied at the default on the
+8 Gen 3 (those above 1.5\,B parameters) and 5 of 6 on the 8 Elite (Table~\ref{tab:models}).
 
 \begin{figure}[t]
 \centering
@@ -278,19 +265,16 @@ assistants, make it far more frequent: short test prompts always repeated, promp
 
 \subsection{Heat makes it more frequent, and short tests miss it}
 \label{sec:heat}
-Temperature and session age rise together, so a correlation with heat proves little. We therefore assigned heat at random. In one
-server session we ran blocks of 12 calls. Before each block, a coin that we fixed before the run decided whether the block started
-at once (hot) or only after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
+Temperature and session age rise together, so we assigned heat at random: in one server session, a coin fixed before the run decided
+for each block of 12 calls whether it started at once (hot) or after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
 against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
 conclusive ($p = 0.042$ and $p = 0.116$; the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
-in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high. It
-does not create the race. When we restarted the server, which resets session age but not temperature, the rate did not fall.
-
-A warm chip is not a lab condition. It is what any sustained use produces, and an agent that calls the model every few seconds is
-sustained use. A cool chip is what a test sees right after start-up. We measured what such a test would find. We started servers on
-a cooled chip and compared each call with the fixed configuration's answer (Figure~\ref{fig:heat}b). For the first 20 calls, 75\,\%
-to 100\,\% of calls gave that race-free answer. Within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half did on
-the 8 Elite. A test of a few short prompts at start-up therefore passes a backend that varies once it is used for real.
+in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high; it does
+not create the race, and restarting the server, which resets session age but not temperature, did not lower it. A warm chip is what any
+sustained use produces; a cool chip is what a test sees right after start-up. Starting servers on a cooled chip and comparing each call
+with the fixed configuration's answer (Figure~\ref{fig:heat}b), 75\,\% to 100\,\% of the first 20 calls gave that race-free answer;
+within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A test of a few short prompts at start-up
+passes a backend that varies once it is used for real.
 
 \begin{figure}[t]
 \centering
@@ -332,12 +316,11 @@ a fresh start (thin lines: 7 arms on the 8 Gen 3 and 4 on the 8 Elite, thick: th
 first 20 or so calls, so a short test passes a backend that varies in normal, sustained use.}
 
 \subsection{Averages hide it, and the weight format does not explain it}
-We first checked perplexity, the usual check of a model's numbers. It agreed to within 0.01\,\% between default and fixed runs on
-five models, although the per-chunk values differed in 4 to 14 of 100 chunks. Averages cancel the changes out. We then tested other
-weight formats, and the race is not a 4-bit artifact. The 3B model with 8-bit weights varied on 20 of 20 prompts on both chips, like
-the 4-bit file. On the 8 Gen 3 so did a downloaded community Q4\_0 file and a Q4\_K\_M file (572 of 596 calls changed in each).
-A 16-bit (F16) file of Gemma 3 1B looked quiet at the default on the 8 Elite. When we started it hot, it varied (4 and 9 of 20
-prompts against 1 and 0 cool). So the race does not need dequantization of packed weights. The F16 file is slower, which gives it
+Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although
+per-chunk values differed in 4 to 14 of 100 chunks: averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
+with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
+(572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
+hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
 more timing slack.
 
 \finding{4}{Perplexity and other averages do not reveal the problem. Every weight format we tested varies, so the format is not
