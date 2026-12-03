@@ -96,10 +96,10 @@
 \node[note] at (20.55,-4.0) {result back\\ to memory};
 
 % race markers
-\node[draw=racered, fill=racered!10, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=58mm, anchor=north west] (race) at (12.35,-5.75) {\textbf{\textcolor{racered}{The race.}} A thread reads a tile that another unit has not finished writing. It sits mostly in the feed-forward multiplies, at the hand-off of dequantized weights \textcolor{racered}{\textbf{(1)}} and before the output copy \textcolor{racered}{\textbf{(2)}}.};
-\node[draw=black!40, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=27mm, anchor=north west] at (18.55,-5.75) {\textbf{Decided by:} the number of HVX threads, the prompt pass, and heat.};
+\node[draw=racered, fill=racered!10, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=69mm, minimum height=12mm, anchor=north west] (race) at (9.25,-5.8) {\textbf{\textcolor{racered}{The race.}} A thread reads a tile before another unit has finished writing it, mostly in the feed-forward multiplies: at the hand-off of dequantized weights \textcolor{racered}{\textbf{(1)}} and before the output copy \textcolor{racered}{\textbf{(2)}}.};
+\node[draw=black!40, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=44mm, minimum height=12mm, anchor=north east] (dec) at (21.25,-5.8) {\textbf{Decided by:} the number of HVX threads, the prompt pass and heat.};
 
-\node[draw=black!30, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=118mm, anchor=north west] at (9.25,-7.1) {\textbf{Other runtimes on the same NPU} (Genie, LiteRT) use closed QNN kernels, so we measure only their triggers: Genie varies when the chip is hot or when two processes overlap, LiteRT when two processes share the NPU.};
+\node[draw=black!30, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=118mm, anchor=north west] at (9.25,-7.2) {\textbf{Other runtimes on the same NPU} (Genie, LiteRT) run closed QNN kernels, so we report only their triggers: Genie, heat or overlapping processes; LiteRT, two processes sharing the NPU.};
 
 % ================================================================ panel (c)
 \draw[panel] (0,-8.6) rectangle (21.6,-15.1);
