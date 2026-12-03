@@ -29,11 +29,11 @@
 % ================================================================ panel (a)
 \draw[panel] (0,0) rectangle (8.6,-8.3);
 \node[pnum] at (0.45,-0.45) {a};
-\node[ptitle] at (0.8,-0.15) {Same prompt, same settings, different answers};
+\node[ptitle] at (0.8,-0.15) {Same prompt, different answers};
 
 % row 1
 \node[snum=ctrlgray] at (0.45,-1.35) {1};
-\node[stitle=black!70] at (0.75,-1.35) {CPU, GPU, Apple / Intel / AMD / MediaTek NPUs};
+\node[stitle=black!70] at (0.75,-1.35) {CPUs, GPUs, other vendors' NPUs};
 \node[prompt] (p1) at (1.0,-2.3) {prompt\\ (fixed)};
 \node[box=ctrlgray, minimum width=27mm, minimum height=9mm] (m1) at (3.6,-2.3) {same model file\\ one request at a time};
 \node[ans] (a1x) at (6.3,-2.05) {A}; \node[ans] (a1y) at (6.3,-2.6) {A};
@@ -79,7 +79,7 @@
 % dequant threads
 \node[note, text=fixorange, font=\sffamily\scriptsize\bfseries] at (16.05,-1.6) {dequantize weights};
 \foreach \i/\y in {0/-2.0,1/-2.5,2/-3.0,3/-3.5} { \node[thr] (dq\i) at (16.05,\y) {HVX thread \i}; }
-\node[note] at (16.05,-3.95) {(4 on v75, 6 on v79)};
+\node[note] at (16.05,-3.95) {4 to 6 threads};
 \draw[arr] (vtcm.east) -- (15.15,-3.9) |- (dq3.west);
 \node[thr, minimum width=17mm] (act) at (16.05,-4.85) {activations$\to$fp16};
 
@@ -109,8 +109,8 @@
 % c1 prevent
 \node[snum=toolgreen] at (0.45,-9.95) {1};
 \node[stitle=toolgreen] at (0.75,-9.95) {Prevent: two fixes};
-\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fa) at (0.4,-10.4) {\textbf{Fix A.} Run only the HMX multiplies on one thread. A one-line patch. Removes it on v73, v75, v79 and returns the model's own answer. \textbf{1.06 to 1.10$\times$} time.};
-\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fb) at (0.4,-12.35) {\textbf{Fix B.} Use the fewest HVX threads that stay safe (1 on v75, 3 on v79). A setting, no rebuild. Repeatable, but a different answer. \textbf{1.07 to 2.1$\times$}.};
+\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fa) at (0.4,-10.4) {\textbf{Fix A.} HMX multiplies on one thread: a one-line patch. Holds on v73, v75, v79; the model's own answer. \textbf{1.06--1.10$\times$} time.};
+\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fb) at (0.4,-12.5) {\textbf{Fix B.} Fewest safe HVX threads (1 on v75, 3 on v79): a setting, no rebuild; repeatable. \textbf{1.07--2.1$\times$} time.};
 
 % c2 predict
 \node[snum=toolgreen] at (5.75,-9.95) {2};
@@ -142,10 +142,10 @@
 
 % c4 test
 \node[snum=toolgreen] at (18.0,-9.95) {4};
-\node[stitle=toolgreen] at (18.3,-9.95) {Test a device in a day};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back, chip temperature logged.};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-11.9) {\textbf{Phone checker.} No root. Confirms NPU use, then one and two processes.};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-13.35) {\textbf{Race-free answer test.} Do changed answers recur, or are they one-offs?};
+\node[stitle=toolgreen] at (18.3,-9.95) {Test a device};
+\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back.};
+\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-11.85) {\textbf{Phone checker.} No root; one, then two NPU processes.};
+\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-13.3) {\textbf{Race-free answer test.} Do changes recur, or are they one-offs?};
 \end{tikzpicture}}
 \caption{The paper on one page. (a) On the Hexagon NPU, identical requests can return different answers. (b) In llama.cpp the cause is a race at two hand-offs inside each HMX matrix multiply. (c) The toolkit we build and evaluate: two fixes, a risk model, NDGuard and device tests.}
 \label{fig:system}
