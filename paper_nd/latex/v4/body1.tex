@@ -424,7 +424,7 @@ In this section we ask what in llama.cpp's Hexagon backend changes the answers. 
 change one part of the backend at a time. Finally we test whether the effect is a race or a valid reordering of arithmetic.
 
 \subsection{What it is not}
-For each line of Table~\ref{tab:not} we registered a contrast and got the opposite outcome on the same files. Precision is not the
+For each line of Figure~\ref{fig:ablation}d we registered a contrast and got the opposite outcome on the same files. Precision is not the
 cause. When we ran with one HVX thread, every call was bit-identical on both chips. No single operation is the cause. We checked
 every backend operation on its own, including the model's largest 4-bit multiply, and found 0 of 5,250 cases that changed. We
 repeated one multiply 500 times and it was always identical. The race needs the whole model graph.
@@ -434,26 +434,6 @@ tested this in two ways. First, we put a full barrier at every hand-off between 
 Second, we added only the barrier that looked most likely to be missing: after each HMX job, before the HVX threads read its result.
 Both versions still varied, the second on 20 of 20 prompts. So ordering the hand-offs with barriers does not remove the race. The
 next subsection shows what does decide it.
-
-\begin{table}[t]
-\caption{Explanations we ruled out (registered contrasts).}
-\label{tab:not}
-\footnotesize
-\begin{tabular}{@{}p{3.0cm}p{4.7cm}@{}}
-\toprule
-candidate & what we did and what happened \\
-\midrule
-precision, weight format & one thread: bit-identical. 8-bit and F16 also vary \\
-one operation & 0 / 5,250 audit cases. 0 / 500 repeats of one multiply \\
-a missing memory barrier & barriers at every hand-off (29 to 58), or only after each HMX job: both still vary \\
-a worker running a task twice & a counter in every worker: never happened \\
-operator fusion, batching & turned them off: no change \\
-session age & a restart does not lower the rate \\
-the upstream copy fix (\#30067) & a build with it still varies \\
-the prompt's date line & a separate effect, pinned in every run \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 \subsection{What decides it}
 We changed one part of the backend at a time and measured the share of calls that stayed equal to the race-free answer
@@ -485,18 +465,18 @@ probe, not a fix.
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.5cm}, nd, height=4.4cm]
-\nextgroupplot[width=0.34\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.3cm}, nd, height=4.4cm]
+\nextgroupplot[width=0.25\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
   ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false,
-  legend to name=ablegend, legend columns=4, legend style={/tikz/every even column/.append style={column sep=8pt}}]
+  legend to name=ablegend, legend columns=4, legend style={font=\scriptsize}, legend style={/tikz/every even column/.append style={column sep=8pt}}]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
 \addplot[npublue, line width=1.1pt, mark=*, mark size=1.5pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
 \addplot[npublue, line width=1.1pt, dashed, mark=o, mark size=1.5pt] coordinates {(1,97)(2,100)(3,100)(4,83)};
 \addplot[racered, line width=1.1pt, mark=square*, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
 \addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
 \legend{Llama 3B on v75, Qwen3 1.7B on v75, Llama 3B on v79, Qwen3 1.7B on v79}
-\nextgroupplot[width=0.36\textwidth, ybar, bar width=14pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to the fix's answer (\%)},
-  title={(b) one step on one thread (v75)}, xtick={1,...,5}, xticklabels={{none},{activ-\\ations},{dequan-\\tization},{output\\copy},{all\\three}}, xticklabel style={align=center},
+\nextgroupplot[width=0.26\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
+  title={(b) one step on one thread (v75)}, xtick={1,...,5}, xticklabels={{none},{act.},{deq.},{copy},{all}},
   xmin=0.4, xmax=5.6, ytick={0,25,50,75,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)};
 \addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
@@ -504,21 +484,39 @@ probe, not a fix.
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:5.6,100);
 \node[ndnote, anchor=south west, text=black!65] at (axis cs:0.45,101) {the fix};
-\nextgroupplot[width=0.29\textwidth, ybar, bar width=14pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to the fix's answer (\%)},
-  title={(c) which multiplies (v75)}, xtick={1,2,3}, xticklabels={{none},{attention},{feed-forward}}, xmin=0.4, xmax=3.6,
+\nextgroupplot[width=0.19\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
+  title={(c) which multiplies (v75)}, xtick={1,2,3}, xticklabels={{none},{attn.},{FFN}}, xmin=0.4, xmax=3.6,
   ytick={0,25,50,75,100}]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,17)};
 \addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(3,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:3.6,100);
 \end{groupplot}
-\end{tikzpicture}\\[-0.5mm]
+\end{tikzpicture}\hfill
+\begin{minipage}[b]{0.225\textwidth}\scriptsize\raggedright
+\textbf{(d) ruled out (registered)}\\[1pt]
+\setlength{\tabcolsep}{1pt}\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.44\linewidth}>{\raggedright\arraybackslash}p{0.54\linewidth}@{}}
+\toprule
+candidate & result \\
+\midrule
+precision, format & one thread bit-identical; 8-bit, F16 vary \\
+one operation & 0 / 5,250 audits; 0 / 500 repeats \\
+missing barrier & barriers at every hand-off: still varies \\
+task run twice & worker counter: never \\
+fusion, batching & turned off: no change \\
+session age & a restart does not help \\
+upstream \#30067 & still varies \\
+date line & separate effect, pinned \\
+\bottomrule
+\end{tabular}
+\end{minipage}\\[-0.5mm]
 \pgfplotslegendfromname{ablegend}
 \vspace{-1mm}
 \caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) Adding HVX threads never helps, and the
-safe count depends on chip and model (green: one thread). (b) We ran one step of the HMX multiply on one thread: dequantization
-matters most, and all three steps together return the fix's answer bit for bit. (c) We ran only one class of multiply on one
-thread: the feed-forward multiplies carry the race.}
+safe count depends on chip and model (green: one thread). (b) We ran one step of the HMX multiply on one thread (activations, dequantization, output copy, all three): dequantization
+matters most, and all three steps together return the fix's answer bit for bit. (c) We ran only one class of multiply (attention or feed-forward) on one
+thread: the feed-forward multiplies carry the race. (d) Explanations we ruled out with registered contrasts.}
 \label{fig:ablation}
 \Description{Three panels. Left: bit-identical share falls as HVX threads increase for two models on two chips. Middle: share equal to the fix when one step runs on one thread: none 20, activations 31, dequantization 84, output copy 53, all three 100 percent. Right: none 17, attention 31, feed-forward 100 percent.}
 \end{figure*}
