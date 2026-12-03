@@ -8,7 +8,7 @@
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[nd, width=\columnwidth, height=4.4cm, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=0.92, clip=false,
+\begin{axis}[nd, width=\columnwidth, height=4.4cm, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=1.0, clip=false,
   ylabel={GSM8K accuracy}, xlabel={identical pass (same model, same questions, same settings)},
   xtick={1,...,10}, ytick={0,0.2,0.4,0.6,0.8}, xmin=0.4, xmax=10.6]
 \draw[toolgreen, line width=1.8pt] (axis cs:0.4,0.72) -- (axis cs:10.6,0.72);
@@ -16,9 +16,10 @@
   coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)(6,0.57)(7,0.63)(8,0.19)(9,0.38)(10,0.31)};
 \node[ndnote, anchor=south west, text=toolgreen!80!black, font=\scriptsize\bfseries] at (axis cs:0.45,0.735) {with the fix: 0.72 on every pass};
 \node[ndnote, anchor=south east, text=racered, font=\scriptsize\bfseries] at (axis cs:10.55,0.735) {default: 0.13 to 0.63};
-\draw[black!35, dashed] (axis cs:5.5,0) -- (axis cs:5.5,0.90);
-\node[ndnote, text=black!55] at (axis cs:3,0.86) {session 1};
-\node[ndnote, text=black!55] at (axis cs:8,0.86) {session 2};
+\draw[black!35, dashed] (axis cs:5.5,0) -- (axis cs:5.5,0.69);
+\draw[black!35, dashed] (axis cs:5.5,0.80) -- (axis cs:5.5,0.98);
+\node[ndnote, text=black!55] at (axis cs:3,0.93) {session 1};
+\node[ndnote, text=black!55] at (axis cs:8,0.93) {session 2};
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
@@ -45,23 +46,23 @@ model's answers rather than improving them. The harder part is silent: on the Sn
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
-It is not one runtime, and not only stress. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
+Is this one runtime's bug, seen only under stress? No. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
 runs on both chips; Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
 the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
 
-The conditions that make it worse are the normal ones: an agent sends a long prompt and calls the model again and again, so the chip
-warms up within a few calls~\cite{xiao2024pockets,tummalapalli2026}. Answers repeat for a short prompt sent once to a cool chip,
-which is what a quick test or a demo looks like, and why the problem has gone unnoticed.
+Why has nobody noticed? The conditions that make it worse are the normal ones: an agent sends a long prompt and calls the model
+again and again, so the chip warms up within a few calls~\cite{xiao2024pockets,tummalapalli2026}. A quick test or a demo does the
+opposite: a short prompt, sent once, to a cool chip. There, answers repeat.
 
-We traced the llama.cpp case to its cause: inside each HMX matrix multiply, vector threads (HVX threads) hand data to each other and
+What causes it? We traced the llama.cpp case: inside each HMX matrix multiply, vector threads (HVX threads) hand data to each other and
 to the matrix unit (HMX), and with more than one thread a thread sometimes reads a block before another unit has finished writing it. This is a data race, not a valid change in the order of additions: without the extra threads, the backend
 returned the default's own most common answer bit for bit, and almost every changed answer was a one-off corruption of it. Assigning
 hot and cool blocks of calls at random showed that heat makes the race more likely.
 
 We then built a toolkit and evaluated each part on hardware (Figure~\ref{fig:system}c). It answers four practical questions. \emph{Can it be prevented?} Two fixes remove it. \emph{When
 is it likely?} A risk model predicts how often calls change from the chip temperature. \emph{Has it started right now?} NDGuard, a
-proxy, checks a short prompt twice every 20 calls and applies a remedy when the two answers differ. \emph{Does my device have it?}
+proxy, sends a short prompt twice every 20 calls and acts when the two answers differ. \emph{Does my device have it?}
 A stress protocol and a phone checker answer this in a day.
 
 \smallskip\Needspace{5\baselineskip}\noindent\textbf{Contributions.}
@@ -108,7 +109,7 @@ al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on t
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{../figures/qidk_sm8750.jpg}
-\caption{One of our two test boards: a Qualcomm QIDK development board with the Snapdragon 8 Elite (Hexagon v79).}
+\caption{One of our two test boards: a Qualcomm QIDK board with the Snapdragon 8 Elite (Hexagon v79).}
 \label{fig:board}
 \Description{Photo of the Qualcomm QIDK development board on a desk: a phone-sized display unit on metal legs, attached to a circuit board with connectors and a power cable.}
 \end{figure}
@@ -154,7 +155,8 @@ and reported per call as read.
 \label{sec:problem}
 
 \subsection{Only the Qualcomm NPU varies}\label{sec:onlyqc}
-We ran each runtime under its hardest stress test and counted the calls whose reply text changed (Figure~\ref{fig:runtimes}).
+Is it the runtime or the chip? We ran each runtime under its hardest stress test and counted the calls
+whose reply text changed (Figure~\ref{fig:runtimes}).
 llama.cpp's Hexagon backend changed 31\,\% of calls on the 8 Elite and 14\,\% on the 8 Gen 3 under the stress protocol, and far
 fewer on the 8 Gen 2 phone (1 of 298). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
@@ -192,13 +194,13 @@ trigger: llama.cpp at its default, Genie when hot or overlapping, LiteRT with tw
 exactly, including the same LiteRT model family on a MediaTek NPU.}
 
 \subsection{It happens in ordinary use, and long prompts make it worse}
-From here on we focus on llama.cpp, whose code we can read and change. Table~\ref{tab:often} lists what its default did to ordinary
-work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
-on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties and changed more often: one-letter MMLU answers changed on 2
+Does it take a stress test to see it? No. From here on we focus on llama.cpp, whose code we can read and change.
+Table~\ref{tab:often} lists what its default did to ordinary work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
+on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties, so they change more often: one-letter MMLU answers changed on 2
 to 4 of 300 questions, while 256-token GSM8K answers moved accuracy. Under the stress protocol the changed share rose five- to
 fifteen-fold.
 
-Prompt length is the clearest factor. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
+Which prompts are at risk? Long ones. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
 (Figure~\ref{fig:length}): prompts of up to 110 tokens were always bit-identical, and no prompt of 700 tokens or more was. Short test
 prompts sit in the safe zone; a real agent's prompts sit where every prompt varies.
 
@@ -235,7 +237,7 @@ three HVX threads, 6 source prompts cut at 12 lengths, registered).}
 4 on v75, 6 on v79; reply text unless stated).}
 \label{tab:often}
 \footnotesize
-\begin{tabular}{@{}p{3.0cm}p{2.2cm}p{2.3cm}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
 \toprule
 workload & 8 Gen 3 (v75) & 8 Elite (v79) \\
 \midrule
@@ -272,15 +274,16 @@ assistants, make it far more frequent: short test prompts always repeated, promp
 
 \subsection{Heat makes it more frequent, and short tests miss it}
 \label{sec:heat}
-Temperature and session age rise together, so we assigned heat at random: in one server session, a coin fixed before the run decided
+Is it the heat, or just a long session? The two rise together, so we assigned heat at random: in one server session, a coin fixed before the run decided
 for each block of 12 calls whether it started at once (hot) or after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
 against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
 conclusive ($p = 0.042$ and $p = 0.116$; the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
 in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high; it does
-not create the race, and restarting the server, which resets session age but not temperature, did not lower it. Starting servers on a cooled chip and comparing each call
-with the fixed configuration's answer (Figure~\ref{fig:heat}b), 75\,\% to 100\,\% of the first 20 calls gave that race-free answer;
-within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A test of a few short prompts at start-up
-passes a backend that varies once it is used for real.
+not create the race, and restarting the server, which resets session age but not temperature, did not lower it. Why do short tests miss it? We started servers on a cooled chip
+and compared each call with the fixed configuration's answer (Figure~\ref{fig:heat}b): 75\,\% to 100\,\% of the first 20 calls gave
+that race-free answer;
+within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A short start-up test passes a backend that
+varies in real use.
 
 \begin{figure}[t]
 \centering
@@ -289,12 +292,12 @@ passes a backend that varies once it is used for real.
 \nextgroupplot[width=0.47\columnwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=112, ylabel={changed calls (\%)},
   title={(a) heat at random}, xtick={1,2,3.4,4.4}, xticklabels={hot,cool,hot,cool}, xmin=0.4, xmax=5.0, clip=false,
   ytick={0,25,50,75,100}]
-\addplot[fill=racered!80, draw=none, ndval, nodes near coords style={yshift=3pt}, error bars/.cd, y dir=both, y explicit, error bar style={black!60}]
+\addplot[fill=racered!80, draw=none, ndval, nodes near coords style={yshift=6pt}, error bars/.cd, y dir=both, y explicit, error bar style={black!60}]
   coordinates {(1,84.8) +- (0,5.3) (3.4,97.1) +- (0,1.6)};
-\addplot[fill=npublue!55, draw=none, ndval, nodes near coords style={yshift=3pt}, error bars/.cd, y dir=both, y explicit, error bar style={black!60}]
+\addplot[fill=npublue!55, draw=none, ndval, nodes near coords style={yshift=6pt}, error bars/.cd, y dir=both, y explicit, error bar style={black!60}]
   coordinates {(2,73.3) +- (0,6.4) (4.4,88.1) +- (0,2.9)};
-\node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:1.5,-14) {8 Elite};
-\node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:3.9,-14) {8 Gen 3};
+\node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:1.5,-21) {8 Elite};
+\node[ndnote, anchor=north, font=\scriptsize\bfseries] at (axis cs:3.9,-21) {8 Gen 3};
 \nextgroupplot[width=0.56\columnwidth, xmin=0, xmax=100, ymin=-0.02, ymax=1.02, title={(b) fresh server, cool chip},
   xtick={10,30,50,70,90}, xticklabels={{1--20},{},{41--60},{},{81--100}}, ytick={0,0.5,1}, xlabel={calls since start},
   ylabel={equal to race-free answer}, clip=false]
@@ -352,14 +355,14 @@ counts only disagreeing default runs, and 7 here. Sustained, hot use raises the 
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
 
 \subsection{Averages hide it, and the weight format does not explain it}
-Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
-some runs the per-chunk values differed (in up to 38 of 100): averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
+Would the usual checks catch it? No. Perplexity, the standard check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
+some runs the per-chunk values differed (in up to 38 of 100): averages cancel the changes out. Is it then a 4-bit artifact? Also no. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
 (572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
 hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
 more timing slack.
 
-\finding{5}{Perplexity and other averages do not reveal the problem. Every weight format we tested varies, so the format is not
+\finding{5}{Perplexity and other averages hide the problem. Every weight format we tested varies, so the format is not
 the cause.}
 
 \subsection{Sampling does not hide it}
@@ -376,19 +379,20 @@ every prompt varied at every setting without the fix, and the reply text changed
 % ---------------------------------------------------------------- The cause
 \section{The Cause in llama.cpp}
 \label{sec:cause}
-We ask what in llama.cpp's Hexagon backend changes the answers: we rule out common explanations, change one part at a time, and test
-whether the effect is a race or a valid reordering.
+What in llama.cpp's Hexagon backend changes the answers? We rule out common explanations, change one part at a time, and test
+whether it is a race or a valid reordering.
 
 \subsection{What it is not}
-For each line of Figure~\ref{fig:ablation}c we registered a contrast and got the opposite outcome on the same files. Precision is not
+Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
+registered a contrast and got the opposite outcome on the same files. Precision is not
 the cause: with one HVX thread every call was bit-identical on both chips. No single operation is: every backend operation checked on
 its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
-race needs the whole model graph. A missing memory barrier, the usual cause of a race, is not enough either: a full barrier at every
+race needs the whole model graph. Nor is a missing memory barrier, the usual cause of a race: a full barrier at every
 hand-off between the HVX threads and HMX (58 instead of 29), or only the most likely missing one (after each HMX job, before the
 threads read its result), still varied, the second on 20 of 20 prompts.
 
 \subsection{What decides it}
-We changed one part of the backend at a time and measured the share of calls equal to the race-free answer
+So what does decide it? We changed one part of the backend at a time and measured the share of calls equal to the race-free answer
 (Figure~\ref{fig:ablation}). \emph{HMX.} HMX takes a multiply only above four rows: with a micro-batch of 4 rows every call was
 bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. Of the
 first differences, 99.5\,\% begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
@@ -415,7 +419,7 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \addplot[racered, line width=1.1pt, mark=square*, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
 \addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
 \node[font=\scriptsize, text=npublue, anchor=west] at (axis cs:4.15,8) {v75};
-\node[font=\scriptsize, text=racered, anchor=east] at (axis cs:4.85,62) {v79};
+\node[font=\scriptsize, text=racered, anchor=west] at (axis cs:5.25,100) {v79};
 \nextgroupplot[width=0.43\textwidth, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
   title={(b) which part needs one thread (v75)}, xtick={1,...,8},
   xticklabels={{none},{act.},{deq.},{copy},{all},{none},{attn.},{FFN}}, ytick={0,50,100}, clip=false]
@@ -460,7 +464,7 @@ the fix's answer. (c) Explanations ruled out by registered contrasts (\S\ref{sec
 multiplies, at the hand-off of dequantized weights and before the output copy.}
 
 \subsection{A race, not a reordering}
-More threads could change the answer by validly reordering additions or by letting a thread read data before it is ready. The code
+Do more threads change the answer by validly reordering additions, or by letting a thread read data before it is ready? The code
 argues against the first: inside an HMX multiply the threads only split element-wise steps, and HMX adds each tile in a fixed order.
 So do the data. A valid reordering would give calls that agree with each other and differ from the fixed configuration; instead,
 38\,\% to 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, which is the default's most common one,
@@ -476,5 +480,4 @@ it. This is the signature of a data race, not of a valid reordering.}
 We have not observed the race at the level of one instruction: every probe that could see the late write also changes the timing. A
 probe that checked every output tile found no wrong copy in 793,810 tiles, while the variation dropped with the probe in place. One
 documented barrier instruction~\cite{hexprm} (\texttt{dmsyncht}) made the server abort on the first prompt on both chips, so we could
-not test it. Genie and LiteRT ship as closed binaries, so we report only their triggers and make no claim that they share llama.cpp's
-cause.
+not test it. Genie and LiteRT ship as closed binaries, so we report only their triggers, not whether they share llama.cpp's cause.

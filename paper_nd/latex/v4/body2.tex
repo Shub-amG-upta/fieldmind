@@ -3,7 +3,7 @@
 % ---------------------------------------------------------------- Toolkit (design and evaluation, merged 3 Dec)
 \section{The Toolkit}
 \label{sec:design}\label{sec:eval}
-Our findings give four needs: a low-cost fix that returns the model's own answer, a way to know when the risk is high, a way to
+What can a developer do about it? Our findings point to four needs: a low-cost fix that returns the model's own answer, a way to know when the risk is high, a way to
 notice the problem in closed runtimes while it happens, and a test for new devices. We built one tool for each
 (Figure~\ref{fig:system}c), under two rules: a tool must not change the application, and must not hide a change it cannot remove. We evaluated each tool with registered runs.
 
@@ -63,11 +63,11 @@ against 7 of 392 when both were admitted at once), at the same throughput. A lap
 not the NPU race.
 
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
-Fix A per correct GSM8K answer, because its broken replies waste whole calls.
+Fix A per correct GSM8K answer, because broken replies waste whole calls.
 
 \subsection{Predict: a risk model}
-Operators who cannot apply a fix want to know when answers are likely to change, for example to schedule cooling or to re-check
-results from a hot period; because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs: a
+What if a fix cannot be applied? Then the question is when answers are likely to change, for example to schedule cooling or to
+re-check results from a hot period. Because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs: a
 wait at the output hand-off gives the late write more time to land, and heat seems to erode that slack. We fixed the form before
 fitting it:
 \begin{equation}
@@ -156,7 +156,7 @@ temperature only & 0.210 & 0.611 & 0.655 \\
 \end{table}
 
 \subsection{Detect: NDGuard}\label{sec:eval-guard}
-Closed runtimes such as Genie and LiteRT cannot be patched, but a user can notice when answers start to change and act. NDGuard is a
+How do you protect a runtime you cannot patch, such as Genie or LiteRT? You notice when its answers start to change, and act. NDGuard is a
 proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
 block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
 answer, so the pair agrees; while it is on, each call can be corrupted in its own way, so the pair can differ.
@@ -221,7 +221,7 @@ from the stored runs).}
 \end{figure}
 
 \subsection{Test a device}
-\emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method} as token ids, 300 times back to back in one server
+Does a new device have the problem? Three tests answer this. \emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method} as token ids, 300 times back to back in one server
 session: normal agent use, compressed, in about 30 minutes per runtime. It logs the chip temperature and reports changed calls at the
 record and text levels. \emph{The phone checker} probes an Android phone without root: it reads the chip, NPU libraries and
 temperatures, copies a LiteRT runtime and model to the phone, confirms that a call runs on the NPU, and tests one and then two
@@ -237,10 +237,10 @@ way every time, which marks a different code path rather than a race (\S\ref{sec
 % ---------------------------------------------------------------- Consequences
 \section{What It Breaks}
 \label{sec:conseq}
-How much the race matters depends on what is read: long answers and benchmark scores change often, a decision made by checked layers
-rarely does.
+So what does it break? That depends on what is read: long answers and benchmark scores change often, a decision made by checked
+layers rarely does.
 
-\textbf{Benchmarks.} One GSM8K pass on the 8 Elite's default can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
+\textbf{Benchmarks.} Can you trust one benchmark pass? Not at the default: one GSM8K pass on the 8 Elite can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
 settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in 37\,\% of
 cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to
 32\,\% of single-pass comparisons; with the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
@@ -266,7 +266,7 @@ the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280
 \Description{Two model answers to the same GSM8K question. One includes "(one way)" and answers 560, the other omits it and answers 280.}
 \end{figure}
 
-\textbf{Agents.} Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds;
+\textbf{Agents.} Does a changed reply change what an agent does? Rarely, if checked layers decide. Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds;
 a retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
 citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
 (\appx{app:agent}). This is the workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
@@ -295,8 +295,8 @@ llama.cpp's default (8 Gen 3, 18 episodes run twice, 3,560 aligned ticks, regist
 
 The merge rule decides how far a change travels. Replaying the same recorded answers under five rules, the top cause differed on 13
 ticks (4 flipping between right and wrong) when the model's top answer simply wins, on 7 with no flip under our deployed rule, and on
-none when the model can only nudge the belief or break ties. Agents on phone NPUs should treat a model answer as evidence to weigh and
-let checked, deterministic layers own the decision.
+none when the model can only nudge the belief or break ties. Agents on phone NPUs should treat a model answer as evidence and let
+checked, deterministic layers own the decision.
 
 % ---------------------------------------------------------------- Discussion
 \section{Discussion and Limitations}
@@ -316,7 +316,7 @@ overlap caused, in all three: run the NPU work one at a time. This held for two 
 processes (\S\ref{sec:onlyqc}). Fix A does
 the same inside a single call: it runs the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
 closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
-changed some calls when hot, with one process running one call at a time (\S\ref{sec:onlyqc}).
+changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
 
 \textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
 come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
