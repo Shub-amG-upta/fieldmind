@@ -313,17 +313,6 @@ a fresh start (thin lines: 7 arms on the 8 Gen 3 and 4 on the 8 Elite, thick: th
 \finding{3}{Heat causes more changes on both chips, shown by random assignment. A fresh server on a cool chip looks clean for its
 first 20 or so calls, so a short test passes a backend that varies in normal, sustained use.}
 
-\subsection{Averages hide it, and the weight format does not explain it}
-Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although
-per-chunk values differed in 4 to 14 of 100 chunks: averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
-with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
-(572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
-hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
-more timing slack.
-
-\finding{4}{Perplexity and other averages do not reveal the problem. Every weight format we tested varies, so the format is not
-the cause.}
-
 \subsection{Quantization changes more words, but the race is the harder problem}
 \label{sec:quant}
 You may ask: quantization already changes answers, so why worry about a race? We measured both on the same 80 agent prompts on the
@@ -381,8 +370,19 @@ whose default answer differed from the one-thread answer; in four models that di
 \Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
 \end{figure}
 
-\finding{5}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
+\finding{4}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
+
+\subsection{Averages hide it, and the weight format does not explain it}
+Perplexity, the usual check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although
+per-chunk values differed in 4 to 14 of 100 chunks: averages cancel the changes out. Nor is the race a 4-bit artifact. The 3B model
+with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
+(572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
+hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
+more timing slack.
+
+\finding{5}{Perplexity and other averages do not reveal the problem. Every weight format we tested varies, so the format is not
+the cause.}
 
 \subsection{Sampling does not hide it}
 \label{sec:sampling}
