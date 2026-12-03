@@ -1,11 +1,11 @@
-% Paper body, part 2 (Sections 6-11). Same style rules as body1.tex. v4.1 (1 Dec evening): first person, normal-use framing, charts redrawn.
+% Paper body, part 2 (Sections 6-10; toolkit design and evaluation merged 3 Dec). Same style rules as body1.tex. v4.1 (1 Dec evening): first person, normal-use framing, charts redrawn.
 
-% ---------------------------------------------------------------- Design
-\section{The Toolkit: Design}
-\label{sec:design}
+% ---------------------------------------------------------------- Toolkit (design and evaluation, merged 3 Dec)
+\section{The Toolkit}
+\label{sec:design}\label{sec:eval}
 Our findings give four needs: a low-cost fix that returns the model's own answer, a way to know when the risk is high, a way to
 notice the problem in closed runtimes while it happens, and a test for new devices. We built one tool for each
-(Figure~\ref{fig:system}c), under two rules: a tool must not change the application, and must not hide a change it cannot remove.
+(Figure~\ref{fig:system}c), under two rules: a tool must not change the application, and must not hide a change it cannot remove. We evaluated each tool with registered runs.
 
 \subsection{Prevent: two fixes}
 \label{sec:fixes}
@@ -20,50 +20,6 @@ whole model (1 on v75 and 3 on v79 for Llama 3.2 3B), so anyone can apply it tod
 They differ from the default's, but the difference is fixed, like choosing another weight format (\S\ref{sec:quant}). Fix A is the
 choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
 
-\subsection{Predict: a risk model}
-Operators who cannot apply a fix want to know when answers are likely to change, for example to schedule cooling or to re-check
-results from a hot period; because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs: a
-wait at the output hand-off gives the late write more time to land, and heat seems to erode that slack. We fixed the form before
-fitting it:
-\begin{equation}
-P(\text{call changes}) = \sigma\!\left(a + b\,\frac{T - 60}{10} - c\,\frac{\text{wait}}{100}\right),
-\label{eq:risk}
-\end{equation}
-where $\sigma$ is the logistic function, $T$ the CPU temperature at the call in \textdegree C, and wait a delay inserted before the
-output copy in microseconds. The wait term tests the mechanism; in deployment no wait is inserted and the model reduces to temperature
-alone. We fit $a$, $b$, $c$ on one run of each chip.
-
-\subsection{Detect: NDGuard}
-Closed runtimes such as Genie and LiteRT cannot be patched, but a user can notice when answers start to change and act. NDGuard is a
-proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
-block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
-answer, so the pair agrees; while it is on, each call can be corrupted in its own way, so the pair can differ.
-
-The decision logic is small and the same for every runtime (\appx{app:code} lists it). We used it unchanged in front of LiteRT,
-a runtime we cannot modify, and it switched in every run (\S\ref{sec:eval-guard}). If the pair is equal, NDGuard
-serves the block; if it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
-failed remedy, with no further switch. Only the remedy depends on the runtime: for llama.cpp, a restart with Fix A, two warm-up calls
-and a check of the startup log that the fix is on (it refuses to switch on a build without the fix); for LiteRT, whose trigger is a
-second NPU process, stopping that process. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
-30\,\%.
-
-\subsection{Test a device}
-\emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method} as token ids, 300 times back to back in one server
-session: normal agent use, compressed, in about 30 minutes per runtime. It logs the chip temperature and reports changed calls at the
-record and text levels. \emph{The phone checker} probes an Android phone without root: it reads the chip, NPU libraries and
-temperatures, copies a LiteRT runtime and model to the phone, confirms that a call runs on the NPU, and tests one and then two
-processes. \emph{The race-free-answer test} compares two configurations: if the default's changed calls never recur and its most
-common answer equals the other's, the variation is a corruption race; a few recurring answers point instead to a choice between code
-paths~\cite{schlogl2023}.
-
-% ---------------------------------------------------------------- Evaluation
-\section{Evaluation}
-\label{sec:eval}
-We evaluated each tool with registered runs. For the fixes we asked whether they remove the variation, on which chips and under which
-conditions, and at what cost. For the risk model we asked whether a model fitted on one run predicts another. For NDGuard we asked how
-soon it switches, whether the remedy holds and whether it raises false alarms.
-
-\subsection{The fixes}
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
 generations at 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions and up to about 20\,\% on
 cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere: on all three generations and in all six further models on both chips
@@ -108,7 +64,19 @@ not the NPU race.
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
 Fix A per correct GSM8K answer, because its broken replies waste whole calls.
 
-\subsection{The risk model}
+\subsection{Predict: a risk model}
+Operators who cannot apply a fix want to know when answers are likely to change, for example to schedule cooling or to re-check
+results from a hot period; because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs: a
+wait at the output hand-off gives the late write more time to land, and heat seems to erode that slack. We fixed the form before
+fitting it:
+\begin{equation}
+P(\text{call changes}) = \sigma\!\left(a + b\,\frac{T - 60}{10} - c\,\frac{\text{wait}}{100}\right),
+\label{eq:risk}
+\end{equation}
+where $\sigma$ is the logistic function, $T$ the CPU temperature at the call in \textdegree C, and wait a delay inserted before the
+output copy in microseconds. The wait term tests the mechanism; in deployment no wait is inserted and the model reduces to temperature
+alone. We fit $a$, $b$, $c$ on one run of each chip.
+
 \textbf{Held-out runs.} On the 8 Gen 3 we ran 300 calls at each of four waits (0, 30, 60 and 100\,\textmu s), from a cool start into
 the hot plateau, twice in palindromic order, fitted Equation~\ref{eq:risk} on the first pass and predicted the second
 (Figure~\ref{fig:risk}). The fit gave $a = 0.80$, $b = 2.0$ and $c = 5.9$, with the signs the mechanism predicts, and all four held-out
@@ -185,7 +153,20 @@ temperature only & 0.210 & 0.611 & 0.655 \\
 \end{tabular}
 \end{table}
 
-\subsection{NDGuard}\label{sec:eval-guard}
+\subsection{Detect: NDGuard}\label{sec:eval-guard}
+Closed runtimes such as Genie and LiteRT cannot be patched, but a user can notice when answers start to change and act. NDGuard is a
+proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
+block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
+answer, so the pair agrees; while it is on, each call can be corrupted in its own way, so the pair can differ.
+
+The decision logic is small and the same for every runtime (\appx{app:code} lists it). We used it unchanged in front of LiteRT,
+a runtime we cannot modify, and it switched in every run (below). If the pair is equal, NDGuard
+serves the block; if it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
+failed remedy, with no further switch. Only the remedy depends on the runtime: for llama.cpp, a restart with Fix A, two warm-up calls
+and a check of the startup log that the fix is on (it refuses to switch on a build without the fix); for LiteRT, whose trigger is a
+second NPU process, stopping that process. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
+30\,\%.
+
 We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}; every
 setting in \appx{app:guardtab}). Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
 One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
@@ -233,7 +214,15 @@ computed post hoc by \texttt{fig\_guard.py}).}
 \Description{Two line charts. Without the guard changed calls rise from about 3 to 20 per block on the 8 Gen 3 and stay between 10 and 16 on the 8 Elite. With one or three canaries they fall to zero after the first or second block.}
 \end{figure}
 
-\subsection{The device tests}
+\subsection{Test a device}
+\emph{The stress protocol} sends the 12 long prompts of \S\ref{sec:method} as token ids, 300 times back to back in one server
+session: normal agent use, compressed, in about 30 minutes per runtime. It logs the chip temperature and reports changed calls at the
+record and text levels. \emph{The phone checker} probes an Android phone without root: it reads the chip, NPU libraries and
+temperatures, copies a LiteRT runtime and model to the phone, confirms that a call runs on the NPU, and tests one and then two
+processes. \emph{The race-free-answer test} compares two configurations: if the default's changed calls never recur and its most
+common answer equals the other's, the variation is a corruption race; a few recurring answers point instead to a choice between code
+paths~\cite{schlogl2023}.
+
 We ran the stress tests behind Figure~\ref{fig:runtimes} on seven devices and six runtimes. They found the variation on all three
 Qualcomm runtimes and on none of the others. The race-free-answer test separated llama.cpp's race from a valid reordering
 (\appx{app:extra}). It also showed us how other effects differ. The prompt cache, for example, changes some replies the same
