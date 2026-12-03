@@ -267,11 +267,11 @@ the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280
 \textbf{Agents.} Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds;
 a retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
 citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
-(\appx{app:agent}). This is the normal workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
+(\appx{app:agent}). This is the workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
 episodes twice and compared them tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
-on the 8 Gen 3, the published top cause on 4 and the recommended actions on 4; the plant state and escalation, computed from facts
+on the 8 Gen 3, the published top cause on 4 and the actions on 4; the plant state and escalation, computed from facts
 alone, never changed. With a fix, nothing changed at any level on either chip. In the public agent benchmark
-ALFWorld~\cite{shridhar2021}, default runs took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did. The 3B model was too weak for these games and solved none either way, so this shows changed paths, not success.
+ALFWorld~\cite{shridhar2021}, default runs took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did, so each game took one repeatable path. Success depends on the model: the 3B model was too weak for these games and solved none in either setting.
 
 \begin{figure}[t]
 \centering
