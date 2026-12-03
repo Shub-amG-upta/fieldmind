@@ -427,9 +427,10 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 
 \begin{figure*}[t]
 \centering
+\begin{minipage}[t]{0.735\textwidth}\vspace{0pt}\centering
 \begin{tikzpicture}
 \begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.3cm}, nd, height=3.5cm]
-\nextgroupplot[width=0.24\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+\nextgroupplot[width=0.327\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
   ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false,
   legend to name=ablegend, legend columns=4, legend style={font=\scriptsize}, legend style={/tikz/every even column/.append style={column sep=8pt}}]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
@@ -438,7 +439,7 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \addplot[racered, line width=1.1pt, mark=square*, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
 \addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
 \legend{Llama 3B on v75, Qwen3 1.7B on v75, Llama 3B on v79, Qwen3 1.7B on v79}
-\nextgroupplot[width=0.25\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
+\nextgroupplot[width=0.34\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
   title={(b) one step on one thread}, xtick={1,...,5}, xticklabels={{none},{act.},{deq.},{copy},{all}},
   xmin=0.4, xmax=5.6, ytick={0,25,50,75,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)};
@@ -447,7 +448,7 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:5.6,100);
 \node[ndnote, anchor=south west, text=black!65] at (axis cs:0.45,101) {the fix};
-\nextgroupplot[width=0.18\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
+\nextgroupplot[width=0.245\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
   title={(c) which multiplies}, xtick={1,2,3}, xticklabels={{none},{attn.},{FFN}}, xmin=0.4, xmax=3.6,
   ytick={0,25,50,75,100}]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,17)};
@@ -455,8 +456,10 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(3,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:3.6,100);
 \end{groupplot}
-\end{tikzpicture}\hfill
-\begin{minipage}[b]{0.255\textwidth}\scriptsize\raggedright
+\end{tikzpicture}\\[-0.5mm]
+\pgfplotslegendfromname{ablegend}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.255\textwidth}\vspace{0pt}\scriptsize\raggedright
 \textbf{(d) ruled out (registered)}\\[1pt]
 \setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{@{}ll@{}}
@@ -473,8 +476,7 @@ upstream \#30067 & still varies \\
 date line & separate; pinned \\
 \bottomrule
 \end{tabular}
-\end{minipage}\\[-0.5mm]
-\pgfplotslegendfromname{ablegend}
+\end{minipage}
 \vspace{-1mm}
 \caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) More HVX threads never help; the safe
 count depends on chip and model (green: one thread). (b) One step of each HMX multiply on one thread, on v75 (activations, dequantization,
