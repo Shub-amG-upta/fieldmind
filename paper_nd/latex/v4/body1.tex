@@ -403,7 +403,7 @@ We ask what in llama.cpp's Hexagon backend changes the answers: we rule out comm
 whether the effect is a race or a valid reordering.
 
 \subsection{What it is not}
-For each line of Figure~\ref{fig:ablation}d we registered a contrast and got the opposite outcome on the same files. Precision is not
+For each line of Figure~\ref{fig:ablation}c we registered a contrast and got the opposite outcome on the same files. Precision is not
 the cause: with one HVX thread every call was bit-identical on both chips. No single operation is: every backend operation checked on
 its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
 race needs the whole model graph. A missing memory barrier, the usual cause of a race, is not enough either: a full barrier at every
@@ -417,7 +417,7 @@ bit-identical, with 5 every call varied, on both chips, and moving the multiply 
 of first differences begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
 threads and never rose (Figure~\ref{fig:ablation}a); the safe count is 1 on v75 and 3 on v79 for Llama 3.2 3B. \emph{Layers.} On the
 8 Gen 3 the feed-forward multiplies carry the race: fixing only them gave 100\,\% of calls equal to the full fix's answer, fixing only
-the attention projections left every prompt varying (Figure~\ref{fig:ablation}c); on the 8 Elite both are involved. \emph{Steps.}
+the attention projections left every prompt varying (Figure~\ref{fig:ablation}b); on the 8 Elite both are involved. \emph{Steps.}
 Running one step of every HMX multiply on one thread (Figure~\ref{fig:ablation}b) raised the race-free share from 20\,\% to 84\,\% for
 dequantization and 53\,\% for the output copy; activation conversion changed little, and dequantization plus output copy removed the
 race on both chips. These are exactly the steps in which one thread observes that the DMA engine or HMX has finished and other threads
@@ -428,40 +428,32 @@ elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3,
 
 \begin{figure*}[t]
 \centering
-\begin{minipage}[t]{0.735\textwidth}\vspace{0pt}\centering
-\begin{tikzpicture}
-\begin{groupplot}[group style={group size=3 by 1, horizontal sep=1.3cm}, nd, height=3.5cm]
-\nextgroupplot[width=0.327\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
-  ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false,
-  legend to name=ablegend, legend columns=4, legend style={font=\scriptsize}, legend style={/tikz/every even column/.append style={column sep=8pt}}]
+\begin{tikzpicture}[baseline=(current bounding box.north)]
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.25cm}, nd, height=3.3cm]
+\nextgroupplot[width=0.27\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+  ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
-\addplot[npublue, line width=1.1pt, mark=*, mark size=1.5pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
-\addplot[npublue, line width=1.1pt, dashed, mark=o, mark size=1.5pt] coordinates {(1,97)(2,100)(3,100)(4,83)};
-\addplot[racered, line width=1.1pt, mark=square*, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
-\addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.4pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
-\legend{Llama 3B on v75, Qwen3 1.7B on v75, Llama 3B on v79, Qwen3 1.7B on v79}
-\nextgroupplot[width=0.34\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, ylabel={equal to fix (\%)},
-  title={(b) one step on one thread}, xtick={1,...,5}, xticklabels={{none},{act.},{deq.},{copy},{all}},
-  xmin=0.4, xmax=5.6, ytick={0,25,50,75,100}, clip=false]
-\addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)};
-\addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
+\addplot[npublue, line width=1.1pt, mark=*, mark size=1.4pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
+\addplot[npublue, line width=1.1pt, dashed, mark=o, mark size=1.4pt] coordinates {(1,97)(2,100)(3,100)(4,83)};
+\addplot[racered, line width=1.1pt, mark=square*, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
+\addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
+\node[font=\scriptsize, text=npublue, anchor=west] at (axis cs:4.15,8) {v75};
+\node[font=\scriptsize, text=racered, anchor=east] at (axis cs:4.85,62) {v79};
+\nextgroupplot[width=0.43\textwidth, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
+  title={(b) which part needs one thread (v75)}, xtick={1,...,8},
+  xticklabels={{none},{act.},{deq.},{copy},{all},{none},{attn.},{FFN}}, ytick={0,50,100}, clip=false]
+\addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)(6,17)};
+\addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)(7,31)};
 \addplot[fill=npublue, draw=none, ndval] coordinates {(3,84)(4,53)};
-\addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)};
-\draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:5.6,100);
-\node[ndnote, anchor=south west, text=black!65] at (axis cs:0.45,101) {the fix};
-\nextgroupplot[width=0.245\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118,
-  title={(c) which multiplies}, xtick={1,2,3}, xticklabels={{none},{attn.},{FFN}}, xmin=0.4, xmax=3.6,
-  ytick={0,25,50,75,100}]
-\addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,17)};
-\addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)};
-\addplot[fill=toolgreen, draw=none, ndval] coordinates {(3,100)};
-\draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:3.6,100);
+\addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)(8,100)};
+\draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:8.6,100);
+\draw[black!30] (axis cs:5.5,0) -- (axis cs:5.5,112);
+\node[font=\scriptsize, text=black!60] at (axis cs:3,-44) {one step of every multiply};
+\node[font=\scriptsize, text=black!60] at (axis cs:7,-44) {one kind of multiply};
 \end{groupplot}
-\end{tikzpicture}\\[-0.5mm]
-\pgfplotslegendfromname{ablegend}
-\end{minipage}\hfill
+\end{tikzpicture}\hfill
 \begin{minipage}[t]{0.255\textwidth}\vspace{0pt}\scriptsize\raggedright
-\textbf{(d) ruled out (registered)}\\[1pt]
+\textbf{(c) ruled out (registered)}\\[1pt]
 \setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{@{}ll@{}}
 \toprule
@@ -479,10 +471,10 @@ date line & separate; pinned \\
 \end{tabular}
 \end{minipage}
 \vspace{-1mm}
-\caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) More HVX threads never help; the safe
-count depends on chip and model (green: one thread). (b) One step of each HMX multiply on one thread, on v75 (activations, dequantization,
-output copy, all three): all three together return the fix's answer bit for bit. (c) Only the feed-forward multiplies on one thread
-remove the race (v75). (d) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
+\caption{Ablations of the cause (registered, 20 agent prompts $\times$ 5, two passes). (a) Share of bit-identical calls as HVX threads
+grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (green: one thread). (b) Running one step (activations, dequantization,
+output copy) or one kind of multiply (attention, feed-forward) on one thread: all steps, or the feed-forward multiplies alone, return
+the fix's answer. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
 \label{fig:ablation}
 \Description{Three panels. Left: bit-identical share falls as HVX threads increase for two models on two chips. Middle: share equal to the fix when one step runs on one thread: none 20, activations 31, dequantization 84, output copy 53, all three 100 percent. Right: none 17, attention 31, feed-forward 100 percent.}
 \end{figure*}
