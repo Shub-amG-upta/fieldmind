@@ -306,14 +306,12 @@ document that promises or rules out run-to-run repeatability; Qualcomm documents
 generations because the hardware changed the associativity of some computations~\cite{qnnhtp}, a statement about consistency, not
 determinism. Vendors should state whether their NPU path is repeatable, and one app's NPU use should not silently change another's answers.
 
-\textbf{For people who measure.} Test the way the model will be used: a few short prompts on a cool device pass, because that is the
-one case in which answers repeat; use real prompt lengths and compare answers only after the chip is warm. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
+\textbf{For people who measure.} Test the way the model will be used: use real prompt lengths and compare answers only after the chip is warm. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
 each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}).
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
-overlap caused, in all three: run the NPU work one at a time. Two llama.cpp clients on one server changed 7 of 392 replies when their
-requests were admitted together and 0 when admitted one at a time, and a laptop CPU with no NPU behaved the same way (6 and 0). Two overlapping Genie processes changed 140 of 142 calls, and 0 of
-144 when the calls ran one after another. Two LiteRT processes changed 114 of 1,196 calls, and one process alone 0 of 598. Fix A does
+overlap caused, in all three: run the NPU work one at a time. This held for two llama.cpp clients on one server (\S\ref{sec:fixes}) and for overlapping Genie and LiteRT
+processes (\S\ref{sec:onlyqc}). Fix A does
 the same inside a single call: it runs the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
 closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
 changed some calls when hot, with one process running one call at a time (\S\ref{sec:onlyqc}).
@@ -342,8 +340,8 @@ temperature~\cite{murthy2026} or score accuracy once~\cite{reddi2022}. None repe
 \item \textbf{Silent errors.} Fleet CPUs fail silently when hot, from defective hardware~\cite{hochschild2021,wang2023}; weak-memory bugs
 in GPU and NPU kernels are the same hazard class~\cite{sorensen2016,an2026}; benchmark-noise studies assume inference
 repeats~\cite{madaan2024,atil2024}.
-\item \textbf{Upstream.} Related llama.cpp defects~\cite{llamacpp} (\#26759, \#29606, \#29977) are fixed in our build or leave the race
-in place (Figure~\ref{fig:ablation}c); \appx{app:novelty} compares the closest work.
+\item \textbf{Upstream.} Related llama.cpp defects~\cite{llamacpp} (\#26759, \#29606, \#29977, August to October 2026) are fixed in our build or
+leave the race in place (Figure~\ref{fig:ablation}c); \appx{app:novelty} lists what each fixed and compares the closest work.
 \end{itemize}
 
 % ---------------------------------------------------------------- Conclusion

@@ -202,7 +202,7 @@ the held-out pass it lists the calls, the changed calls, the observed share and 
 Most calls fall between 70 and 85\,\textdegree C, the plateau that a warm chip reaches. The model is least precise in the cool bins,
 which hold few calls.
 
-\begin{table}[H]
+\begin{table}[!tbp]
 \caption{Held-out pass of the risk-model run (8 Gen 3, M9-S172), per wait and temperature bin. \emph{model} is Equation~\ref{eq:risk}
 with the frozen constants at the bin's centre. Bins hold calls with a temperature sample, so a wait's bins can add up to fewer than
 its 298 calls. Written by \texttt{tab\_riskbins.py}.}
@@ -826,6 +826,22 @@ Wang et al.~\cite{wang2023} & server CPU & -- & yes & yes & hardware defect & co
 \bottomrule
 \end{tabular}
 \end{table*}
+
+\textbf{Related llama.cpp defects.} Three earlier reports in the same Hexagon backend~\cite{llamacpp} look like ours. Each was fixed
+or replaced by another change, and none is the race we found.
+\begin{itemize}[leftmargin=*,nosep]
+\item \textbf{\#26759} (issue, 8 Aug 2026, Snapdragon 8 Gen 3). The flash-attention operator test failed on a different set of cases
+from run to run when HMX was on. PR \#27042 (merged 19 Aug 2026) fixed the order in which flash attention's HMX jobs were retired; the
+issue was closed as stale on 22 Sep with part of the failures unexplained. \#27042 is in our build, and the race remains there.
+\item \textbf{\#29606} (PR, 28 Sep 2026, closed without merging on 1 Oct). A worker of the backend's work queue could run a task
+twice, so the caller could return early or wait forever. PR \#29785 (merged 1 Oct 2026) fixed the queue's counter instead and is in
+our build. In a registered run we blocked any second run of a task: no task ran twice, and 20 of 20 prompts still varied in both
+passes.
+\item \textbf{\#29977} (PR, 5 Oct 2026, closed without merging on 7 Oct, Hexagon v81). Logits differed from run to run because stale
+cache lines survived after DMA reused a buffer in the copy operators. PR \#30067 (merged 6 Oct 2026, three days after our pinned
+build b11371) moved those operators to DMA. We built it and repeated our test: for Llama 3.2 3B the variation did not change (18.7\,\%
+of call pairs differed, against 19.5\,\% for the commit before it); for Qwen3-1.7B it roughly halved but did not go away.
+\end{itemize}
 
 \section{Detailed Tables}
 \label{app:tables}

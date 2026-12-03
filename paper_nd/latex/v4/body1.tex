@@ -22,9 +22,8 @@
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{We sent the same 100 GSM8K questions ten times to the same 4-bit model (Llama 3.2 3B) on the NPU of a Snapdragon 8
-Elite, with greedy decoding. At llama.cpp's default the accuracy of identical passes ranged from 13\,\% to 63\,\%. With a fix it
-was 72\,\% every time.}
+\caption{Ten identical GSM8K passes (100 questions, Llama 3.2 3B, 4-bit, greedy) on a Snapdragon 8 Elite NPU: 13\,\% to 63\,\% at
+llama.cpp's default, 72\,\% every time with a fix.}
 \label{fig:teaser}
 \Description{Bar chart of ten identical GSM8K passes: default accuracy varies between 0.13 and 0.63, the fixed setting is 0.72 on every pass.}
 \end{figure}
@@ -124,8 +123,8 @@ corner case. An agent sends its instructions, tool list and retrieved context wi
 FaultExplainer's up to 2,500), and it calls the model again and again (ours every 5 seconds), so the chip warms up. On the Snapdragon
 8 Gen 3, a few consecutive inference runs already trigger thermal throttling, within one or two runs with long
 prompts~\cite{xiao2024pockets}, and in sustained phone inference thermal management, not peak compute, is the main
-constraint~\cite{tummalapalli2026}. The stress protocol is this use, compressed. The exception, a short prompt sent once to a cool
-chip, is what a quick test or a demo looks like, and \S\ref{sec:heat} shows that it is exactly the case in which the race stays hidden.
+constraint~\cite{tummalapalli2026}. The stress protocol is this use, compressed. \S\ref{sec:heat} shows that a short test on a cool chip is exactly where the race
+stays hidden.
 
 \textbf{What we count as changed.} Each call is compared with a reference answer for its prompt: the session's most common answer or
 a fixed configuration's answer, as stated. The \emph{record} is the generated token ids with the exact bits of the top-20
@@ -269,8 +268,7 @@ for each block of 12 calls whether it started at once (hot) or after the chip co
 against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
 conclusive ($p = 0.042$ and $p = 0.116$; the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
 in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high; it does
-not create the race, and restarting the server, which resets session age but not temperature, did not lower it. A warm chip is what any
-sustained use produces; a cool chip is what a test sees right after start-up. Starting servers on a cooled chip and comparing each call
+not create the race, and restarting the server, which resets session age but not temperature, did not lower it. Starting servers on a cooled chip and comparing each call
 with the fixed configuration's answer (Figure~\ref{fig:heat}b), 75\,\% to 100\,\% of the first 20 calls gave that race-free answer;
 within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A test of a few short prompts at start-up
 passes a backend that varies once it is used for real.
