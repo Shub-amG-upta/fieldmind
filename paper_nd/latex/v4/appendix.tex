@@ -351,7 +351,7 @@ false alarms on a server already fixed & 0 of 10 checks & 0 of 10 checks \\
 \label{app:extra}
 \textbf{Near ties.} A corruption of 0.0004 nats changes the reply text only where the model is nearly undecided.
 Figure~\ref{app:margins} compares the gap between the two most likely next tokens at the first token where two repeated replies part
-(372 splits) with the same gap at every scored position (16,944). 91\,\% of splits happen where the gap is below 0.1 nats, against
+with the same gap at every scored position (pinned build, 1,000 calls). 91\,\% of splits happen where the gap is below 0.1 nats, against
 16\,\% of ordinary positions (medians 0.024 and 2.08 nats). This is why about one record change in six or seven reaches the text, why
 longer answers change more often, and why one-letter answers rarely change.
 
@@ -409,7 +409,7 @@ and the others (orange). Dark: the same alternative also occurs on the other chi
 
 \textbf{How the race grows with heat.} We grouped the calls of the heat-against-age runs (Table~\ref{app:age}) by the chip
 temperature at the start of each pass (Figure~\ref{app:dose}, post hoc). Below 75\,\textdegree C no call changed. Above
-85\,\textdegree C 17.3\,\% did. The randomised test in \S\ref{sec:heat} shows that this relation is causal.
+85\,\textdegree C 18.5\,\% did (89 of 480). The randomised test in \S\ref{sec:heat} shows that this relation is causal.
 
 \begin{figure}[H]
 \centering
@@ -417,14 +417,14 @@ temperature at the start of each pass (Figure~\ref{app:dose}, post hoc). Below 7
 \begin{axis}[nd, width=\columnwidth, height=3.7cm, ybar, bar width=15pt, ymin=0, ymax=21, ylabel={changed calls (\%)},
   xtick={1,...,5}, xticklabels={{$<$75},{75--80},{80--83},{83--85},{$>$85}}, xlabel={chip temperature at pass start (\textdegree C)},
   ndval, enlarge x limits=0.12]
-\addplot[fill=racered!80, draw=none] coordinates {(1,0)(2,1.0)(3,2.6)(4,10.8)(5,17.3)};
+\addplot[fill=racered!80, draw=none] coordinates {(1,0)(2,0.8)(3,2.1)(4,9.4)(5,18.5)};
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Changed calls by chip temperature (8 Elite, wait build, post hoc grouping of the runs in Table~\ref{app:age}, 508, 96, 114, 158
-and 300 calls per band).}
+\caption{Changed calls by chip temperature (8 Elite, wait build, post hoc grouping of the runs in Table~\ref{app:age} by the CPU temperature at the start of each pass of 20 calls, 868, 120, 140, 180
+and 480 calls per band).}
 \label{app:dose}
-\Description{Changed-call percentage rises with temperature: 0 below 75 C, then 1.0, 2.6, 10.8 and 17.3 above 85 C.}
+\Description{Changed-call percentage rises with temperature: 0 below 75 C, then 0.8, 2.1, 9.4 and 18.5 above 85 C.}
 \end{figure}
 
 \textbf{Broken replies on the 8 Elite.} The spread in Figure~\ref{fig:teaser} has a visible part. Table~\ref{app:gsm} lists, for each of
