@@ -43,3 +43,13 @@ S201 vs S183 1 vs 44, S227r, S227c); §7 (M9-S41/S51 20 of 54, silent_examples, 
 - Small integers inside appendix tables were not traced one by one (the automated pass checks only distinctive numbers, and only
   that the number appears somewhere in the reports, not in the right context).
 - Data before 23 Nov relied on rawdata_review_2026-11-23/24 (448 arms, 76,604 calls) rather than a fresh recount.
+
+## Addition, 3 Dec evening: unbroken-reply accuracy (intro, §1)
+Added: "the replies that did not break scored 0.72, the same as with the fix, so the fix restores the model's answers
+rather than improving them." Source: recomputed from `results/nd/m9_gsm8k_sm8750/D_s1.jsonl` and `D_s2.jsonl` with
+`bench.nd_gsm8k.final_number` and `bench.nd_stress.garbage`: default 1,000 calls, 514 broken (5 of them still had the
+right final number), 486 not broken, 352 of those correct = 0.724; fix 720 / 1,000 = 0.720. A first estimate from the
+appendix table (357 / 486 = 0.73) wrongly assumed every broken reply was scored wrong; it was replaced before commit.
+Caveat: questions that break may not be a random sample, so this shows "about equal", not that the race leaves
+unbroken replies untouched. Trim to keep length: "We sent the same 100 GSM8K questions ten times to the same model"
+-> "We sent 100 GSM8K questions ten times to one model". Body still 11.97 pages; pages 3-12 unchanged.

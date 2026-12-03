@@ -39,9 +39,10 @@ work supports it: a forward pass repeats exactly, and answers change mainly when
 changes~\cite{tm2025,cooper2026}.
 
 We found that on Qualcomm's Hexagon NPU this belief fails, and nothing reports an error. Figure~\ref{fig:teaser} shows the clearest
-case. We sent the same 100 GSM8K questions ten times to the same model on a Snapdragon 8 Elite. At llama.cpp's default settings the
+case. We sent 100 GSM8K questions ten times to one model on a Snapdragon 8 Elite. At llama.cpp's default settings the
 accuracy of identical passes ranged from 13\,\% to 63\,\%; with one setting changed it was 72\,\% every time. About half of the
-default replies collapse into @ tokens, but the harder part is silent: on the Snapdragon 8 Gen 3 we never saw a broken reply, yet
+default replies collapse into @ tokens; the replies that did not break scored 0.72, the same as with the fix, so the fix restores the
+model's answers rather than improving them. The harder part is silent: on the Snapdragon 8 Gen 3 we never saw a broken reply, yet
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
