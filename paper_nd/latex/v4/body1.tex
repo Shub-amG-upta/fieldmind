@@ -155,10 +155,12 @@ and reported per call as read.
 \label{sec:problem}
 
 \subsection{Only the Qualcomm NPU varies}\label{sec:onlyqc}
-Is it the runtime or the chip? We ran each runtime under its hardest stress test and counted the calls
+Is it the runtime or the chip? We ran each runtime under the load a phone sees when an agent runs on it for a while (long prompts, back to back, on a chip that
+warms up, and for LiteRT a second app on the NPU) and counted the calls
 whose reply text changed (Figure~\ref{fig:runtimes}).
 llama.cpp's Hexagon backend changed 31\,\% of calls on the 8 Elite and 14\,\% on the 8 Gen 3 under the stress protocol, and far
-fewer on the 8 Gen 2 phone (1 of 298). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
+fewer on the 8 Gen 2 phone (1 of 298), a retail phone that ran the smaller 1B model and stayed below 65\,\textdegree C; smaller
+models and cooler chips change less (Table~\ref{tab:models}, \S\ref{sec:heat}). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
 we ran them one after another. On the 8 Gen 3, Genie changed only 1
 of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598); with two processes from a cool start it changed 65 and 49 of 598 calls on the
@@ -184,7 +186,7 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
 \end{tikzpicture}
 \vspace{-2mm}
 \caption{Only runtimes on the Qualcomm NPU (red) changed answers; every other path (grey) changed none. Labels: changed / total calls
-under each runtime's hardest test (llama.cpp: the stress protocol, LiteRT: two processes, hot).}
+under sustained, phone-like load (llama.cpp: the stress protocol, LiteRT: two processes, hot).}
 \label{fig:runtimes}
 \Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0; CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
 \end{figure}
