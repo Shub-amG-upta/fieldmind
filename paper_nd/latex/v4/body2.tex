@@ -228,14 +228,8 @@ changed calls at the record and text levels. \emph{The phone checker} screens an
 chip, NPU libraries and temperatures, copies a LiteRT runtime and model to the phone, confirms that calls run on the NPU, and tests one
 and then two processes. \emph{The race-free-answer test} tells a race from a legitimate difference: if the default's changed calls
 never recur and its most common answer equals a race-free configuration's, the variation is a corruption race; a few recurring
-answers point instead to a choice between code paths~\cite{schlogl2023}.
-
-\textbf{Results.} On seven devices and six runtimes, the stress tests found the variation on all three Qualcomm runtimes and none on
-the four other vendors' NPUs, the CPUs or the GPUs (Figure~\ref{fig:runtimes}). They expose what a short test misses: a fresh
-server on a cool chip looks clean for its first 20 or so calls (\S\ref{sec:heat}), while the stress protocol drives llama.cpp to
-14\,\% changed calls on the 8 Gen 3 and 31\,\% on the 8 Elite. The race-free-answer test identified llama.cpp's variation as a
-race (1,342 of 1,344 changed calls are one-offs, \S\ref{sec:cause}) and kept other effects from being mistaken for it: the prompt
-cache changes some replies, but the same way every time, which marks a different code path (\appx{app:pitfalls}).
+answers point instead to a choice between code paths~\cite{schlogl2023}. Figure~\ref{fig:runtimes} shows the
+stress protocol's results, and \S\ref{sec:cause} applies the race-free-answer test.
 
 % ---------------------------------------------------------------- Consequences
 \section{What It Breaks}
