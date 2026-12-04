@@ -411,8 +411,8 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[baseline=(current bounding box.north)]
-\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.25cm}, nd, height=3.3cm]
-\nextgroupplot[width=0.27\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.1cm}, nd, height=3.3cm]
+\nextgroupplot[width=0.255\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
   ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
 \addplot[npublue, line width=1.1pt, mark=*, mark size=1.4pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
@@ -421,7 +421,7 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
 \node[font=\scriptsize, text=npublue, anchor=west] at (axis cs:4.15,8) {v75};
 \node[font=\scriptsize, text=racered, anchor=west] at (axis cs:5.25,100) {v79};
-\nextgroupplot[width=0.43\textwidth, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
+\nextgroupplot[width=0.385\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
   title={(b) which part needs one thread (v75)}, xtick={1,...,8},
   xticklabels={{none},{act.},{deq.},{copy},{all},{none},{attn.},{FFN}}, ytick={0,50,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)(6,17)};
@@ -434,12 +434,12 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \node[font=\scriptsize, text=black!60] at (axis cs:7,-44) {one kind of multiply};
 \end{groupplot}
 \end{tikzpicture}\hfill
-\begin{minipage}[t]{0.255\textwidth}\vspace{0pt}\scriptsize\raggedright
-\textbf{(c) ruled out (registered)}\\[1pt]
-\setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{0.92}
-\begin{tabular}{@{}ll@{}}
+\begin{minipage}[t]{0.315\textwidth}\vspace{0pt}\footnotesize\raggedright
+{\centering\textbf{(c) ruled out (registered)}\par}\vspace{1pt}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.93}
+\begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
 \toprule
-candidate & result \\
+\textbf{candidate} & \textbf{result} \\
 \midrule
 precision, format & 1 thread: identical \\
 one operation & 0 / 5,250; 0 / 500 \\
@@ -450,7 +450,7 @@ session age & restart: no change \\
 upstream \#30067 & still varies \\
 date line & separate; pinned \\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{minipage}
 \vspace{-1mm}
 \caption{With one HVX thread every call is identical; the race needs several threads (registered ablations, 20 agent prompts $\times$ 5, two
