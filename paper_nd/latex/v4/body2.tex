@@ -229,10 +229,9 @@ processes. \emph{The race-free-answer test} compares two configurations: if the 
 common answer equals the other's, the variation is a corruption race; a few recurring answers point instead to a choice between code
 paths~\cite{schlogl2023}.
 
-We ran the stress tests behind Figure~\ref{fig:runtimes} on seven devices and six runtimes. They found the variation on all three
-Qualcomm runtimes and on none of the others. The race-free-answer test separated llama.cpp's race from a valid reordering
-(\appx{app:extra}). It also showed us how other effects differ. The prompt cache, for example, changes some replies the same
-way every time, which marks a different code path rather than a race (\S\ref{sec:discussion}).
+The stress tests produced Figure~\ref{fig:runtimes} (seven devices, six runtimes), and the race-free-answer test separated
+llama.cpp's race from a valid reordering (\S\ref{sec:cause}). It also tells other effects apart: the prompt cache, for example,
+changes some replies the same way every time, which marks a different code path rather than a race (\appx{app:pitfalls}).
 
 % ---------------------------------------------------------------- Consequences
 \section{What It Breaks}
@@ -314,8 +313,8 @@ each of these changed our early results and can be mistaken for the race (\appx{
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
 overlap caused, in all three: run the NPU work one at a time. This held for two llama.cpp clients on one server (\S\ref{sec:fixes}) and for overlapping Genie and LiteRT
 processes (\S\ref{sec:onlyqc}). Fix A does
-the same inside a single call: it runs the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
-closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
+the same inside a single call: it runs the HMX multiplies on one thread. This is one remedy for all three, not a claim of one
+shared cause. One kind of change it does not remove: Genie on the 8 Elite still
 changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
 
 \textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers

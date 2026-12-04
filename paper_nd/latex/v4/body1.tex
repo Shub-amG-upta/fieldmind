@@ -270,7 +270,7 @@ Qwen2.5-3B & 20 & 19 & 0 \\
 \end{table}
 
 \finding{2}{The variation is present in ordinary use (about one agent reply in 40). Long prompts, which are normal for agents and
-assistants, make it far more frequent: short test prompts always repeated, prompts of 700 tokens or more never did.}
+assistants, make it far more frequent.}
 
 \subsection{Heat makes it more frequent, and short tests miss it}
 \label{sec:heat}
@@ -282,8 +282,7 @@ in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 1
 not create the race, and at the default, restarting the server, which resets session age but not temperature, did not lower it. Why do short tests miss it? We started servers on a cooled chip
 and compared each call with the fixed configuration's answer (Figure~\ref{fig:heat}b): 75\,\% to 100\,\% of the first 20 calls gave
 that race-free answer;
-within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A short start-up test passes a backend that
-varies in real use.
+within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite.
 
 \begin{figure}[t]
 \centering
@@ -354,7 +353,7 @@ counts only disagreeing default runs, and 7 here. Sustained, hot use raises the 
 \finding{4}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
 
-\subsection{Averages hide it, and the weight format does not explain it}
+\subsection{Averages hide it, and the weight format does not explain it}\label{sec:averages}
 Would the usual checks catch it? No. Perplexity, the standard check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
 some runs the per-chunk values differed (in up to 38 of 100): averages cancel the changes out. Is it then a 4-bit artifact? Also no. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file

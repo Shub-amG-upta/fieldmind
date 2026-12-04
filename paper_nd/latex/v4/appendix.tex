@@ -149,8 +149,7 @@ changed model answer can travel. The plant state never sees the model.}
 \Description{Pipeline from sensors to facts, retrieval, belief, NPU model, gate, bounded merge and the published decision, with the plant state computed from facts only.}
 \end{figure}
 
-Table~\ref{app:agentfix} lists every registered run of the agent, and Table~\ref{app:merge} replays one pair of identical runs under
-five merge rules. When we ran the agent hot and back to back, the top cause changed on only 1 tick, against 4 when cool ($p = 0.97$),
+Table~\ref{app:agentfix} lists every registered run of the agent. When we ran the agent hot and back to back, the top cause changed on only 1 tick, against 4 when cool ($p = 0.97$),
 so the gate and the merge rule absorbed almost all of the extra variation. The bounded rule did not trade accuracy for stability:
 over 791 scored ticks it reached the same group top-1 accuracy (0.546) in all three runs, against 0.491 to 0.497 when the model's
 answer wins.
@@ -177,45 +176,8 @@ run & replies & top cause & actions & state \\
 \end{tabular}
 \end{table}
 
-\begin{table}[H]
-\caption{The same recorded model answers replayed under five merge rules (8 Gen 3, two identical runs, 3,559 ticks).}
-\label{app:merge}
-\footnotesize
-\begin{tabular}{@{}lrr@{}}
-\toprule
-merge rule & top cause differs & right $\leftrightarrow$ wrong \\
-\midrule
-model's rank-1 wins & 13 & 4 \\
-hybrid (deployed) & 7 & 0 \\
-model nudges the belief & 0 & 0 \\
-model breaks ties only & 0 & 0 \\
-belief only (no model) & 0 & 0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{More on the Risk Model}
 \label{app:risk}
-\textbf{Per bin.} Table~\ref{app:riskbins} gives the numbers behind Figure~\ref{fig:risk}. For each wait and 5\,\textdegree C bin of
-the held-out pass it lists the calls, the changed calls, the observed share and the share the frozen model gives at the bin's centre.
-Most calls fall between 70 and 85\,\textdegree C, the plateau that a warm chip reaches. The model is least precise in the cool bins,
-which hold few calls.
-
-\begin{table}[!tbp]
-\caption{Held-out pass of the risk-model run (8 Gen 3), per wait and temperature bin. \emph{model} is Equation~\ref{eq:risk}
-with the frozen constants at the bin's centre. Bins hold calls with a temperature sample, so a wait's bins can add up to fewer than
-its 298 calls.}
-\label{app:riskbins}
-\footnotesize
-\begin{tabular}{@{}llrrrr@{}}
-\toprule
-wait & bin (\textdegree C) & calls & changed & share & model \\
-\midrule
-\csname @@input\endcsname ../figures/nd24/riskbins_table.tex
-\bottomrule
-\end{tabular}
-\end{table}
-
 \textbf{Temperature only, the next day.} This is the version an operator can use, because it needs no wait. Each day we ran one session of 300 calls at the default, from a cool start into the hot plateau. We fitted the model on day 1
 and predicted day 2, at least 12 hours later. The constants differ by chip ($b = 3.7$ per 10\,\textdegree C on the 8 Gen 3 and 1.05 on
 the 8 Elite). Every day-2 bin with at least 20 calls fell inside the registered band (Table~\ref{app:day2}).
@@ -275,65 +237,17 @@ chip, runtime & canaries & switch at & changed before & varying after \\
 \end{tabular}
 \end{table}
 
-Table~\ref{app:guardblocks} gives the per-block counts behind Figure~\ref{fig:guard}, for each pass separately. The unguarded default
-shows why a canary sent early can miss the race. In the first block of the 8 Gen 3 only 3 of 20 calls changed, against 17 to 20 in
-every later block.
-
-\begin{table}[H]
-\caption{Changed calls per block of 20 in the NDGuard runs, pass a / pass b. D: no guard. G1, G3: guard with one or three
-canaries.}
-\label{app:guardblocks}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lccccc@{}}
-\toprule
-arm & block 1 & 2 & 3 & 4 & 5 \\
-\midrule
-8 Gen 3, D & 3 / 3 & 17 / 17 & 17 / 19 & 20 / 20 & 20 / 20 \\
-8 Gen 3, G1 & 4 / 10 & 18 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
-8 Gen 3, G3 & 0 / 12 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
-8 Elite, D & 10 / 10 & 12 / 16 & 10 / 15 & 17 / 16 & 16 / 16 \\
-8 Elite, G1 & 11 / 11 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
-8 Elite, G3 & 0 / 10 & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \section{More Results}
 \label{app:extra}
-\textbf{Near ties.} A corruption of 0.0004 nats changes the reply text only where the model is nearly undecided.
-Figure~\ref{app:margins} compares the gap between the two most likely next tokens at the first token where two repeated replies part
-with the same gap at every scored position (pinned build, 1,000 calls). 91\,\% of splits happen where the gap is below 0.1 nats, against
-16\,\% of ordinary positions (medians 0.024 and 2.08 nats). This is why about one record change in six or seven reaches the text, why
-longer answers change more often, and why one-letter answers rarely change.
-
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}
-\begin{axis}[nd, width=\columnwidth, height=3.8cm, ybar, bar width=12pt, ymin=0, ymax=112, ylabel={positions (\%)},
-  xtick={1,2,3}, xticklabels={{gap $<$ 0.01},{gap $<$ 0.1},{gap $<$ 1.0}}, xlabel={gap between the top two tokens (nats)},
-  ndval, legend style={at={(0.02,0.97)}, anchor=north west}, enlarge x limits=0.25, ytick={0,25,50,75,100}]
-\addplot[fill=racered!80, draw=none] coordinates {(1,24)(2,91)(3,97)};
-\addplot[fill=ctrlgray!70, draw=none] coordinates {(1,13)(2,16)(3,38)};
-\legend{where two replies split, every position}
-\end{axis}
-\end{tikzpicture}
-\vspace{-2mm}
-\caption{Replies split only where the model was almost undecided (8 Gen 3, Llama 3.2 3B, 100 agent prompts $\times$ 5): cumulative
-share of positions by the gap between the top two tokens.}
-\label{app:margins}
-\Description{At split points 24, 91 and 97 percent have gaps below 0.01, 0.1 and 1 nats. At all positions 13, 16 and 38 percent.}
-\end{figure}
-
 \textbf{The changed answers.} At the level of token ids, the changed answers are not random. They fall into a few alternatives per
 prompt that recur across days, and some also appear on the other chip (Figure~\ref{app:alternatives}). On the
 8 Gen 3, the 379 changed answers formed only 42 distinct token sequences. Their log-probabilities, however, never repeat exactly, which is
-why every changed record is a one-off (Figure~\ref{fig:clean}).
+why every changed record is a one-off (Table~\ref{app:clean}).
 
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}
-\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.9cm}, nd, width=\columnwidth, height=3.1cm,
+\begin{groupplot}[group style={group size=1 by 2, vertical sep=0.9cm}, nd, width=\columnwidth, height=2.85cm,
   xmin=0.3, xmax=20.7, xtick={1,...,20}, ymin=0]
 \nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Gen 3 (v75)}, ylabel={changed calls}, xticklabels={},
   legend style={at={(0.5,1.30)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
@@ -377,34 +291,9 @@ broken & 24 & 58 & 57 & 77 & 81 & 23 & 10 & 73 & 52 & 59 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}
-\begin{axis}[nd, scale only axis, width=0.55\columnwidth, height=3.6cm, xbar stacked, bar width=7pt, xmin=0, xmax=100,
-  xlabel={default calls (\%)}, ymajorgrids=false, xmajorgrids, ytick={1,...,7}, ytick style={draw=none},
-  yticklabels={{stress, 8 Gen 2},{stress, 8 Elite},{stress, 8 Gen 3},{300-call, 8 Elite},{seeded, 8 Elite},{agent, 8 Elite},{agent, 8 Gen 3}},
-  ymin=0.4, ymax=8.6, clip=false, legend style={at={(0.5,1.0)}, anchor=south, legend columns=2}]
-\addplot[fill=toolgreen, draw=none] coordinates {(98,1)(9,2)(2,3)(26,4)(39,5)(40,6)(38,7)};
-\addplot[fill=softred, draw=none] coordinates {(2,1)(91,2)(98,3)(74,4)(61,5)(60,6)(62,7)};
-\legend{equal to the fix's answer, changed (one-off corruptions)}
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,7) {38\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,6) {40\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,5) {39\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,4) {26\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,3) {2\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,2) {9\,\%};
-\node[ndnote, anchor=west, text=toolgreen!75!black, font=\scriptsize\bfseries] at (axis cs:101,1) {98\,\%};
-\end{axis}
-\end{tikzpicture}
-\vspace{-2mm}
-\caption{Share of default calls bit-identical to the fixed configuration's answer (green, post hoc). The rest (red) are one-off
-corruptions of that answer: 1,342 of 1,344 changed calls never recur.}
-\label{fig:clean}
-\Description{Stacked horizontal bars: 38, 40, 39, 26, 2, 9 and 98 percent of default calls equal to the fixed answer across seven data sets, the rest changed.}
-\end{figure}
-
-\textbf{Equal to the fix, and recurrence.} Table~\ref{app:clean} gives the counts behind Figure~\ref{fig:clean}. Changed calls that
-recur means calls whose full record, log-probabilities included, appears more than once.
+\textbf{Equal to the fix, and recurrence.} Table~\ref{app:clean} gives, for each data set, the default calls bit-identical to the
+fixed configuration's answer and how many of the changed calls recur, meaning that their full record, log-probabilities included,
+appears more than once. Over all data sets, 1,342 of 1,344 changed calls never recur.
 
 \begin{table}[H]
 \caption{Default calls bit-identical to the fixed configuration's answer, and how many of the other calls ever recur (post hoc).}
@@ -431,7 +320,7 @@ their 84-token stride.
 
 \section{Pitfalls in Measuring NPU Repeatability}
 \label{app:pitfalls}
-Four effects can be mistaken for the race. Each is easy to miss, and we controlled each of them in every run.
+Three effects can be mistaken for the race. Each is easy to miss, and we controlled each of them in every run.
 
 \textbf{The device date is an input.} The chat templates of current models write the device's date into the system prompt. The
 boards' clocks reset on every reboot, so a reboot can change the prompt. Changing only that date line changed about one reply in
@@ -450,10 +339,6 @@ while the uncached copy evaluates it inside a batch of 231 to 743 tokens. At the
 0.092 nats below the uncached one. The board's CPU did the same, on 10 of 20 prompts, each time repeatably. This is the
 batch-shape dependence known from GPUs~\cite{tm2025}, not the NPU race. It changes the answer, but not from run to run. We disabled both
 caches.
-
-\textbf{Heat and order.} Temperature rises over a session and changes the result. We needed cooling to a fixed temperature before
-every arm, palindromic arm orders, and randomised hot and cool blocks to separate heat from session age and from the setting under
-test.
 
 % ---------------------------------------------------------------- Workloads with examples (added 3 Dec, Shubham: "in appendix explain clearly with examples each benchmark").
 % Every example below is quoted from the data files named in it (reports/data/, results/nd/); nothing is invented or paraphrased as data.
@@ -526,8 +411,7 @@ R[x], then deg (f(x)g(x)) = deg f(x) + deg g(x).\\ A. True, True \quad B. False,
 
 \textbf{6. Perplexity.} \emph{What:} llama.cpp's perplexity tool on the WikiText-2 test text, 100 chunks of 512 tokens. \emph{Why:}
 perplexity is the usual check that a backend computes a model correctly. \emph{Counted:} the total perplexity and the per-chunk values,
-default against fixed. This is where averages hide the race (\S\ref{sec:quant}): totals agreed within 0.01\,\% while, in some runs, up to 38 of the
-100 per-chunk values differed.
+default against fixed. This is where averages hide the race (\S\ref{sec:averages}).
 
 \textbf{7. ALFWorld.} \emph{What:} a public text game in which an agent acts in a simulated household~\cite{shridhar2021}. Each step,
 the model reads what it sees and answers with one command. \emph{Why:} a public agent benchmark, so a reader can check that a changed
