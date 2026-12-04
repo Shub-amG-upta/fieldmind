@@ -386,7 +386,7 @@ whether it is a race or a valid reordering.
 \subsection{What it is not}
 Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
 registered a contrast and got the opposite outcome on the same files. Precision is not
-the cause: with one HVX thread every call was bit-identical on both chips. No single operation is: every backend operation checked on
+the cause: with one HVX thread every Llama 3.2 3B call was bit-identical on both chips. No single operation is: every backend operation checked on
 its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
 race needs the whole model graph. Nor is a missing memory barrier, the usual cause of a race: a full barrier at every
 hand-off between the HVX threads and HMX (58 instead of 29), or only the most likely missing one (after each HMX job, before the
@@ -411,30 +411,31 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[baseline=(current bounding box.north)]
-\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.1cm}, nd, height=3.3cm]
-\nextgroupplot[width=0.255\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
-  ylabel={bit-identical calls (\%)}, title={(a) more threads, more changes}, clip=false]
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.95cm}, nd, height=3.0cm]
+\nextgroupplot[width=0.235\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
+  ylabel={bit-identical (\%)}, title={(a) more threads, more changes}, clip=false]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
-\addplot[npublue, line width=1.1pt, mark=*, mark size=1.4pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
-\addplot[npublue, line width=1.1pt, dashed, mark=o, mark size=1.4pt] coordinates {(1,97)(2,100)(3,100)(4,83)};
-\addplot[racered, line width=1.1pt, mark=square*, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
-\addplot[racered, line width=1.1pt, dashed, mark=square, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
+\addplot[npublue!70, line width=0.9pt, densely dashed, mark=o, mark size=1.6pt, mark options={solid, fill=white}] coordinates {(1,97)(2,100)(3,100)(4,83)};
+\addplot[racered!70, line width=0.9pt, densely dashed, mark=square, mark size=1.5pt, mark options={solid, fill=white}] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
+\addplot[npublue, line width=1.2pt, mark=*, mark size=1.3pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
+\addplot[racered, line width=1.2pt, mark=square*, mark size=1.2pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
 \node[font=\scriptsize, text=npublue, anchor=west] at (axis cs:4.15,8) {v75};
 \node[font=\scriptsize, text=racered, anchor=west] at (axis cs:5.25,100) {v79};
-\nextgroupplot[width=0.385\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
+\nextgroupplot[width=0.425\textwidth, ybar, bar width=9pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
   title={(b) which part needs one thread (v75)}, xtick={1,...,8},
-  xticklabels={{none},{act.},{deq.},{copy},{all},{none},{attn.},{FFN}}, ytick={0,50,100}, clip=false]
+  xticklabels={{none},{act.\\conv.},{weight\\deq.},{output\\copy},{all\\three},{none},{atten-\\tion},{feed-\\forward}},
+  xticklabel style={align=center, font=\scriptsize}, ytick={0,50,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)(6,17)};
 \addplot[fill=npublue!45, draw=none, ndval] coordinates {(2,31)(7,31)};
 \addplot[fill=npublue, draw=none, ndval] coordinates {(3,84)(4,53)};
 \addplot[fill=toolgreen, draw=none, ndval] coordinates {(5,100)(8,100)};
 \draw[black!35, dashed] (axis cs:0.4,100) -- (axis cs:8.6,100);
 \draw[black!30] (axis cs:5.5,0) -- (axis cs:5.5,112);
-\node[font=\scriptsize, text=black!60] at (axis cs:3,-44) {one step of every multiply};
-\node[font=\scriptsize, text=black!60] at (axis cs:7,-44) {one kind of multiply};
+\node[font=\scriptsize, text=black!60] at (axis cs:3,-70) {one step of every multiply};
+\node[font=\scriptsize, text=black!60] at (axis cs:7,-70) {one kind of multiply};
 \end{groupplot}
 \end{tikzpicture}\hfill
-\begin{minipage}[t]{0.315\textwidth}\vspace{0pt}\footnotesize\raggedright
+\begin{minipage}[t]{0.305\textwidth}\vspace{0pt}\footnotesize\raggedright
 {\centering\textbf{(c) ruled out (registered)}\par}\vspace{1pt}
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{0.93}
 \begin{tabular*}{\linewidth}{@{}l@{\extracolsep{\fill}}l@{}}
@@ -453,10 +454,10 @@ date line & separate; pinned \\
 \end{tabular*}
 \end{minipage}
 \vspace{-1mm}
-\caption{With one HVX thread every call is identical; the race needs several threads (registered ablations, 20 agent prompts $\times$ 5, two
-passes). (a) Share of bit-identical calls as HVX threads grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (green: one thread). (b) Running one step (activations, dequantization,
-output copy) or one kind of multiply (attention, feed-forward) on one thread: all steps, or the feed-forward multiplies alone, return
-the fix's answer. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
+\caption{With one HVX thread the race disappears; it needs several threads (registered, 20 agent prompts $\times$ 5, two passes).
+(a) Bit-identical calls as HVX threads grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (its 97\,\% at one thread on v75
+is one first call per session, the same in every session). (b) Calls equal to the fix's answer with one step of every multiply, or one
+kind of multiply, on one thread: all three steps, or the feed-forward multiplies alone, give it. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
 \label{fig:ablation}
 \Description{Three panels. Left: bit-identical share falls as HVX threads increase for two models on two chips. Middle: share equal to the fix when one step runs on one thread: none 20, activations 31, dequantization 84, output copy 53, all three 100 percent. Right: none 17, attention 31, feed-forward 100 percent.}
 \end{figure*}
