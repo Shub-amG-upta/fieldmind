@@ -114,8 +114,8 @@ al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on t
 \Description{Photo of the Qualcomm QIDK development board on a desk: a phone-sized display unit on metal legs, attached to a circuit board with connectors and a power cable.}
 \end{figure}
 \textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79; Figure~\ref{fig:board}) and a
-OnePlus Open phone (8 Gen 2, v73), with llama.cpp (b11371 and master a49db739f), Qualcomm's Genie (QAIRT 2.33.2 and 2.45), and
-Google's LiteRT-LM (0.17.1 and 0.20.0), and for comparison a MediaTek Dimensity 9500 phone, AMD's XDNA 2 and Intel's
+OnePlus Open phone (8 Gen 2, v73), with llama.cpp (b11371 and master a49db739f), Qualcomm's Genie (QAIRT 2.33.2 and 2.45) and GenieX
+(v0.12.0), and Google's LiteRT-LM (0.17.1 and 0.20.0), and for comparison a MediaTek Dimensity 9500 phone, AMD's XDNA 2 and Intel's
 NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and model file).
 
 \textbf{Workloads.} We used our own agent, standard public benchmarks and a stress protocol. (i) The prompts of a monitoring
@@ -160,7 +160,8 @@ whose reply text changed (Figure~\ref{fig:runtimes}).
 llama.cpp's Hexagon backend changed 31\,\% of calls on the 8 Elite and 14\,\% on the 8 Gen 3 under the stress protocol, and far
 fewer on the 8 Gen 2 phone (1 of 298). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
-we ran them one after another. On the 8 Gen 3, Genie changed only 1
+we ran them one after another. Qualcomm's newer GenieX (v0.12.0) reduced this sharply: 0 of 142 overlapping calls changed, and
+1 of 143 calls run one after another. On the 8 Gen 3, Genie changed only 1
 of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598); with two processes from a cool start it changed 65 and 49 of 598 calls on the
 8 Gen 3 and 16 and 14 on the 8 Elite, and on the 8 Gen 3 its newest stack still varied (5 of 1,196). Nothing else changed under the same tests:
 LiteRT on a MediaTek NPU, with the same model family compiled by Google for that chip, held in every tier with two and three processes
