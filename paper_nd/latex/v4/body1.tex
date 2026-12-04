@@ -72,7 +72,7 @@ temperature 0, which earlier NPU studies assumed: three Hexagon generations, thr
 experiment registered before its first call (\S\ref{sec:problem}).
 \item \textbf{Cause.} A data race at two hand-offs inside llama.cpp's HMX multiply, shown by ablations and a race-versus-reordering
 test (\S\ref{sec:cause}).
-\item \textbf{Toolkit.} Two fixes (6--10\,\% cost on three generations), a risk model that held on held-out runs, NDGuard and device
+\item \textbf{Toolkit.} Two fixes (Fix A at 6--10\,\% cost on three generations), a risk model that held on held-out runs, NDGuard and device
 tests, each evaluated end to end (\S\ref{sec:design}).
 \item \textbf{Consequences.} Single benchmark passes can misrank settings, right answers turn wrong silently, and an agent's decisions
 change unless checked layers own them (\S\ref{sec:conseq}).
@@ -113,7 +113,7 @@ al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on t
 \label{fig:board}
 \Description{Photo of the Qualcomm QIDK development board on a desk: a phone-sized display unit on metal legs, attached to a circuit board with connectors and a power cable.}
 \end{figure}
-\textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79) and a
+\textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79; Figure~\ref{fig:board}) and a
 OnePlus Open phone (8 Gen 2, v73), with llama.cpp, Qualcomm's Genie and GenieX, and Google's LiteRT-LM, and for comparison a MediaTek
 Dimensity 9500 phone, AMD's XDNA 2 and Intel's NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and
 model file). As in earlier measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of each runtime, because the same chip
@@ -347,7 +347,7 @@ reviews assume.
 This was the mildest case we measured, two short runs from a cool chip. In four models the two default runs agreed and differed only
 from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}), a difference that a fresh 8 Elite session reproduced
 for four of the five files we re-ran; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
-counts only disagreeing default runs, and 7 here. Sustained, hot use raises the rate (\S\ref{sec:heat}).
+counts only disagreeing default runs, and 7 in \appx{app:quant}. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
 
 \finding{4}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
