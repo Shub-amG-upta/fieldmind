@@ -268,26 +268,34 @@ a retriever proposes causes, a belief layer scores them, the NPU model re-ranks 
 citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
 (\appx{app:agent}). This is the workload of \S\ref{sec:method}: a 1,000-token prompt every few seconds, for hours. We ran 18
 episodes twice and compared them tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
-on the 8 Gen 3, the published top cause on 4 and the actions on 4; the plant state and escalation, computed from facts
+on the 8 Gen 3, the published top cause on 4 and the actions on 4 (8 Elite: 73 replies, no top cause); the plant state and escalation, computed from facts
 alone, never changed. With a fix, nothing changed at any level on either chip. In the public agent benchmark
 ALFWorld~\cite{shridhar2021}, default runs took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did, so each game took one repeatable path. Success depends on the model: the 3B model was too weak for these games and solved none in either setting.
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[nd, scale only axis, width=0.52\columnwidth, height=2.5cm, xbar, bar width=8pt, bar shift=0pt, xmin=0, xmax=100,
-  xlabel={ticks that differ between two identical runs (of 3,560)}, ymajorgrids=false, xmajorgrids, ytick={1,2,3,4},
+\begin{axis}[nd, scale only axis, width=0.50\columnwidth, height=3.1cm, xbar, bar width=6pt, xmin=0, xmax=100,
+  xlabel={ticks that differ between two identical runs}, ymajorgrids=false, xmajorgrids, ytick={1,2,3,4},
   ytick style={draw=none}, yticklabels={{plant state (facts only)},{recommended actions},{published top cause},{model reply text}},
-  ymin=0.4, ymax=4.6, nodes near coords, every node near coord/.append style={font=\scriptsize\bfseries, color=black!75, anchor=west}, clip=false]
-\addplot[fill=racered!80, draw=none] coordinates {(86,4)(4,3)(4,2)(0,1)};
-\node[ndnote, anchor=west, text=black!65] at (axis cs:40,2) {gate and merge rule\\stop 82 of 86 changes};
+  ymin=0.45, ymax=4.75, nodes near coords, every node near coord/.append style={font=\scriptsize\bfseries, color=black!75, anchor=west},
+  legend style={at={(0.98,0.03)}, anchor=south east, font=\scriptsize, draw=none, fill=white, fill opacity=0.9, text opacity=1,
+  legend cell align=left}, area legend, clip=false]
+\addplot[fill=npublue, draw=none, bar shift=3.6pt] coordinates {(86,4)(4,3)(4,2)(0,1)};
+\addplot[fill=racered!80, draw=none, bar shift=-3.6pt] coordinates {(73,4)(0,3)(0,1)};
+\legend{{8 Gen 3 default (of 3,560)},{8 Elite default (of 3,555)}}
+\node[font=\scriptsize\bfseries, color=black!60, anchor=west] at (axis cs:0,1.82) {n/r};
+\draw[-{Stealth[length=4pt]}, black!50, line width=0.6pt] (axis cs:22,3.66) -- (axis cs:22,3.18);
+\node[ndnote, anchor=west, text=black!65] at (axis cs:24,3.42) {gate + merge rule};
+\node[ndnote, anchor=west, text=toolgreen, font=\scriptsize\bfseries] at (axis cs:30,2.45) {with a fix: 0 at every level};
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Checked layers stop most changes, and with the fix none occur. How far a changed reply travels in the monitoring agent at
-llama.cpp's default (8 Gen 3, 18 episodes run twice, 3,560 aligned ticks, registered).}
+\caption{Checked layers stop almost every change, and with a fix none occur. Ticks of the monitoring agent that differ between two
+identical runs at llama.cpp's default, from the model's reply down to the plant state (18 episodes run twice, registered; n/r: not
+recorded). The gate and merge rule stop 82 of 86 reply changes on the 8 Gen 3 and all 73 on the 8 Elite.}
 \label{fig:agent}
-\Description{Horizontal bars: model reply text 86, published top cause 4, recommended actions 4, plant state 0; with the fix all zero.}
+\Description{Grouped horizontal bars. 8 Gen 3: model reply text 86, published top cause 4, recommended actions 4, plant state 0. 8 Elite: reply 73, top cause 0, actions not recorded, plant state 0. With a fix every level is zero.}
 \end{figure}
 
 The merge rule decides how far a change travels. Replaying the same recorded answers under five rules, the top cause differed on 13
