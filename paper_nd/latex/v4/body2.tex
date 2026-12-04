@@ -38,8 +38,8 @@ it} = no prompt varies in either pass. Time and energy per call, relative to the
 \toprule
 mitigation & removes it? & time & energy \\
 \midrule
-\textbf{Fix A}: HMX multiplies on 1 thread & \textbf{yes} on v73, v75, v79 & 1.10 / 1.06 / 1.06$\times$ & v75 1.07--1.11$\times$, v79 1.01--1.32$\times$ \\
-\textbf{Fix B}: fewest threads (1 / 3) & \textbf{yes} on v73, v75, v79, but a different answer & v75 1.6--2.1$\times$, v79 1.07--1.12$\times$ & v75 1.85--1.90$\times$, v79 0.87$\times$ \\
+\textbf{Fix A}: HMX multiplies on 1 thread & \textbf{yes} on v73, v75, v79 & v73 1.10, v75 1.06, v79 1.06$\times$ & v75 1.07--1.11$\times$, v79 1.01--1.32$\times$ \\
+\textbf{Fix B}: fewest threads (1 on v75, 3 on v79) & \textbf{yes} on v73, v75, v79, but a different answer & v75 1.6--2.1$\times$, v79 1.07--1.12$\times$ & v75 1.85--1.90$\times$, v79 0.87$\times$ \\
 \textbf{admit requests one at a time} (two clients, one two-slot server) & \textbf{yes} on the NPU and on a laptop CPU (0 of 392 replies changed on each; 7 and 6 at once) & same throughput & -- \\
 HMX threads capped at 3 & no (v79: 18 / 18 vary) & -- & -- \\
 100\,\textmu s wait before output copy & in 100-call sessions, leaks over 300 warm calls (v79) & 1.17 / 1.20$\times$ & v75 1.13--1.16$\times$ \\
@@ -55,7 +55,7 @@ the community Q4\_0 and Q4\_K\_M files (0 of 596 each, against 572 at the defaul
 the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3 (against 571, 497 and 427), 0 of 596 for the 3B on the 8 Elite (against 553) and
 no token on the 8 Gen 2 phone (against 20); with Llama 3.1 8B, our largest model, it gave one answer per prompt at about 5\,\% extra
 time. In the monitoring
-agent it changed 0 of 3,560 ticks, against 81 at the default in the same run. We found one case it does not cover. When two clients
+agent it changed 0 of 3,560 ticks, against 81 in its paired default run. We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
 client on the same server repeats. Admitting the two clients' requests one at a time removed it: no reply text changed (0 of 392,
 against 7 of 392 when both were admitted at once), at the same throughput. A laptop CPU with no NPU showed the same pattern (6 of
@@ -229,7 +229,7 @@ chip, NPU libraries and temperatures, copies a LiteRT runtime and model to the p
 and then two processes. \emph{The race-free-answer test} tells a race from a legitimate difference: if the default's changed calls
 never recur and its most common answer equals a race-free configuration's, the variation is a corruption race; a few recurring
 answers point instead to a choice between code paths~\cite{schlogl2023}. Figure~\ref{fig:runtimes} shows the
-stress protocol's results, and \S\ref{sec:cause} applies the race-free-answer test.
+device tests' results, and \S\ref{sec:cause} applies the race-free-answer test.
 
 % ---------------------------------------------------------------- Consequences
 \section{What It Breaks}

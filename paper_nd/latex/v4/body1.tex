@@ -162,8 +162,8 @@ fewer on the 8 Gen 2 phone (1 of 298), a retail phone that ran the smaller 1B mo
 models and cooler chips change less (Table~\ref{tab:models}, \S\ref{sec:heat}). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
 we ran them one after another. On the 8 Gen 3, Genie changed only 1
-of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598); with two processes from a cool start it changed 65 and 49 of 598 calls on the
-8 Gen 3 and 16 and 14 on the 8 Elite, and on the 8 Gen 3 its newest stack still varied (5 of 1,196). Nothing else changed under the same tests:
+of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598), but changed with two: 65 and 49 of 598 calls from a cool start on the
+8 Gen 3 and 16 and 14 on the 8 Elite (hot runs in Figure~\ref{fig:runtimes}), and on the 8 Gen 3 its newest stack still varied (5 of 1,196). Nothing else changed under the same tests:
 LiteRT on a MediaTek NPU, with the same model family compiled by Google for that chip, held in every tier with two and three processes
 (0 of 4,484 calls), and so did the board CPUs and GPUs, Apple's Metal GPU,
 the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU (0 of 3,900, including a median of
@@ -205,7 +205,7 @@ Which prompts are at risk? Long ones. We cut six source prompts at twelve length
 (Figure~\ref{fig:length}): prompts of up to 110 tokens were always bit-identical, and no prompt of 700 tokens or more was. Short test
 prompts sit in the safe zone; a real agent's prompts sit where every prompt varies.
 
-Other models behaved the same way: with the 20 agent prompts repeated five times, 3 of 6 further models varied at the default on the
+Other models vary too: with the 20 agent prompts repeated five times, 3 of 6 further models varied at the default on the
 8 Gen 3 (those above 1.5\,B parameters) and 5 of 6 on the 8 Elite (Table~\ref{tab:models}).
 
 \begin{figure}[t]
@@ -386,7 +386,7 @@ whether it is a race or a valid reordering.
 
 \subsection{What it is not}
 Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
-registered a contrast and got the opposite outcome on the same files. Precision is not
+registered a contrast, and the result ruled it out on the same files. Precision is not
 the cause: with one HVX thread every Llama 3.2 3B call was bit-identical on both chips. No single operation is: every backend operation checked on
 its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
 race needs the whole model graph. Nor is a missing memory barrier, the usual cause of a race: a full barrier at every
