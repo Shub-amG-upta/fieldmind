@@ -432,9 +432,48 @@ NPU build) ran three tiers: LITE (prompts up to 123 tokens, 60-token answers, co
 and VERY HARD (up to 844 tokens, 300-token answers, hot), run with two processes at once and with one process as the control. The other vendors' NPUs ran the same
 stress protocol on their own runtimes (Table~\ref{tab:stack} lists them).
 
+\section{The Closest Work, Side by Side}
+\label{app:novelty}
+\begin{table*}[!htbp]
+\caption{The closest work. Only this paper repeats one request at a fixed shape on a phone NPU, locates the cause, and ships a fix and a
+run-time detector.}
+\label{tab:novelty}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{2.9cm}p{2.5cm}p{1.5cm}p{1.5cm}p{1.1cm}p{2.7cm}p{1.9cm}p{1.6cm}@{}}
+\toprule
+work & hardware & one request, fixed shape & repeats one setup & heat & cause & fix and cost & run-time detection \\
+\midrule
+Thinking Machines~\cite{tm2025} & server GPU & no (batched) & yes & no & batch size & yes & no \\
+Yuan et al.~\cite{yuan2025} & server GPU & no & no & no & numerics (BF16) & yes & no \\
+Schl\"ogl et al.~\cite{schlogl2023} & CPU, GPU & yes & yes & no & algorithm choice & partly & no \\
+Cooper et al.~\cite{cooper2026} & server GPU & yes & yes & no & atomic split-K & yes & no \\
+Cai et al.~\cite{cai2026} & Snapdragon NPU & yes & speed only & no & no & no & no \\
+Wang et al.~\cite{wang2023} & server CPU & -- & yes & yes & hardware defect & cooling & testing \\
+\textbf{This paper} & \textbf{Hexagon v73, v75, v79} & \textbf{yes} & \textbf{yes} & \textbf{yes, randomised} & \textbf{race at HMX hand-offs} & \textbf{Fix A, 6--10\,\%} & \textbf{NDGuard} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Related llama.cpp defects.} Three earlier reports in the same Hexagon backend~\cite{llamacpp} look like ours. Each was fixed
+or replaced by another change, and none is the race we found.
+\begin{itemize}[leftmargin=*,nosep]
+\item \textbf{\#26759} (issue, 8 Aug 2026, Snapdragon 8 Gen 3). The flash-attention operator test failed on a different set of cases
+from run to run when HMX was on. PR \#27042 (merged 19 Aug 2026) fixed the order in which flash attention's HMX jobs were retired; the
+issue was closed as stale on 22 Sep with part of the failures unexplained. \#27042 is in our build, and the race remains there.
+\item \textbf{\#29606} (PR, 28 Sep 2026, closed without merging on 1 Oct). A worker of the backend's work queue could run a task
+twice, so the caller could return early or wait forever. PR \#29785 (merged 1 Oct 2026) fixed the queue's counter instead and is in
+our build. In a registered run we blocked any second run of a task: no task ran twice, and 20 of 20 prompts still varied in both
+passes.
+\item \textbf{\#29977} (PR, 5 Oct 2026, closed without merging on 7 Oct, Hexagon v81). Logits differed from run to run because stale
+cache lines survived after DMA reused a buffer in the copy operators. PR \#30067 (merged 6 Oct 2026, three days after our pinned
+build b11371) moved those operators to DMA. We built it and repeated our test: for Llama 3.2 3B the variation did not change (18.7\,\%
+of call pairs differed, against 19.5\,\% for the commit before it); for Qwen3-1.7B it roughly halved but did not go away.
+\end{itemize}
+
 \section{Devices and Software}
 \label{app:stack}
-Table~\ref{tab:stack} lists every device we used, with its chip, runtime versions and models. Table~\ref{tab:formats}, at the end of the appendix, lists every model
+Table~\ref{tab:stack} lists every device we used, with its chip, runtime versions and models. Table~\ref{tab:formats} lists every model
 file: its weight format, the first eight hex digits of its SHA-256, and how we checked that it ran on the device.
 \begin{table*}[!htbp]
 \caption{Devices and software (runtime sources~\cite{runtimes}; model families: Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates from the vendors' release pages.}
@@ -458,6 +497,8 @@ MacBook, Apple M5 & Core ML on the Neural Engine, llama.cpp on Metal & Llama 3.2
 \bottomrule
 \end{tabular}
 \end{table*}
+
+\input{full/quantization_table.tex}
 
 \section{Quantization Next to the Race, in Full}
 \label{app:quant}
@@ -501,8 +542,9 @@ loading the 3B's 16-bit file restarted the board twice, so neither has an F16 co
 registered re-runs with the date pinned (\S\ref{sec:method}).
 
 \begin{table*}[!htbp]
-\caption{Quantization next to the race, 8 Gen 3, 80 agent prompts, temperature 0 (registered; Llama columns with the date pinned). Counts are prompts of 80.}
-\label{app:quanttab}
+\caption{Quantization next to the race on both chips, 80 agent prompts, temperature 0 (registered; Llama columns with the date pinned).
+Counts are prompts of 80, with 95\,\% Wilson intervals in percent.}
+\label{app:quanttab}\label{app:quanttab8e}
 \footnotesize
 \begin{tabular}{@{}llrrcrrrr@{}}
 \toprule
@@ -510,30 +552,14 @@ registered re-runs with the date pinned (\S\ref{sec:method}).
 \cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
 model & reference & 4-bit vs reference & race, 4-bit & runs differ / repeat & 4-bit vs reference & race, 4-bit & 8-bit & 16-bit \\
 \midrule
+\multicolumn{9}{@{}l}{\textit{8 Gen 3}} \\
 Llama 3.2 3B & Q8\_0 & 76 [88--98] & 20 [17--35] & 11 / 9 & 5 [3--14] & 0 [0--5] & 24 & -- \\
 Qwen3 1.7B & Q8\_0 & 74 [85--97] & 13 [10--26] & 0 / 13 & 2 [1--9] & 1 [0--7] & 14 & -- \\
 Llama 3.2 1B & F16 & 77 [90--99] & 7 [4--17] & 0 / 7 & 0 [0--5] & 0 [0--5] & 4 & 0 \\
 Gemma 3 1B & F16 & 21 [18--37] & 4 [2--12] & 0 / 4 & 10 [7--22] & 2 [1--9] & 2 & 1 \\
 Qwen2.5 0.5B & F16 & 80 [95--100] & 16 [13--30] & 0 / 16 & 69 [77--92] & 4 [2--12] & 28 & 4 \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-\textbf{The 8 Elite.} We ran the same comparison on the 8 Elite (registered, Llama files with the date pinned). Table~\ref{app:quanttab8e} has the same columns. The verdict is the same as on the 8 Gen 3: 4-bit weights changed the
-wording far more often than the race in every model, and neither often changed the top diagnosis, except Qwen2.5 0.5B, whose top
-choice again follows position. The two 16-bit entries of 80 (Llama 3.2 1B and Qwen2.5 0.5B) are steady differences from the
-one-thread answer, not run-to-run change: both default runs agreed on every prompt, and a fresh server session reproduced them exactly.
-
-\begin{table*}[!htbp]
-\caption{Quantization next to the race, 8 Elite, 80 agent prompts, temperature 0 (registered, Llama files with the date pinned). Counts are prompts of 80, with 95\,\% Wilson intervals in percent.}
-\label{app:quanttab8e}
-\footnotesize
-\begin{tabular}{@{}llrrcrrrr@{}}
-\toprule
-& & \multicolumn{3}{c}{reply text} & \multicolumn{2}{c}{top diagnosis} & \multicolumn{2}{c}{race, other formats (text)} \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
-model & reference & 4-bit vs reference & race, 4-bit & runs differ / repeat & 4-bit vs reference & race, 4-bit & 8-bit & 16-bit \\
 \midrule
+\multicolumn{9}{@{}l}{\textit{8 Elite}} \\
 Llama 3.2 3B & Q8\_0 & 77 [90--99] & 19 [16--34] & 8 / 11 & 5 [3--14] & 1 [0--7] & 20 & -- \\
 Qwen3 1.7B & Q8\_0 & 77 [90--99] & 26 [23--43] & 12 / 14 & 0 [0--5] & 1 [0--7] & 20 & -- \\
 Llama 3.2 1B & F16 & 77 [90--99] & 11 [8--23] & 5 / 6 & 0 [0--5] & 0 [0--5] & 5 & 80 \\
@@ -543,43 +569,8 @@ Qwen2.5 0.5B & F16 & 80 [95--100] & 12 [9--24] & 0 / 12 & 65 [71--88] & 5 [3--14
 \end{tabular}
 \end{table*}
 
-\section{The Closest Work, Side by Side}
-\label{app:novelty}
-\begin{table*}[!htbp]
-\caption{The closest work. Only this paper repeats one request at a fixed shape on a phone NPU, locates the cause, and ships a fix and a
-run-time detector.}
-\label{tab:novelty}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}p{2.9cm}p{2.5cm}p{1.5cm}p{1.5cm}p{1.1cm}p{2.7cm}p{1.9cm}p{1.6cm}@{}}
-\toprule
-work & hardware & one request, fixed shape & repeats one setup & heat & cause & fix and cost & run-time detection \\
-\midrule
-Thinking Machines~\cite{tm2025} & server GPU & no (batched) & yes & no & batch size & yes & no \\
-Yuan et al.~\cite{yuan2025} & server GPU & no & no & no & numerics (BF16) & yes & no \\
-Schl\"ogl et al.~\cite{schlogl2023} & CPU, GPU & yes & yes & no & algorithm choice & partly & no \\
-Cooper et al.~\cite{cooper2026} & server GPU & yes & yes & no & atomic split-K & yes & no \\
-Cai et al.~\cite{cai2026} & Snapdragon NPU & yes & speed only & no & no & no & no \\
-Wang et al.~\cite{wang2023} & server CPU & -- & yes & yes & hardware defect & cooling & testing \\
-\textbf{This paper} & \textbf{Hexagon v73, v75, v79} & \textbf{yes} & \textbf{yes} & \textbf{yes, randomised} & \textbf{race at HMX hand-offs} & \textbf{Fix A, 6--10\,\%} & \textbf{NDGuard} \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\textbf{The 8 Elite.} We ran the same comparison on the 8 Elite (registered, Llama files with the date pinned). Its rows are the lower half of Table~\ref{app:quanttab}. The verdict is the same as on the 8 Gen 3: 4-bit weights changed the
+wording far more often than the race in every model, and neither often changed the top diagnosis, except Qwen2.5 0.5B, whose top
+choice again follows position. The two 16-bit entries of 80 (Llama 3.2 1B and Qwen2.5 0.5B) are steady differences from the
+one-thread answer, not run-to-run change: both default runs agreed on every prompt, and a fresh server session reproduced them exactly.
 
-\textbf{Related llama.cpp defects.} Three earlier reports in the same Hexagon backend~\cite{llamacpp} look like ours. Each was fixed
-or replaced by another change, and none is the race we found.
-\begin{itemize}[leftmargin=*,nosep]
-\item \textbf{\#26759} (issue, 8 Aug 2026, Snapdragon 8 Gen 3). The flash-attention operator test failed on a different set of cases
-from run to run when HMX was on. PR \#27042 (merged 19 Aug 2026) fixed the order in which flash attention's HMX jobs were retired; the
-issue was closed as stale on 22 Sep with part of the failures unexplained. \#27042 is in our build, and the race remains there.
-\item \textbf{\#29606} (PR, 28 Sep 2026, closed without merging on 1 Oct). A worker of the backend's work queue could run a task
-twice, so the caller could return early or wait forever. PR \#29785 (merged 1 Oct 2026) fixed the queue's counter instead and is in
-our build. In a registered run we blocked any second run of a task: no task ran twice, and 20 of 20 prompts still varied in both
-passes.
-\item \textbf{\#29977} (PR, 5 Oct 2026, closed without merging on 7 Oct, Hexagon v81). Logits differed from run to run because stale
-cache lines survived after DMA reused a buffer in the copy operators. PR \#30067 (merged 6 Oct 2026, three days after our pinned
-build b11371) moved those operators to DMA. We built it and repeated our test: for Llama 3.2 3B the variation did not change (18.7\,\%
-of call pairs differed, against 19.5\,\% for the commit before it); for Qwen3-1.7B it roughly halved but did not go away.
-\end{itemize}
-
-\input{full/quantization_table.tex}
