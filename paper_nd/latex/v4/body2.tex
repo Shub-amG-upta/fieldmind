@@ -327,7 +327,8 @@ changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
 
 \textbf{Limitations.} We measured one board per chip and one retail phone, which stayed below 65\,\textdegree C, so how often the race
 appears may differ on other units. Most numbers come from Llama 3.2 3B, with thirteen further models from 0.5 to 8\,B parameters. We
-located the race at two hand-offs; observing it at the level of one instruction is left open (\S\ref{sec:cause}). Heat was assigned by
+located the race at two hand-offs, but could not catch the late write itself, because every probe that could see it also changed the
+timing (\S\ref{sec:probes}). Heat was assigned by
 scheduling cooling pauses rather than by an independent heater, so hot blocks also had no idle time. The risk model is fitted once per
 chip. NDGuard acts from its first differing check on, and two clients sharing one server need their requests admitted one at a time,
 which NDGuard's proxy does by design. For the closed runtimes, Genie and LiteRT, we report triggers and a working remedy rather than
@@ -363,7 +364,7 @@ under the conditions of normal use, long prompts on a chip that warms up; Genie 
 overlapped; LiteRT, when two processes shared the NPU. Each runtime failed under a different trigger, and for the two closed runtimes
 these are only the triggers we could find: without their source code, others may exist that our tests did not reach. The same models
 repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software, not to the models or the prompts. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
-and a one-line change removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
+and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
 model tells when to worry and NDGuard notices the change while it happens. Until runtimes promise repeatable answers, benchmarks on
 phone NPUs should report spread over repeated passes and test with real prompt lengths after warm-up, and agents should let checked
 layers own their decisions. We release the fixes, NDGuard, the stress protocol and the phone checker, so that any runtime on any device can be checked in about 30 minutes, at
