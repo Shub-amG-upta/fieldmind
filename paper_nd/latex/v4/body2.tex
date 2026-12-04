@@ -13,7 +13,7 @@ Finding~6 points to a direct remedy: take the extra threads out of the HMX multi
 multiplies on one HVX thread and leaves every other operation on the default threads: a one-line change in the multiply's thread split,
 switched on by an environment variable and released as a one-patch kit on llama.cpp b11371 (\appx{app:code}). Because the threads only
 split element-wise steps (\S\ref{sec:background}), it does not change the arithmetic and returns the default's own race-free answer
-bit for bit (Finding~7).
+bit for bit (Finding~7). It avoids the race rather than repairing the hand-offs.
 
 \emph{Fix B} needs no code change at all: it sets the existing HVX thread setting to the fewest threads that stay safe for the
 whole model (the safe count of \S\ref{sec:cause}), so anyone can apply it today on the stock build. Its answers repeat exactly.
@@ -326,13 +326,15 @@ closed; we claim one remedy that works in front of all three. One kind of change
 changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
 
 \textbf{Limitations.} We measured one board per chip and one retail phone, which stayed below 65\,\textdegree C, so how often the race
-appears may differ on other units. Most numbers come from Llama 3.2 3B, with thirteen further models from 0.5 to 8\,B parameters. We
-located the race at two hand-offs, but could not catch the late write itself, because every probe that could see it also changed the
-timing (\S\ref{sec:probes}). Heat was assigned by
+appears may differ on other units. We tested 14 models from 0.5 to 8\,B parameters in four weight formats (Q4\_0, Q4\_K\_M, Q8\_0 and F16), plus
+the vendor runtimes' own builds. We
+located the race at two hand-offs, and Fix A removes it by running those multiplies on one thread: it avoids the race rather than
+repairing it. We could not catch the late write itself, because every probe that could see it also changed the timing
+(\S\ref{sec:probes}), so a repair that keeps several threads is left to the runtime's maintainers. Heat was assigned by
 scheduling cooling pauses rather than by an independent heater, so hot blocks also had no idle time. The risk model is fitted once per
 chip. NDGuard acts from its first differing check on, and two clients sharing one server need their requests admitted one at a time,
 which NDGuard's proxy does by design. For the closed runtimes, Genie and LiteRT, we report triggers and a working remedy rather than
-causes. The agent's plant data are synthetic, and its deterministic layers ran on a laptop while every model call ran on the board's NPU.
+causes.
 
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
