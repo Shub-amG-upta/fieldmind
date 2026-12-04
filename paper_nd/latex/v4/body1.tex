@@ -118,11 +118,13 @@ OnePlus Open phone (8 Gen 2, v73), with llama.cpp (b11371 and master a49db739f),
 (v0.12.0), and Google's LiteRT-LM (0.17.1 and 0.20.0), and for comparison a MediaTek Dimensity 9500 phone, AMD's XDNA 2 and Intel's
 NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and model file).
 
-\textbf{Workloads.} We used five kinds of prompts. (i) The prompts of a monitoring agent for an industrial boiler, about 1,000
-tokens each, in sets of 20, 100 and 200. The plant data are synthetic. (ii) Long prompts of 50 to 2,500 tokens cut from the
-Tennessee Eastman~\cite{downs1993} prompts of FaultExplainer~\cite{khan2025}. (iii) 100 GSM8K questions~\cite{cobbe2021} with worked answers and 300 MMLU questions~\cite{hendrycks2021} with one-letter
-answers. (iv) Perplexity on 100 chunks of 512 tokens. (v) Our stress protocol: 12 long prompts of 1,400 and 2,500 tokens, sent as
-token ids, called 300 times back to back in one server session.
+\textbf{Workloads.} We used our own agent, standard public benchmarks and a stress protocol. (i) The prompts of a monitoring
+agent for an industrial boiler, about 1,000 tokens each, in sets of 20, 100 and 200. The plant data are synthetic. (ii) Long prompts
+of 50 to 2,500 tokens cut from the FaultExplainer~\cite{khan2025} prompts for the Tennessee Eastman process, a standard benchmark of
+process monitoring~\cite{downs1993}. (iii) Standard benchmarks: 100 GSM8K questions~\cite{cobbe2021} with worked answers, 300 MMLU
+questions~\cite{hendrycks2021} with one-letter answers, perplexity on 100 chunks of 512 tokens of WikiText-2~\cite{merity2017},
+and 20 games of the agent benchmark ALFWorld~\cite{shridhar2021}. (iv) Our stress protocol: 12 long prompts of 1,400 and 2,500
+tokens, sent as token ids, called 300 times back to back in one server session.
 
 \textbf{Why we test long prompts on a warm chip.} Long prompts and a warm chip are how an on-device model is normally used, not a
 corner case. An agent sends its instructions, tool list and retrieved context with every call (ours about 1,000 tokens,
