@@ -325,12 +325,13 @@ the same inside a single call: it runs the HMX multiplies on one thread. We do n
 closed; we claim one remedy that works in front of all three. One kind of change it does not remove: Genie on the 8 Elite still
 changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
 
-\textbf{Limitations.} We measured one board per chip, plus one retail phone that stayed below 65\,\textdegree C. Most of our numbers
-come from Llama 3.2 3B, with thirteen more models from 0.5 to 8\,B parameters. We located the cause but did not show it at the level
-of one instruction. We set heat by scheduling cooling pauses, not by an independent heater, so \emph{hot} also means \emph{no idle time}.
-The risk model's constants must be fitted per chip. NDGuard cannot protect the calls before its first differing check, and two clients
-sharing one server at the same time need their requests admitted one at a time, which Fix A alone does not do; NDGuard's proxy does this by design, as it forwards one request at a time. Genie and LiteRT are closed, so we report their triggers and a remedy that works in front of them, not their causes.
-The plant data of the agent are synthetic, and the agent runs on a laptop with only model calls on the device.
+\textbf{Limitations.} We measured one board per chip and one retail phone, which stayed below 65\,\textdegree C, so how often the race
+appears may differ on other units. Most numbers come from Llama 3.2 3B, with thirteen further models from 0.5 to 8\,B parameters. We
+located the race at two hand-offs; observing it at the level of one instruction is left open (\S\ref{sec:cause}). Heat was assigned by
+scheduling cooling pauses rather than by an independent heater, so hot blocks also had no idle time. The risk model is fitted once per
+chip. NDGuard acts from its first differing check on, and two clients sharing one server need their requests admitted one at a time,
+which NDGuard's proxy does by design. For the closed runtimes, Genie and LiteRT, we report triggers and a working remedy rather than
+causes. The agent's plant data are synthetic, and its deterministic layers ran on a laptop while every model call ran on the board's NPU.
 
 % ---------------------------------------------------------------- Related work
 \section{Related Work}
