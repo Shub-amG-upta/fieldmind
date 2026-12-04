@@ -16,7 +16,7 @@ split element-wise steps (\S\ref{sec:background}), it does not change the arithm
 bit for bit (Finding~7).
 
 \emph{Fix B} needs no code change at all: it sets the existing HVX thread setting to the fewest threads that stay safe for the
-whole model (1 on v75 and 3 on v79 for Llama 3.2 3B), so anyone can apply it today on the stock build. Its answers repeat exactly.
+whole model (the safe count of \S\ref{sec:cause}), so anyone can apply it today on the stock build. Its answers repeat exactly.
 They differ from the default's, but the difference is fixed, like choosing another weight format (\S\ref{sec:quant}). Fix A is the
 choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
 
@@ -312,7 +312,9 @@ generations because the hardware changed the associativity of some computations~
 determinism. Vendors should state whether their NPU path is repeatable, and one app's NPU use should not silently change another's answers.
 
 \textbf{For people who measure.} Test the way the model will be used: use real prompt lengths and compare answers only after the chip is warm. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off:
-each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}).
+each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}). Prompt caches change answers even on the CPU
+(7 of 20 replies on the NPU, 10 of 20 on the CPU, the same way every time): a cached prompt evaluates its last token alone, not inside
+the prompt's batch.
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
 overlap caused, in all three: run the NPU work one at a time. This held for two llama.cpp clients on one server (\S\ref{sec:fixes}) and for overlapping Genie and LiteRT
