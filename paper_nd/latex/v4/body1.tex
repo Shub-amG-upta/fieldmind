@@ -115,8 +115,8 @@ al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on t
 \end{figure}
 \textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79) and a
 OnePlus Open phone (8 Gen 2, v73), with llama.cpp, Qualcomm's Genie and GenieX, and Google's LiteRT-LM, and for comparison a MediaTek
-Dimensity 9500 phone, AMD's XDNA 2 and Intel's NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and model
-file). As in earlier measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of each runtime, because the same chip
+Dimensity 9500 phone, AMD's XDNA 2 and Intel's NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and
+model). As in earlier measurement studies~\cite{reddi2022,schlogl2023}, we name the exact build of each runtime, because the same chip
 can behave differently under another build. Every llama.cpp result uses builds up to 17 November 2026. We make no claim about later
 builds.
 
@@ -279,7 +279,7 @@ for each block of 12 calls whether it started at once (hot) or after the chip co
 against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
 conclusive ($p = 0.042$ and $p = 0.116$; the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
 in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high; it does
-not create the race, and restarting the server, which resets session age but not temperature, did not lower it. Why do short tests miss it? We started servers on a cooled chip
+not create the race, and at the default, restarting the server, which resets session age but not temperature, did not lower it. Why do short tests miss it? We started servers on a cooled chip
 and compared each call with the fixed configuration's answer (Figure~\ref{fig:heat}b): 75\,\% to 100\,\% of the first 20 calls gave
 that race-free answer;
 within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite. A short start-up test passes a backend that
@@ -468,10 +468,11 @@ Do more threads change the answer by validly reordering additions, or by letting
 argues against the first: inside an HMX multiply the threads only split element-wise steps, and HMX adds each tile in a fixed order.
 So do the data. A valid reordering would give calls that agree with each other and differ from the fixed configuration; instead,
 38\,\% to 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, which is the default's most common one,
-and nearly every other call is a one-off: across eight data sets, 1,342 of 1,344 changed calls never recur (\appx{app:extra}). The
+and nearly every other call is a one-off: across eight data sets, 1,342 of 1,344 changed calls never recur exactly, log-probabilities
+included (\appx{app:extra}). The
 corruptions are tiny (a median of 0.0004 nats at the first differing token) and change a reply only at near ties: 91\,\% of the points
 where two replies split had a gap below 0.1 nats between the two most likely tokens, against 16\,\% of all positions. That is also why
-the changed answers fall into a few alternatives that recur across days and chips.
+the changed token sequences fall into a few alternatives that recur across days and chips.
 
 \finding{7}{The default has one stable answer per prompt, the fix returns it exactly, and each change is a unique small corruption of
 it. This is the signature of a data race, not of a valid reordering.}
