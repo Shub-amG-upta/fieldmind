@@ -41,7 +41,7 @@ changes~\cite{tm2025,cooper2026}.
 We found that on Qualcomm's Hexagon NPU this belief fails, and nothing reports an error. Figure~\ref{fig:teaser} shows the clearest
 case. We sent 100 GSM8K questions ten times to one model on a Snapdragon 8 Elite. At llama.cpp's default settings the
 accuracy of identical passes ranged from 13\,\% to 63\,\%; with one setting changed it was 72\,\% every time. About half of the
-default replies collapse into @ tokens; the replies that did not break scored 0.72, the same as with the fix, so the fix restores the
+default replies collapsed into @ tokens; the replies that did not break scored 0.72, the same as with the fix, so the fix restores the
 model's answers rather than improving them. The harder part is silent: on the Snapdragon 8 Gen 3 we never saw a broken reply, yet
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
@@ -339,8 +339,8 @@ and the 8 Elite repeat are in \appx{app:quant}).
 
 \emph{Quantization changes the words far more}: 74 to 80 of 80 prompts in four models and 21 in Gemma, against 4 to 20 for the race, a
 gap larger than the statistical uncertainty in every model, as on GPUs~\cite{du2026}. \emph{Neither often changes the diagnosis}: at
-most 10 of 80 prompts with 4-bit weights and 4 with the race. Qwen2.5 0.5B's 69 is not a real exception: its 16-bit file always put the
-first candidate on top and its 4-bit file the second, so it picks a position, not a cause. \emph{The race is not a 4-bit problem}: it
+most 10 of 80 prompts with 4-bit weights and 4 with the race. The one exception, Qwen2.5 0.5B (69 of 80 with 4-bit weights), is not a
+real one: its 16-bit file always put the first candidate on top and its 4-bit file the second, so it picks a position, not a cause. \emph{The race is not a 4-bit problem}: it
 appeared with 8-bit files (2 to 28 of 80 replies) and 16-bit files (0 to 4).
 
 \emph{The two are different kinds of problem.} A weight format is chosen once and then gives the same answer every time, so a team can

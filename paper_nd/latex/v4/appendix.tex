@@ -201,9 +201,9 @@ chip & bin & observed & predicted \\
 \end{table}
 
 \textbf{A fresh 8 Elite session.} We froze the 8 Elite's own model from its first pass and applied it to a new session (2,314 calls,
-1,226 changed). The reading was \emph{partly}. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
-arm counts were close (observed against predicted: 222 and 230 at 0\,\textmu s, 166 and 179 at 30\,\textmu s, 54 and 42 and 52 and 45 at
-100\,\textmu s). One arm was off: 161 observed against 126 predicted at 60\,\textmu s in the second pass.
+1,226 changed). It held only in part. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
+arm counts were close (observed against predicted: 222 against 230 at 0\,\textmu s, 166 against 179 at 30\,\textmu s, and 54 against 42 and 52 against 45 in
+the two 100\,\textmu s arms). One arm was off: 161 observed against 126 predicted at 60\,\textmu s in the second pass.
 
 \textbf{Model size.} Across 7 models per chip, the share of clean replies falls with model size (Spearman 0.96 on the 8 Gen 3, 0.89 on
 the 8 Elite, post hoc). We then fixed bands for two models never run on these boards. OLMo-2 1B fell inside its band on both chips
@@ -250,7 +250,7 @@ why every changed record is a one-off (Table~\ref{app:clean}).
 \begin{groupplot}[group style={group size=1 by 2, vertical sep=0.9cm}, nd, width=\columnwidth, height=2.85cm,
   xmin=0.3, xmax=20.7, xtick={1,...,20}, ymin=0]
 \nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Gen 3 (v75)}, ylabel={changed calls}, xticklabels={},
-  legend style={at={(0.5,1.30)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
+  legend style={at={(0.5,1.42)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
 \addplot[fill=npublue, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_both] {../figures/nd24/alternatives.dat};
 \addplot[fill=npublue!35, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_only] {../figures/nd24/alternatives.dat};
 \addplot[fill=fixorange, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=other_both] {../figures/nd24/alternatives.dat};
@@ -336,7 +336,7 @@ against 20 of 20 at the default). Caching can still change which reply comes bac
 the cached reply differed from the uncached one on 7 of 20 prompts, the same 7 in both arms, and a registered rerun returned exactly
 those 7. Every such change is a near tie. A cached copy re-evaluates only the prompt's last token, alone (300 of 300 warm evaluations),
 while the uncached copy evaluates it inside a batch of 231 to 743 tokens. At the first differing token the cached choice sat 0.0006 to
-0.092 nats below the uncached one. The board's CPU did the same, on 10 of 20 prompts, each time repeatably. This is the
+0.092 nats below the uncached one. The board's CPU did the same on another set of 20 prompts: 10 changed, each time repeatably. This is the
 batch-shape dependence known from GPUs~\cite{tm2025}, not the NPU race. It changes the answer, but not from run to run. We disabled both
 caches.
 
