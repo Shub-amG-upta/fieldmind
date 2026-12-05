@@ -22,8 +22,7 @@
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{The same 100 GSM8K questions, asked ten times, were 13\,\% to 63\,\% correct at llama.cpp's default and 72\,\% correct every time with Fix B (3 HVX threads)
-(Snapdragon 8 Elite NPU, Llama 3.2 3B, 4-bit, greedy).}
+\caption{The same 100 GSM8K questions, asked ten times, were 13\,\% to 63\,\% correct at llama.cpp's default, mostly because replies collapsed into @ tokens, and 72\,\% correct every time with Fix B at 3 HVX threads. Snapdragon 8 Elite NPU, Llama 3.2 3B, 4-bit, greedy decoding.}
 \label{fig:teaser}
 \Description{Bar chart of ten identical GSM8K passes: default accuracy varies between 0.13 and 0.63, the fixed setting is 0.72 on every pass.}
 \end{figure}
@@ -184,8 +183,7 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Only runtimes on the Qualcomm NPU (red) changed answers. Every other path (grey) changed none. Labels give changed / total calls
-under sustained, phone-like load (llama.cpp under the stress protocol, LiteRT with two processes, hot).}
+\caption{Only runtimes on the Qualcomm NPU (red) changed answers. Every other path (grey) changed none. Labels give changed / total calls under sustained, phone-like load (llama.cpp under the stress protocol, Genie when hot, LiteRT with two processes).}
 \label{fig:runtimes}
 \Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0. CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
 \end{figure}
@@ -227,15 +225,13 @@ Other models vary too. With the 20 agent prompts repeated five times, 3 of 6 fur
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Short prompts (up to 110 tokens) always repeated bit for bit. Prompts of agent length (700 tokens or more) never did (8 Gen 3,
-three HVX threads, 6 source prompts cut at 12 lengths, registered).}
+\caption{Short prompts (up to 110 tokens) always repeated bit for bit, and prompts of agent length (700 tokens or more) never did. Six source prompts cut at 12 lengths, run twice with pass B in reverse order (8 Gen 3, three HVX threads, registered).}
 \label{fig:length}
 \Description{Bit-identical share by prompt length: 1 up to 110 tokens, falling through 160 to 480 tokens, 0 from 700 tokens. The short region is shaded green and labelled short test prompts, the long region red and labelled agent and document prompts.}
 \end{figure}
 
 \begin{table}[t]
-\caption{Ordinary agent work changes about 2\,\% of replies. The stress protocol, 14 to 31\,\% of calls (llama.cpp, default threads
-4 on v75 and 6 on v79, reply text unless stated).}
+\caption{Ordinary agent work changes about 2\,\% of replies, and the stress protocol 14 to 31\,\% of calls. llama.cpp at its default threads (4 on v75, 6 on v79), reply text unless stated.}
 \label{tab:often}
 \footnotesize
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.3cm}@{}}
@@ -248,14 +244,13 @@ MMLU, 300 questions & 4 answers change & 2 change \\
 GSM8K, identical passes & Accuracy 0.64--0.67 & 0.13--0.63 \\
 Stress protocol, 300 calls & 42 / 298 (14\,\%) & 91 / 298 (31\,\%) \\
 \midrule
-Prompt cache on vs off, 20 prompts (not the race, the same every run) & NPU 7 / 20, CPU 10 / 20 (two prompt sets) & -- \\
+Prompt cache on vs off, 20 prompts (not the race, the same every run, prompt sets differ by cell) & NPU 7 / 20, CPU 10 / 20 & NPU 1 / 20, CPU 10 / 20 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[t]
-\caption{Five of six further models vary on at least one chip. Fix B removes the variation in all six. Prompts that vary, of 20 agent
-prompts $\times$ 5 (registered).}
+\caption{Five of six further models vary on at least one chip, and Fix B removes the variation in all six. Entries count the prompts that vary, of 20 agent prompts sent 5 times each (registered).}
 \label{tab:models}
 \footnotesize
 \begin{tabular}{@{}lrrr@{}}
@@ -316,10 +311,7 @@ Within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on
 \end{groupplot}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Heat makes it more frequent, and short tests miss it. (a) Hot blocks changed more calls on both chips (blocks assigned hot or
-cool at random in one session, registered, Wilson 95\,\% intervals). (b) The first 20 calls after a fresh start look clean. Post hoc
-share of calls equal to the fixed configuration's answer per block of 20 (thin lines show 7 arms on the 8 Gen 3 and 4 on the 8 Elite,
-thick lines their mean).}
+\caption{Heat makes it more frequent, and short tests miss it. (a) Hot blocks changed more calls on both chips (blocks assigned hot or cool at random in one session, registered, Wilson 95\,\% intervals). (b) The first 20 calls after a fresh start look clean. Share of calls equal to the fixed configuration's answer per block of 20, post hoc (thin lines show 7 arms on the 8 Gen 3 and 4 on the 8 Elite, thick lines their mean).}
 \label{fig:heat}
 \Description{Left: hot blocks have more changed calls than cool blocks on both chips (84.8 vs 73.3 percent, 97.1 vs 88.1 percent). Right: right after a start about 0.9 and 0.77 of calls give the race-free answer, falling to 0.03 and 0.3 within 60 calls.}
 \end{figure}
