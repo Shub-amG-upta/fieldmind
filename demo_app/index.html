@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same Prompt, Twice</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* layout: header with mode tabs; recorded = benchmark tabs, summary band, item list + side-by-side compare; live = controls + runs */
+:root{
+  --ink:#060B14; --paper:#0B1320; --card:#121C2B; --card2:#0E1724; --line:#24344A; --body:#C9D4E0; --muted:#8C9BAD;
+  --head:#F1F5F9; --btn:#2A3D57;
+  --teal:#14B8A6; --tealD:#5EEAD4; --tealT:#0F2F33; --amber:#F59E0B; --amberD:#FBBF24; --amberT:#33250D;
+  --hl:rgba(251,146,60,.45); --ok:#5EEAD4; --bad:#FCA5A5;
+  color-scheme:dark;
+  --fh:'Space Grotesk','Inter',Arial,sans-serif; --fb:'Inter',Arial,sans-serif; --fm:'JetBrains Mono','Courier New',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--body);font-family:var(--fb);font-size:16px}
+button,select,input,textarea{font:inherit}
+header{background:var(--ink);border-bottom:1px solid var(--line);color:#fff;padding:14px max(20px,env(safe-area-inset-left,0px)) 0}
+.hrow{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;max-width:1500px;margin:0 auto}
+h1{font-family:var(--fh);font-size:28px;margin:0 0 4px;letter-spacing:-.3px}
+.sub{color:#AEBBC8;font-size:14px;margin:0 0 12px}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tab{background:transparent;border:0;color:#AEBBC8;padding:10px 18px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600}
+.tab[aria-selected=true]{background:var(--paper);color:var(--head)}
+main{max-width:1500px;margin:0 auto;padding:18px max(20px,env(safe-area-inset-left,0px)) 40px}
+.btabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.btab{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:600;color:var(--head)}
+.btab[aria-pressed=true]{border-color:var(--teal);background:var(--tealT)}
+.band{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.arm{border-radius:14px;padding:14px 18px;border:2px solid}
+.arm.d{background:var(--amberT);border-color:var(--amber)}
+.arm.f{background:var(--tealT);border-color:var(--teal)}
+.arm h3{margin:0 0 6px;font-family:var(--fm);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.arm.d h3{color:var(--amberD)} .arm.f h3{color:var(--tealD)}
+.stats{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}
+.big{font-family:var(--fh);font-size:40px;font-weight:700;line-height:1;color:var(--head)}
+.cap{font-size:13px;color:var(--muted)}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.chip{font-family:var(--fm);font-size:12px;padding:2px 7px;border-radius:6px;background:var(--card2);color:var(--head);border:1px solid var(--line)}
+.src{font-size:12px;color:var(--muted);margin:-4px 0 12px}
+.work{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+.list{background:var(--card);border:1px solid var(--line);border-radius:12px;max-height:68vh;overflow:auto}
+.lhead{position:sticky;top:0;background:var(--card);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;font-size:13px}
+.item{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.item:hover{background:var(--card2)}
+.item[aria-selected=true]{background:var(--tealT)}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.dot.v{background:var(--amber)} .dot.s{background:var(--teal)}
+.item .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-width:0}
+.q{font-size:15px;white-space:pre-wrap;margin:0 0 10px;color:var(--head)}
+.gold{font-family:var(--fm);font-size:13px;color:var(--muted);margin-bottom:10px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.col h4{margin:0 0 8px;font-family:var(--fm);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+.col.d h4{color:var(--amberD)} .col.f h4{color:var(--tealD)}
+.passsel{display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:8px;flex-wrap:wrap}
+.passsel select{width:auto;padding:4px 8px}
+.reply{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--card2)}
+.reply .meta{display:flex;justify-content:space-between;gap:8px;font-family:var(--fm);font-size:12px;color:var(--muted);margin-bottom:6px}
+.reply pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--fb);font-size:14px;line-height:1.45;max-height:30vh;overflow:auto}
+mark{background:var(--hl);color:inherit;border-radius:3px}
+.verdict{font-weight:700;font-size:14px;padding:6px 10px;border-radius:8px;display:inline-block;margin-top:2px}
+.verdict.same{background:var(--tealT);color:var(--tealD)} .verdict.diff{background:var(--amberT);color:var(--amberD)}
+.ok{color:var(--ok);font-weight:700} .bad{color:var(--bad);font-weight:700}
+ol.acts{margin:0;padding-left:40px;font-family:var(--fm);font-size:13px;max-height:36vh;overflow:auto}
+ol.acts li.split{background:var(--hl)}
+.agent{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.agent table{width:100%;border-collapse:collapse;font-size:15px}
+.agent td{padding:8px 4px;border-bottom:1px solid var(--line)} .agent td:nth-child(n+2){text-align:right;font-family:var(--fm);font-weight:700;width:90px}
+/* live */
+.lgrid{display:grid;grid-template-columns:380px 1fr;gap:14px;align-items:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.box h3{margin:0 0 10px;font-family:var(--fm);font-size:13px;letter-spacing:1px;color:var(--tealD)}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card2);color:var(--head)}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;background:var(--btn);color:#fff}
+.btn.t{background:#0E9F9A} .btn.a{background:#B45309} .btn.g{background:var(--card2);color:var(--head);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.btab:focus-visible,.tab:focus-visible,.item:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700}
+.pill.on{background:var(--tealT);color:var(--tealD)} .pill.off{background:var(--amberT);color:var(--amberD)} .pill.na{background:var(--card2);color:var(--muted)}
+.confirm{border:2px solid var(--amber);background:var(--amberT);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.runs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.log{font-family:var(--fm);font-size:12px;white-space:pre-wrap;max-height:160px;overflow:auto;background:var(--card2);border-radius:8px;padding:8px;margin-top:8px}
+.empty{color:var(--muted);font-size:14px;padding:20px;text-align:center}
+.switch{display:flex;gap:6px;max-width:1500px;margin:0 auto 10px;flex-wrap:wrap}
+.sw{border:1px solid #2A3D57;background:transparent;color:#AEBBC8;border-radius:999px;padding:6px 14px;font-weight:600;cursor:pointer;font-size:14px}
+.sw[aria-pressed=true]{background:#0E9F9A;border-color:#0E9F9A;color:#fff}
+#aarav{max-width:1500px;margin:0 auto;padding:16px max(20px,env(safe-area-inset-left,0px)) 30px}
+.abar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.abar label{margin:0 0 4px}
+.abar select{width:auto;min-width:260px}
+[hidden]{display:none!important}
+.frame{width:100%;height:74vh;border:1px solid var(--line);border-radius:12px;background:#060B14}
+@media (max-width:900px){.band,.cmp,.work,.lgrid,.runs,.agent{grid-template-columns:1fr}.list{max-height:40vh}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="switch" role="group" aria-label="Which demo"><button class="sw" id="ui-ours" aria-pressed="true">Same prompt, twice: fix off vs on</button><button class="sw" id="ui-aarav" aria-pressed="false">Live agent display (Aarav)</button></div><div class="hrow">
+  <div><h1>Same prompt, twice</h1><p class="sub">Llama 3.2 3B on the Snapdragon NPU · temperature 0 · fix off vs fix on</p></div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-rec" aria-selected="true">Recorded runs</button>
+    <button class="tab" role="tab" id="tab-live" aria-selected="false">Live on the board</button>
+  </div>
+</div></header>
+
+<main>
+<section id="rec">
+  <div class="btabs" id="btabs"></div>
+  <div class="band" id="band"></div>
+  <p class="src" id="src"></p>
+  <div id="recbody"></div>
+</section>
+
+<section id="live" hidden>
+  <div class="lgrid">
+    <div>
+      <div class="box"><h3>BOARD</h3>
+        <div class="row"><span>Board:</span><span id="st-dev" class="pill na">checking</span>
+          <span>Server:</span><span id="st-srv" class="pill na">checking</span>
+          <span>Fix:</span><span id="st-fix" class="pill na">unknown</span></div>
+        <label for="url">Model server URL (adb-forwarded)</label>
+        <input id="url" type="text" value="http://127.0.0.1:8080">
+        <div class="row" style="margin-top:10px">
+          <button class="btn a" id="b-off">Restart: fix OFF</button>
+          <button class="btn t" id="b-on">Restart: fix ON</button>
+          <button class="btn g" id="b-temp">Chip temp</button>
+        </div>
+        <div id="confirm" class="confirm" hidden></div>
+        <div id="swlog" class="log" hidden></div>
+      </div>
+      <div class="box"><h3>PROMPT</h3>
+        <label for="lsrc">Take a prompt from</label>
+        <select id="lsrc"><option value="gsm8k">GSM8K</option><option value="mmlu">MMLU</option><option value="custom">Type my own</option></select>
+        <label for="litem">Question</label>
+        <select id="litem"></select>
+        <label for="lprompt">Prompt sent to the model</label>
+        <textarea id="lprompt"></textarea>
+        <div class="row">
+          <div style="flex:1"><label for="lreps">Repeats</label><input id="lreps" type="number" min="2" max="10" value="3"></div>
+          <div style="flex:1"><label for="lmax">Max tokens</label><input id="lmax" type="number" min="1" max="512" value="256"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="b-run">Send it</button><button class="btn g" id="b-clear">Clear results</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="runs">
+        <div class="box"><h3 style="color:var(--amberD)">FIX OFF</h3><div id="run-off"><div class="empty">No live calls yet with the fix off.</div></div></div>
+        <div class="box"><h3>FIX ON</h3><div id="run-on"><div class="empty">No live calls yet with the fix on.</div></div></div>
+      </div>
+      <p class="cap">Each call uses the experiments' own client: temperature 0, seed 0, no prompt cache, date pinned to 26 Jul 2024, one call at a time. Replies are compared with the first reply of the same batch; the highlight starts where they part. At a cool chip and short prompts most calls repeat even with the fix off (about 1 in 40 changes); longer prompts and a warm chip make it show.</p>
+    </div>
+  </div>
+</section>
+</main>
+<section id="aarav" hidden>
+  <div class="abar">
+    <div><label for="arun">Recorded board run of the final agent (Llama 3.2 3B + System One), Snapdragon NPU</label><select id="arun"></select></div>
+    <div><label for="aspeed">Seconds per tick</label><select id="aspeed"><option value="0.3">0.3 (fast)</option><option value="1" selected>1</option><option value="2">2</option><option value="0">all at once</option></select></div>
+    <div><label for="aloop">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="aloop" checked> loop</label></div>
+    <button class="btn t" id="astart">Start replay</button>
+    <button class="btn g" id="astop">Stop</button>
+    <a class="btn g" id="aopen" href="#" target="_blank" rel="noopener" style="text-decoration:none">Open full screen</a>
+    <span class="cap" id="ainfo"></span>
+  </div>
+  <iframe class="frame" id="aframe" title="Live agent display" src="about:blank"></iframe>
+  <p class="cap">Aarav Muni's live display of the FieldMind agent (branch <code>live-display</code>): each tick's plant state, the top cause with its confidence and cited facts, the actions, and the board's units. Here it replays a recorded board run; during a real run it shows the agent live and can be put on the board's own screen (<code>bench/benchmark.py --demo</code>).</p>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let DATA=null, BENCH="gsm8k", SEL=0, ONLY=true, PASS={d:[0,1],f:[0,1]};
+
+function splitAt(a,b){let i=0;const n=Math.min(a.length,b.length);while(i<n&&a[i]===b[i])i++;return i}
+function diffHtml(base,txt){ if(txt===base) return esc(txt); const k=splitAt(base,txt); return esc(txt.slice(0,k))+'<mark>'+esc(txt.slice(k))+'</mark>'; }
+
+/* ---------- tabs ---------- */
+function mode(m){ $('#tab-rec').setAttribute('aria-selected',m==='rec'); $('#tab-live').setAttribute('aria-selected',m==='live');
+  $('#rec').hidden=m!=='rec'; $('#live').hidden=m!=='live'; if(m==='live') status(); try{localStorage.setItem('demo-mode',m)}catch(e){} }
+$('#tab-rec').onclick=()=>mode('rec'); $('#tab-live').onclick=()=>mode('live');
+
+/* ---------- recorded ---------- */
+async function load(){
+  DATA=await (await fetch('data/recorded.json')).json();
+  const bt=$('#btabs'); const keys=[...Object.keys(DATA.benchmarks),'agent'];
+  bt.innerHTML=keys.map(k=>`<button class="btab" data-k="${k}" aria-pressed="${k===BENCH}">${esc(k==='agent'?'FieldMind agent':DATA.benchmarks[k].title)}</button>`).join('');
+  bt.querySelectorAll('.btab').forEach(b=>b.onclick=()=>{BENCH=b.dataset.k;SEL=0;PASS={d:[0,1],f:[0,1]};
+    bt.querySelectorAll('.btab').forEach(x=>x.setAttribute('aria-pressed',x===b));render();});
+  fillLive(); render();
+}
+function band(){
+  if(BENCH==='agent'){ const c=DATA.agent.comparisons; const d=c['default vs default'], f=c['fix vs fix'];
+    $('#band').innerHTML=`<div class="arm d"><h3>Default · two identical runs</h3><div class="stats"><div><div class="big">${d.reply_differ}</div><div class="cap">of ${d.ticks_compared.toLocaleString()} ticks got a different model reply</div></div></div></div>
+      <div class="arm f"><h3>Fix on · two identical runs</h3><div class="stats"><div><div class="big">${f.reply_differ}</div><div class="cap">of ${f.ticks_compared.toLocaleString()} ticks got a different model reply</div></div></div></div>`;
+    $('#src').textContent=`${DATA.agent.experiment} · ${DATA.note}`; return; }
+  const B=DATA.benchmarks[BENCH], s=B.summary;
+  const arm=(k,cls,lab)=>{ const x=s[k];
+    if(BENCH==='alfworld') return `<div class="arm ${cls}"><h3>${esc(lab)}</h3><div class="stats"><div><div class="big">${x.games_with_different_paths} / ${x.games}</div><div class="cap">games took a different path across ${x.runs_per_game} identical runs</div></div></div></div>`;
+    const acc=x.accuracy_per_pass.map(a=>`<span class="chip">${Math.round(a*100)}%</span>`).join('');
+    return `<div class="arm ${cls}"><h3>${esc(lab)}</h3><div class="stats">
+      <div><div class="big">${x.questions_varying} / ${x.questions}</div><div class="cap">questions whose reply changed across ${x.repeats} identical passes</div></div>
+      ${x.garbage_replies?`<div><div class="big">${x.garbage_replies}</div><div class="cap">garbage “@@@” replies</div></div>`:''}
+      </div><div class="cap" style="margin-top:6px">accuracy per pass</div><div class="chips">${acc}</div></div>`; };
+  $('#band').innerHTML=arm('default','d',B.default_label)+arm('fix','f',B.fix_label);
+  $('#src').textContent=`${B.experiment} · ${DATA.note}`;
+}
+function items(){ const B=DATA.benchmarks[BENCH]; const key=BENCH==='alfworld'?'distinct_paths':'distinct';
+  return B.items.map((it,i)=>({it,i,varies:it.default[key]>1})).filter(x=>!ONLY||x.varies); }
+function firstDiff(arr){ for(let j=1;j<arr.length;j++) if(JSON.stringify(arr[j])!==JSON.stringify(arr[0])) return [0,j]; return [0,1]; }
+function autoPass(it){ if(BENCH==='alfworld'){ PASS={d:firstDiff(Object.values(it.default.runs)),f:[0,1]}; } else { PASS={d:firstDiff(it.default.replies),f:[0,1]}; } }
+function render(){
+  band();
+  if(BENCH==='agent'){ renderAgent(); return; }
+  const list=items(); if(SEL>=list.length) SEL=0;
+  const lab=BENCH==='alfworld'?'games':'questions';
+  $('#recbody').innerHTML=`<div class="work"><div class="list" role="listbox" aria-label="Items">
+    <div class="lhead"><input type="checkbox" id="only" ${ONLY?'checked':''}><label for="only" style="margin:0">only ${lab} that changed at the default</label></div>
+    ${list.map((x,j)=>`<div class="item" role="option" tabindex="0" data-j="${j}" aria-selected="${j===SEL}"><span class="dot ${x.varies?'v':'s'}" title="${x.varies?'changed':'repeated'}"></span><span class="t">${esc(BENCH==='alfworld'?x.it.id:('#'+x.it.id+' '+x.it.prompt.split('\n').filter(Boolean).pop()))}</span></div>`).join('')||'<div class="empty">None.</div>'}
+    </div><div class="panel" id="panel"></div></div>`;
+  $('#only').onchange=e=>{ONLY=e.target.checked;SEL=0;render();};
+  document.querySelectorAll('.item').forEach(el=>{const go=()=>{SEL=+el.dataset.j;PASS={d:[0,1],f:[0,1]};render();};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go();};});
+  if(list.length){ if(!PASS.set){ autoPass(list[SEL].it); PASS.set=true; } (BENCH==='alfworld'?panelGame:panelQ)(list[SEL].it); }
+}
+function passPicker(arm,n){ const p=PASS[arm]; const opt=v=>Array.from({length:n},(_,k)=>`<option value="${k}" ${k===v?'selected':''}>pass ${k+1}</option>`).join('');
+  return `<div class="passsel">compare <select data-arm="${arm}" data-w="0">${opt(p[0])}</select> with <select data-arm="${arm}" data-w="1">${opt(p[1])}</select></div>`; }
+function bindPickers(it,fn){ document.querySelectorAll('.passsel select').forEach(s=>s.onchange=()=>{PASS[s.dataset.arm][+s.dataset.w]=+s.value;fn(it);}); }
+function panelQ(it){
+  const col=(arm,k,lab,cls)=>{ const a=it[k], p=PASS[arm]; const r0=a.replies[p[0]], r1=a.replies[p[1]]; const same=r0===r1;
+    const one=(i,txt,base)=>`<div class="reply"><div class="meta"><span>pass ${i+1}</span><span>answer: ${esc(a.answers[i]??'none')} ${a.correct[i]?'<span class="ok">right</span>':'<span class="bad">wrong</span>'}</span></div><pre>${base==null?esc(txt):diffHtml(base,txt)}</pre></div>`;
+    return `<div class="col ${cls}"><h4>${esc(lab)}</h4>${passPicker(arm,a.replies.length)}
+      ${one(p[0],r0,null)}${one(p[1],r1,r0)}
+      <span class="verdict ${same?'same':'diff'}">${same?'Identical replies':'Replies differ'} · ${a.distinct} different ${a.distinct===1?'reply':'replies'} in ${a.replies.length} passes</span></div>`; };
+  const B=DATA.benchmarks[BENCH];
+  $('#panel').innerHTML=`<p class="q">${esc(it.prompt)}</p><div class="gold">correct answer: ${esc(it.gold)}</div>
+    <div class="cmp">${col('d','default',B.default_label,'d')}${col('f','fix',B.fix_label,'f')}</div>`;
+  bindPickers(it,panelQ);
+}
+function panelGame(it){
+  const col=(arm,k,lab,cls)=>{ const runs=Object.entries(it[k].runs); const p=PASS[arm]; const a=runs[p[0]][1], b=runs[p[1]][1];
+    let s=0; while(s<Math.min(a.length,b.length)&&a[s]===b[s]) s++; const same=JSON.stringify(a)===JSON.stringify(b);
+    const ol=(acts)=>`<ol class="acts">${acts.map((x,i)=>`<li class="${!same&&i===s?'split':''}">${esc(x)}</li>`).join('')}</ol>`;
+    return `<div class="col ${cls}"><h4>${esc(lab)}</h4>${passPicker(arm,runs.length).replace(/>pass /g,'>run ')}
+      <div class="reply"><div class="meta"><span>run ${p[0]+1}</span><span>${a.length} steps</span></div>${ol(a)}</div>
+      <div class="reply"><div class="meta"><span>run ${p[1]+1}</span><span>${b.length} steps</span></div>${ol(b)}</div>
+      <span class="verdict ${same?'same':'diff'}">${same?'Same path, step for step':'Paths split at step '+(s+1)} · ${it[k].distinct_paths} different ${it[k].distinct_paths===1?'path':'paths'} in ${runs.length} runs</span></div>`; };
+  const B=DATA.benchmarks.alfworld;
+  $('#panel').innerHTML=`<p class="q">${esc(it.game)}</p><div class="cmp">${col('d','default',B.default_label,'d')}${col('f','fix',B.fix_label,'f')}</div>`;
+  bindPickers(it,panelGame);
+  document.querySelectorAll('ol.acts li.split').forEach(li=>{ const ol=li.parentElement; ol.scrollTop=Math.max(0,li.offsetTop-ol.offsetTop-60); });
+}
+function renderAgent(){
+  const c=DATA.agent.comparisons; const row=(l,k)=>`<tr><td>${l}</td><td>${c['default vs default'][k]}</td><td>${c['fix vs fix'][k]}</td></tr>`;
+  $('#recbody').innerHTML=`<div class="panel"><p class="q">${esc(DATA.agent.title)}: every tick of the same episodes compared between two identical runs.</p>
+   <div class="agent"><table><tr><td></td><td class="cap">default</td><td class="cap">fix on</td></tr>
+   ${row('Ticks compared','ticks_compared')}${row('Model reply differs','reply_differ')}${row('Published top cause differs','top_cause_differ')}${row('Actions differ','actions_differ')}${row('Plant state differs','plant_state_differ')}</table>
+   <div class="cap" style="font-size:15px;line-height:1.5">The checked code around the model absorbs most of the change: plant state and actions come from code, so they never moved. With the fix, nothing moves at any level.<br><br>Source: ${esc(c['default vs default'].source)}, ${esc(c['fix vs fix'].source)}</div></div></div>`;
+}
+
+/* ---------- live ---------- */
+function fillLive(){
+  const src=$('#lsrc'), sel=$('#litem');
+  const fill=()=>{ const k=src.value; if(k==='custom'){sel.innerHTML='<option>(your own prompt)</option>';sel.disabled=true;return;}
+    sel.disabled=false; const its=DATA.benchmarks[k].items;
+    const ordered=[...its].sort((a,b)=>(b.default.distinct>1)-(a.default.distinct>1));
+    sel.innerHTML=ordered.map(it=>`<option value="${esc(it.id)}">#${esc(it.id)}${it.default.distinct>1?' · changed when recorded':''}</option>`).join(''); pick(); };
+  const pick=()=>{ const k=src.value; if(k==='custom') return; const it=DATA.benchmarks[k].items.find(x=>x.id===sel.value);
+    $('#lprompt').value=it.prompt; $('#lmax').value=k==='mmlu'?4:256; $('#lprompt').dataset.gold=it.gold; $('#lprompt').dataset.grammar=k==='mmlu'?'root ::= [ABCD]':''; };
+  src.onchange=fill; sel.onchange=pick; fill();
+}
+let FIX=null;
+let REPLAY=false;
+async function status(){
+  try{ const s=await (await fetch('api/status?url='+encodeURIComponent($('#url').value))).json();
+    const dev=$('#st-dev'); dev.textContent=s.devices.length?'connected':'not found'; dev.className='pill '+(s.devices.length?'on':'off');
+    const srv=$('#st-srv'); srv.textContent=s.switching?'restarting':(s.server_up?'up':'down'); srv.className='pill '+(s.server_up?'on':'off');
+    FIX=s.fix; const f=$('#st-fix'); f.textContent=s.fix===null?'unknown':(s.fix?'ON':'OFF'); f.className='pill '+(s.fix===null?'na':(s.fix?'on':'off'));
+  }catch(e){ $('#st-srv').textContent='demo server not reachable'; }
+}
+function ask(fix){
+  const c=$('#confirm'); c.hidden=false;
+  c.innerHTML=`Restarting stops any model server running on the board, including another experiment. Restart with the fix <b>${fix?'ON':'OFF'}</b>?
+    <div class="row" style="margin-top:8px"><button class="btn ${fix?'t':'a'}" id="yes">Yes, restart</button><button class="btn g" id="no">Cancel</button></div>`;
+  $('#no').onclick=()=>c.hidden=true;
+  $('#yes').onclick=async()=>{ c.innerHTML='Restarting the server on the board (up to a minute)…'; const lg=$('#swlog'); lg.hidden=true;
+    const t=setInterval(status,3000);
+    try{ const r=await (await fetch('api/live/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fix,confirm:true})})).json();
+      c.innerHTML=r.ok?`Server restarted with the fix <b>${fix?'ON':'OFF'}</b>.`:'Restart failed: see the log.'; lg.hidden=false; lg.textContent=r.log||r.error||'';
+    }catch(e){ c.textContent='Restart request failed: '+e; } clearInterval(t); status(); };
+}
+$('#b-off').onclick=()=>ask(false); $('#b-on').onclick=()=>ask(true);
+$('#b-temp').onclick=async()=>{ const lg=$('#swlog'); lg.hidden=false; lg.textContent='reading chip temperature…';
+  const t=await (await fetch('api/temp')).json(); lg.textContent=t.error?t.error:`CPU max ${t.cpu_max_c} °C · NPU max ${t.npu_max_c} °C (${t.t})`; };
+$('#url').onchange=status;
+$('#b-clear').onclick=()=>{ $('#run-off').innerHTML='<div class="empty">No live calls yet with the fix off.</div>'; $('#run-on').innerHTML='<div class="empty">No live calls yet with the fix on.</div>'; };
+$('#b-run').onclick=async()=>{
+  await status(); if(FIX===null && !confirm('The demo does not know whether the fix is on (the server was not started from this page). Treat the results as fix OFF?')) return;
+  const target=FIX?$('#run-on'):$('#run-off'); const prompt=$('#lprompt').value.trim(); if(!prompt) return;
+  const n=Math.max(2,Math.min(10,+$('#lreps').value||3)), max=+$('#lmax').value||256, grammar=$('#lprompt').dataset.grammar||null, gold=$('#lprompt').dataset.gold;
+  const id='b'+Date.now(); const wrap=document.createElement('div'); wrap.id=id;
+  wrap.innerHTML=`<div class="cap" style="margin:4px 0 6px">${esc(prompt.slice(0,90))}${prompt.length>90?'…':''}</div><div class="calls"></div><div class="vd"></div>`;
+  if(target.querySelector('.empty')) target.innerHTML=''; target.prepend(wrap);
+  $('#b-run').disabled=true; const replies=[];
+  for(let i=0;i<n;i++){
+    const slot=document.createElement('div'); slot.className='reply'; slot.innerHTML=`<div class="meta"><span>call ${i+1}</span><span>sending…</span></div>`; wrap.querySelector('.calls').append(slot);
+    let r; try{ r=await (await fetch('api/live/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:$('#url').value,prompt,max_tokens:max,grammar})})).json(); }catch(e){ r={status:'error',error:String(e)}; }
+    if(r.status!=='ok'){ slot.innerHTML=`<div class="meta"><span>call ${i+1}</span><span class="bad">${esc(r.status)}</span></div><pre>${esc(r.error)}</pre>`; continue; }
+    replies.push(r.reply); const base=replies[0];
+    slot.innerHTML=`<div class="meta"><span>call ${i+1} · ${r.latency_ms} ms</span><span>${replies.length>1?(r.reply===base?'<span class="ok">same as call 1</span>':'<span class="bad">differs from call 1</span>'):''}</span></div><pre>${replies.length>1?diffHtml(base,r.reply):esc(r.reply)}</pre>`;
+  }
+  const d=new Set(replies).size;
+  wrap.querySelector('.vd').innerHTML=replies.length?`<span class="verdict ${d===1?'same':'diff'}">${d===1?'All '+replies.length+' replies identical':d+' different replies in '+replies.length+' calls'}</span>`:'';
+  $('#b-run').disabled=false;
+};
+
+/* ---------- switch between the two demos ---------- */
+async function aStatus(){ const s=await (await fetch('api/aarav/status')).json();
+  const sel=$('#arun'); if(!sel.options.length){ sel.innerHTML=s.runs.map(r=>`<option value="${esc(r)}">${esc(r.replace('_multi.run.json.gz','').replace(/_/g,' '))}</option>`).join(''); }
+  if(!s.available){ $('#ainfo').textContent='Aarav\'s branch is not checked out (.worktrees/live-display).'; return s; }
+  $('#ainfo').textContent=s.running?('replaying '+s.run):'not running'; $('#aopen').href=s.url; return s; }
+async function aStart(){ $('#ainfo').textContent='starting…';
+  const r=await (await fetch('api/aarav/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run:$('#arun').value,tick_s:+$('#aspeed').value,loop:$('#aloop').checked})})).json();
+  if(r.ok){ $('#aframe').src=r.url+'?t='+Date.now(); } $('#ainfo').textContent=r.ok?('replaying '+r.run):r.error; }
+$('#astart').onclick=aStart;
+$('#astop').onclick=async()=>{ await fetch('api/aarav/stop',{method:'POST'}); $('#aframe').src='about:blank'; aStatus(); };
+async function ui(w){ $('#ui-ours').setAttribute('aria-pressed',w==='ours'); $('#ui-aarav').setAttribute('aria-pressed',w==='aarav');
+  document.querySelector('main').hidden=w!=='ours'; document.querySelector('.tabs').hidden=w!=='ours'; $('#aarav').hidden=w!=='aarav';
+  $('h1').textContent=w==='ours'?'Same prompt, twice':'FieldMind, live'; $('.sub').textContent=w==='ours'?'Llama 3.2 3B on the Snapdragon NPU · temperature 0 · fix off vs fix on':'The agent tick by tick: plant state, top cause, evidence, actions';
+  try{localStorage.setItem('demo-ui',w)}catch(e){}
+  if(w==='aarav'){ const s=await aStatus(); if(s.available && !s.running) aStart(); else if(s.running) $('#aframe').src=s.url; } }
+$('#ui-ours').onclick=()=>ui('ours'); $('#ui-aarav').onclick=()=>ui('aarav');
+
+let m='rec'; try{m=localStorage.getItem('demo-mode')||'rec'}catch(e){}
+const QS=new URLSearchParams(location.search); if(QS.get('m')) m=QS.get('m'); if(QS.get('b')) BENCH=QS.get('b');
+let U='ours'; try{U=localStorage.getItem('demo-ui')||'ours'}catch(e){} if(QS.get('ui')) U=QS.get('ui');
+load().then(async()=>{ try{ const s=await (await fetch('api/status')).json(); REPLAY=!!s.replay_only; }catch(e){}
+  if(REPLAY){ $('#tab-live').hidden=true; m='rec'; const b=document.createElement('span'); b.className='pill na'; b.style.marginLeft='auto'; b.textContent='REPLAY ONLY · recorded runs'; document.querySelector('.switch').append(b); }
+  mode(m==='live'?'live':'rec'); ui(U==='aarav'?'aarav':'ours'); });
+setInterval(()=>{ if(!$('#live').hidden) status(); },10000);
+</script>
+</body>
+</html>
