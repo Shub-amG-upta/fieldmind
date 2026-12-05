@@ -348,13 +348,12 @@ leave the race in place (Figure~\ref{fig:ablation}c, details in \appx{app:novelt
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
-Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it. We found it on Qualcomm's Hexagon NPU, in the Snapdragon chips of most premium
-Android phones (59\,\% of shipments~\cite{counterpoint2025}). All three runtimes we tested there were affected, llama.cpp
-on three generations and most often with long prompts on a warm chip, Genie when the chip was hot or two processes
-overlapped, and LiteRT when two processes shared the NPU. For the two closed runtimes these are only the triggers we could find, and others may exist. The same models
-repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
-and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
-model tells when to worry and NDGuard notices the change and switches to a fix. Until runtimes promise repeatable answers, benchmarks on
-phone NPUs should report spread over repeated passes and test with real prompt lengths after warm-up, and agents should let checked
-layers own their decisions. We release NDGuard with both fixes, the stress protocol and the phone checker, so that any runtime on any device can be checked in about 30 minutes, at
-\href{https://github.com/Shub-amG-upta/ndguard}{\textcolor{npublue}{\nolinkurl{https://github.com/Shub-amG-upta/ndguard}}}.
+Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it. We found this
+on Qualcomm's Hexagon NPU, used in most premium Android phones (59\,\% of shipments~\cite{counterpoint2025}), in all three runtimes we
+tested, most often with long prompts on a warm chip or with two processes sharing the NPU (for the closed runtimes, these are the
+triggers we could find). The same models repeated exactly on CPUs, GPUs and four other vendors' NPUs. In llama.cpp the cause is a data
+race at the hand-offs inside the HMX matrix multiply, and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the
+model's own answer. Where the code cannot be changed, our risk model tells when to worry and NDGuard notices the change and switches to
+a remedy. Until runtimes promise repeatable answers, benchmarks on phone NPUs should report spread over repeated passes with real prompt
+lengths after warm-up, and agents should let checked layers own their decisions. We release NDGuard, both fixes and a 30-minute stress
+test at \href{https://github.com/Shub-amG-upta/ndguard}{\textcolor{npublue}{\nolinkurl{https://github.com/Shub-amG-upta/ndguard}}}.
