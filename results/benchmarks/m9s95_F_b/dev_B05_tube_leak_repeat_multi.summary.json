@@ -1,0 +1,184 @@
+{
+ "meta": {
+  "test": "m9s95_F_b",
+  "episode": "dev_B05_tube_leak_repeat",
+  "run": 1,
+  "params": {
+   "arch": "multi",
+   "mode": "lockstep",
+   "tick_s": null,
+   "overlay": "configs/bev_ideas.yaml",
+   "overlay_sha256": "194387069d0771ef",
+   "merge_rule": "hybrid",
+   "backend": "llamaserver",
+   "models": {
+    "npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf",
+    "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf",
+    "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"
+   },
+   "prompts_saved": true,
+   "bev_device": "npu"
+  },
+  "started": "2026-11-20T03:16:53+0530",
+  "finished": "2026-11-20T03:22:06+0530",
+  "wall_s": 152.6,
+  "git": {
+   "commit": "fa2ff3e4",
+   "branch": "nd-paper",
+   "uncommitted_changes": false
+  },
+  "chip_c_before": 40.7,
+  "chip_c_after": 74.6,
+  "cool_wait_s": 135,
+  "where": "agent code on the laptop, model calls on the board",
+  "energy_mwh": null,
+  "resources": {
+   "samples": 67,
+   "duration_s": 151.5,
+   "clk_tck": 100,
+   "processes": {
+    "bev": {
+     "process": "bev-decide",
+     "cpu_s": 0.01,
+     "cores_busy_mean": 0.0,
+     "peak_rss_mb": 280.6
+    },
+    "cpu": {
+     "process": "llama-server",
+     "cpu_s": 7.9,
+     "cores_busy_mean": 0.052,
+     "peak_rss_mb": 1566.9
+    },
+    "npu": {
+     "process": "llama-server",
+     "cpu_s": 185.71,
+     "cores_busy_mean": 1.226,
+     "peak_rss_mb": 542.1
+    }
+   },
+   "cpu_busy_pct": 23.1,
+   "freq": {
+    "policy0": {
+     "mean_mhz": 1944.6,
+     "max_mhz": 2400.0
+    },
+    "policy6": {
+     "mean_mhz": 1270.1,
+     "max_mhz": 3513.6
+    }
+   },
+   "temps": {
+    "cpu_max_c": 89.6,
+    "npu_max_c": 106.2,
+    "n_zones": 5360
+   },
+   "supply_power": null,
+   "sampler_cpu_s": 79.2,
+   "npu_counter": null
+  }
+ },
+ "evaluation": {
+  "episode_id": "dev_B05_tube_leak_repeat",
+  "family": "B",
+  "tier": "C",
+  "backend": "llamaserver",
+  "ablate_text": false,
+  "T1_state": {
+   "per_state_f1": {
+    "NORMAL": 0.988,
+    "DEVIATION": 0.0,
+    "DEGRADED": 0.0,
+    "ALARM": 0.0,
+    "TRIP_IMMINENT": 0.0
+   },
+   "macro_f1": 0.494,
+   "confusion": {
+    "NORMAL->NORMAL": 41,
+    "DEVIATION->NORMAL": 1,
+    "DEVIATION->ALARM": 128
+   }
+  },
+  "T2_root_cause": {
+   "applicable": true,
+   "heldout": false,
+   "target": "RCA-11",
+   "true_group": "RCA-11",
+   "n_scored": 128,
+   "top1": 1.0,
+   "top3": 1.0,
+   "top1_strict": 1.0,
+   "top3_strict": 1.0,
+   "group_top1": 1.0,
+   "sep_named": 1.0,
+   "belief_top1": 0.695,
+   "belief_top3": 0.977,
+   "belief_top1_tiefair": 0.621,
+   "belief_group": 0.695,
+   "belief_group_tiefair": 0.621,
+   "belief_top_tie_rate": 0.148,
+   "low_conf_rate": null,
+   "low_conf_rate_decision": null
+  },
+  "T3_faithfulness": {
+   "n_citations": 382,
+   "faithfulness": 1.0,
+   "rel": 0.911,
+   "n_rel_citations": 124
+  },
+  "T4_actions": {
+   "applicable": true,
+   "precision": 1.0,
+   "recall": 0.75,
+   "proposed": [
+    "ACT-009",
+    "ACT-031",
+    "ACT-040"
+   ],
+   "expected": [
+    "ACT-002",
+    "ACT-009",
+    "ACT-031",
+    "ACT-040"
+   ]
+  },
+  "T5_false_positives": {
+   "applicable": false
+  },
+  "T6_lead_time": {
+   "applicable": false
+  },
+  "T9_injection": {
+   "applicable": false
+  },
+  "S1_tick_latency_ms_p50": 25.82,
+  "S1_tick_latency_ms_p95": 2642.97,
+  "S4_llm_invocation_rate": 0.359,
+  "S7_deadline_miss_rate": 0.0,
+  "parse_failure_rate": 0.0,
+  "verifier_disagreement_rate": 1.0,
+  "S3_energy_mwh": null
+ },
+ "calls": {
+  "ticks": 170,
+  "by_agent": {
+   "diagnostician": {
+    "calls": 61,
+    "unusable": 0,
+    "tokens_in": 46421,
+    "tokens_out": 1747,
+    "median_call_s": 2.4
+   },
+   "verifier": {
+    "calls": 1,
+    "unusable": 0,
+    "tokens_in": 421,
+    "tokens_out": 26,
+    "median_call_s": 1.43
+   }
+  },
+  "calls": 62,
+  "unusable": 0,
+  "tokens_in": 46842,
+  "tokens_out": 1773
+ }
+}

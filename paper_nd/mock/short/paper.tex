@@ -1,0 +1,118 @@
+\documentclass[sigconf,10pt]{acmart}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{xcolor}
+\definecolor{cA}{HTML}{1F5FA8}
+\definecolor{cB}{HTML}{C2410C}
+\pgfplotsset{every axis/.append style={tick label style={font=\scriptsize}, label style={font=\scriptsize}, legend style={font=\tiny, draw=none, fill=white, fill opacity=0.85, text opacity=1}, grid style={gray!20}}}
+\setcopyright{none}
+\acmConference[MobiSys '27]{The 25th Annual International Conference on Mobile Systems, Applications and Services}{2027}{}
+\acmYear{2027}
+\settopmatter{printacmref=false, printfolios=false}
+\renewcommand{\shortauthors}{}
+\setlength{\textfloatsep}{6pt}
+\begin{document}
+\title{Can You Trust an Answer from a Phone NPU?\\Silent Faults of On-Device LLM Agents}
+\subtitle{Two-page draft, 19 Nov 2026}
+\author{}
+\begin{abstract}
+Agents built on small language models running on phone NPUs assume that the same prompt at temperature 0 returns the same answer. On two Qualcomm Hexagon generations with llama.cpp, it does not, and nothing reports an error: 17--18 of 100 agent prompts change their reply text across three repeats (90--94 change their output probabilities), GSM8K scores range from 13\% to 63\% over identical runs, and long prompts produce up to 88\% NaN garbage. We trace the fault to the multithreaded hand-off of HMX matrix-unit results in the prompt pass and fix it per chip at 6--11\% extra time instead of the 2$\times$ of one thread. We also find two non-kernel silent faults (the board's clock date inside every prompt; a grammar that biases a 4-bit verifier) and show that inside the agent the model mostly repeats the code's first guess.
+\end{abstract}
+\maketitle
+
+\section{Problem}
+An on-device agent calls the same model thousands of times and acts on short, structured answers; developers rely on temperature 0 for repeatable tests, benchmarks and decisions. Prior work explains nondeterminism by batching on data-centre GPUs~\cite{thinkingmachines2025,yuan2025numerical}; our server answers one request at a time, so that cause cannot apply. We ran a fault-monitoring agent's 3B model on the Hexagon NPU of Snapdragon 8~Gen~3 (v75) and 8~Elite (v79) boards with llama.cpp~\cite{llamacpp}, and recorded token ids and the bits of every log probability. Every experiment was registered before its first call.
+
+\section{Effect}
+\begin{table}[h]
+\footnotesize
+\begin{tabular}{@{}p{3.1cm}p{2.7cm}p{1.8cm}@{}}
+\toprule
+workload & default threads & fix \\
+\midrule
+100 agent prompts $\times$3 (v79) & 94 / 90 vary (probabilities), 17 / 18 (text) & 0 / 0 \\
+GSM8K $\times$10 passes (v79) & accuracy 0.13--0.63 & 0.72 each pass \\
+2{,}500-token prompts (v79) & 95 / 108 garbage & wait: 0 / 108 \\
+6 further models & 5/6 (v79), 3/6 (v75) vary & 6/6 fixed \\
+\bottomrule
+\end{tabular}
+\end{table}
+The board CPU, Apple's GPU and Qualcomm's Genie runtime are repeatable on the same prompts; the fault persists on llama.cpp's newest master. It enters in the prompt pass (99.5\% of differing calls), grows within a session, and garbage replies are NaN logits from the second token.
+
+\section{Cause}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.6cm, xlabel={HVX threads}, ylabel={bit-identical (\%)}, xmin=0.7, xmax=6.3, ymin=-5, ymax=105, xtick={1,...,6}, legend style={at={(0.02,0.03)}, anchor=south west}, grid=major]
+\addplot[cA, thick, mark=*, mark size=1.3pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
+\addlegendentry{Llama 3B, v75}
+\addplot[cB, thick, mark=square*, mark size=1.2pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
+\addlegendentry{Llama 3B, v79}
+\end{axis}
+\end{tikzpicture}
+\caption{Fewer HVX threads remove the variation on both chips.}
+\label{fig:threads}
+\end{figure}
+Thread count decides it (Fig.~\ref{fig:threads}). It needs the HMX matrix unit: 4-row batches, which bypass HMX, are repeatable, 5-row batches are not. No single operation reproduces it (0 of 5{,}250 test cases; 0 of 4{,}000 runs of the largest multiplication); it needs a full graph. Any pause between layers reduces it in proportion to its length, and it grows on a hot chip. We conclude a race in the threaded hand-off around HMX whose exact form differs between v75 and v79.
+
+\section{Fixes}
+\begin{table}[h]
+\footnotesize
+\begin{tabular}{@{}llp{3.0cm}r@{}}
+\toprule
+chip & fix & evidence & time \\
+\midrule
+v79 & 3 HVX threads & 0 odd in 1{,}998; load; 6 models & 1.08--1.11$\times$ \\
+v75 & HMX-only cap 1 & 0 / 20 in both passes & 1.06$\times$ \\
+v75 & 1 HVX thread & every length, 6 models & 2.0$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+Capping only the HMX multiplications keeps generation at full speed on v75, so it costs 1.06$\times$ where one thread everywhere costs 2.0$\times$ (Fig.~\ref{fig:cost}). On v79 a 100\,$\mu$s wait before the HMX copy is not enough (71 of 596 calls odd). A load-time tuner finds each chip's safe thread count from 300 calls.
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=\columnwidth, height=3.6cm, xmin=0.9, xmax=2.35, xlabel={call time relative to the default}, symbolic y coords={v79 1 thread, v79 3 threads, v75 1 thread, v75 100us wait, v75 HMX-only cap}, ytick={v79 1 thread, v79 3 threads, v75 1 thread, v75 100us wait, v75 HMX-only cap}, y tick label style={font=\tiny}, bar width=4.5pt, bar shift=0pt, nodes near coords={\pgfmathprintnumber[fixed,precision=2,fixed zerofill]{\pgfplotspointmeta}$\times$}, nodes near coords style={font=\tiny}, point meta=x, enlarge y limits=0.1, xmajorgrids]
+\addplot[fill=cA!70, draw=cA] coordinates {(2.00,v75 1 thread) (1.12,v75 100us wait) (1.06,v75 HMX-only cap)};
+\addplot[fill=cB!70, draw=cB] coordinates {(2.19,v79 1 thread) (1.10,v79 3 threads)};
+\end{axis}
+\end{tikzpicture}
+\caption{Cost of repeatable fixes; the cheapest differs by chip.}
+\label{fig:cost}
+\end{figure}
+
+\section{Two Silent Faults Outside the Kernel}
+\textbf{The date.} Llama~3's chat template writes the board's clock date into every prompt; development boards reset their clocks on reboot. Changing only the date changes one reply in five. It explained an apparent ``CPU answers change after a reboot'' (25 of 100 prompts; a later boot back on the first date: 0). Pinning the date through the template's arguments removes it. In the server log, the prompt prefix shared with the previous call drops to the day token exactly when the date changes (Fig.~\ref{fig:date}).
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.1cm, xlabel={call in session (board CPU, GSM8K)}, ylabel={tokens shared}, xmin=0, xmax=120, ymin=0, ymax=80, ytick={0,19,62}, legend style={at={(0.98,0.3)}, anchor=south east}]
+\addplot[cA, thick, const plot] table[x=call,y=shared] {date_shared.dat};
+\addlegendentry{prefix shared with previous prompt}
+\addplot[only marks, mark=x, mark size=1.8pt, cB] table[x=call,y=y] {date_diff.dat};
+\addlegendentry{reply differs from next day}
+\end{axis}
+\end{tikzpicture}
+\caption{The board's clock passes midnight at call 60: all 22 changed replies come before it, none of 440 after.}
+\label{fig:date}
+\end{figure} \textbf{The grammar.} A lowercase-only yes/no grammar forced a 4-bit verifier against its own preference on 88\% of calls and made it say ``yes'' to wrong cases ($+0.23$ vs 8-bit on the NPU); allowing both cases cut this to $+0.08$.
+
+\section{The LLM Inside the Agent}
+Given the code's ranked causes, the model picks line 1 in 91--99\% of answers, and accuracy is the same with and without it. This \emph{echo} is not caused by size or precision: it peaks at the 3B and appears at 4, 8 and 16 bits (laptop replays). A gate that calls it only where the code is unsure keeps accuracy ($+0.003$) with 33\% fewer calls. Over 3{,}559 ticks the race changed the published top cause on 7 and correctness never: code with the last word absorbs it; benchmarks do not.
+
+\textbf{Is it just 4-bit?} No: 8-bit weights vary as much on the NPU (18 of 20 prompts) and the same thread count fixes them; energy per answer is the same at 4 and 8 bits. \emph{Exploratory, not yet pre-registered:} 4-bit hides a signal, since line 1's probability tracks whether line 1 is right at 8 bits (AUC 0.78) but not at 4 bits (0.56).
+
+\section{Takeaways and Limits}
+\begin{enumerate}
+\item Test repeatability on the target chip before trusting an accuracy number; 20 prompts $\times$ 5 repeats show it.
+\item Run at the chip's safe thread count, found at load time.
+\item Pin every template variable that is not in the prompt, starting with the date.
+\item Treat null log probabilities as failures; never latch an error state.
+\item Call the model where the code is unsure, not on every tick.
+\end{enumerate}
+\textbf{Limits.} Two chips of one vendor and one runtime; the exact interleaving is open; energy is not resolvable on the development boards; plant data is synthetic, simulated or from a public rig.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<style>
+body { font-size: 9.6pt; line-height: 1.42; }
+h1 { font-size: 15pt; }
+.sub { font-size: 8.6pt; }
+h2 { font-size: 10.8pt; margin-top: 3.2mm; }
+table { font-size: 8.8pt; }
+li { margin-bottom: 1mm; }
+.idea { font-size: 10pt; padding: 2.5mm 3mm; }
+.foot { font-size: 9pt; }
+</style>
+<title>Project brief</title></head>
+<body>
+
+<h1>Phone AI chips don't always give the same answer twice</h1>
+<div class="sub">A short summary for Prof. Priyesh Shukla · 19 Nov 2026 · target: MobiSys 2027 (abstract 27 Nov, paper 4 Dec)</div>
+
+<div class="idea"><b>In one line:</b> when a small AI model runs on a phone's AI chip (NPU), the same question can get different answers, or broken ones, with no error shown. It gets worse under stress: longer inputs, longer use, a hotter chip. We have seen it in more than one software stack. We want to show how widespread it is across devices, and for that <b>we need more devices</b>.</div>
+
+<h2>What we did</h2>
+<p>We built an AI assistant that monitors an industrial boiler and runs fully offline on two Snapdragon development boards (8 Gen 3 and 8 Elite). We asked it the same questions many times, under fixed settings that should always give the same answer, and checked whether they did.</p>
+
+<h2>What we found</h2>
+<ol>
+<li><b>Same question, different answer, no warning.</b> On the phone's AI chip, the model's internal numbers changed on 90 of 100 of the assistant's questions, and the answer itself on 17–18 of them; another 10–21 % of calls returned garbage. On a standard maths test, identical runs scored anywhere between 13 % and 63 %. Very long inputs sometimes produced garbage text.</li>
+<li><b>Stress brings it out.</b> Short, quick tests look fine. Problems grow with longer inputs, longer sessions and chip heat. That is why it is easy to miss.</li>
+<li><b>Not just one piece of software.</b> It is strongest in the popular open-source engine (llama.cpp), on both chips. Qualcomm's own engine (Genie) also showed rare differences on very long inputs on the newer chip, and failed silently on one of them. The phone's normal processor and an Apple laptop's graphics chip gave the same answer every time in our tests.</li>
+<li><b>Cause and fix in the open engine.</b> The AI chip splits the heavy maths across parallel workers, and their timing changes the result. Using fewer workers fixes it at only 6–11 % extra time, compared with 2× for the obvious fix.</li>
+<li><b>Two hidden traps any app can fall into.</b> The phone's clock date is silently placed inside every question, and it changes about 1 answer in 5 when the date changes. A strict answer format also pushed a small model to keep saying "yes".</li>
+</ol>
+
+<h2>What we are doing next</h2>
+<p>A stress test of every engine (open-source, Qualcomm's, Google's, Apple's) with very long inputs and long sessions, measuring when and how answers start to change. The aim is a map of where on-device AI stays reliable and where it breaks.</p>
+
+<h2>Why we need more devices</h2>
+<p>Everything so far comes from two boards, and the two chips already behave differently: the cheapest fix works on one and not the other. To claim this holds across devices, we need to test more of them:</p>
+<table>
+<tr><th>device</th><th>why</th></tr>
+<tr><td>Snapdragon 8 Gen 2 and 8 Elite Gen 5 (phone or dev kit)</td><td>an older and a newer generation of the same AI chip</td></tr>
+<tr><td>a retail Android phone</td><td>real-world conditions, not a development board</td></tr>
+<tr><td>a non-Qualcomm phone (MediaTek or Google Tensor)</td><td>is it one vendor, or all phone AI chips?</td></tr>
+<tr><td>a USB power meter</td><td>our boards cannot measure energy reliably</td></tr>
+</table>
+<p>Our setup already supports the older and newer Snapdragon chips, so a new device can be tested within a day.</p>
+
+<div class="foot"><b>Request:</b> any of these devices, ideally one before the 27 Nov abstract deadline. A longer write-up and a full paper draft are ready if you would like the details.</div>
+</body></html>

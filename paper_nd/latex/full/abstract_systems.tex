@@ -1,0 +1,11 @@
+Agents on phone NPUs assume that greedy decoding repeats itself. On three generations of Qualcomm Hexagon NPUs and three runtimes it does not: identical inputs give different outputs with no reported error, while the CPU, the GPU and two other vendors' NPUs repeat exactly. We built the pieces needed to find, explain, fix and detect the problem.
+
+\emph{Find.} A pre-registered stress protocol shows that heat, long prompts, long sessions and a second process on the NPU trigger it; heat is causal in randomized trials on two chips. On a Snapdragon 8 Elite, repeated GSM8K evaluations under identical settings score between 13\% and 63\%, and single-run evaluations rank configurations separated by 10 percentage points the wrong way in 37\% of trials.
+
+\emph{Explain.} In llama.cpp's Hexagon backend the cause is a timing race at the cross-thread hand-offs of the HMX matrix multiply, located in the feed-forward multiplies and mainly at the hand-off of dequantized weights.
+
+\emph{Fix.} Running the HMX matrix multiplies on one thread removes the variation on all three NPU generations at a 6--10\% performance cost, and a monitoring agent then repeats every decision across 3,560 evaluated steps. Genie and LiteRT ship as closed binaries, so we could report their triggers but not fix them.
+
+\emph{Detect.} A temperature-and-wait model predicts the change rate of new runs on both chips, with different constants per chip, and we release a stress protocol and a phone checker that test any device.
+
+Determinism therefore cannot be assumed for reproducible evaluation or reliable agent deployment on mobile NPUs, and must be tested under heat and long sessions.

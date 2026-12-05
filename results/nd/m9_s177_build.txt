@@ -1,0 +1,17 @@
+7c683207314fd2b2673cfc65a6fe0559e6cb6c66
+# pin-stale (M9-S177, S's SPEC paper_nd/patches/s177_stale/SPEC.md), built 2026-11-24 18:23-18:46 laptop clock on G's Mac by bench/nd_build_m3.sh
+# with HF_UI_VERSION=b11371 (ghcr.io/snapdragon-toolchain/arm64-android:v0.7 by digest, arm64-android-snapdragon-release preset, as every package).
+# History: pin-nopipe d0449474e -> 7c6832073 (one commit, branch nd-stale in ~/nd-m3-build/llama.cpp, source tree e29ab273a93db8670ee07921c1b71a811bc949a2).
+# Patch: paper_nd/patches/s177_stale/0001-*.patch (sha256 5167314794e647962b35b8553cdea751c635501bf63f926862cac435f91d605a), written by G from the spec; 4 files, +112 / -2.
+# 0 errors; no compiler warning in the patched files (matmul-ops.c, main.c, work-queue.h, ggml-hexagon.cpp).
+# 134 files, every file checked OK against MANIFEST.sha256 after the build; v73 / v75 / v79 / v81 HTP libraries.
+# libggml-hexagon.so carries "nd stale: ND_STALE=%s ND_STALE_SELFTEST=%s bits=%d (16384 stale, 32768 selftest)" and the per-batch
+# "nd stale: chunks %u stale_chunks %u ..." line.
+# Symbol check (hexagon-llvm-objdump 19.0.07, same image): libggml-htp-v75.so and -v79.so each hold nd_stale, nd_stale_selftest, nd_stale_ctr,
+# nd_stale_buf, nd_stale_cap, nd_stale_check.selftest_done (the check is inlined into the output-copy wrapper) and 6 memalign references;
+# pin-nopipe's hold none of these symbols and 5 memalign references.
+# NOT byte-identical to pin-nopipe when ND_STALE is unset: the wrapper adds one load and branch on nd_stale after each output copy.
+# MANIFEST.sha256 sha256:
+59baeceb90826e75706500730b6de80439d205f5785c41d512f1061cdb03c003
+# Tarball for S: ~/Downloads/pin-stale-7c6832073-pkg.tar.gz (pkg/ + MANIFEST.sha256, same layout as pin-nopipe / pin-dmsync), 68820856 B, sha256:
+41f4258523fc405450e1aacb59076270ae1f1122370d52ce41e63cbfeadb66bd

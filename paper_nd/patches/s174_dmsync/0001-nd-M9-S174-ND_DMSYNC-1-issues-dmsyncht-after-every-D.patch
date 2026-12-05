@@ -1,0 +1,83 @@
+From 41e04893938102f6d197c81f2e3d14bac632091b Mon Sep 17 00:00:00 2001
+From: shubham gupta <sg04032007@gmail.com>
+Date: Tue, 24 Nov 2026 07:05:54 +0530
+Subject: [PATCH] nd M9-S174: ND_DMSYNC=1 issues dmsyncht after every DMA pop
+ (after the descriptor reports done), bit 8192 of the HMX matmul kernel field.
+ Unset = pin-nopipe behaviour
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp |  8 +++++++-
+ ggml/src/ggml-hexagon/htp/dma-queue.h  | 10 ++++++++++
+ ggml/src/ggml-hexagon/htp/matmul-ops.c |  2 ++
+ 3 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 0eb5a2a8b..57491663d 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5292,7 +5292,13 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+         fprintf(stderr, "nd s171: ND_HMX_KEEPHVX=%s ND_LINE_US=%s wait_us=%d bits=%d\n", k ? k : "(unset)", u ? u : "(unset)", us ? us : 100, m);
+         return m;
+     }();
+-    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line | nd_s171;
++    // nd M9-S174: ND_DMSYNC=1 -> bit 8192: every DMA pop issues dmsyncht after its descriptor is done. Unset = unchanged.
++    static const int nd_s174 = [] {
++        const char * e = getenv("ND_DMSYNC"); int m = (e && atoi(e) == 1) ? 8192 : 0;
++        fprintf(stderr, "nd dmsync: ND_DMSYNC=%s bits=%d\n", e ? e : "(unset)", m);
++        return m;
++    }();
++    kparams->vtcm_src3_size = nd_inline | nd_wq | nd_line | nd_s171 | nd_s174;
+     return true;
+ 
+     GGML_UNUSED(src0);
+diff --git a/ggml/src/ggml-hexagon/htp/dma-queue.h b/ggml/src/ggml-hexagon/htp/dma-queue.h
+index a736eb762..af7d39a46 100644
+--- a/ggml/src/ggml-hexagon/htp/dma-queue.h
++++ b/ggml/src/ggml-hexagon/htp/dma-queue.h
+@@ -169,6 +169,15 @@ static inline unsigned int dmwait(void) {
+     return ret;
+ }
+ 
++// nd M9-S174: with ND_DMSYNC=1 (host; bit 8192 of the HMX matmul kernel field, set in matmul-ops.c), every DMA pop issues
++// dmsyncht after its descriptor reports done ("ensure all posted DMA memory operations are complete", qurt_user_dma.h). 0 = unchanged.
++extern volatile unsigned int nd_dmsync;
++static inline unsigned int dmsyncht(void) {
++    unsigned int ret = 0;
++    asm volatile(" %0 = dmsyncht" : "=r"(ret) : : "memory");
++    return ret;
++}
++
+ static inline dma_data dma_make_data_impl(dma_addr_t dst, dma_addr_t src)
+ {
+     dma_data d = { dst, src };
+@@ -302,6 +311,7 @@ static inline dma_data dma_ring_pop(dma_ring * r) {
+             dmpoll();
+         }
+     }
++    if (nd_dmsync) { dmsyncht(); }   // nd M9-S174
+ 
+     htp_trace_event_stop(r->trace, HTP_TRACE_EVT_DMA, r->pop_idx);
+ 
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 97a93a834..45928ea0e 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -161,6 +161,7 @@ static int32_t nd_cbar = 0;
+ // 0 = unchanged (pin-wqsel2 behaviour).
+ static int32_t nd_line = 0;
+ static int32_t nd_line_us = 100;  // nd M9-S172: ND_LINE_US (bits 16..23); 0 = 100 us as in pin-line
++volatile unsigned int nd_dmsync = 0;   // nd M9-S174: read by dma_ring_pop (dma-queue.h); set below from bit 8192
+ extern atomic_uint nd_hmx_line;   // defined in hmx-queue.c
+ static inline void nd_line_wait(int32_t bit) {
+     if (nd_line & bit) { const uint64_t t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - t0 < (uint64_t) nd_line_us) { } }
+@@ -175,6 +176,7 @@ static int htp_mm_init_context(
+         nd_cbar = (kparams->vtcm_src3_size >> 4) & 1;
+         nd_line = kparams->vtcm_src3_size & (64 | 128 | 256 | 512 | 1024 | 2048 | 4096);   // nd 11.46 (M9-S165); 4096 M9-S171
+         { const int32_t us = (kparams->vtcm_src3_size >> 16) & 0xFF; nd_line_us = us ? us : 100; }   // nd M9-S172
++        nd_dmsync = (kparams->vtcm_src3_size >> 13) & 1;                                                 // nd M9-S174
+         atomic_store_explicit(&nd_hmx_line, (unsigned) (nd_line & (1024 | 2048 | 4096)), memory_order_relaxed);
+         atomic_store_explicit(&nd_wq_once, (kparams->vtcm_src3_size >> 3) & 1, memory_order_relaxed);
+         // nd M9-S158: with bit 32, add exactly 1 to each repeat counter, once per DSP session, so the host must print
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,31 @@
+From 29fde96d65c0845a7f31d69cf48b9819ea2f4de9 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Thu, 19 Nov 2026 02:33:07 +0530
+Subject: [PATCH] nd #67 (M9-S83): cap the HVX threads of HMX matmuls only
+ (ND_HMX_NHVX), every other op keeps the session's threads
+
+---
+ ggml/src/ggml-hexagon/ggml-hexagon.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/ggml/src/ggml-hexagon/ggml-hexagon.cpp b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+index 454594472..55b82f00c 100644
+--- a/ggml/src/ggml-hexagon/ggml-hexagon.cpp
++++ b/ggml/src/ggml-hexagon/ggml-hexagon.cpp
+@@ -5168,7 +5168,12 @@ static bool ggml_hexagon_precompute_hmx_mm_params(
+ ) {
+     const int aligned_tile_size = htp_mm_get_weight_aligned_tile_size(wtype);
+     const bool pipeline = is_matmul_id ? false : htp_mm_hmx_pipeline(ne11);
+-    const int n_threads = (int)sess->n_threads;
++    // nd #67 (M9-S83): cap the HVX threads of HMX matmuls only (the prompt pass, >= 5 rows); every other op keeps the
++    // session's thread count. Cap from ND_HMX_NHVX (unset or 0 = no cap, i.e. 99b95488c's behaviour).
++    static const int nd_hmx_cap = [] { const char * e = getenv("ND_HMX_NHVX"); return e ? atoi(e) : 0; }();
++    const int n_threads = (nd_hmx_cap > 0) ? (std::min)((int) sess->n_threads, nd_hmx_cap) : (int) sess->n_threads;
++    static bool nd_hmx_logged = false;
++    if (!nd_hmx_logged) { nd_hmx_logged = true; fprintf(stderr, "nd hmxcap: HMX matmuls use %d HVX threads (session %d, ND_HMX_NHVX=%d)\n", n_threads, (int) sess->n_threads, nd_hmx_cap); }
+     const int ne10 = src1->ne[0];
+ 
+     const bool is_batched_val = is_matmul_id ? false : is_batched;
+-- 
+2.54.0 (Apple Git-157)
+

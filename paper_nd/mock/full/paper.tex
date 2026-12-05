@@ -1,0 +1,588 @@
+\documentclass[sigconf,10pt,review]{acmart}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\pgfplotsset{compat=1.18}
+\usepackage{xcolor}
+\definecolor{cA}{HTML}{1F5FA8}
+\definecolor{cB}{HTML}{C2410C}
+\definecolor{cC}{HTML}{0F766E}
+\newcommand{\pend}[1]{\textcolor{orange!80!black}{\textbf{[#1]}}}
+\newcommand{\note}[1]{\textcolor{red!70!black}{\emph{[#1]}}}
+\pgfplotsset{every axis/.append style={tick label style={font=\scriptsize}, label style={font=\scriptsize}, legend style={font=\tiny, draw=none, fill=white, fill opacity=0.85, text opacity=1}, grid style={gray!20}}}
+
+\setcopyright{none}
+\acmConference[MobiSys '27]{The 25th Annual International Conference on Mobile Systems, Applications and Services}{2027}{}
+\acmYear{2027}
+\settopmatter{printacmref=false}
+\renewcommand{\shortauthors}{}
+
+\begin{document}
+
+\title{Can You Trust an Answer from a Phone NPU?\\Silent Faults of On-Device LLM Agents}
+\subtitle{Full-length draft, 19 Nov 2026. \textcolor{orange!80!black}{Orange}: results still running. \textcolor{red!70!black}{Red}: to check before submission.}
+\author{}
+
+\begin{abstract}
+Small language models now run entirely on phone NPUs, and the agents built on them assume that the same prompt at temperature~0 returns the same answer. We test that assumption on two generations of Qualcomm Hexagon NPUs (Snapdragon 8~Gen~3 and 8~Elite) with llama.cpp, inside an industrial fault-monitoring agent and on public benchmarks. It does not hold, and nothing reports an error. At default settings, the output probabilities change on 90--94 of 100 agent prompts across three repeats and the reply text on 17--18 of them, and 10--21\% of calls fail; identical GSM8K runs score between 13\% and 63\%; on 2{,}500-token prompts up to 88\% of replies are garbage produced by NaN logits. The board's CPU, Apple's GPU and Qualcomm's own runtime are repeatable on the same prompts. Through a series of pre-registered isolation experiments we locate the fault in the multithreaded hand-off of the HMX matrix unit's results during the prompt pass: it appears only when HMX is used, needs a full model graph, grows over a session and with chip temperature, shrinks with any pause between layers, and disappears with fewer HVX threads. We give a fix per chip with its measured cost---3 HVX threads on the 8~Elite (1.08--1.11$\times$ time, 0 deviating calls in 1{,}998), and on the 8~Gen~3 a thread cap on the HMX phase only (1.06$\times$, against 2.0$\times$ for one thread). We also report two silent faults outside the kernel: the chat template writes the board's clock date into every prompt, which alone changes about one reply in five and had masqueraded as ``CPU answers change after a reboot''; and a case-sensitive grammar that pushes a 4-bit verifier to answer ``yes''. Finally, inside the agent the model mostly repeats the code's first guess; calling it only when the code is unsure keeps accuracy with a third fewer model calls.
+\end{abstract}
+
+\keywords{on-device LLM, mobile NPU, nondeterminism, reproducibility, LLM agents, Hexagon, llama.cpp}
+\maketitle
+
+%====================================================================
+\section{Introduction}
+\begin{figure}[t]
+\centering\footnotesize
+\fbox{\begin{minipage}{0.95\columnwidth}
+\textbf{Same prompt, same model file, same server, temperature 0} (agent prompt \#16, three calls, 8~Elite NPU, default threads):\\[2pt]
+\texttt{\{"r":[[1,[1,2]],[2,[1,2]],[3,[1,2]]],"sep":1,"n":[4,5],"x":[1,2]\}}\quad $\times$2\\
+\texttt{\{"r":[[1,[1,2]],[2,[1,2]],[3,[1,2]]],"sep":\textbf{2},"n":[\textbf{1,2}],"x":[1,2]\}}\quad $\times$1\\[2pt]
+The two replies disagree on which candidate cause the evidence separates best (\texttt{sep}) and on which facts are new (\texttt{n}). Both are valid under the agent's grammar; the server reports success for both.
+\end{minipage}}
+\caption{One prompt, two answers. 94 of 100 agent prompts behave like this on the 8~Elite at default settings.}
+\label{fig:example}
+\end{figure}
+
+An LLM agent on a phone or an industrial edge box calls the same small model thousands of times, often with nearly identical prompts, and acts on short, structured answers. Developers set temperature~0 and expect repeatable behaviour: a test that passes once should pass again, a benchmark score should not depend on the run, and an agent's decision should not depend on when it was made. These expectations matter more on device than in the cloud. There is no provider to blame and no log of what the model ``usually'' says, and the same answer may be acted on without a human in the loop.
+
+Work on LLM nondeterminism has focused on data-centre GPUs, where the cause is batch-dependent reduction order in a server handling many requests at once~\cite{thinkingmachines2025,yuan2025numerical}. A phone NPU serving one request at a time should not have that problem. We built an offline monitoring agent whose language model runs on the Hexagon NPU of two Snapdragon development boards, and found that it does (Fig.~\ref{fig:example}). The same prompt returns different tokens, different answers and, on long prompts, garbage. No error is raised at any layer: the server returns success, the log probabilities look normal, and a grammar-constrained agent sees at most a failed parse.
+
+This paper measures how often this happens, finds where, fixes it at a measured cost, and follows it into an agent. Along the way we found two faults that are not in the kernel but behave the same way---silent, and specific to on-device deployment---and we measured what the LLM actually contributes inside the agent. Our contributions:
+\begin{enumerate}
+\item \textbf{The effect} on two NPU generations, eight models and an 8-bit variant, on agent prompts and three public benchmarks, and its absence on the CPU, Apple GPU and Qualcomm Genie on the same prompts (\S\ref{sec:effect}).
+\item \textbf{The location}: the threaded hand-off of HMX results in the prompt pass, established by isolating thread counts, HMX use, single operations, kernel phases and timing (\S\ref{sec:cause}).
+\item \textbf{A fix per chip with its cost}, validated over long sessions, 100 prompts, long prompts, background load and six further models, and a load-time tuner that finds it (\S\ref{sec:fix}).
+\item \textbf{Two silent faults outside the kernel}: the clock date in the chat template, and a grammar that biases a 4-bit verifier (\S\ref{sec:other}).
+\item \textbf{What the LLM does in the agent}: it repeats the code's first guess; a gate that calls it only on unsure ticks saves a third of the calls at equal accuracy (\S\ref{sec:agent}).
+\end{enumerate}
+Every experiment was registered in our repository before its first call, with its arms, measure, reading rules and expected outcome; we report the registered reading, including where our expectation was wrong. We will release the agent, drivers, raw records and registrations.
+
+%====================================================================
+\section{Background and Related Work}\label{sec:bg}
+\paragraph{Why greedy decoding can vary.} At temperature 0 the decoder takes the most likely token at every step, so a reply is a fixed function of the logits. The logits are a fixed function of weights and prompt only if every floating-point reduction runs in the same order on every call. Floating-point addition is not associative; a kernel that combines partial sums in completion order can return logits that differ in the last bits. Such a difference changes the reply only where two candidate tokens are nearly tied, and after the first changed token the replies diverge, because every later step is conditioned on a different prefix.
+
+\paragraph{Data-centre nondeterminism.} Thinking Machines~\cite{thinkingmachines2025} argue that common kernels are deterministic for a fixed input shape and that run-to-run variation in serving comes from load-dependent batch sizes, which change reduction strategies; they propose batch-invariant kernels. Yuan et~al.~\cite{yuan2025numerical} show that batch size, GPU count and GPU type change generated responses and reasoning accuracy. Atil et~al.~\cite{atil2024} report accuracy differences across identical runs of cloud APIs. Other recent work studies drift and consistency of LLM outputs and agents in the cloud~\cite{llm42,drift2026,yagubyan2026consistent}. All of these target servers handling many requests or remote APIs.
+
+\paragraph{Mobile NPUs.} Studies of phone NPUs measure speed, memory and energy~\cite{li2026npufaster,tummalapalli2026edge}; Cai et~al.~\cite{cai2026npuready} report that some models fail on mobile NPUs. llama.cpp~\cite{llamacpp} added a Hexagon backend in 2025; its tracker has reports of variation in fused attention~\cite{llamacpp26759} and of invalid HMX results on v73~\cite{llamacpp29473}, and a copy change~\cite{llamacpp30067} that does not remove what we observe (\S\ref{sec:effect}). We found no study of run-to-run variation on a mobile NPU tied to its thread configuration, and none that follows it into an agent. \note{related-work search to repeat on 3 Dec; every citation to be read in full}
+
+\begin{table}[t]
+\caption{Prior work on LLM nondeterminism and on-device NPUs, against this paper. \note{to verify against full texts}}
+\label{tab:related}
+\footnotesize
+\begin{tabular}{@{}p{1.9cm}p{1.6cm}p{2.0cm}p{1.9cm}@{}}
+\toprule
+work & platform & cause studied & measured \\
+\midrule
+Thinking Machines~\cite{thinkingmachines2025} & data-centre GPU & batch-dependent kernels & reply text \\
+Yuan et~al.~\cite{yuan2025numerical} & GPUs & batch size, GPU count / type & responses, accuracy \\
+Atil et~al.~\cite{atil2024} & cloud APIs & (black box) & accuracy \\
+Li et~al., Tummalapalli et~al.~\cite{li2026npufaster,tummalapalli2026edge} & phone NPUs & --- & speed, energy \\
+Cai et~al.~\cite{cai2026npuready} & phone NPUs & model support & failures \\
+\textbf{this paper} & phone NPUs (2 gen.) & thread race, template, grammar & bits, replies, accuracy, agent decisions \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Why batching cannot explain our setting.} Our server runs one slot, so it processes one request at a time; prompt reuse is off per request and the host prompt cache is disabled. The same request reaches the backend with the same shapes every time. If the reply still changes, the cause lies inside a single forward pass or in state carried between calls.
+
+\paragraph{The Hexagon NPU.} The Hexagon NPU combines scalar cores, HVX vector units used by several hardware threads, a tightly coupled memory (VTCM) and the HMX matrix unit. In llama.cpp's backend, a matrix multiplication with more than four activation rows runs on HMX: HVX threads dequantise weight tiles into VTCM, stage activations, start HMX, and copy its output tiles back to memory, each phase split across the configured number of HVX threads (4 on v75, 6 on v79 by default). Generation (one row per step) does not use HMX (Fig.~\ref{fig:hmx}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, ph/.style={draw, rounded corners=1pt, align=center, minimum height=6mm, minimum width=1.25cm, inner sep=2pt}, >={Stealth[length=1.5mm]}]
+\node[ph, fill=cA!12] (dq) {dequantise\\weights};
+\node[ph, fill=cA!12, right=2.5mm of dq] (st) {stage\\activations};
+\node[ph, fill=cB!15, right=2.5mm of st] (hmx) {HMX\\matmul};
+\node[ph, fill=cA!12, right=2.5mm of hmx] (cp) {copy output\\tiles};
+\draw[->] (dq) -- (st); \draw[->] (st) -- (hmx); \draw[->] (hmx) -- (cp);
+\node[below=1.5mm of st, font=\tiny, align=center] {HVX threads 1..$n$ (VTCM)};
+\node[below=1.5mm of cp, font=\tiny, align=center] {HVX threads 1..$n$ $\rightarrow$ DDR};
+\draw[->, dashed] (cp.north) -- ++(0,3.5mm) -| node[pos=0.25, above, font=\tiny]{next layer reads the result} (dq.north);
+\end{tikzpicture}
+\caption{An HMX matrix multiplication in llama.cpp's Hexagon backend (more than 4 activation rows). The HVX phases are split across $n$ hardware threads (default 4 on v75, 6 on v79).}
+\label{fig:hmx}
+\end{figure}
+
+%====================================================================
+\section{System and Methodology}\label{sec:method}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, box/.style={draw, rounded corners=1pt, align=center, minimum height=5.5mm, inner sep=2pt}, >={Stealth[length=1.6mm]}]
+\node[box, fill=gray!8] (s) {sensor\\readings};
+\node[box, fill=gray!8, right=3mm of s] (f) {facts +\\retrieval\\(code)};
+\node[box, fill=cA!12, right=3mm of f] (d) {LLM\\diagnostician\\(NPU lane)};
+\node[box, fill=cC!12, below=3mm of d] (v) {LLM verifier\\(CPU lane)};
+\node[box, fill=gray!8, right=3mm of d] (g) {gate: cited\\facts checked;\\fixed actions};
+\node[box, fill=gray!8, right=3mm of g] (o) {assess-\\ment};
+\draw[->] (s) -- (f); \draw[->] (f) -- (d); \draw[->] (d) -- (g); \draw[->] (g) -- (o);
+\draw[->] (f.south) |- (v.west); \draw[->] (v.east) -| (g.south);
+\node[draw, dashed, fit=(d)(v), inner sep=2pt, label={[font=\tiny]above:llama-server on the board}] {};
+\end{tikzpicture}
+\caption{The agent. Code turns sensor readings into facts and ranks candidate causes; the LLM weighs evidence; a gate checks every cited fact and draws actions from a fixed catalogue. The model never sees raw numbers and never has the last word.}
+\label{fig:system}
+\end{figure}
+
+\paragraph{The agent.} Our agent (Fig.~\ref{fig:system}) monitors a 67\,t/h fluidised-bed boiler. Each tick, code converts sensor readings into facts (thresholds, slopes, mass and energy balances), retrieves candidate causes from a case library and updates a belief over causes. An LLM diagnostician on the NPU receives the facts and the ranked candidates and answers in a short JSON format constrained by a grammar (a ranking with cited fact IDs, which candidate the evidence separates, and which facts are new or unexplained; at most 60 tokens). A verifier on the CPU checks claims with yes/no questions. A gate validates every cited fact ID against the facts actually emitted, and actions come only from a fixed catalogue. Plant state, which drives escalation, is derived from facts, never from the model. We evaluate on three plants: a synthetic boiler from a physics-based simulator, the Tennessee Eastman process (simulated), and the Cranfield multiphase flow rig (public, real). The agent is advisory and never actuates.
+
+\begin{table}[t]
+\caption{Experimental setup.}
+\label{tab:setup}
+\footnotesize
+\begin{tabular}{@{}p{1.5cm}p{6.3cm}@{}}
+\toprule
+boards & Qualcomm QIDK with SM8650 (8 Gen 3, Hexagon v75, default 4 HVX threads) and SM8750 (8 Elite, v79, default 6) \\
+runtime & llama.cpp, one pinned commit, one container build; \texttt{llama-server -c 4096 -np 1 --cache-ram 0}; newest master re-checked \\
+models & Llama 3.2 3B (main) and 1B; Qwen3 0.6B / 1.7B; Qwen2.5 1.5B / 3B; SmolLM2 1.7B; Gemma 2 2B; Phi-3.5-mini; all matrices Q4\_0, embeddings and output Q8\_0; Llama 3B also Q8\_0 \\
+prompts & agent diagnostician prompts (20; 100), $\sim$720 tokens, grammar, 60-token cap; GSM8K (100); MMLU (300); length sweep 50--2{,}500 tokens; 2{,}500-token fault-explanation prompts \\
+decoding & temperature 0, seed 0, top-20 log-probabilities recorded \\
+other paths & board CPU (same server), Apple M5 GPU (Metal), Apple Neural Engine (Core ML), LiteRT, Qualcomm Genie \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Plants used for the agent. Reporting sets are run once per configuration; decisions and thresholds use separate development sets.}
+\label{tab:plants}
+\footnotesize
+\begin{tabular}{@{}p{1.7cm}p{3.6cm}r@{}}
+\toprule
+plant & source & reporting episodes \\
+\midrule
+boiler & physics-based simulator of a 67\,t/h fluidised-bed boiler; case library from 18 documented failure cases in six families & 30 \\
+Tennessee Eastman & standard simulated chemical process & 110 \\
+Cranfield & public multiphase flow rig (real measurements) & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Platforms and models.} Table~\ref{tab:setup} lists the setup. All model files are built with one recipe: every weight matrix in Q4\_0 and the token embedding and output layer in Q8\_0. Published ``Q4\_0'' files contain other formats in some layers, which run on the CPU without any warning; we confirm NPU placement from the server's start-up log on every run.
+
+\paragraph{Measures.} For every call we record the generated token ids and the IEEE-754 bytes of the top-20 log probabilities at each position. A call's \emph{record} is that sequence. We use four measures:
+\begin{itemize}
+\item \emph{share bit-identical}: over positions where all of a prompt's calls have produced the same tokens so far, the fraction where the chosen token's log probability is bit-identical across calls;
+\item \emph{prompts varying}: the number of prompts with more than one distinct record among their calls;
+\item \emph{odd calls}: calls whose record differs from the record most calls of that prompt share;
+\item \emph{garbage}: calls whose log probabilities contain NaN (shown as runs of ``@'').
+\end{itemize}
+The first two calls after each server start are set aside. We call an arm \emph{repeatable} if its share is at least 0.99 with at most one prompt varying.
+
+\paragraph{Protocol.} Each experiment is registered in the repository before its first call: the question, arms, measures, a numbered list of readings with thresholds, the validity checks, and our expected outcome. Arms run palindromically (e.g.\ D\,C\,T\,T\,C\,D), so that drift over a session affects all conditions equally. Between arms the chip cools for at least 10 minutes and to at most 35\,$^\circ$C; we log chip temperature before and after each arm. Every pushed binary and model file is checked by SHA-256 on the board. Corrections are appended, never overwritten. Across both chips the study comprises 448 arms and 76{,}604 model calls, all re-checked from raw data.
+
+%====================================================================
+\section{The Effect}\label{sec:effect}
+\begin{table}[t]
+\caption{How often answers change at default threads, and with the fix (v79: 3 threads; v75: as stated).}
+\label{tab:prevalence}
+\footnotesize
+\begin{tabular}{@{}p{2.9cm}p{2.6cm}p{2.0cm}@{}}
+\toprule
+workload & default & fix \\
+\midrule
+100 agent prompts $\times$3 (v79) & 94 / 90 varying (probabilities), 17 / 18 (reply text); 92 / 600 garbage & 0 / 0; 0 odd of 596 \\
+agent prompts, 2$\times$500 calls (v75) & 18\% of reply pairs differ; 47 / 100 prompts & board CPU: 0\% \\
+GSM8K $\times$10 passes (v79) & accuracy 0.13--0.63; 514 / 1{,}000 garbage & 0.72 every pass \\
+GSM8K (v75) & 15--20 / 100 answers change & wait: 0.66 every pass \\
+MMLU 300$\times$3 (v79) & 2 questions; 31 / 1{,}800 garbage & 0 / 0 \\
+2{,}500-token prompts (v79) & 95 / 108 garbage & wait: 0 / 108 \\
+Phi-3.5-mini (v79) & 20 / 20 varying; 32 / 196 fail & 0 / 0 \\
+Llama 3B Q8\_0 (v79) & 18 / 20 varying & 0 / 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{How often.} Table~\ref{tab:prevalence} summarises the effect. On the agent's own prompts nearly every prompt varies at default threads on the 8~Elite: over three repeats of 100 prompts, 94 and 90 varied in two passes. On the 8~Gen~3, 18\% of repeated reply pairs differed in our first study, and 47 of 100 prompts produced more than one reply. On GSM8K the same 100 questions scored anywhere between 13\% and 63\% across ten identical passes on the 8~Elite, largely because of garbage replies; with the fix every pass scored 72\%. Figure~\ref{fig:gsm} shows the accuracy pass by pass: at default threads it falls within a session as garbage replies grow (24 garbage replies in the first pass, 81 in the fifth). On the 8~Gen~3, 15--20 questions changed their answer between passes (accuracy 0.64--0.67). MMLU, whose answers are a single letter, is barely affected (2 of 300 questions), although 31 of 1{,}800 calls returned garbage. 8-bit weights vary as much as 4-bit ones, and Phi-3.5-mini, which Cai et~al. report as failing on mobile NPUs~\cite{cai2026npuready}, varies on all 20 prompts with 16\% of calls failing.
+
+\begin{table}[t]
+\caption{Prompts varying (of 20) for six further models at the default thread count, and with each chip's fix (time relative to the default).}
+\label{tab:models}
+\footnotesize
+\begin{tabular}{@{}lrrll@{}}
+\toprule
+model & v75 & v79 & v75 fix (1 thr.) & v79 fix (3 thr.) \\
+\midrule
+Qwen3 0.6B & 0 & 0 & 0, 1.70$\times$ & 0, 1.15$\times$ \\
+Llama 3.2 1B & 0 & 6 & 0, 1.83$\times$ & 0, 1.10$\times$ \\
+Qwen2.5 1.5B & 0 & 12 & 0, 1.90$\times$ & 0, 1.07$\times$ \\
+SmolLM2 1.7B & 2 & 20 & 0, 1.96$\times$ & 0, 1.11$\times$ \\
+Gemma 2 2B & 12 & 18 & 0, 1.84$\times$ & 0, 1.02$\times$ \\
+Qwen2.5 3B & 20 & 19 & 0, 2.03$\times$ & 0, 1.08$\times$ \\
+\midrule
+varying & 3 of 6 & 5 of 6 & fixed 6 of 6 & fixed 6 of 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.8cm, xlabel={pass (100 questions each, same session)}, ylabel={GSM8K accuracy}, xmin=0.7, xmax=5.3, ymin=0, ymax=0.8, xtick={1,...,5}, legend style={at={(0.02,0.03)}, anchor=south west}, grid=major]
+\addplot[cC, thick, mark=diamond*, mark size=1.8pt] coordinates {(1,0.72)(2,0.72)(3,0.72)(4,0.72)(5,0.72)};
+\addlegendentry{3 threads (both sessions)}
+\addplot[cB, thick, mark=square*, mark size=1.3pt] coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)};
+\addlegendentry{6 threads, session 1}
+\addplot[cB, thick, dashed, mark=square, mark size=1.3pt] coordinates {(1,0.57)(2,0.63)(3,0.19)(4,0.38)(5,0.31)};
+\addlegendentry{6 threads, session 2}
+\end{axis}
+\end{tikzpicture}
+\caption{GSM8K on the 8 Elite: identical passes of the same 100 questions. At the default 6 threads accuracy wanders between 0.13 and 0.63 and garbage replies grow over the session; at 3 threads every pass gives the same 72 correct answers.}
+\label{fig:gsm}
+\end{figure}
+
+\paragraph{Models.} Table~\ref{tab:models} adds six models. At default threads five of six vary on the 8~Elite and three of six on the 8~Gen~3; larger models vary more. The same thread fix makes all six repeatable on both chips.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.0cm, xmode=log, xlabel={prompt length (tokens)}, ylabel={share bit-identical}, xmin=40, xmax=3000, ymin=-0.05, ymax=1.05, log ticks with fixed point, xtick={50,110,230,480,1000,2500}, legend pos=north east, grid=major]
+\addplot[cA, thick, mark=*, mark size=1.3pt] coordinates {(50,1)(75,1)(110,1)(160,0.5)(230,0.5)(330,0.5)(480,0.333)(700,0)(1000,0)(1400,0)(1900,0)(2500,0)};
+\addlegendentry{v75, 3 threads, pass A}
+\addplot[cA, thick, dashed, mark=o, mark size=1.3pt] coordinates {(50,1)(75,1)(110,1)(160,0.833)(230,0.833)(330,0.578)(480,0.167)(700,0)(1000,0)(1400,0)(1900,0)(2500,0)};
+\addlegendentry{v75, 3 threads, pass B}
+\end{axis}
+\end{tikzpicture}
+\caption{On the 8 Gen 3, longer prompts are less repeatable (6 source texts cut to 12 lengths; Kendall $\tau$ $-0.87$ and $-0.89$). At 3 threads the 8 Elite is repeatable at every length.}
+\label{fig:length}
+\end{figure}
+
+\paragraph{Prompt length.} We cut six source texts to twelve lengths from 50 to 2{,}500 tokens. On the 8~Gen~3 at three threads, prompts up to 110 tokens are repeatable and none from 700 tokens is (Fig.~\ref{fig:length}); the two passes agree closely ($\tau$ $+0.98$). At equal thread counts the 8~Elite varies at no length, so the length effect goes with the chip, not the thread count alone.
+
+\paragraph{Not elsewhere.} With the same model file and prompts, the board's CPU is repeatable once the template date is fixed (\S\ref{sec:date}). On Apple's M5 GPU (Metal) the same llama.cpp commit gave 0 odd calls in 196 and identical records across passes. LiteRT's CPU path is repeatable on Gemma~3 1B. Qualcomm's Genie runtime gave 0 of 20 agent prompts varying on both chips, and on the 8~Gen~3 no variation on prompts up to 1{,}900 tokens where llama.cpp varies in 20--24 of 24 long cells; on the 8~Elite a few 1{,}400--2{,}500-token Genie cells vary. On the Apple Neural Engine, eleven LLM-shaped Core ML graphs (matrix multiplications of 1--512 rows, a feed-forward chain, a decoder layer) were repeatable over 5{,}720 runs. The fault is in one backend's software, not inherent in NPUs. It persists on the newest llama.cpp master (18 and 19 of 20 prompts varying at default; 0 at 3 threads), and the upstream copy change~\cite{llamacpp30067} does not remove it.
+
+\paragraph{Where it starts.} In 99.5\% of differing calls the first token's log probability already differs, so the variation enters in the prompt pass, not in generation. About one difference in six to seven reaches the reply text; the rest are bit-level jitter of about 0.01 nats around unchanged tokens. When we compare the 6-thread NPU against a 3-thread reference, the drift (median 0.0027 nats) is smaller than the gap between the NPU and the CPU (0.0043 nats): the variation is not ``wrong'' arithmetic, but it still changes 27 of 92 replies.
+
+\paragraph{It grows within a session.} Agreement between a prompt's consecutive passes falls over a session: from 0.61 to 0.36 on the 8~Gen~3 (in 71 of 95 varying arms) and from 0.51 to 0.24 on the 8~Elite (in 182 of 201). The chip warms by about 30\,$^\circ$C over the same period (\S\ref{sec:cause}).
+
+\paragraph{Garbage.} Replies of repeated ``@'' are NaN logits. They begin at the second generated token in 125 of 148 cases, arrive in sticky bursts across consecutive calls (up to 72 in a row), depend on prompt content (on GSM8K, the per-question garbage rate correlates between sessions, $r = +0.84$), and occur only on v79 at its default 6 threads. A grammar-constrained client sees them as failed calls; an unconstrained one receives a string of ``@''.
+
+%====================================================================
+\section{Locating the Cause}\label{sec:cause}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.2cm, xlabel={HVX threads}, ylabel={bit-identical (\%)}, xmin=0.7, xmax=6.3, ymin=-5, ymax=105, xtick={1,...,6}, legend style={at={(0.02,0.03)}, anchor=south west}, grid=major]
+\addplot[cA, thick, mark=*, mark size=1.4pt] coordinates {(1,100)(2,85)(3,39.5)(4,0)};
+\addlegendentry{Llama 3B, v75}
+\addplot[cA, thick, dashed, mark=o, mark size=1.4pt] coordinates {(1,97)(2,100)(3,100)(4,83)};
+\addlegendentry{Qwen3 1.7B, v75}
+\addplot[cB, thick, mark=square*, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,98)(5,62)(6,0.25)};
+\addlegendentry{Llama 3B, v79}
+\addplot[cB, thick, dashed, mark=square, mark size=1.3pt] coordinates {(1,100)(2,100)(3,100)(4,100)(5,82.5)(6,9)};
+\addlegendentry{Qwen3 1.7B, v79}
+\end{axis}
+\end{tikzpicture}
+\caption{Share of bit-identical positions by HVX thread count (mean of two passes; each chip's default is its rightmost point). Fewer threads remove the variation on both generations.}
+\label{fig:threads}
+\end{figure}
+
+\paragraph{Thread count decides it.} Figure~\ref{fig:threads} varies the number of HVX threads. One thread is bit-identical on both chips; v79 tolerates three (Llama) or four (Qwen3), v75 only one for Llama. Two threads stay bit-identical on a chip at 76--80\,$^\circ$C, so neither precision nor temperature alone explains it. At four threads on v79 the variation is rare rather than absent: 1 odd call in 1{,}196.
+
+\paragraph{HMX is required.} Limiting the micro-batch to 4 rows keeps every matrix multiplication off HMX; this is repeatable on both chips (share 1.000 in both passes), while 5 rows, which switches HMX on, varies (0.000--0.004) and changes the reply text for 10--11 of 20 prompts. The switch is exact: the variation appears with the first matrix multiplication that uses HMX. As a fix, small micro-batches cost about 7--8$\times$ in time (16.9\,s and 23.3\,s per call).
+
+\begin{table}[t]
+\caption{Isolation experiments (registered reading in brackets). All on agent prompts unless stated.}
+\label{tab:isolation}
+\footnotesize
+\begin{tabular}{@{}p{3.2cm}p{4.6cm}@{}}
+\toprule
+manipulation & result \\
+\midrule
+every op of the test suite alone (v79) & 0 / 5{,}250 cases vary [not in one op] \\
+4096$\times$14336 Q4\_0 matmul, 3--8 rows, 500 runs & 0 / 4{,}000 odd [not in one op] \\
+chains of 20 matmuls, 500 runs & 4 / 8{,}000 (v79), 9 / 8{,}000 (v75) [rare] \\
+op fusion off; op batching 1 (v79) & still varies [no effect] \\
+output copy not overlapping next HMX job & still varies [no effect] \\
+dequantisation on 1 thread & v75: strongest reduction, not removed \\
+output copy on 1 thread & v79: removed among ok calls, garbage remains \\
+activation staging on 1 thread & no effect (both) \\
+tile probe of the threaded copy & 0 wrong tiles of 793{,}810 (both) \\
+HMX matmuls capped at 3 (v79) & 18 / 20 varying [does not fix] \\
+HMX matmuls capped at 1 (v75) & 0 / 20 in both passes [fixes] \\
+all prompt-pass ops capped at 1 (v75) & 0 / 20 in both passes [fixes] \\
+per-layer sync / copy / hash / wait & reduced in proportion to delay (Fig.~\ref{fig:dose}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{One operation is not enough.} Table~\ref{tab:isolation} summarises the isolation experiments. Every operation in the backend's test suite is repeatable on v79 in isolation (0 of 5{,}250 cases), including the model's largest Q4\_0 multiplication at 3--8 rows over 500 runs (0 of 4{,}000). Chains of 20 multiplications vary rarely and not reproducibly (4 and 9 of 8{,}000 runs). The fault needs the timing of a full model graph.
+
+\paragraph{Phases of the HMX multiplication.} We built versions of the backend that run one phase on a single thread while the others keep their default. On v79, the output copy alone removes the variation among successful calls but leaves garbage (8 and 6 calls); on v75 dequantisation reduces it most (odd calls 75 $\rightarrow$ 16 and 12) and no single phase removes it. Capping all HMX multiplications at one thread fixes v75, but capping them at three does not fix v79, even though three threads for every operation does. A tile-level probe that checks each copied output tile found no wrong tile in 793{,}810 on either chip; with the probe in place, calls slow by 3.5--4$\times$ and the variation drops. The results are not visibly corrupted: what changes is when they become available relative to the work that reads them.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.1cm, xlabel={time added per call by a per-layer step (s)}, ylabel={share of calls hit}, xmin=-0.1, ymin=-0.03, ymax=1.0, legend pos=north east, grid=major]
+\addplot[only marks, mark=*, mark size=1.5pt, cA] table[x=x,y=y] {dose_sm8650.dat};
+\addlegendentry{v75}
+\addplot[only marks, mark=triangle*, mark size=1.8pt, cB] table[x=x,y=y] {dose_sm8750.dat};
+\addlegendentry{v79}
+\end{axis}
+\end{tikzpicture}
+\caption{Any per-layer step---a synchronisation, a host copy, a hash, or a plain busy-wait---reduces the race roughly in proportion to the time it adds, whatever it does with the data (37 arms, both chips). A per-layer hash that removed the race (0 of 20) failed when the host computed it faster (83 of 100).}
+\label{fig:dose}
+\end{figure}
+
+\paragraph{Timing.} Figure~\ref{fig:dose} collects 37 arms in which we inserted a step after every layer. A synchronisation, a host copy, a hash of the layer output or a plain busy-wait each reduce the race roughly in proportion to the time they add. A hash first looked like a fix (0 of 20 prompts varying) until a faster host computed it in less time and the race returned (83 of 100). Delays are fragile; fewer threads are structural.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.9cm, xlabel={wait before the HMX-result copy ($\mu$s)}, ylabel={prompts varying (of 20)}, xmin=25, xmax=105, ymin=-1, ymax=21, xtick={30,40,50,60,80,100}, legend pos=north east, grid=major]
+\addplot[cA, thick, mark=*, mark size=1.3pt] coordinates {(30,20)(40,17.5)(50,14.5)(60,10.5)(80,0)(100,0)};
+\addlegendentry{v75 (100 calls / arm)}
+\addplot[cB, thick, mark=square*, mark size=1.3pt] coordinates {(30,15.5)(40,17)(50,15.5)(60,10.5)(80,8)(100,1.5)};
+\addlegendentry{v79}
+\end{axis}
+\end{tikzpicture}
+\caption{A wait before copying HMX results: on v75 a sharp threshold at 80\,$\mu$s in 100-call arms; on v79 a gradual fall that never reaches zero (mean of two passes). In 300-call sessions v75 needs 100\,$\mu$s.}
+\label{fig:wait}
+\end{figure}
+
+A targeted wait before the copy of HMX results behaves differently on the two chips (Fig.~\ref{fig:wait}). On v75 it shows a sharp threshold in short sessions (80\,$\mu$s), but in 300-call sessions 65--75\,$\mu$s fail (59--187 odd calls in 596) and only 100\,$\mu$s holds (0 in 596); the wait needed also grows with prompt length (100\,$\mu$s holds to about 1{,}400 tokens). On v79 the fall is gradual, and 100\,$\mu$s still gives 71 odd calls in 596, all after the hundredth call of a session.
+
+\paragraph{Heat and session age.} On v79 with the 100\,$\mu$s build, odd calls appeared only on a hot chip: 0 of 508 calls started below 75\,$^\circ$C, 3--11\% between 80 and 85\,$^\circ$C, 17\% above 85\,$^\circ$C; passes cooled to 36\,$^\circ$C before each had 0 of 298. \pend{registered heat-vs-session-age test on v75}
+
+\paragraph{What this means.} Together these point to a race in the threaded hand-off around HMX, whose window depends on how fast neighbouring work completes: more threads and a hotter, throttled chip widen it; any added delay narrows it. Which hand-off it is differs by chip: on v75 the HMX phase alone, on v79 something beyond it. We have not identified the exact interleaving; vendor documentation of the HMX completion semantics would settle it.
+
+\begin{table*}[t]
+\caption{Key registered experiments. Each was fixed in the repository before its first call, with numbered readings; we report the registered reading.}
+\label{tab:experiments}
+\footnotesize
+\begin{tabular}{@{}lp{5.0cm}p{2.1cm}p{7.9cm}@{}}
+\toprule
+chip & question & reading & result \\
+\midrule
+v79 & does the fix hold on 100 agent prompts? & holds & default 94 / 90 of 100 varying in probabilities, 17 / 18 in reply text, 92 / 600 garbage; 3 threads 0 / 0, 0 odd of 596 (bound 0.5\%), 1.11$\times$ \\
+v79 & does it hold over one long session? & holds & 3 threads: 0 odd of 1{,}998 calls while the chip heats 31$\rightarrow$85\,$^\circ$C \\
+v79 & does it hold under CPU load? & holds & a second server on the CPU: 0 / 596 odd at 108\,$^\circ$C, calls 1.5$\times$ slower \\
+both & do other models vary, and does the fix carry? & widespread; fixes all & 5 of 6 (v79), 3 of 6 (v75) vary; the safe count fixes 6 of 6 on both \\
+both & does HMX matter? & the HMX switch & 4-row micro-batches 1.000 / 1.000, 5 rows 0.000--0.004 \\
+v79 & is it in one operation? & not in one op & 0 / 5{,}250 test cases; 0 / 4{,}000 runs of the largest multiplication \\
+both & short chains of multiplications? & rare & 4 and 9 odd of 8{,}000; no reproducible case \\
+v79 & is a 100\,$\mu$s wait a fix? & not on this chip & 71 / 596 odd, all after call 100; 3-thread control 0 / 298 \\
+v75 & is a 100\,$\mu$s wait a fix? & repeatable & 0 / 596 odd; 65--75\,$\mu$s fail (59--187) \\
+v75 & does prompt length matter? & longer is worse & identical to 110 tokens, never from 700 ($\tau$ $-0.87$) \\
+v75 & does 1 thread hold on long prompts? & holds & 0 of 144 cells varying up to 2{,}500 tokens; 1.7--2.1$\times$ \\
+v79 & does a per-layer hash remove it? & yes, then partly & 0 / 20 varying; repeated on 100 prompts: 83 / 100 and 0 / 100 \\
+v79 & HMX multiplications capped at 3? & does not fix & 18 / 20 varying in both passes \\
+v75 & HMX multiplications capped at 1? & fixes, faster & 0 / 20 in both passes, 1.06$\times$ (1 thread 2.00$\times$) \\
+v79 & GSM8K with the fix? & repeatable & 0 / 4{,}500 differing pairs, 0.72 every pass; default 0.13--0.63 \\
+both & Qualcomm Genie on the same inputs? & repeatable (v75) & 0 varying cells of 132 up to 1{,}900 tokens (v75); a few long cells vary on v79 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%====================================================================
+\section{Fixes and Their Cost}\label{sec:fix}
+\begin{table}[t]
+\caption{Fixes per chip, on agent prompts. Time relative to the default thread count.}
+\label{tab:fixes}
+\footnotesize
+\begin{tabular}{@{}llp{3.4cm}r@{}}
+\toprule
+chip & fix & evidence & time \\
+\midrule
+v79 & \textbf{3 HVX threads} & 0 odd in 1{,}998 (31$\rightarrow$85\,$^\circ$C); 100 prompts; 2{,}500 tokens; CPU load; 6 models; Phi; Q8 & \textbf{1.08--1.11$\times$} \\
+v79 & 100\,$\mu$s wait & 71 / 596 odd: not a fix & 1.2$\times$ \\
+v79 & HMX-only cap 3 & 18 / 20 varying: not a fix & --- \\
+v79 & HMX-only cap 1 & \pend{running} & --- \\
+v79 & prompt-pass cap 3 & \pend{running} & --- \\
+v75 & 1 HVX thread & every length (0 / 144 cells); 6 models & 2.0$\times$ \\
+v75 & 100\,$\mu$s wait & 0 / 596; clean to $\sim$1{,}400 tokens & 1.12$\times$ \\
+v75 & \textbf{HMX-only cap 1} & 0 / 20 in both passes; 300 calls \pend{running} & \textbf{1.06$\times$} \\
+v75 & prompt-pass cap 1 & 0 / 20 in both passes & 1.11$\times$ \\
+both & load-time tuner & picks 3 (v79), 1 (v75) & once \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=\columnwidth, height=4.5cm, xmin=0.9, xmax=2.35, xlabel={call time relative to the default}, symbolic y coords={v79 1 thread, v79 100us wait, v79 3 threads, v75 1 thread, v75 100us wait, v75 prompt-pass cap, v75 HMX-only cap}, ytick={v79 1 thread, v79 100us wait, v79 3 threads, v75 1 thread, v75 100us wait, v75 prompt-pass cap, v75 HMX-only cap}, y tick label style={font=\tiny}, bar width=5pt, bar shift=0pt, nodes near coords={\pgfmathprintnumber[fixed,precision=2,fixed zerofill]{\pgfplotspointmeta}$\times$}, nodes near coords style={font=\tiny}, point meta=x, enlarge y limits=0.08, xmajorgrids]
+\addplot[fill=cA!70, draw=cA] coordinates {(2.00,v75 1 thread) (1.12,v75 100us wait) (1.11,v75 prompt-pass cap) (1.06,v75 HMX-only cap)};
+\addplot[fill=cB!70, draw=cB] coordinates {(2.19,v79 1 thread) (1.20,v79 100us wait) (1.10,v79 3 threads)};
+\end{axis}
+\end{tikzpicture}
+\caption{Cost of each fix. All are repeatable except the 100\,$\mu$s wait on v79. The cheapest repeatable fix differs by chip.}
+\label{fig:cost}
+\end{figure}
+
+\paragraph{The 8~Elite.} Table~\ref{tab:fixes} and Fig.~\ref{fig:cost} list the fixes. Three HVX threads hold in every condition we tried: a 2{,}000-call session in which the chip heated from 31 to 85\,$^\circ$C (0 odd calls in 1{,}998, a 95\% upper bound of 0.15\%); 100 agent prompts (0 odd of 596); prompts up to 2{,}500 tokens for six models; a second model server loading the CPU (0 of 596, chip at 108\,$^\circ$C); Phi-3.5-mini; and 8-bit weights. The cost is 8--11\% in time, because generation on v79 is flat from four threads and prompt reading is flat from three. Table~\ref{tab:speed} shows why: on v79 prompt reading reaches full speed at three threads, so threads four to six add only the race and the garbage; the whole cost of the fix is writing at three instead of four threads. The NPU reads prompts about 9$\times$ faster than the CPU, but the CPU writes faster than the NPU on both chips. A 100\,$\mu$s wait is not a fix on this chip, and capping only the HMX phase at three threads is not enough.
+
+\begin{table}[t]
+\caption{Llama 3.2 3B speed by lane and HVX thread count (median tokens/s from the server logs, agent prompts).}
+\label{tab:speed}
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{v79 (8 Elite)} & \multicolumn{2}{c}{v75 (8 Gen 3)} \\
+lane, HVX threads & reading & writing & reading & writing \\
+\midrule
+NPU, 1 & 705 & 8.0 & 539 & 6.6 \\
+NPU, 2 & 982 & 14.0 & 766 & 11.4 \\
+NPU, 3 & 1018 & 17.3 & 849 & 14.2 \\
+NPU, 4 & 1028 & 19.4 & 862 & 15.3 \\
+NPU, 5 & 1000 & 19.2 & --- & --- \\
+NPU, 6 & 1017 & 19.3 & --- & --- \\
+CPU (6 threads) & 108 & 23.5 & 97 & 18.1 \\
+GPU & 238 & 18.5 & 182 & 10.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The 8~Gen~3.} One thread is safe at every length and for every model but doubles call time, because it halves generation speed (13.7 to 6.4 tokens/s). The 100\,$\mu$s wait holds over 300-call sessions at 12\% extra time but only up to about 1{,}400-token prompts. The cheapest fix caps only the HMX multiplications at one thread: generation keeps its full speed and only prompt reading slows (920 to 720 tokens/s), for 1.06$\times$ in total. A version that caps every operation of the prompt pass also works but reads more slowly (596 tokens/s, 1.11$\times$).
+
+\paragraph{Finding the safe count at load time.} Because the safe count differs by chip and model, we propose measuring it. A tuner starts at the default thread count, runs the agent's own prompts at temperature 0, rejects a count at its first odd call within 300 calls, and steps down. It chose three threads for both models on v79 (13 and 20 minutes) and one on v75; validation runs of 500 calls at the chosen counts were bit-identical. An earlier, shorter check had accepted four threads for Qwen3; with the 300-call check, four threads failed at call 87. The check length matters.
+
+\paragraph{Energy.} The development boards' fuel gauge barely follows load (about $+0.03$\,W at full CPU load), so the differences between fixes on v79 fall below its resolution. On v75, as read from the gauge, the 100\,$\mu$s wait costs 11--16\% more energy per answer and one thread about 85--90\%. \pend{external power-monitor measurement}
+
+%====================================================================
+\section{Silent Faults Outside the Kernel}\label{sec:other}
+\subsection{The board's date is part of every prompt}\label{sec:date}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=3.5cm, xlabel={call in session}, ylabel={tokens shared}, xmin=0, xmax=120, ymin=0, ymax=80, ytick={0,19,62}, legend style={at={(0.98,0.35)}, anchor=south east}]
+\addplot[cA, thick, const plot] table[x=call,y=shared] {date_shared.dat};
+\addlegendentry{prefix shared with previous prompt}
+\addplot[only marks, mark=x, mark size=2pt, cB] table[x=call,y=y] {date_diff.dat};
+\addlegendentry{reply differs from next day's run}
+\end{axis}
+\end{tikzpicture}
+\caption{CPU lane, GSM8K. The prefix each prompt shares with the previous one drops from 62 to 19 tokens at call 60---token 19 is the day in ``Today Date:''---when the board's clock passed midnight. All 22 replies that differ from the next day's run come before that call; none of the 440 after it.}
+\label{fig:date}
+\end{figure}
+
+Llama~3's chat template writes ``Today Date: \emph{server date}'' into every request. Development boards' clocks reset on reboot and roll over at a board-specific ``midnight''. Changing only this date changes about one reply in five (19 of 100, 5 of 20 and 5 of 20 in three experiments; 0 of 100 in a same-date control), more per call than the race's own effect on reply text. The server log records how many tokens each prompt shares with the previous one; on the one call where the date changed, that number falls exactly to the position of the day token (Fig.~\ref{fig:date}). A scan of 536 server logs found seven such changes within a session. Three of them explained ``late shifts'' that we had attributed to a second, heat-related effect.
+
+The same artefact explained an earlier finding that the CPU ``gives a different fixed set of answers after a reboot'' (25 of 100 prompts): the two boots had different dates, and a third boot whose clock had reset to the first date matched it exactly (0 of 100). \pend{laptop cause check: same 100 prompts at both dates}. The CPU is therefore a deterministic reference once the date is fixed. Passing the date through \texttt{chat\_template\_kwargs} pins it; we verified on the board that the rendered prompt carries the pinned date, and pin it in all later runs. Any deployed agent built on this template changes some answers at midnight, with or without the kernel fix.
+
+\subsection{A grammar that makes a verifier agree}
+The agent's verifier asks the model yes/no questions with a grammar that allowed only lowercase ``yes''/``no'', while the model preferred ``Yes''/``No''. The forced answer disagreed with the model's own probability on 88\% of calls (Llama 3B, 4-bit). The 4-bit model then said ``yes'' to wrong cases far more often than the 8-bit one ($+0.32$ on a laptop, $+0.23$ on the NPU), which looked like a quantisation effect. Allowing both cases restored agreement to 100\% and shrank the gap to $+0.04$ and $+0.08$ (Table~\ref{tab:grammar}).
+
+\begin{table}[t]
+\caption{The verifier's yes/no grammar (Llama 3B; gap = how much more often 4-bit than 8-bit says ``yes'' to a wrong case).}
+\label{tab:grammar}
+\footnotesize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+grammar & forced answer $\neq$ model's choice & gap, laptop & gap, NPU \\
+\midrule
+lowercase only & 88\% of calls & $+0.32$ & $+0.23$ \\
+both cases & 0\% & $+0.04$ & $+0.08$ \\
+\bottomrule
+\end{tabular}
+\end{table} The remaining shift is not specific to the NPU (the board's CPU shows a similar one). The NPU race itself flips only 0.27--0.75\% of yes/no answers and does not interact with 4-bit weights ($+0.003$ [$-0.004$, $+0.008$]).
+
+%====================================================================
+\section{What the LLM Does Inside the Agent}\label{sec:agent}
+\begin{table}[t]
+\caption{The LLM inside the agent (group top-1 accuracy on dev episodes; 95\% bootstrap intervals over episodes).}
+\label{tab:agent}
+\footnotesize
+\begin{tabular}{@{}p{3.5cm}p{4.2cm}@{}}
+\toprule
+finding & result \\
+\midrule
+picks the code's line 1 & 91--99\% (4/8/16-bit); 87--97\% shuffled \\
+with vs without the model & Cranfield 0.524 / 0.524; TEP 0.475 / 0.477 \\
+best of 8 models vs line 1 & 0.419 vs 0.401, none beats it significantly \\
+unsure ticks (replay) & $+0.19$ [$+0.02$, $+0.35$]; clear ticks $+0.01$ \\
+gate on the board (34 ep.) & $+0.003$ [$-0.005$, $+0.013$]; $-$33\% calls, $-$31\% time \\
+code tie-break vs LLM & $-0.016$ over all ticks \\
+never ask, no tie-break & $-0.126$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{It copies.} Given the code's ranked list of candidate causes, Llama 3B chooses the first line in 91--99\% of answers at 4, 8 and 16 bits, and still in 87--97\% after the list is shuffled (Table~\ref{tab:agent}). Accuracy is the same with and without the model on Cranfield and TEP, and none of eight models beats the code's first line. The list caps what the model can do: the right case is on line 1 in 40\% of ticks and anywhere in the list in 61\%.
+
+\paragraph{Why it copies (``echo'').} We call this copying \emph{echo}. A pre-registered cause study, run as laptop replays of the same prompts (not on the NPU), shows that echo is explained neither by size nor by precision. Copying peaks at the 3B instead of growing with size; the 0.5B and Gemma 1B copy the prompt's worked example rather than line 1; Llama 3.1 8B picks the code's top case by its content even when it is moved off line 1; and Qwen2.5 7B, given a shuffled list, rebuilds most of the code's ranking (0.394 against the code's 0.401). Echo resembles the position bias reported for LLM judges \note{cite position-bias work}, but here the first position is also the code's best guess, so copying is usually right and rarely helps.
+
+\paragraph{It helps where the code is unsure.} On ticks where the code's top two candidates are close, the agent beats code alone by $+0.19$; on clear ticks it adds nothing. A gate that calls the model only on such ticks, measured on the NPU board over 34 episodes and 3{,}902 scored ticks, keeps accuracy ($+0.003$) with 33\% fewer model calls and 31\% less time. A deterministic tie-break in code does about as well as the model over all ticks ($-0.016$); removing both loses 12.6 points. Table~\ref{tab:gate} breaks the gate down by plant: the saving is largest where most ticks are clear (boiler, Cranfield) and smallest on TEP, where most ticks are unsure.
+
+\begin{table}[t]
+\caption{The gate on the NPU board, by plant (A: always call the model; C: call it only on unsure ticks).}
+\label{tab:gate}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+plant & ep. & A & C & C$-$A & calls removed \\
+\midrule
+boiler & 8 & 0.776 & 0.782 & $+0.006$ & 56\% \\
+Cranfield & 6 & 0.310 & 0.320 & $+0.010$ & 58\% \\
+TEP & 20 & 0.520 & 0.520 & $0.000$ & 30\% \\
+\midrule
+all & 34 & 0.546 & 0.548 & $+0.003$ & 33\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{An outside system.} FaultExplainer, a published LLM fault explainer for TEP, does not copy, but its evaluation prompt leaks the true fault number, and Llama 3B uses it ($+0.20$ [$+0.11$, $+0.29$] on 90 new cases).
+
+\paragraph{An exploratory observation: 4-bit hides a signal.} \note{not pre-registered; boiler only; a registered 4-bit vs 8-bit run is pending} Although 4-bit and 8-bit weights give nearly the same answers, their probabilities carry different information. On the boiler, the probability Llama 3B gives line 1 tracks whether line 1 is right at 8 bits (AUC 0.780 on the NPU; 0.781 and 0.773 at 8 and 16 bits on a laptop) but hardly at 4 bits (0.555, and 0.558 in a second session on a different board date). The difference is $+0.225$ [$+0.160$, $+0.298$] resampling prompts ([$+0.067$, $+0.366$] resampling episodes); pooled over three plants on the laptop it is $+0.119$. Other 4-bit models keep the signal, and two attempts to use it to improve accuracy failed. If confirmed, 4-bit quantisation removes a confidence signal an agent could use to decide when to trust the model, without changing its answers.
+
+We therefore make no claim that the on-device LLM improves diagnosis overall; its value is limited to ticks where the code is unsure.
+
+%====================================================================
+\section{What the Race Does to an Agent}\label{sec:impact}
+Table~\ref{tab:cascade} follows reply differences down the agent's decision chain over 3{,}559 aligned ticks of two identical runs at default threads on v75. Replies changed on 87 ticks, the model's top-ranked case on 6, the published top cause on 7 (two incidents), actions on 4, and whether the top cause was right never; facts, plant state and escalation never change, because code derives them. The design is what absorbs the race: replaying the same saved answers under a rule that lets the model's first choice win, right-versus-wrong changes on 4 ticks.
+
+\begin{table}[t]
+\caption{How far reply differences reach in the agent: two identical runs of 18 dev episodes, v75, default threads.}
+\label{tab:cascade}
+\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+level & ticks that differ (of 3{,}559) \\
+\midrule
+diagnostician reply text & 87 (2.4\%) \\
+reply's top-ranked case & 6 \\
+published top cause & 7 (2 incidents) \\
+published top 3 & 9 \\
+published actions & 4 \\
+right vs wrong (790 scored ticks) & 0 \\
+facts, state, escalation & 0 \\
+\midrule
+if the model's first choice won & right vs wrong: 4 \\
+\bottomrule
+\end{tabular}
+\end{table} On 200 held-out agent prompts $\times$3 on v79, the 3-thread fix produced the same decisions as one thread (598 of 598) at 58\% of its time, and policies that re-ask or cross-check the model still changed 1--6 decisions, because such checks catch failed calls, not changed answers. A garbage burst combined with an error state that latches would fail a whole episode. \pend{agent at default vs fix on both chips: decisions per tick}
+
+Benchmarks are more exposed than this agent. On the NPU at default threads, a GSM8K score depends on the run (0.13--0.63 on v79; 0.64--0.67 on v75), and garbage counts as wrong. Any comparison between models, quantisations or prompting methods on a phone NPU that does not repeat its runs, or that compares runs from different days without pinning the template date, may be measuring noise.
+
+%====================================================================
+\section{Discussion}\label{sec:disc}
+\paragraph{Why vendor runtimes do not show it.} Qualcomm's Genie, which compiles a whole model ahead of time, is repeatable on our agent prompts on both chips. An open backend that schedules HMX work dynamically across HVX threads is more flexible and supports more models, but inherits a timing dependence that a static compiler avoids.
+
+\paragraph{Generality.} Two chip generations behave differently: the cheapest fix and the needed wait differ, and long prompts matter on one and not the other. We expect other generations to need their own safe count, which is why we propose measuring it at load time rather than hard-coding it. \pend{a third Hexagon generation; an 8B model across two NPU sessions; multi-turn chats; seeded sampling}
+
+\paragraph{Is it just 4-bit?} No. On the NPU, Llama 3B with 8-bit weights varies about as much as with 4-bit weights (18 of 20 prompts) and is fixed by the same thread count, while one thread is bit-identical at 4 bits. The race does not interact with 4-bit weights in the verifier's answers ($+0.003$ [$-0.004$, $+0.008$]). The model echoes line 1 at 4, 8 and 16 bits alike, and the 4-bit verifier's ``yes'' bias was a grammar constraint, not the weights (\S\ref{sec:other}). Energy per answer is the same at 4 and 8 bits (0.95--1.03$\times$, fuel gauge as read). Where 4-bit does differ is in what its probabilities carry (\S\ref{sec:agent}).
+
+\paragraph{Detecting it in the field.} The fault is silent at the API, but cheap to detect. Twenty of the application's own prompts, five repeats each, take about four minutes on the 8~Elite and showed it in every configuration that varied; comparing records rather than reply text catches it before it changes an answer. Garbage is visible as null log probabilities from the second generated token, and as grammar errors in constrained clients. Because the race grows over a session and with temperature, a check at load time on a cool chip can pass while the same configuration fails an hour later; our tuner therefore runs 300 calls.
+
+\paragraph{A cheaper fix in reach.} On v79 prompt reading is at full speed at three threads and writing at four (Table~\ref{tab:speed}), and writing never uses HMX. A backend that chooses the thread count per operation by row count would run reading at three and writing at four, which we estimate at about the default's speed. On v75, the HMX-only cap already realises this idea. \pend{per-phase thread counts on v79}
+
+\paragraph{Lessons for practitioners.}
+\begin{enumerate}
+\item Test repeatability on the target chip before trusting an accuracy number; 20 prompts $\times$ 5 repeats suffice to see it.
+\item Run at the chip's safe thread count, or cap the HMX phase on v75; determine it once at load time with a check long enough to catch late failures.
+\item Pin every template variable that is not part of the prompt, starting with the date.
+\item Treat null log probabilities as failures and never let an error state latch.
+\item Check grammar constraints against the tokens the model prefers.
+\item Call the model where the code is unsure, not on every tick.
+\end{enumerate}
+
+\paragraph{Threats to validity.} Run order and heat: arms run palindromically with cooling between them, so session drift and temperature affect all conditions alike; we log temperature per arm. The template date: after we found it, we re-checked every earlier comparison across days and now pin the date in every run. Tooling: every scorer has tests whose mutation was checked to fail; numbers in the text were recounted from raw records by a second method. Timing is measured on the laptop that drives the boards, so absolute latencies include HTTP overhead, while ratios between arms of one run do not depend on it. The boards are development kits; retail phones may differ in firmware and thermal limits.
+
+\paragraph{Limitations.} Two chips of one vendor and one runtime. The exact interleaving is not identified. Energy cannot be resolved on the development boards. Plant data is synthetic, simulated or from a public rig, and the agent is advisory. The agent-level effect is small because of its design; agents that let the model decide more may be more exposed.
+
+%====================================================================
+\section{Conclusion}
+On a phone NPU, the same prompt at temperature 0 does not reliably give the same answer, and nothing reports it. The cause is a thread race around the matrix unit in one widely used backend; fewer threads, chosen per chip, remove it at 6--11\% extra time instead of the 2$\times$ of the obvious fix. Two further silent faults---a clock date inside the prompt and a case-sensitive grammar---change answers in the same quiet way. An agent whose code keeps the last word absorbs most of this; a benchmark does not.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

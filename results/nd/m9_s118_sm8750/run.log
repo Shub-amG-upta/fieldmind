@@ -1,0 +1,30 @@
+2026-11-21 23:57:21 M9-S118 driver start (sm8750, SM8750); waiting for: run_m9_s117.sh
+2026-11-22 00:19:25 M9-S118 driver start (sm8750, SM8750); watchdog 105.0 C; waiting for: run_m9_s117.sh
+2026-11-22 01:39:31 smoke lane: hwinfo: threads 6; offloaded 27/27 layers
+{"ok": 1}
+2026-11-22 01:39:38 smoke ok: prefill 836 decode 300 latency_ms 6574.3
+2026-11-22 01:49:41 cooled to 35.3 C
+2026-11-22 01:49:43 LITE lane: hwinfo: threads 6; offloaded 27/27 layers
+2026-11-22 01:49:46 LITE start (llama.cpp NPU, 60-token answers, cool, 15 reps) cpu_max_c=36.5
+{"ok": 300}
+2026-11-22 01:57:05 LITE end: rows 300; cpu_max_c=86.9; hottest logged 105.4 C
+2026-11-22 02:07:08 cooled to 34.9 C
+2026-11-22 02:07:11 MEDIUM lane: hwinfo: threads 6; offloaded 27/27 layers
+2026-11-22 02:07:14 MEDIUM start (llama.cpp NPU, 150-token answers, cool, 30 reps) cpu_max_c=36.5
+2026-11-22 02:43:22 G: MEDIUM hung (server stopped answering at task 7064, ~02:10, just after the 103.1 C peak; 6 calls timed out at 300 s, /health still ok). Driver and lane stopped by G at 02:43:22; 49 ok rows kept; lane log saved as MEDIUM.lane_at_hang.log. Not rerun (S decides).
+2026-11-22 08:53:36 G: note 1 steps: MEDIUM try 1 kept as MEDIUM_try1_* (not counted); rerunning MEDIUM + VERY HARD
+2026-11-22 08:53:36 M9-S118 driver start (sm8750, SM8750); watchdog 105.0 C; waiting for: none-xyz
+2026-11-22 08:53:36 smoke ok: prefill 836 decode 300 latency_ms 6574.3
+2026-11-22 08:53:36 LITE done before, skipped
+2026-11-22 09:01:32 cooled to 35.7 C
+2026-11-22 09:01:34 MEDIUM lane: hwinfo: threads 6; offloaded 27/27 layers
+2026-11-22 09:01:37 MEDIUM start (llama.cpp NPU, 150-token answers, cool, 30 reps) cpu_max_c=37.6
+{"ok": 600, "hung": false, "attempted_through": 600}
+2026-11-22 09:38:30 MEDIUM end: rows 600; cpu_max_c=89.6; hottest logged 107.7 C
+2026-11-22 09:38:33 VERY_HARD lane: hwinfo: threads 6; offloaded 27/27 layers
+2026-11-22 09:38:36 VERY_HARD start (llama.cpp NPU, 300-token answers, hot, 30 reps) cpu_max_c=83.4
+2026-11-22 09:39:09 WATCHDOG: cpu_max_c 106.9 >= 105.0 C, stopping the lane
+{"ok": 7, "error": 3, "hung": true, "attempted_through": 10}
+2026-11-22 09:39:09 VERY_HARD: calls failing after the watchdog stop; no restart
+2026-11-22 09:39:13 VERY_HARD end: rows 10; cpu_max_c=88.4; hottest logged 106.9 C
+2026-11-22 09:39:14 M9-S118 done (sm8750): llama.cpp NPU varies from tier MEDIUM {'LITE': 'holds', 'MEDIUM': 'varies', 'VERY_HARD': 'fails'} | contrast { "LITE": "no contrast: both hold", "MEDIUM": "contrast: llama.cpp varies, LiteRT holds", "VERY_HARD": "reverse: LiteRT varies, llama.cpp holds (failed calls: llama.cpp)"}

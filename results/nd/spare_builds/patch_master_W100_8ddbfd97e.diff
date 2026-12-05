@@ -1,0 +1,26 @@
+From 8ddbfd97e7eac566880c86d422f860cc3777560f Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <pranav.gangwal@gmail.com>
+Date: Sun, 15 Nov 2026 02:02:14 +0530
+Subject: [PATCH] nd W100 on master adde94c11: 100 us wait before the HMX
+ output copy
+
+---
+ ggml/src/ggml-hexagon/htp/matmul-ops.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index fb15310cf..9a7df7ba2 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -2420,6 +2420,8 @@ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst,
+                                               int n_rows, int n_cols, int dst_stride, uint32_t src2_stride, int dst_cols, int n_hvx) {
+     if (n_rows <= 0) return;
+ 
++    { uint64_t nd_t0 = HAP_perf_get_time_us(); while (HAP_perf_get_time_us() - nd_t0 < 100) { } }  // nd W100 on master: wait 100 us before reading HMX output
++
+     uint32_t n_blocks = hmx_ceil_div((uint32_t) n_cols, 32);
+     if (n_hvx > 1 && n_blocks >= (uint32_t)n_hvx) {
+         struct fastdiv_values n_hvx_div = (n_hvx == (int)ctx->n_hvx) ? ctx->n_hvx_div : init_fastdiv_values(n_hvx);
+-- 
+2.54.0 (Apple Git-157)
+

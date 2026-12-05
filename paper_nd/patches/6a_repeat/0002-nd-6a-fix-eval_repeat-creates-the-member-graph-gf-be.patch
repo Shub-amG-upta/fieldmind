@@ -1,0 +1,37 @@
+From 63ec5dac9c9f3b9688780161d56e55224cbd3836 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Sun, 15 Nov 2026 07:31:58 +0530
+Subject: [PATCH 2/2] nd #6a fix: eval_repeat creates the member graph gf
+ before build_graph() (some tests, e.g. test_moe_reduce, build into it); fixes
+ the segfault at the end of the eval list, so the perf cases run; on top of
+ 55dac3750
+
+---
+ tests/test-backend-ops.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
+index 60269a00f..8b3a0e993 100644
+--- a/tests/test-backend-ops.cpp
++++ b/tests/test-backend-ops.cpp
+@@ -1584,6 +1584,7 @@ struct test_case {
+         ggml_context_ptr ctx(ggml_init(params));
+         GGML_ASSERT(ctx);
+         ggml_context_ptr ctx_weights(use_weights ? ggml_init(params) : nullptr);
++        gf = ggml_new_graph_custom(ctx.get(), graph_nodes, false);   // nd #6a fix: some build_graph() use the member gf (e.g. test_moe_reduce)
+         ggml_tensor * out = build_graph(ctx.get(), ctx_weights.get());
+         current_op_name = op_desc(out);
+         if (!matches_filter(out, op_names_filter)) {
+@@ -1607,8 +1608,7 @@ struct test_case {
+         if (ctx_weights) {
+             initialize_tensors(ctx_weights.get());
+         }
+-        ggml_cgraph * gf = ggml_new_graph_custom(ctx.get(), graph_nodes, false);
+-        ggml_build_forward_expand(gf, out);
++        ggml_build_forward_expand(gf, out);   // nd #6a fix: the member graph created before build_graph()
+         std::vector<std::pair<ggml_tensor *, std::vector<uint8_t>>> snap;
+         auto take = [&](ggml_context * c) {
+             for (ggml_tensor * t = ggml_get_first_tensor(c); t != NULL; t = ggml_get_next_tensor(c, t)) {
+-- 
+2.54.0 (Apple Git-157)
+

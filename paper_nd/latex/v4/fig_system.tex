@@ -1,0 +1,159 @@
+% Figure 2: the whole system on one page width (scale reference: Shubham's screenshot of 1 Dec 2026, a three-panel overview figure).
+% Panel (a): why the same prompt gives different answers. Panel (b): where the race sits in one HMX multiply. Panel (c): the toolkit.
+% Every number in this figure is in the text (Sections 4-7) with its source run.
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\small, >=Stealth,
+  panel/.style={draw=black!25, rounded corners=4pt, line width=0.6pt, fill=black!1.5},
+  ptitle/.style={font=\sffamily\bfseries\large, anchor=north west},
+  pnum/.style={circle, fill=black!80, text=white, font=\sffamily\bfseries\small, inner sep=1.6pt, minimum size=5mm},
+  snum/.style={circle, fill=#1, text=white, font=\sffamily\bfseries\scriptsize, inner sep=1pt, minimum size=4.2mm},
+  stitle/.style={font=\sffamily\bfseries, text=#1, anchor=west},
+  box/.style={draw=#1, fill=#1!8, rounded corners=2pt, line width=0.8pt, align=center, inner sep=3pt},
+  prompt/.style={draw=black!45, fill=white, rounded corners=1pt, minimum width=10mm, minimum height=8mm, align=center, font=\sffamily\scriptsize},
+  ans/.style={draw=black!45, fill=white, minimum width=6.5mm, minimum height=5.5mm, font=\sffamily\scriptsize\bfseries},
+  arr/.style={->, line width=0.8pt, black!60},
+  racearr/.style={->, line width=1.0pt, racered},
+  note/.style={font=\sffamily\scriptsize, text=black!70, align=center},
+  thr/.style={draw=fixorange, fill=fixorange!12, rounded corners=1pt, minimum width=6mm, minimum height=4.2mm, font=\sffamily\tiny, inner sep=1pt}]
+
+% ---------------------------------------------------------------- legend
+\node[anchor=west] (lg) at (0,0.55) {%
+  \tikz{\node[box=npublue, minimum width=4mm, minimum height=3mm]{};} NPU engines (DMA, HMX)\quad
+  \tikz{\node[box=fixorange, minimum width=4mm, minimum height=3mm]{};} HVX threads (the NPU's own vector threads)\quad
+  \tikz{\node[box=racered, minimum width=4mm, minimum height=3mm]{};} Where the race strikes\quad
+  \tikz{\node[box=toolgreen, minimum width=4mm, minimum height=3mm]{};} Our tools\quad
+  \tikz{\node[box=ctrlgray, minimum width=4mm, minimum height=3mm]{};} Paths that repeat exactly};
+
+% ================================================================ panel (a)
+\draw[panel] (0,0) rectangle (8.6,-8.3);
+\node[pnum] at (0.45,-0.45) {a};
+\node[ptitle] at (0.8,-0.15) {Same prompt, different answers};
+
+% row 1
+\node[snum=ctrlgray] at (0.45,-1.35) {1};
+\node[stitle=black!70] at (0.75,-1.35) {CPUs, GPUs, other vendors' NPUs};
+\node[prompt] (p1) at (1.0,-2.3) {Prompt\\ (fixed)};
+\node[box=ctrlgray, minimum width=27mm, minimum height=9mm] (m1) at (3.6,-2.3) {Same model file\\ one request at a time};
+\node[ans] (a1x) at (6.3,-2.05) {A}; \node[ans] (a1y) at (6.3,-2.6) {A};
+\draw[arr] (p1) -- (m1); \draw[arr] (m1.east) -- (a1x.west); \draw[arr] (m1.east) -- (a1y.west);
+\node[note, anchor=west] at (6.8,-2.3) {\textcolor{toolgreen}{\large\ding{51}} Every run\\ the same};
+
+% row 2
+\node[snum=racered] at (0.45,-3.55) {2};
+\node[stitle=racered] at (0.75,-3.55) {Qualcomm Hexagon NPU, default settings};
+\node[prompt] (p2) at (1.0,-4.5) {Prompt\\ (fixed)};
+\node[box=npublue, minimum width=27mm, minimum height=9mm] (m2) at (3.6,-4.5) {Each matrix multiply split\\ across 4 or 6 HVX threads};
+\node[ans] (a2x) at (6.3,-4.25) {A}; \node[ans, draw=racered, text=racered] (a2y) at (6.3,-4.8) {B};
+\draw[arr] (p2) -- (m2); \draw[arr] (m2.east) -- (a2x.west); \draw[racearr] (m2.east) -- (a2y.west);
+\node[note, anchor=west] at (6.8,-4.5) {\textcolor{racered}{\large\ding{55}} A race flips\\ a near tie};
+\node[note] at (3.6,-5.35) {No error code, a fluent answer, worse when the chip is hot};
+
+% row 3
+\node[snum=toolgreen] at (0.45,-6.25) {3};
+\node[stitle=toolgreen] at (0.75,-6.25) {With our fix (HMX multiplies on one thread)};
+\node[prompt] (p3) at (1.0,-7.2) {Prompt\\ (fixed)};
+\node[box=toolgreen, minimum width=27mm, minimum height=9mm] (m3) at (3.6,-7.2) {Each matrix multiply\\ on 1 HVX thread};
+\node[ans] (a3x) at (6.3,-6.95) {A}; \node[ans] (a3y) at (6.3,-7.5) {A};
+\draw[arr] (p3) -- (m3); \draw[arr] (m3.east) -- (a3x.west); \draw[arr] (m3.east) -- (a3y.west);
+\node[note, anchor=west] at (6.8,-7.2) {\textcolor{toolgreen}{\large\ding{51}} The model's\\ own answer};
+\node[note] at (3.6,-8.0) {1.06 to 1.10$\times$ time on three Hexagon generations};
+
+% ================================================================ panel (b)
+\draw[panel] (8.9,0) rectangle (21.6,-8.3);
+\node[pnum] at (9.35,-0.45) {b};
+\node[ptitle] at (9.7,-0.15) {Where the race sits inside one HMX matrix multiply in llama.cpp};
+
+% CPU side
+\node[box=ctrlgray, minimum width=20mm, minimum height=24mm, align=center] (cpu) at (10.15,-3.25) {\textbf{CPU}\\[2pt] App or agent\\[1pt]$\downarrow$\\ llama-server\\[1pt]$\downarrow$\\ Queue to NPU};
+\draw[->, line width=1pt, black!60] (cpu.east) -- (11.8,-3.25);
+
+% NPU frame
+\draw[draw=npublue, line width=1pt, rounded corners=3pt, fill=npublue!3] (11.8,-1.0) rectangle (21.35,-5.55);
+\node[font=\sffamily\bfseries, text=npublue, anchor=north west] at (11.9,-1.05) {Hexagon NPU (v73, v75, v79)};
+% step labels
+\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (13.0,-1.75) {Load};
+\node[note, font=\sffamily\scriptsize\bfseries, text=fixorange] at (15.6,-1.75) {Dequantize};
+\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (18.05,-1.75) {Multiply};
+\node[note, font=\sffamily\scriptsize\bfseries, text=fixorange] at (20.62,-1.75) {Copy out};
+% load: DMA writes weights into VTCM
+\node[box=npublue, minimum width=19mm, minimum height=8mm] (dma) at (13.0,-2.38) {DMA engine\\ \scriptsize 4-bit weights};
+\node[box=npublue, minimum width=19mm, minimum height=7mm] (vtcm) at (13.0,-3.6) {VTCM\\ \scriptsize On-chip memory};
+\draw[arr] (dma) -- node[right, note, font=\sffamily\tiny]{Writes} (vtcm);
+% dequantize: 4 or 6 HVX threads (bracketed group)
+\foreach \i/\y in {0/-2.2,1/-2.65,2/-3.1,3/-3.55} { \node[thr] (dq\i) at (15.6,\y) {HVX thread \i}; }
+\draw[line width=0.8pt, fixorange] (14.97,-2.2) -- (14.85,-2.2) -- (14.85,-3.55) -- (14.97,-3.55);
+\draw[line width=0.8pt, fixorange] (16.23,-2.2) -- (16.35,-2.2) -- (16.35,-3.55) -- (16.23,-3.55);
+\node[note] at (15.6,-3.98) {4 or 6 HVX threads};
+\draw[racearr] (vtcm.east |- 0,-3.45) -- (14.85,-3.45);
+\node[snum=racered, inner sep=0.5pt, minimum size=3.6mm] at ($(vtcm.east |- 0,-3.45)!0.5!(14.85,-3.45) + (0,0.32)$) {1};
+\node[thr, minimum width=17mm] (act) at (15.6,-4.85) {Activations$\to$16-bit};
+% multiply: HMX
+\node[box=npublue, minimum width=19mm, minimum height=13mm] (hmx) at (18.05,-2.875) {\textbf{HMX}\\ Matrix unit\\ \scriptsize Adds each tile\\ \scriptsize in a fixed order};
+\draw[arr] (16.35,-2.875) -- (hmx.west);
+\node[note, font=\sffamily\tiny, anchor=south] at ($(16.35,-2.875)!0.5!(hmx.west) + (0,0.04)$) {16-bit};
+\draw[arr] (act.east) -| (hmx.south);
+% copy out: 4 or 6 HVX threads (bracketed group)
+\foreach \i/\y in {0/-2.2,1/-2.65,2/-3.1,3/-3.55} { \node[thr] (oc\i) at (20.62,\y) {HVX thread \i}; }
+\draw[line width=0.8pt, fixorange] (19.99,-2.2) -- (19.87,-2.2) -- (19.87,-3.55) -- (19.99,-3.55);
+\draw[racearr] (hmx.east) -- (19.87,-2.875);
+\node[snum=racered, inner sep=0.5pt, minimum size=3.6mm] at ($(hmx.east)!0.5!(19.87,-2.875) + (0,0.32)$) {2};
+\node[note] at (20.62,-4.05) {Result back\\ to memory};
+
+% race markers
+\node[draw=racered, fill=racered!10, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=69mm, minimum height=12mm, anchor=north west] (race) at (9.25,-5.8) {\textbf{\textcolor{racered}{The race.}} One thread sees that the DMA engine \textcolor{racered}{\textbf{(1)}} or HMX \textcolor{racered}{\textbf{(2)}} has finished writing, and the other HVX threads start reading. A thread can read a tile before the write has landed. Mostly in the feed-forward multiplies.};
+\node[draw=black!40, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=44mm, minimum height=12mm, anchor=north east] (dec) at (21.25,-5.8) {\textbf{Decided by} the number of HVX threads, the prompt pass and heat. \textbf{Fix A} runs every HVX step of the multiply on one thread.};
+
+\node[draw=black!30, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=118mm, anchor=north west] at (9.25,-7.2) {\textbf{Other runtimes on the same NPU} (Genie, LiteRT) run closed QNN kernels, so we report only their triggers. Genie changes when hot or when processes overlap, LiteRT when two processes share the NPU.};
+
+% ================================================================ panel (c)
+\draw[panel] (0,-8.6) rectangle (21.6,-15.1);
+\node[pnum] at (0.45,-9.05) {c};
+\node[ptitle] at (0.8,-8.75) {Our toolkit};
+
+% c1 prevent
+\node[snum=toolgreen] at (0.45,-9.95) {1};
+\node[stitle=toolgreen] at (0.75,-9.95) {Prevent with two fixes};
+\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fa) at (0.4,-10.4) {\textbf{Fix A.} HMX multiplies on one thread, a one-line patch. Holds on v73, v75, v79 and returns the model's own answer. \textbf{1.06--1.10$\times$} time.};
+\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fb) at (0.4,-12.5) {\textbf{Fix B.} Fewest safe HVX threads (1 on v75, 3 on v79). A setting, no rebuild, repeatable. \textbf{1.07--2.1$\times$} time.};
+
+% c2 predict
+\node[snum=toolgreen] at (5.75,-9.95) {2};
+\node[stitle=toolgreen] at (6.05,-9.95) {Predict with a risk model};
+\node[box=toolgreen, text width=44mm, align=center, anchor=north west] (rm) at (5.7,-10.4) {$P(\text{changed}) = \sigma\!\left(a + b\,\frac{T-60}{10} - c\,\frac{\text{wait}}{100}\right)$\\[3pt] \scriptsize $T$ is the chip temperature at the call (\textdegree C)\\ \scriptsize Wait is the delay at the hand-off ($\mu$s)};
+\begin{scope}[shift={(6.0,-14.2)}]
+  \draw[->, black!50] (0,0) -- (4.3,0) node[right, note]{$T$};
+  \draw[->, black!50] (0,0) -- (0,1.55) node[above, note]{$P$};
+  \draw[toolgreen, line width=1pt, domain=0:4.1, samples=40] plot (\x, {1.35/(1+exp(-2.0*(\x-1.6)))});
+  \draw[toolgreen!50, line width=1pt, dashed, domain=0:4.1, samples=40] plot (\x, {1.35/(1+exp(-2.0*(\x-2.9)))});
+  \node[note, anchor=west] at (2.2,0.35) {Longer wait};
+  \node[note, anchor=north west, text width=44mm, align=left] at (-0.3,-0.15) {Fitted once per chip, then held on held-out runs and on the next day};
+\end{scope}
+
+% c3 detect
+\node[snum=toolgreen] at (11.15,-9.95) {3};
+\node[stitle=toolgreen] at (11.45,-9.95) {Detect and fix with NDGuard};
+\node[box=ctrlgray, minimum width=13mm, minimum height=8mm] (app) at (11.85,-11.2) {App or\\ agent};
+\node[box=toolgreen, minimum width=17mm, minimum height=8mm] (ng) at (14.15,-11.2) {\textbf{NDGuard}};
+\node[box=npublue, minimum width=14mm, minimum height=8mm] (srv) at (16.55,-11.2) {NPU\\ runtime};
+\draw[arr] (app) -- (ng); \draw[arr] (ng) -- (srv);
+\node[box=toolgreen, text width=29mm, align=center] (can) at (12.75,-13.0) {Every 20 calls, send a canary prompt twice};
+\node[diamond, draw=toolgreen, fill=toolgreen!8, aspect=2.2, inner sep=1pt, font=\sffamily\scriptsize, line width=0.8pt] (eq) at (15.55,-13.0) {Equal?};
+\draw[arr] (ng.south) -- ++(0,-0.6) -| (can.north);
+\draw[arr] (can) -- (eq);
+\node[note, anchor=west] at (eq.east) {Yes, serve};
+\node[box=racered, text width=54mm, align=left, anchor=north] (rem) at (14.55,-13.6) {\textbf{No, apply a remedy.} For llama.cpp, restart with Fix A. For LiteRT, stop the second NPU process.};
+\draw[racearr] (eq.south) -- (eq.south |- rem.north);
+
+% c4 test
+\node[snum=toolgreen] at (18.0,-9.95) {4};
+\node[stitle=toolgreen] at (18.3,-9.95) {Test any device};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t1) at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back.};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t2) at ([yshift=-1.5mm]t1.south west) {\textbf{Phone checker.} No root. Tests one, then two NPU processes.};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t3) at ([yshift=-1.5mm]t2.south west) {\textbf{Race-free answer test.} Do changes recur or are they one-offs?};
+\end{tikzpicture}}
+\caption{The paper on one page. (a) The same prompt gives the same answer on CPUs, GPUs and other vendors' NPUs, but can flip on the Hexagon NPU at default settings, and repeats again with our fix. (b) In llama.cpp the variation sits at two hand-offs inside each HMX matrix multiply. (c) The toolkit we build and evaluate, with two fixes, a risk model, NDGuard and device tests.}
+\label{fig:system}
+\Description{A three-panel overview diagram. Panel a contrasts three cases: other processors give the same answer A twice, the Hexagon NPU at its default gives A and then B, and the fix gives A twice. Panel b shows the CPU sending work to the NPU, where a DMA engine copies weights into on-chip memory, four HVX threads dequantize them, the HMX unit multiplies, and HVX threads copy the output, with the two hand-offs marked as where the race strikes. Panel c shows the toolkit: two fixes, the risk model equation with a sketch of risk rising with temperature, NDGuard as a proxy between the app and the runtime that sends a canary prompt twice every 20 calls and applies a remedy when the answers differ, and three device tests.}
+\end{figure*}

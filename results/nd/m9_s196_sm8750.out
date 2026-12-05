@@ -1,0 +1,19 @@
+A_a {"A": {"rows": 200, "answered": 200, "prompts_varying": 0}}
+B_a {"A": {"rows": 200, "answered": 200, "prompts_varying": 0}}
+C_a {"A": {"rows": 200, "answered": 192, "prompts_varying": 4}, "B": {"rows": 200, "answered": 192, "prompts_varying": 2}, "overlap": 1.0}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/gaganreddy/projects/fieldmind/bench/nd_queue_followups.py", line 331, in <module>
+    set(result) == ({"A", "B", "overlap"} if label.startswith("C") else {"A"}) and
+    ^^
+  File "/Users/gaganreddy/projects/fieldmind/bench/nd_queue_followups.py", line 319, in main
+    results["questions"] = {
+           ^^^^^^^^^^^^^^^^^
+        str(req["id"]): token_summary([row for row in rows["A"] if row["id"] == req["id"]])
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaganreddy/projects/fieldmind/bench/nd_queue_followups.py", line 187, in run_arm
+    finished_first.set()
+    ^^^^^^^^^^
+  File "/Users/gaganreddy/projects/fieldmind/bench/nd_queue_followups.py", line 104, in preflight
+RuntimeError: SM8750 is not attached on its registered serial

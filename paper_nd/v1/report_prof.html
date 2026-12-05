@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>Progress report</title></head>
+<body>
+
+<h1>FieldMind: LLM Agents on Phone NPUs — Progress Report</h1>
+<div class="sub">For Prof. Priyesh Shukla · requested by TA Aryama Murthy · Gagan Adithya Reddy and Shubham Gupta · 19 Nov 2026 · Embedded Systems Workshop, Lab 2, Project 4 · accompanies "Paper draft v1"</div>
+
+<div class="idea"><b>In one paragraph.</b> We built an offline fault-monitoring agent (FieldMind) whose LLM runs on the Hexagon NPU of two Snapdragon development boards, and set out to study how to schedule its model calls across NPU and CPU. On the way we found that the NPU does not return the same answer to the same prompt at temperature 0. This is now the core of a paper for MobiSys 2027 (abstract 27 Nov, paper 4 Dec): how often it happens, where in the kernel it comes from, a fix per chip with its cost, two further silent faults outside the kernel, and what the LLM actually contributes inside the agent. Everything rests on two boards of two chip generations, and the fix differs between them. <b>We would like to ask for more NPU devices</b> (section 7) to show the result holds beyond these two.</div>
+
+<div class="cols">
+
+<h2>1 What we built</h2>
+<ul>
+<li><b>The agent (FieldMind).</b> A tick-based monitoring system for a 67 t/h AFBC boiler. Code turns raw sensor readings into facts, retrieves candidate causes from a case library, and keeps a belief over causes. An LLM diagnostician (NPU) and verifier (CPU) weigh the evidence. A gate checks every fact the model cites, and actions come only from a fixed catalogue: the model never sees raw numbers and never has the last word.</li>
+<li><b>Three plants:</b> a synthetic boiler (physics-based simulator, checked against 5 days of real boiler data), the Tennessee Eastman process (simulated), and the Cranfield multiphase rig (public, real).</li>
+<li><b>Two boards:</b> Qualcomm QIDK SM8650 (8 Gen 3, Hexagon v75) and SM8750 (8 Elite, v79). llama.cpp is pinned to one commit, and our own builds come from one Docker image. Model files are made with our own clean 4-bit recipe, because published "Q4_0" files are not pure and fall back to the CPU. Two persistent model servers (NPU lane, CPU lane) are driven from the laptop.</li>
+<li><b>Method.</b> Every experiment is registered in the repository before its first call: arms, measure, reading rules and the expected result. Arms run palindromically with cooling between them, and negative results are kept. The record so far is <b>448 arms and 76,604 model calls</b> in the NPU study alone, every one re-checked on 19 Nov.</li>
+</ul>
+
+<h2>2 Results: the NPU (part A of the paper)</h2>
+<table>
+<tr><th>question</th><th>answer</th></tr>
+<tr><td>Does the same prompt give the same answer?</td><td class="r">No. output probabilities vary on 90–94 of 100 agent prompts over 3 repeats and the reply text on 17–18 (v79); GSM8K accuracy 0.13–0.63 across identical runs; up to 88 % garbage on 2,500-token prompts</td></tr>
+<tr><td>On other hardware?</td><td>Board CPU, Apple GPU and Qualcomm Genie: repeatable on the same prompts. So it is a software fault in one backend.</td></tr>
+<tr><td>Which models?</td><td>8 models varied (5 of 6 extra models on v79, 3 of 6 on v75), plus 8-bit Llama and the Phi model that others reported failing</td></tr>
+<tr><td>Where?</td><td>In the prompt pass (99.5 % of cases), only when the HMX matrix unit is used (above 4 rows), and only with several HVX threads. Single operations are repeatable; the fault needs the full graph. Any pause between layers reduces it in proportion.</td></tr>
+<tr><td>Fix (v79)</td><td class="g">3 threads: 0 odd calls in 1,998; 1.08–1.11× time</td></tr>
+<tr><td>Fix (v75)</td><td class="g">Cap only the HMX phase at 1 thread: 0 / 20 varying in both passes, 1.06× time (1 thread everywhere: 2.0×)</td></tr>
+<tr><td>Upstream</td><td>Persists on the newest llama.cpp master; an upstream fix does not remove it</td></tr>
+</table>
+
+<h2>3 Results: inside the agent (part B)</h2>
+<table>
+<tr><th>finding</th><th>numbers</th></tr>
+<tr><td>The LLM copies the code's first guess</td><td>Line 1 picked in 91–99 % of answers (4/8/16-bit), 87–97 % after shuffling. Accuracy with vs without the model: Cranfield 0.524 / 0.524; TEP 0.475 / 0.477</td></tr>
+<tr><td>It helps where the code is unsure</td><td>+0.19 [+0.02, +0.35] on unsure ticks; +0.01 on clear ticks</td></tr>
+<tr><td>Gate on the board (SM8650, 34 episodes)</td><td class="g">Accuracy kept (+0.003 [−0.005, +0.013]); 33 % fewer model calls, 31 % less time</td></tr>
+<tr><td>"Yes-man" verifier</td><td>A lowercase-only grammar forced 4-bit answers against the model's own preference (88 % of calls). The fix cut the 4-bit "yes" bias from +0.32 to +0.04 (Mac) and from +0.23 to +0.08 (NPU)</td></tr>
+<tr><td>Published LLM diagnoser (FaultExplainer)</td><td>Its evaluation prompt leaks the true fault; Llama 3B uses it (+0.20)</td></tr>
+<tr><td>Effect of the NPU race on decisions</td><td>Over 3,559 ticks: replies changed on 87, top cause on 7, right vs wrong never</td></tr>
+</table>
+<p>We make <b>no claim that the on-device LLM improves diagnosis overall</b>. The accuracy-improving changes we made (e.g. TEP 0.416 → 0.575) are in the deterministic and retrieval layers and are reported as such.</p>
+
+<h2>4 New this week (corrections included)</h2>
+<ul>
+<li><b>The board's date is a hidden input.</b> The chat template writes the board's clock date into every prompt, and the clocks reset on reboot. Changing only the date changes about 1 in 5 replies. This explains our earlier finding that "the CPU changes its answers after a reboot": the boots that differed had different dates, and a later boot on the original date matched exactly (0 / 100). The CPU is therefore a valid reference. We corrected that finding and now pin the date in every run (checked on the board today). A laptop cause check is running.</li>
+<li><b>Cheaper fix on v75</b> (1.06× instead of 2.0×), confirmed by a second build that caps all prompt-pass operations (1.11×).</li>
+<li><b>Delays are not fixes.</b> A per-layer hash that looked like a fix failed when the host got faster (0 / 20 → 83 / 100 varying).</li>
+<li><b>Heat and session length.</b> On v79 with the wait build, no odd calls below 75 °C (0 / 508) against 17 % above 85 °C.</li>
+</ul>
+
+<h2>5 Running now and plan to submission</h2>
+<table>
+<tr><th>when</th><th>SM8650 (v75)</th><th>SM8750 (v79)</th></tr>
+<tr><td>19 Nov</td><td>cheap fix over 300 calls; then the agent at default vs fix (18 episodes × 2); long prompts and multi-turn chats</td><td>1-thread fix over 300 calls; cheap-fix variants (cap 1, prompt-pass cap)</td></tr>
+<tr><td>20–22 Nov</td><td>fix under CPU load; heat vs session age</td><td>the agent at default vs fix; an 8B model across two NPU sessions; seeded sampling</td></tr>
+<tr><td>23–26 Nov</td><td colspan="2">write-up: sections updated from these runs; abstract submitted 27 Nov</td></tr>
+<tr><td>27 Nov–4 Dec</td><td colspan="2">remaining runs (on new devices if available), figures, related-work check, full paper 4 Dec</td></tr>
+</table>
+
+<h2>6 The original research question (scheduling)</h2>
+<p>The lab project asks how to schedule heterogeneous agentic LLM workloads across NPU, CPU and DSP under latency and power limits. The scheduler, a real-time engine with four policies and a study runner are built and tested on the laptop. The board steps have not been run, because the repeatability problem had to be settled first: a schedule that moves calls between lanes is only meaningful if each lane gives a stable answer. Two findings now feed it directly:
+<ul>
+<li>The cost of each fix sets the NPU lane's real speed.</li>
+<li>The gate shows that a third of the calls can be skipped.</li>
+</ul>
+<b>Energy remains open.</b> The boards' fuel gauge barely responds to load (about +0.03 W at full CPU load), so energy per answer cannot be resolved on v79.</p>
+
+<h2>7 Request: more NPU devices</h2>
+<p>Every NPU result above comes from one board of each of two chip generations, and the two behave differently: the cheap fix works on v75 but not on v79, and the threshold wait works on one and not the other. A reviewer's first question will be whether this holds on other chips. Our builds already include the NPU libraries for v73 and v81, so a new Snapdragon device can be measured within a day with the same scripts.</p>
+<table>
+<tr><th>device</th><th>what it answers</th><th>priority</th></tr>
+<tr><td>Snapdragon 8 Gen 2 (SM8550, Hexagon v73) phone or dev kit</td><td>an older generation: does the race, and which fix, carry over?</td><td class="b">1</td></tr>
+<tr><td>Snapdragon 8 Elite Gen 5 (SM8850, v81)</td><td>the newest generation: is it fixed in hardware or still present?</td><td class="b">1</td></tr>
+<tr><td>A second unit of SM8650 or SM8750</td><td>board-to-board variation of the same chip; parallel runs to finish on time</td><td>2</td></tr>
+<tr><td>A retail phone with one of these chips</td><td>production firmware and thermal limits, not a dev board</td><td>2</td></tr>
+<tr><td>A USB power monitor (inline, per-second W)</td><td>energy per answer, which the dev boards' fuel gauge cannot measure</td><td>2</td></tr>
+<tr><td>A non-Qualcomm NPU phone (MediaTek Dimensity or Google Tensor)</td><td>whether this is specific to one vendor's stack</td><td>3</td></tr>
+</table>
+<p>Even one device of priority 1 before 27 Nov would let the abstract say "three generations"; two would make the generality claim much stronger.</p>
+
+<h2>8 What we cannot claim yet</h2>
+<ul>
+<li>The exact race (which threads, which buffer) is not identified, and it differs by chip.</li>
+<li>No energy figures on v79; on v75 only as read from the fuel gauge.</li>
+<li>The plant data is synthetic or simulated, except the Cranfield rig; the agent is advisory and never acts on a plant.</li>
+<li>The agent-level effect of the race is small (7 of 3,559 ticks), because the deterministic layers absorb most of it. The paper says so rather than overstating it.</li>
+</ul>
+
+</div>
+<div class="foot"><b>Asks:</b>
+(1) feedback on the paper draft's framing (one combined paper: the NPU race plus what the LLM does in the agent);
+(2) <b>one or more additional Snapdragon devices</b>, ideally v73 and v81, plus a power monitor;
+(3) author order and the advisor's role on the paper, to settle before the 27 Nov abstract.</div>
+</body></html>

@@ -1,0 +1,154 @@
+W0000 00:00:1695320198.874360    5493 litert_lm_loader.h:158] TFLite model type: TF_LITE_VISION_ENCODER not found for backend constraints. Skipping.
+W0000 00:00:1695320198.874527    5493 litert_lm_loader.h:158] TFLite model type: TF_LITE_AUDIO_ENCODER_HW not found for backend constraints. Skipping.
+W0000 00:00:1695320198.874546    5493 litert_lm_loader.h:174] TFLite model type: TF_LITE_VISION_ENCODER not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1695320198.874559    5493 litert_lm_loader.h:174] TFLite model type: TF_LITE_AUDIO_ENCODER_HW not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10a40, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f11060, name=LiteRT GPU
+INFO: [gpu_registry.cc:109] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10b90, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorInvalidArgument.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10ea0, name=LiteRT GPU
+INFO: [gpu_registry.cc:109] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10b20, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1695320198.875535    5493 llm_litert_npu_compiled_model_executor.cc:2211] Detected NPU prefill size: 128 (signature "prefill_128").
+WARNING: [compiled_model.cc:821] Compiler plugin path is provided in the environment, but the model is pre-compiled. Plugins won't be applied.
+INFO: [compiled_model.cc:835] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: [dispatch_delegate.cc:98] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:139] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:187] Lazy initializing Dispatch API for GetHooks.
+INFO: [litert_dispatch.cc:160] Loading shared library: /data/local/tmp/llm/nd_litert_npu/qnn250/libLiteRtDispatch_Qualcomm.so
+INFO: [common.h:179] 
+
++------------------------------------------+
+|              ::qnn::Options              |
++------------------------------------------+
+[GENERAL]
+  LogLevel                 : Off(0)
+  BackendType              : Htp(2)
+  Profiling                : Off(0)
+  QnnLibDir                :
+  DspSkelDir               :
+  UseInt64BiasAsInt32      : true
+  EnableWeightSharing      : false
+  EnableJustInTime         : false
+  GraphPriority            : Default(0)
+  GraphIOTensorMemType     : MemHandle(1)
+  CustomOpPackage          :
+    name                   :
+    interface_provider     :
+    compile_package_path   :
+    dispatch_package_path  :
+    target                 :
+    GraphTransform         :
+[HTP]
+  UseConvHMX               : true
+  UseFoldReLU              : true
+  HtpDlbc                  : false
+  HtpDlbcWeights           : false
+  HtpPPoint                : 0
+  HtpPerformanceMode       : Burst(2)
+  HtpPerfCtrlMode          : Manual(0)
+  HtpPdSession             : Unsigned(0)
+  VtcmSize                 : 0
+  NumHvxThreads            : 0
+  OptimizationLevel        : HtpOptimizeForInferenceO3(2)
+[IR]
+  IrJsonDir                :
+  DlcDir                   :
+[SAVER]
+  SaverOutputDir           :
+[DSP]
+  DspPerformanceMode       : Default(0)
+  DspPerfCtrlMode          : Manual(0)
+  DspPdSession             : Unsigned(0)
+  DspEncoding              : Static(0)
+[GPU]
+  GpuPerformanceMode       : High(1)
+  GpuPrecision             : Fp16(2)
+[LPAI]
+  LpaiTarget               : Adsp(2)
+  LpaiFps                  : 1
+  LpaiFtrtRatio            : 10
+  LpaiClientPerfType       : Default(0)
+  LpaiCoreAffinityType     : Default(0)
+  LpaiCoreSelection        : 0
+[DEBUG]
+  DumpTensorIds            :
+  SchematicDir             :
+
+INFO: [qnn_manager.cc:508] Configuring ADSP_LIBRARY_PATH with dir: /data/local/tmp/llm/nd_litert_npu/qnn250
+INFO: [qnn_manager.cc:163] Loading qnn shared library from "/data/local/tmp/llm/nd_litert_npu/qnn250/libQnnSystem.so"
+INFO: [qnn_manager.cc:163] Loading qnn shared library from "/data/local/tmp/llm/nd_litert_npu/qnn250/libQnnHtp.so"
+INFO: [qnn_manager.cc:200] Loaded qnn shared library
+INFO: [compiled_model.cc:1041] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 0 ().
+WARNING: [context_binary_info.cc:227] Context binary (2.34.0) is older than the current SDK (2.50.0). Consider regenerating it for optimal performance and compatibility.
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_0
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_1
+INFO: [litert_dispatch_device_context.cc:248] Creating new QNN context for bytecode 0x6cfcc2ba00 (size 527744152)
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 1 ().
+WARNING: [context_binary_info.cc:227] Context binary (2.34.0) is older than the current SDK (2.50.0). Consider regenerating it for optimal performance and compatibility.
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_0
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_1
+INFO: [litert_dispatch_device_context.cc:243] Reusing cached QNN context for bytecode 0x6cfcc2ba00 (size 527744152)
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorInvalidArgument.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10180, name=LiteRT GPU
+INFO: [gpu_registry.cc:109] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400006f13f10d50, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+WARNING: [compiled_model.cc:1425] Failed to get buffer requirements for tensor `kv_cache_v_25`.
+
+WARNING: [compiled_model.cc:1425] Failed to get buffer requirements for tensor `kv_cache_k_25`.
+
+WARNING: [compiled_model.cc:821] Compiler plugin path is provided in the environment, but the model is pre-compiled. Plugins won't be applied.
+INFO: [compiled_model.cc:835] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:98] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:139] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:187] Lazy initializing Dispatch API for GetHooks.
+INFO: [compiled_model.cc:1041] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 1 ().
+WARNING: [context_binary_info.cc:227] Context binary (2.34.0) is older than the current SDK (2.50.0). Consider regenerating it for optimal performance and compatibility.
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_0
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_1
+INFO: [litert_dispatch_device_context.cc:248] Creating new QNN context for bytecode 0x705341a860 (size 188016)
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 4 ().
+WARNING: [context_binary_info.cc:227] Context binary (2.34.0) is older than the current SDK (2.50.0). Consider regenerating it for optimal performance and compatibility.
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_0
+INFO: [context_binary_info.cc:112] Found qnn graph: qnn_partition_1
+INFO: [litert_dispatch_device_context.cc:243] Reusing cached QNN context for bytecode 0x705341a860 (size 188016)
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize 
+VERBOSE: Replacing 2 out of 57 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 0 ().
+VERBOSE: Replacing 12 out of 24 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 2 ().
+VERBOSE: Replacing 3 out of 58 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 3 ().
+VERBOSE: Replacing 12 out of 24 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for subgraph 5 ().
+INFO: [compiled_model.cc:835] Flatbuffer model initialized directly from incoming litert model.
+INFO: [dispatch_delegate.cc:98] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:139] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:187] Lazy initializing Dispatch API for GetHooks.
+INFO: [compiled_model.cc:1041] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize decode_embedder
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize prefill_embedder_128
+W0000 00:00:1695320199.262091    5493 litert_lm_loader.cc:291] Section not found: 
+W0000 00:00:1695320199.262139    5493 litert_lm_loader.h:129] TFLite model for type: TF_LITE_VISION_ENCODER not found. Skipping.
+W0000 00:00:1695320199.262173    5493 litert_lm_loader.cc:291] Section not found: 
+W0000 00:00:1695320199.262213    5493 litert_lm_loader.h:129] TFLite model for type: TF_LITE_AUDIO_ENCODER_HW not found. Skipping.
+NdLiteRtNpu: engine /data/local/tmp/llm/nd_litert_npu/model.litertlm backend=npu(/data/local/tmp/llm/nd_litert_npu/qnn250) loaded in 544 ms, max_pieces=300
+NdLiteRtNpu: 20 calls
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f13f10b90, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f13f11060, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb400006f13f10a40, name=NpuAccelerator

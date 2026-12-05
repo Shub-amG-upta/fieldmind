@@ -414,6 +414,8 @@ Work happens in phases (0 to 5, from the plan's build order). Phase 0 lands on `
 
 ### Rules that must not be broken
 
+- **Never file, open or post anything outside this repo without asking Shubham first** (human rule, 2026-11-16): no GitHub issue, pull request, or comment on llama.cpp or any other outside repository, by any person or Claude session, until Shubham has said yes to that specific post (recorded in `paper_nd/TASKS.md`). Then run the pre-filing safety check at the top of `paper_nd/UPSTREAM_ISSUE_DRAFT.md`. Drafts stay in the repo until then. Autonomy rules ("work without stopping to ask", "no idle machine") never cover posting.
+
 - The single agent in `fieldmind/agent/` is the baseline every multi-agent number is compared against. Do not change
   its behaviour on the `multi-agent` branch. Shared pieces (L1 checks, L6 gate, case library, world-model types,
   evaluator) are reused by importing them, never by copying them.
@@ -479,8 +481,9 @@ bench/harness.py    gains --arch single|multi and --mode lockstep|realtime
 2. Build in small commits. Add or extend tests in `tests/` for every new rule above that the phase touches.
 3. Run the phase's check from the plan's build order. Report the numbers in a table next to the previous phase's.
 4. If a number moves and you cannot say why, stop and say so instead of adjusting things until it looks right.
-5. Commit with the phase name in the message. Do not push.
-6. Work through every step without stopping to ask me. When a decision is needed, choose the more conservative option (the one that changes less, or keeps the old behaviour), record it under "Decisions taken" in the report with your reasoning, and continue. Only stop if a step would delete data, push, or change files outside this repo.
+5. Commit with the phase name in the message. Push the working branch after committing (HUMAN DECISION 2026-11-14: Claude
+   may push `nd-paper`, `bc-runs` and task branches such as `sm8650-*`; never `main`, never a force-push).
+6. Work through every step without stopping to ask me. When a decision is needed, choose the more conservative option (the one that changes less, or keeps the old behaviour), record it under "Decisions taken" in the report with your reasoning, and continue. Only stop if a step would delete data, push to a branch other than the working ones above, or change files outside this repo.
 
 ### Keep/revert rule for single-agent belief steps (Phase 0a)
 

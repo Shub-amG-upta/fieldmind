@@ -1,0 +1,26 @@
+diff --git a/backends/qualcomm/CMakeLists.txt b/backends/qualcomm/CMakeLists.txt
+index d46433e..61805cb 100644
+--- a/backends/qualcomm/CMakeLists.txt
++++ b/backends/qualcomm/CMakeLists.txt
+@@ -366,7 +366,7 @@ if(${CMAKE_SYSTEM_PROCESSOR} MATCHES Hexagon)
+ endif()
+ 
+ # QNN pybind
+-if(${CMAKE_SYSTEM_PROCESSOR} MATCHES "x86_64|AMD64")
++if(${CMAKE_SYSTEM_PROCESSOR} MATCHES "x86_64|AMD64|aarch64")
+   add_subdirectory(
+     ${EXECUTORCH_SOURCE_DIR}/third-party/pybind11
+     ${CMAKE_CURRENT_BINARY_DIR}/pybind11
+diff --git a/examples/qualcomm/oss_scripts/llama/__init__.py b/examples/qualcomm/oss_scripts/llama/__init__.py
+index 4e2b051..6d168e3 100644
+--- a/examples/qualcomm/oss_scripts/llama/__init__.py
++++ b/examples/qualcomm/oss_scripts/llama/__init__.py
+@@ -273,7 +273,7 @@ class Llama3_2_1B_Instruct(LLMModelConfig):
+     instruct_model = False
+     num_sharding = 1
+     masked_softmax = False
+-    seq_mse_candidates = 50
++    seq_mse_candidates = 0  # nd M9-S71 note 1: off for memory (G's Mac); the 3B recipe also uses 0
+     r1 = False
+     r2 = False
+     r3 = False

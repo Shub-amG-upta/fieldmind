@@ -1,0 +1,67 @@
+=== dev_C05_low_cv_coal run 1 of test m9s133_H_a, started 2026-11-22T16:15:42+0530
+backend = llamaserver
+
+Traceback (most recent call last):
+  File "/Users/gaganreddy/projects/fieldmind/run_demo.py", line 325, in <module>
+    main()
+    ~~~~^^
+  File "/Users/gaganreddy/projects/fieldmind/run_demo.py", line 274, in main
+    run = run_episode(ep, cfg, ablate_text=args.ablate_text,
+                      verbose=args.verbose, arch=args.arch,
+                      record_prompts=args.record_prompts,
+                      mode=args.mode, tick_s=args.tick_s,
+                      on_assessment=live)
+  File "/Users/gaganreddy/projects/fieldmind/bench/harness.py", line 235, in run_episode
+    asmt = orch.tick(wm, window, k, ts, now_s=t_end)
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/orchestrator.py", line 198, in tick
+    got = self.scheduler.run_lockstep(now_s)
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/scheduler.py", line 198, in run_lockstep
+    env = job.work()
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/agents/diagnostician.py", line 253, in work
+    env, failed = call_model(
+                  ~~~~~~~~~~^
+        diag.backend, prompt, NAME, self.cap, hint, NAME, tick,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        compact.check_rank_only_shape if self.rank_only
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        else compact.check_diag_answer_shape, repair_template=self.repair,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        log_prompts=diag.log_prompts)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/agents/_call.py", line 21, in call_model
+    reply = backend.generate(prompt, role=role, max_tokens=max_tokens,
+                             mock_hint=hint)
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/lanes.py", line 139, in generate
+    return lane.generate(prompt, role, max_tokens, mock_hint, grammar=grammar)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/multi/lanes.py", line 94, in generate
+    reply = self.backend.generate(prompt, role=role, max_tokens=max_tokens,
+                                  mock_hint=mock_hint, **extra)
+  File "/Users/gaganreddy/projects/fieldmind/fieldmind/runtime/llm_backend.py", line 809, in generate
+    with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 187, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 487, in open
+    response = self._open(req, data)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 504, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1350, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/urllib/request.py", line 1325, in do_open
+    r = h.getresponse()
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 1459, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 336, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "/opt/homebrew/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/lib/python3.14/http/client.py", line 305, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+                             " response")
+http.client.RemoteDisconnected: Remote end closed connection without response

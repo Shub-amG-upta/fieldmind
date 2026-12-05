@@ -206,6 +206,27 @@ def bev_lane(cfg: dict) -> str:
     return lanes[0]
 
 
+
+def npu_lane_env(lane: str) -> list[str]:
+    """nd 7.1 (Shubham, 2026-11-19): ND_LANE_ENV (e.g. "GGML_HEXAGON_NHVX=1", the thread fix) applies to the NPU
+    lane only, checked against bench.board's whitelist. Unset (the default) = the lanes start as before."""
+    if lane != "npu":
+        return []
+    env, _ = board.nd_knobs(os.environ.get("ND_LANE_ENV", ""), "")
+    return env
+
+
+def npu_lane_pkg(lane: str) -> str:
+    """M9-S193 (Shubham, 2026-11-27): ND_LANE_PKG picks a test package for the NPU lane only, e.g.
+    /data/local/tmp/llm/nd_m3/pin-hmxcap (the HMX cap). Only folders under nd_m3/ are accepted. Unset (the default) =
+    the stock package, exactly as before; the CPU lane always uses the stock package."""
+    p = os.environ.get("ND_LANE_PKG", "")
+    if lane != "npu" or not p:
+        return board.DEVICE_PKG
+    if not re.fullmatch(r"/data/local/tmp/llm/nd_m3/[A-Za-z0-9][A-Za-z0-9._-]*", p):
+        raise SystemExit(f"ND_LANE_PKG must be a folder under /data/local/tmp/llm/nd_m3/, got {p!r}")
+    return p
+
 class Test:
     """results/benchmarks/<name>/ and its test.json."""
 
@@ -393,11 +414,17 @@ class Runner(threading.Thread):
         models = self.test.params["models"]
         for lane in lanes:
             self.say(f"starting the {lane.upper()} lane ({models[lane]})")
-            info = board.start_lane(lane, models[lane])
+            nd_env = npu_lane_env(lane)
+            if nd_env:
+                self.say(f"{lane.upper()} lane settings (ND_LANE_ENV): {' '.join(nd_env)}")
+            pkg = npu_lane_pkg(lane)
+            if pkg != board.DEVICE_PKG:
+                self.say(f"{lane.upper()} lane package (ND_LANE_PKG): {pkg}")
+            info = board.start_lane(lane, models[lane], pkg=pkg, nd_env=nd_env)
             if board.wait_health(info["url"], timeout_s=300) is None:
                 raise RuntimeError(f"the {lane} lane did not come up (board log {info['board_log']})")
         logs = {lane: board.lane_log(lane) for lane in lanes}
-        keep = re.compile(r"offload|HTP0 model buffer|n_ctx_slot|n_threads =")
+        keep = re.compile(r"offload|HTP0 model buffer|n_ctx_slot|n_threads =|hwinfo|nd hmxcap")   # hwinfo: HVX threads (nd 7.1)
         text = "".join(f"== {lane} ({models[lane]})\n"
                        + "".join(l + "\n" for l in logs[lane].splitlines() if keep.search(l))
                        for lane in lanes)

@@ -1,0 +1,18 @@
+# SM8750 (serial 1d9c8f40) evictions for M9-S178 r2 space, 2026-11-25 22:49:09 laptop clock. Gagan approved deleting these files. Shubham's storage rule (QUEUE_HANDOFF_2026-11-25): restore each one after M9-S178 r2 and check its sha256 again.
+# board_path size sha256 laptop_copy
+/data/local/tmp/llm/gemma-3-1b-it-qat-F16.gguf 2006573728 d97c8071d8303260bcb962e2473b9a746e7d4000718a9a5776e51de40024306a /Users/gaganreddy/fieldmind-build/gguf/gemma-3-1b-it-qat-F16.gguf
+/data/local/tmp/llm/Qwen2.5-0.5B-Instruct-Q8_0-pure.gguf 531068416 4e54d3d6d0ae447f3146fb5e6ac5af6895b78a7c071a7ffa44fc1573d2ee256d /Users/gaganreddy/fieldmind-build/gguf/Qwen2.5-0.5B-Instruct-Q8_0-pure.gguf
+/data/local/tmp/llm/Qwen3-1.7B-Q8_0-pure.gguf 2165039424 65bb9528644297a1e7ce8e749c866a6003e924739339c2bcff1fb7b10b6d96b3 /Users/gaganreddy/fieldmind-build/gguf/Qwen3-1.7B-Q8_0-pure.gguf
+# gemma-3-1b-it-qat-Q8_0-pure.gguf: already absent from the board at 22:48 (laptop copy at ~/fieldmind-build/gguf/)
+# 2026-11-25 22:49:44: NOT removed. The adb rm for all three was denied by the session's permission check. The files are still on the board; nothing is to be restored.
+# 2026-11-26 00:02:48: Gagan removed all three by hand (adb -s 1d9c8f40 shell rm, literal paths, after the sha check above). Board free 5.8 GB at 00:02. Restore each one after M9-S178 r2 and check its sha256 again.
+# 2026-11-26 00:48:50: Gagan approved removing /data/local/tmp/llm/Llama-3.2-3B-Instruct-Q8_0-pure.gguf after M9-S178 r2 (and its retry) so the three files can be restored; laptop copy ~/fieldmind-build/gguf/Llama-3.2-3B-Instruct-Q8_0-pure.gguf, sha256 to be checked = board before removal.
+
+2026-11-26 02:11:31 (laptop) S178 r2 ended 02:10:13, no retry (queue v24). Experiment model for temporary removal, backup checked before rm:
+  /data/local/tmp/llm/Llama-3.2-3B-Instruct-Q8_0-pure.gguf  size 3421899488  sha256 d91f61aba2e998c3fbfb46a4cd0710e8ed4c9b9fca2d4290f6dfc80ad0738fc2
+  laptop copy ~/fieldmind-build/gguf/Llama-3.2-3B-Instruct-Q8_0-pure.gguf, same sha256. The next queued runs (S184, S160, S161) use the 3B Q4_0, not this file.
+  rm to be run by Gagan (Claude's adb rm is blocked).
+2026-11-26 02:44:31 (laptop) Gagan removed /data/local/tmp/llm/Llama-3.2-3B-Instruct-Q8_0-pure.gguf (seen absent 02:43; board free 5.6 GB). Restore of the three files is scripted at the S184 boundary (results/nd/handover_sm8750_v25.sh).
+2026-11-26 04:53:27 (laptop) restored /data/local/tmp/llm/gemma-3-1b-it-qat-F16.gguf, board sha256 d97c8071d8303260bcb962e2473b9a746e7d4000718a9a5776e51de40024306a equal to the manifest (handover v25)
+2026-11-26 04:53:43 (laptop) restored /data/local/tmp/llm/Qwen2.5-0.5B-Instruct-Q8_0-pure.gguf, board sha256 4e54d3d6d0ae447f3146fb5e6ac5af6895b78a7c071a7ffa44fc1573d2ee256d equal to the manifest (handover v25)
+2026-11-26 04:54:47 (laptop) restored /data/local/tmp/llm/Qwen3-1.7B-Q8_0-pure.gguf, board sha256 65bb9528644297a1e7ce8e749c866a6003e924739339c2bcff1fb7b10b6d96b3 equal to the manifest (handover v25)

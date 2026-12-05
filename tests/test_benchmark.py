@@ -388,3 +388,29 @@ def test_a_mock_run_has_no_board_numbers(first):
     meta = json.loads((d / "dev_C01_wet_coal_multi.summary.json").read_text())["meta"]
     assert meta["live_resources"] is False and meta["resources"] is None
     assert "°C cpu start" not in (d / "RESULTS.md").read_text()
+def test_npu_lane_env_only_on_the_npu_lane_and_whitelisted(monkeypatch):
+    """nd 7.1: ND_LANE_ENV reaches the NPU lane only; unset = no settings; outside the whitelist = refused."""
+    import pytest
+    from bench.benchmark import npu_lane_env
+    monkeypatch.delenv("ND_LANE_ENV", raising=False)
+    assert npu_lane_env("npu") == []
+    monkeypatch.setenv("ND_LANE_ENV", "GGML_HEXAGON_NHVX=1")
+    assert npu_lane_env("npu") == ["GGML_HEXAGON_NHVX=1"]
+    assert npu_lane_env("cpu") == []
+    monkeypatch.setenv("ND_LANE_ENV", "LD_PRELOAD=/x.so")
+    with pytest.raises(ValueError):
+        npu_lane_env("npu")
+
+
+def test_npu_lane_pkg_default_is_stock_and_only_npu_takes_a_test_package(monkeypatch):
+    """M9-S193: ND_LANE_PKG unset -> stock package (behaviour unchanged); set -> NPU lane only; only nd_m3/ folders."""
+    import pytest
+    from bench import benchmark, board
+    monkeypatch.delenv("ND_LANE_PKG", raising=False)
+    assert benchmark.npu_lane_pkg("npu") == board.DEVICE_PKG
+    monkeypatch.setenv("ND_LANE_PKG", "/data/local/tmp/llm/nd_m3/pin-hmxcap")
+    assert benchmark.npu_lane_pkg("npu") == "/data/local/tmp/llm/nd_m3/pin-hmxcap"
+    assert benchmark.npu_lane_pkg("cpu") == board.DEVICE_PKG
+    monkeypatch.setenv("ND_LANE_PKG", "/data/local/tmp/llm/nd_m3/../llama.cpp")
+    with pytest.raises(SystemExit):
+        benchmark.npu_lane_pkg("npu")

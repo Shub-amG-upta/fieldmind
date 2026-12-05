@@ -1,0 +1,72 @@
+From b95c91b202da4a2c9430a405a8d99c26dd790c6a Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <gaganreddy2705@gmail.com>
+Date: Tue, 17 Nov 2026 18:02:35 +0530
+Subject: [PATCH] nd #49 (S's spec): eval-callback asks only for l_out-* and
+ result_output (sync per layer, not per node) and logs a FNV-1a 64 hash of
+ each matched tensor; on 99b95488c
+
+---
+ common/debug.cpp                         | 15 +++++++++++----
+ examples/eval-callback/eval-callback.cpp |  4 ++--
+ 2 files changed, 13 insertions(+), 6 deletions(-)
+
+diff --git a/common/debug.cpp b/common/debug.cpp
+index 102c6924d..8f98b1dba 100644
+--- a/common/debug.cpp
++++ b/common/debug.cpp
+@@ -147,10 +147,6 @@ bool common_debug_cb_eval(struct ggml_tensor * t, bool ask, void * user_data) {
+     const struct ggml_tensor * src0 = t->src[0];
+     const struct ggml_tensor * src1 = t->src[1];
+ 
+-    if (ask) {
+-        return true;  // Always retrieve data
+-    }
+-
+     bool matches_filter = pimpl->tensor_filters.empty();
+ 
+     if (!matches_filter) {
+@@ -162,6 +158,10 @@ bool common_debug_cb_eval(struct ggml_tensor * t, bool ask, void * user_data) {
+         }
+     }
+ 
++    if (ask) {
++        return matches_filter;  // nd #49: retrieve (and sync) only the tensors the filter names
++    }
++
+     char src1_str[128] = { 0 };
+     if (src1) {
+         snprintf(src1_str, sizeof(src1_str), "%s{%s}", src1->name, common_ggml_ne_string(src1).c_str());
+@@ -181,6 +181,13 @@ bool common_debug_cb_eval(struct ggml_tensor * t, bool ask, void * user_data) {
+         ggml_backend_tensor_get(t, pimpl->data.data(), 0, n_bytes);
+     }
+ 
++    if (matches_filter) {  // nd #49: FNV-1a 64 of the raw bytes, one line per matched tensor
++        const uint8_t * hd = is_host ? (const uint8_t *) t->data : pimpl->data.data();
++        uint64_t h = 1469598103934665603ULL;
++        for (size_t i = 0, n = ggml_nbytes(t); i < n; i++) { h ^= hd[i]; h *= 1099511628211ULL; }
++        LOG("nd-hash %s %016llx %zu\n", t->name, (unsigned long long) h, (size_t) ggml_nbytes(t));
++    }
++
+     if (!ggml_is_quantized(t->type) && matches_filter) {
+         uint8_t * data = is_host ? (uint8_t *) t->data : pimpl->data.data();
+         common_debug_print_tensor(data, t->type, t->ne, t->nb, 3, pimpl->abort_on_nan);
+diff --git a/examples/eval-callback/eval-callback.cpp b/examples/eval-callback/eval-callback.cpp
+index 703ce130b..922232149 100644
+--- a/examples/eval-callback/eval-callback.cpp
++++ b/examples/eval-callback/eval-callback.cpp
+@@ -38,10 +38,10 @@ static bool run(llama_context * ctx, const common_params & params) {
+ int main(int argc, char ** argv) {
+     std::setlocale(LC_NUMERIC, "C");
+ 
+-    common_debug_cb_user_data cb_data;
+-
+     common_params params;
+ 
++    common_debug_cb_user_data cb_data(params, {"l_out-", "result_output"});  // nd #49: layer outputs and the final output only
++
+     common_init();
+ 
+     if (!common_params_parse(argc, argv, params, LLAMA_EXAMPLE_COMMON)) {
+-- 
+2.54.0 (Apple Git-157)
+

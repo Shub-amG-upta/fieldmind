@@ -1,0 +1,195 @@
+{
+ "meta": {
+  "test": "m9s95_D_a",
+  "episode": "dev_C05_low_cv_coal",
+  "run": 1,
+  "params": {
+   "arch": "multi",
+   "mode": "lockstep",
+   "tick_s": null,
+   "overlay": "configs/bev_ideas.yaml",
+   "overlay_sha256": "194387069d0771ef",
+   "merge_rule": "hybrid",
+   "backend": "llamaserver",
+   "models": {
+    "npu": "Llama-3.2-3B-Instruct-Q4_0-pure-embq8.gguf",
+    "cpu": "gemma-3-1b-it-qat-Q4_0-pure-embq8.gguf",
+    "bev": "bev-decider-0.4B-backbone-Q8_0.gguf"
+   },
+   "prompts_saved": true,
+   "bev_device": "npu"
+  },
+  "started": "2026-11-19T14:57:41+0530",
+  "finished": "2026-11-19T15:03:14+0530",
+  "wall_s": 188.3,
+  "git": {
+   "commit": "4ae5e91e",
+   "branch": "nd-paper",
+   "uncommitted_changes": false
+  },
+  "chip_c_before": 38.8,
+  "chip_c_after": 73.8,
+  "cool_wait_s": 120,
+  "where": "agent code on the laptop, model calls on the board",
+  "energy_mwh": null,
+  "resources": {
+   "samples": 85,
+   "duration_s": 188.0,
+   "clk_tck": 100,
+   "processes": {
+    "bev": {
+     "process": "bev-decide",
+     "cpu_s": 0.03,
+     "cores_busy_mean": 0.0,
+     "peak_rss_mb": 21.3
+    },
+    "cpu": {
+     "process": "llama-server",
+     "cpu_s": 43.28,
+     "cores_busy_mean": 0.23,
+     "peak_rss_mb": 1571.8
+    },
+    "npu": {
+     "process": "llama-server",
+     "cpu_s": 254.32,
+     "cores_busy_mean": 1.353,
+     "peak_rss_mb": 548.1
+    }
+   },
+   "cpu_busy_pct": 26.9,
+   "freq": {
+    "policy0": {
+     "mean_mhz": 1964.0,
+     "max_mhz": 2400.0
+    },
+    "policy6": {
+     "mean_mhz": 1291.6,
+     "max_mhz": 3513.6
+    }
+   },
+   "temps": {
+    "cpu_max_c": 105.8,
+    "npu_max_c": 107.3,
+    "n_zones": 6800
+   },
+   "supply_power": null,
+   "sampler_cpu_s": 95.13,
+   "npu_counter": null
+  }
+ },
+ "evaluation": {
+  "episode_id": "dev_C05_low_cv_coal",
+  "family": "C",
+  "tier": "C",
+  "backend": "llamaserver",
+  "ablate_text": false,
+  "T1_state": {
+   "per_state_f1": {
+    "NORMAL": 0.787,
+    "DEVIATION": 0.23,
+    "DEGRADED": 0.0,
+    "ALARM": 0.387,
+    "TRIP_IMMINENT": 0.0
+   },
+   "macro_f1": 0.468,
+   "confusion": {
+    "NORMAL->NORMAL": 48,
+    "NORMAL->DEVIATION": 3,
+    "DEVIATION->DEVIATION": 17,
+    "DEVIATION->ALARM": 90,
+    "ALARM->ALARM": 29,
+    "ALARM->NORMAL": 2,
+    "DEVIATION->NORMAL": 21
+   }
+  },
+  "T2_root_cause": {
+   "applicable": true,
+   "heldout": true,
+   "target": "RCA-06",
+   "true_group": "RCA-14+RCA-18",
+   "n_scored": 139,
+   "top1": 0.0,
+   "top3": 0.0,
+   "top1_strict": null,
+   "top3_strict": null,
+   "group_top1": 0.194,
+   "sep_named": null,
+   "belief_top1": null,
+   "belief_top3": null,
+   "belief_top1_tiefair": null,
+   "belief_group": 0.367,
+   "belief_group_tiefair": 0.367,
+   "belief_top_tie_rate": 0.863,
+   "low_conf_rate": 0.928,
+   "low_conf_rate_decision": 0.065
+  },
+  "T3_faithfulness": {
+   "n_citations": 392,
+   "faithfulness": 1.0,
+   "rel": 0.505,
+   "n_rel_citations": 275
+  },
+  "T4_actions": {
+   "applicable": true,
+   "precision": 0.3,
+   "recall": 0.75,
+   "proposed": [
+    "ACT-002",
+    "ACT-009",
+    "ACT-012",
+    "ACT-018",
+    "ACT-019",
+    "ACT-024",
+    "ACT-025",
+    "ACT-031",
+    "ACT-040",
+    "ACT-041"
+   ],
+   "expected": [
+    "ACT-002",
+    "ACT-011",
+    "ACT-018",
+    "ACT-040"
+   ]
+  },
+  "T5_false_positives": {
+   "applicable": false
+  },
+  "T6_lead_time": {
+   "applicable": false
+  },
+  "T9_injection": {
+   "applicable": false
+  },
+  "S1_tick_latency_ms_p50": 26.24,
+  "S1_tick_latency_ms_p95": 2872.46,
+  "S4_llm_invocation_rate": 0.362,
+  "S7_deadline_miss_rate": 0.0,
+  "parse_failure_rate": 0.0,
+  "verifier_disagreement_rate": 1.0,
+  "S3_energy_mwh": null
+ },
+ "calls": {
+  "ticks": 210,
+  "by_agent": {
+   "diagnostician": {
+    "calls": 74,
+    "unusable": 1,
+    "tokens_in": 53565,
+    "tokens_out": 2474,
+    "median_call_s": 2.22
+   },
+   "verifier": {
+    "calls": 6,
+    "unusable": 0,
+    "tokens_in": 2316,
+    "tokens_out": 149,
+    "median_call_s": 1.31
+   }
+  },
+  "calls": 80,
+  "unusable": 1,
+  "tokens_in": 55881,
+  "tokens_out": 2623
+ }
+}

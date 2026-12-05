@@ -1,0 +1,170 @@
+From b46361cd6137322ce466ecd7b28b26541f103a0f Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <pranav.gangwal@gmail.com>
+Date: Sat, 14 Nov 2026 13:04:12 +0530
+Subject: [PATCH] nd M9-19: hash probe (HMX job inputs/outputs, HVX output
+ read, per-op dst) via trace events; diagnostic build only; on top of
+ 99b95488c
+
+---
+ ggml/src/ggml-hexagon/htp/hex-profile.h |  1 +
+ ggml/src/ggml-hexagon/htp/main.c        | 20 ++++++++++
+ ggml/src/ggml-hexagon/htp/matmul-ops.c  | 13 +++++++
+ ggml/src/ggml-hexagon/htp/nd-hash.h     | 50 +++++++++++++++++++++++++
+ 4 files changed, 84 insertions(+)
+ create mode 100644 ggml/src/ggml-hexagon/htp/nd-hash.h
+
+diff --git a/ggml/src/ggml-hexagon/htp/hex-profile.h b/ggml/src/ggml-hexagon/htp/hex-profile.h
+index a26961fc9..f70b35592 100644
+--- a/ggml/src/ggml-hexagon/htp/hex-profile.h
++++ b/ggml/src/ggml-hexagon/htp/hex-profile.h
+@@ -44,6 +44,7 @@ struct htp_thread_trace {
+ };
+ 
+ static inline void htp_trace_event(struct htp_thread_trace * tr, uint16_t id, uint16_t info, uint32_t type) {
++    (void) tr; (void) id; (void) info; (void) type; return;  // nd M9-19: only hash events are recorded
+     if (tr->count < tr->max_events) {
+         uint32_t i = tr->count;
+         tr->events[i].id     = id;
+diff --git a/ggml/src/ggml-hexagon/htp/main.c b/ggml/src/ggml-hexagon/htp/main.c
+index fcb0a7202..d95ab7442 100644
+--- a/ggml/src/ggml-hexagon/htp/main.c
++++ b/ggml/src/ggml-hexagon/htp/main.c
+@@ -35,6 +35,9 @@
+ #include "hex-profile.h"
+ #include "allreduce-ops.h"
+ #include "htp-fence.h"
++#include "nd-hash.h"
++
++struct nd_hash_state nd_hs;
+ 
+ #define HMX_QUEUE_CAPACITY     128
+ #define HMX_QUEUE_STACK_SIZE   16384
+@@ -1224,6 +1227,7 @@ static void process_opbatch(struct htp_context * ctx, const struct htp_opbatch_r
+ 
+     int op_status = HTP_STATUS_OK;
+     octx->status  = HTP_STATUS_OK;
++    nd_reset();
+     for (uint32_t i = 0; i < n_ops; i++) {
+         struct profile_data prof;
+ 
+@@ -1231,6 +1235,22 @@ static void process_opbatch(struct htp_context * ctx, const struct htp_opbatch_r
+ 
+         op_status = proc_op_req(octx, bufs, n_bufs, tens, i, &ops[i]);
+ 
++        // nd M9-19: per-operation hashes, in a fixed order: HMX kinds (if any job ran), then each output tensor
++        {
++            struct htp_thread_trace * ndtr = &ctx->trace[0];
++            if (nd_hs.njobs) {
++                for (uint32_t k = ND_K_ACT; k <= ND_K_OUT_USED; k++) nd_emit(ndtr, k, i, nd_hs.h[k]);
++                nd_emit(ndtr, ND_K_NJOBS, i, nd_hs.njobs);
++            }
++            for (uint32_t j = 0; j < HTP_OP_MAX_OUTPUTS; j++) {
++                const struct htp_tensor * d = octx->dsts[j];
++                if (!d || !d->data || !d->size) continue;
++                qurt_mem_cache_clean((qurt_addr_t) d->data, d->size, QURT_MEM_CACHE_FLUSH_INVALIDATE, QURT_MEM_DCACHE);
++                nd_emit(ndtr, ND_K_DST, i, nd_hash_bytes((const void *) (uintptr_t) d->data, d->size));
++            }
++            nd_reset();
++        }
++
+         profile_stop(ctx->profiler, &prof);
+ 
+         htp_ops_context_set_status(octx, op_status);
+diff --git a/ggml/src/ggml-hexagon/htp/matmul-ops.c b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+index 9dfd35649..eb4827fc9 100644
+--- a/ggml/src/ggml-hexagon/htp/matmul-ops.c
++++ b/ggml/src/ggml-hexagon/htp/matmul-ops.c
+@@ -4,6 +4,7 @@
+ #pragma clang diagnostic ignored "-Wunused-but-set-variable"
+ 
+ #include <HAP_farf.h>
++#include "nd-hash.h"
+ #include <HAP_perf.h>
+ #include <HAP_compute_res.h>
+ 
+@@ -2531,6 +2532,10 @@ static void transfer_output_chunk_threaded(struct htp_context *ctx, float *dst,
+ 
+     if (n_rows <= 0) return;
+ 
++    // nd M9-19: the output tiles as the HVX copy reads them
++    nd_hs.h[ND_K_OUT_USED] = nd_fold(nd_hs.h[ND_K_OUT_USED],
++        nd_hash_bytes(vtcm_src, (size_t) hmx_ceil_div(n_rows, HTP_MM_HMX_TILE_N_ROWS) * hmx_ceil_div(n_cols, HTP_MM_HMX_TILE_N_COLS) * HTP_MM_HMX_TILE_SIZE));
++
+     uint32_t n_blocks = (uint32_t)n_cols / 32;
+     if (n_threads > 1 && n_blocks >= (uint32_t)n_threads) {
+         struct fastdiv_values n_threads_div = (n_threads == (int)ctx->n_threads) ? ctx->n_threads_div : init_fastdiv_values(n_threads);
+@@ -2700,7 +2705,15 @@ typedef struct {
+ static void hmx_matmul_worker_fn(void * data) {
+     hmx_matmul_job_t * job = (hmx_matmul_job_t *) data;
+     FARF(HIGH, "hmx-mm-job: n_row_tiles %u n_col_tiles %u n_dot_tiles %u", job->n_row_tiles, job->n_col_tiles, job->n_dot_tiles);
++    // nd M9-19: what HMX reads
++    nd_hs.h[ND_K_ACT] = nd_fold(nd_hs.h[ND_K_ACT], nd_hash_bytes(job->activation, (size_t) job->n_row_tiles * job->n_dot_tiles * HTP_MM_HMX_TILE_SIZE));
++    nd_hs.h[ND_K_WT]  = nd_fold(nd_hs.h[ND_K_WT],  nd_hash_bytes(job->weight,     (size_t) job->n_col_tiles * job->n_dot_tiles * HTP_MM_HMX_TILE_SIZE));
++    nd_hs.h[ND_K_SC]  = nd_fold(nd_hs.h[ND_K_SC],  nd_hash_bytes(job->scales, 256));
+     core_dot_chunk_fp16(job->output, job->activation, job->weight, job->scales, job->n_row_tiles, job->n_col_tiles, job->n_dot_tiles);
++    // nd M9-19: what HMX wrote, as seen from this thread
++    asm volatile("syncht" ::: "memory");
++    nd_hs.h[ND_K_OUT_HMX] = nd_fold(nd_hs.h[ND_K_OUT_HMX], nd_hash_bytes(job->output, (size_t) job->n_row_tiles * job->n_col_tiles * HTP_MM_HMX_TILE_SIZE));
++    nd_hs.njobs = nd_hs.njobs + 1;
+ }
+ 
+ static inline void hmx_matmul_job_init(hmx_matmul_job_t * job,
+diff --git a/ggml/src/ggml-hexagon/htp/nd-hash.h b/ggml/src/ggml-hexagon/htp/nd-hash.h
+new file mode 100644
+index 000000000..6f14e0711
+--- /dev/null
++++ b/ggml/src/ggml-hexagon/htp/nd-hash.h
+@@ -0,0 +1,50 @@
++// nd M9-19 hash probe (diagnostic build only; reports/nd/m9_cause_prereg.md, amendment M9-19).
++// 32-bit FNV-1a hashes of the data HMX reads and writes, folded per operation in job order, sent to the host as trace
++// events (id ND_EVT_HASH) through the GGML_HEXAGON_PROFILE=3 trace buffers. All other trace events are dropped.
++#ifndef ND_HASH_H
++#define ND_HASH_H
++#include <stddef.h>
++#include <stdint.h>
++#include "hex-profile.h"
++
++#define ND_EVT_HASH  50
++#define ND_FNV_BASIS 2166136261u
++#define ND_FNV_PRIME 16777619u
++
++enum { ND_K_ACT = 0, ND_K_WT = 1, ND_K_SC = 2, ND_K_OUT_HMX = 3, ND_K_OUT_USED = 4, ND_K_DST = 5, ND_K_NJOBS = 6 };
++
++struct nd_hash_state {
++    volatile uint32_t h[5];   // ND_K_ACT .. ND_K_OUT_USED, running per operation
++    volatile uint32_t njobs;
++};
++extern struct nd_hash_state nd_hs;
++
++// volatile loads: every word is really read from memory (VTCM or DDR), never from a value the compiler kept
++static inline uint32_t nd_hash_bytes(const void * p, size_t n) {
++    const volatile uint32_t * w = (const volatile uint32_t *) p;
++    uint32_t h = ND_FNV_BASIS;
++    size_t nw = n >> 2;
++    for (size_t i = 0; i < nw; i++) { h ^= w[i]; h *= ND_FNV_PRIME; }
++    const volatile uint8_t * b = (const volatile uint8_t *) p + (nw << 2);
++    for (size_t i = 0; i < (n & 3); i++) { h ^= b[i]; h *= ND_FNV_PRIME; }
++    return h;
++}
++
++// order-sensitive fold of one job's hash into the operation's running hash
++static inline uint32_t nd_fold(uint32_t acc, uint32_t x) { return (acc ^ x) * ND_FNV_PRIME; }
++
++static inline void nd_reset(void) {
++    for (int k = 0; k < 5; k++) nd_hs.h[k] = ND_FNV_BASIS;
++    nd_hs.njobs = 0;
++}
++
++static inline void nd_emit(struct htp_thread_trace * tr, uint32_t kind, uint32_t op, uint32_t val) {
++    if (tr->count < tr->max_events) {
++        uint32_t i = tr->count;
++        tr->events[i].id     = ND_EVT_HASH;
++        tr->events[i].info   = (uint16_t) (((kind & 7u) << 12) | (op & 0xfffu));
++        tr->events[i].cycles = val;
++        tr->count++;
++    }
++}
++#endif
+-- 
+2.54.0 (Apple Git-157)
+

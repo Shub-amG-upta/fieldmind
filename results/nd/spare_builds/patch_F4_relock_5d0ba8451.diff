@@ -1,0 +1,28 @@
+From 5d0ba84517c0f1e80f070b36593d879c48304717 Mon Sep 17 00:00:00 2001
+From: Gagan Adithya Reddy <pranav.gangwal@gmail.com>
+Date: Sun, 15 Nov 2026 02:02:13 +0530
+Subject: [PATCH] nd F4 (relock): hmx_unlock + hmx_lock after each HMX job
+ before done; on top of 99b95488c
+
+---
+ ggml/src/ggml-hexagon/htp/hmx-queue.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/ggml/src/ggml-hexagon/htp/hmx-queue.c b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+index c369d3dd2..d758cf9c8 100644
+--- a/ggml/src/ggml-hexagon/htp/hmx-queue.c
++++ b/ggml/src/ggml-hexagon/htp/hmx-queue.c
+@@ -48,6 +48,10 @@ static inline void hmx_queue_process(hmx_queue_t q, bool* killed) {
+                     hmx_lock(q);
+                     htp_trace_event_start(q->trace, HTP_TRACE_EVT_HMX_COMP, ir);
+                     d->func(d->data);
++                    // nd F4 (relock): release and re-take HMX after each job, so the HMX unit has to finish its work
++                    // before the job is marked done and the HVX copy is released
++                    hmx_unlock(q);
++                    hmx_lock(q);
+                     htp_trace_event_stop(q->trace, HTP_TRACE_EVT_HMX_COMP, ir);
+                     break;
+             }
+-- 
+2.54.0 (Apple Git-157)
+

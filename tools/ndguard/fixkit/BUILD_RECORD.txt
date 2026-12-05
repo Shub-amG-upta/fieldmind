@@ -1,0 +1,23 @@
+6da564e1713dd4c540c1864624aa9005ec1db6f3
+# ndguard fix kit, built 2026-11-25 03:56-04:14 laptop clock on G's Mac by
+# bench/nd_build_m3.sh with HF_UI_VERSION=b11371, image ghcr.io/snapdragon-toolchain/arm64-android@sha256:c012b8174f4154088ee027077e9cb80e68cc9a494d46f63454a050fa4789897b
+# (arm64-android:v0.7), preset arm64-android-snapdragon-release, -DLLAMA_BUILD_SERVER=ON -DLLAMA_OPENSSL=OFF.
+# Base b11371 99b95488c + one commit 6da564e17 (branch nd-fixkit in ~/nd-m3-build/llama.cpp). Kept: patch s83_hmxcap (nd #67, M9-S83) only,
+# with its log line extended to ndguard's format (", ND_HMX_MATCH=(all)"). Dropped: s135_hmxsel's ND_HMX_MATCH selection and its per-op log.
+# Diff against stock: 1 file (ggml/src/ggml-hexagon/ggml-hexagon.cpp), +7 / -1, only in ggml_hexagon_precompute_hmx_mm_params (HMX thread count + one log line).
+# git apply --check on a clean 99b95488c: OK. Build: 0 errors, 134 files, all OK against the build's full manifest.
+# Strings: libggml-hexagon.so has "nd hmxcap: HMX matmuls use %d HVX threads (session %d, ND_HMX_NHVX=%d, ND_HMX_MATCH=(all))"; none of
+# ND_NOPIPE / ND_LINE / ND_STALE / ND_HMX_INLINE / ND_WQ / ND_DMSYNC / "nd hmxsel". ndguard's _CAP regex matches the line (checked for k=1 and 0).
+# Against the stock package pin-99b95488c (driver file set, 26 files): bin/llama-server and every libggml-htp-v73/v75/v79/v81.so are byte-identical.
+# 5 differ: libggml-hexagon.so (the patch), and libggml-base.so, libllama-common.so, lib/cmake/{ggml,llama}/*-config.cmake whose readable
+# strings differ only in the commit id (99b95488c -> 6da564e17) and build number (11371 -> 11372). libggml-base.so: same size, 38,008 bytes
+# differ across the file and the ELF build-id differs; that this comes only from the commit string is expected but NOT verified.
+# Not run on any board (P6 is the registered end-to-end check).
+# Full build manifest (134 files) sha256:
+50f446d5eded23ab2612b8deb35fdfedc2bd90e9664fcdc57c592584e4eb37f6
+# tools/ndguard/fixkit/MANIFEST.sha256 (driver set: ./lib + ./bin/llama-server, 26 files) sha256:
+edeacebc007007270f0a801228d900ff1760ee1c38ca6f697fff5f1be1cbc658
+# 0001-ndguard-fix-kit.patch sha256:
+b03093fea913ef9ce13b71a715fe612843d55ca9991c4295152247570439dc61
+# Tarball for S: ~/Downloads/ndguard-fixkit-6da564e17-pkg.tar.gz (pkg/ + full MANIFEST.sha256, as pin-stale), 68,805,820 B, sha256:
+1b5c4968a933a64d7027c28b6466ac86bbdfedd91c5d3972f698a3d5d5957eb1
