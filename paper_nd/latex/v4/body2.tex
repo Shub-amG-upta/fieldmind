@@ -57,9 +57,8 @@ no token on the 8 Gen 2 phone (against 20); with Llama 3.1 8B, our largest model
 time. In the monitoring
 agent it changed 0 of 3,560 ticks, against 81 in its paired default run. We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
-client on the same server repeats. Admitting the two clients' requests one at a time removed it. No reply text changed (0 of 392,
-against 7 of 392 when both were admitted at once), at the same throughput. A laptop CPU with no NPU showed the same pattern (6 of
-392 replies, against none one at a time). Serving two requests in one batch can change an answer by itself, so part of this case is
+client on the same server repeats. Admitting the two clients' requests one at a time removed it at the same throughput, on the NPU and on a laptop CPU
+with no NPU alike (Table~\ref{tab:fix}). Serving two requests in one batch can change an answer by itself, so part of this case is
 not the NPU race.
 
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
@@ -367,7 +366,7 @@ overlapped; LiteRT, when two processes shared the NPU. Each runtime failed under
 these are only the triggers we could find. Without their source code, others may exist that our tests did not reach. The same models
 repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software, not to the models or the prompts. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
 and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
-model tells when to worry and NDGuard notices the change while it happens and switches to a fix. Until runtimes promise repeatable answers, benchmarks on
+model tells when to worry and NDGuard notices the change and switches to a fix. Until runtimes promise repeatable answers, benchmarks on
 phone NPUs should report spread over repeated passes and test with real prompt lengths after warm-up, and agents should let checked
 layers own their decisions. We release NDGuard with both fixes, the stress protocol and the phone checker, so that any runtime on any device can be checked in about 30 minutes, at
 \href{https://github.com/Shub-amG-upta/ndguard}{\textcolor{npublue}{\nolinkurl{https://github.com/Shub-amG-upta/ndguard}}}.
