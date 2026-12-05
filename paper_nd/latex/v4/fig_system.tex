@@ -67,7 +67,7 @@
 
 % CPU side
 \node[box=ctrlgray, minimum width=20mm, minimum height=24mm, align=center] (cpu) at (10.15,-3.25) {\textbf{CPU}\\[2pt] App or agent\\[1pt]$\downarrow$\\ llama-server\\[1pt]$\downarrow$\\ Queue to NPU};
-\draw[->, line width=1pt, black!60] (cpu.east) -- (11.8,-3.25) node[midway, above, note]{Work};
+\draw[->, line width=1pt, black!60] (cpu.east) -- (11.8,-3.25);
 
 % NPU frame
 \draw[draw=npublue, line width=1pt, rounded corners=3pt, fill=npublue!3] (11.8,-1.0) rectangle (21.35,-5.55);
@@ -143,15 +143,15 @@
 \draw[arr] (ng.south) -- ++(0,-0.6) -| (can.north);
 \draw[arr] (can) -- (eq);
 \node[note, anchor=west] at (eq.east) {Yes, serve};
-\node[box=racered, text width=46mm, align=left, anchor=north] (rem) at (15.0,-13.6) {\textbf{No, apply a remedy.} For llama.cpp, restart with Fix A. For LiteRT, stop the second NPU process.};
+\node[box=racered, text width=54mm, align=left, anchor=north] (rem) at (14.55,-13.6) {\textbf{No, apply a remedy.} For llama.cpp, restart with Fix A. For LiteRT, stop the second NPU process.};
 \draw[racearr] (eq.south) -- (eq.south |- rem.north);
 
 % c4 test
 \node[snum=toolgreen] at (18.0,-9.95) {4};
 \node[stitle=toolgreen] at (18.3,-9.95) {Test a device};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back.};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-11.85) {\textbf{Phone checker.} No root needed. Tests one, then two NPU processes.};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-13.3) {\textbf{Race-free answer test.} Do changes recur, or are they one-offs?};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t1) at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back.};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t2) at ([yshift=-1.5mm]t1.south west) {\textbf{Phone checker.} No root. Tests one, then two NPU processes.};
+\node[box=toolgreen, text width=31mm, align=left, anchor=north west] (t3) at ([yshift=-1.5mm]t2.south west) {\textbf{Race-free answer test.} Do changes recur or are they one-offs?};
 \end{tikzpicture}}
 \caption{The paper on one page. (a) The same prompt gives the same answer on CPUs, GPUs and other vendors' NPUs, but can flip on the Hexagon NPU at default settings, and repeats again with our fix. (b) In llama.cpp the variation sits at two hand-offs inside each HMX matrix multiply. (c) The toolkit we build and evaluate, with two fixes, a risk model, NDGuard and device tests.}
 \label{fig:system}
