@@ -7,22 +7,22 @@
 \centering
 \begin{tikzpicture}
 \begin{axis}[nd, width=\columnwidth, height=3.7cm, ybar, bar width=7pt, ymin=0, ymax=25.5, 
-  ylabel={prompts changed (of 20)}, ytick={0,5,10,15,20}, xtick={1,...,4}, xmin=0.5, xmax=4.5, xtick style={draw=none},
-  xticklabels={{temp 0.3},{temp 0.8},{temp 1.2},{temp 0.8, no trunc.}}, xticklabel style={font=\scriptsize},
+  ylabel={Prompts changed (of 20)}, ytick={0,5,10,15,20}, xtick={1,...,4}, xmin=0.5, xmax=4.5, xtick style={draw=none},
+  xticklabels={{Temp 0.3},{Temp 0.8},{Temp 1.2},{Temp 0.8, no trunc.}}, xticklabel style={font=\scriptsize},
   nodes near coords, every node near coord/.append style={font=\scriptsize, color=black!75, anchor=south, inner sep=1pt},
   area legend, legend style={at={(0.5,1.03)}, anchor=south, legend columns=3, /tikz/every even column/.append style={column sep=6pt}},
   clip=false]
 \draw[black!45, line width=0.8pt, dashed] (axis cs:0.5,20) -- (axis cs:4.5,20);
-\node[font=\scriptsize, text=black!60, anchor=south west] at (axis cs:0.52,20.1) {without the fix every prompt varied in its tokens};
+\node[font=\scriptsize, text=black!60, anchor=south west] at (axis cs:0.52,20.1) {Without the fix every prompt varied in its tokens};
 \addplot[fill=racered!85, draw=none, bar shift=-8pt] coordinates {(1,11) (2,12) (3,15) (4,8)};
 \addplot[fill=racered!45, draw=none, bar shift=0pt] coordinates {(1,12) (2,12) (3,10) (4,8)};
 \addplot[fill=toolgreen, draw=toolgreen, line width=1.6pt, bar shift=8pt,
   every node near coord/.append style={text=toolgreen!70!black, font=\scriptsize\bfseries}] coordinates {(1,0) (2,0) (3,0) (4,0)};
-\legend{{default, run a},{default, run b},{Fix A, both runs}}
+\legend{{Default, run a},{Default, run b},{Fix A, both runs}}
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Sampling does not hide the race: at every setting the default changed the reply text of 8 to 15 of 20 prompts, and Fix A
+\caption{Sampling does not hide the race. At every setting the default changed the reply text of 8 to 15 of 20 prompts, and Fix A
 changed none (8 Gen 3, Llama 3.2 3B, 20 agent prompts $\times$ 5, seed 42, registered).}
 \label{fig:sampling}
 \Description{Grouped bars for four sampling settings. Default run a and run b, prompts whose reply text changed: temperature 0.3, 11 and 12; temperature 0.8, 12 and 12; temperature 1.2, 15 and 10; temperature 0.8 without truncation, 8 and 8. Fix A: 0 in every setting. A dashed line at 20 marks that without the fix every prompt varied at the token level.}
