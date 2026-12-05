@@ -195,7 +195,7 @@ exactly, including the same LiteRT model family on a MediaTek NPU.}
 \subsection{Ordinary use and long prompts}
 It does not take a stress test to see it. From here on we focus on llama.cpp, whose code we can read and change.
 Table~\ref{tab:often} lists what its default did to ordinary work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
-on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties, so they change more often. One-letter MMLU answers changed on 2
+on the 8 Gen 3 and 2.1\,\% on the 8 Elite. On the 8 Elite, 100 agent prompts sent three times each returned a different reply text on 17 to 18 of them. Longer answers cross more near ties, so they change more often. One-letter MMLU answers changed on 2
 to 4 of 300 questions, while 256-token GSM8K answers moved accuracy. Under the stress protocol the changed share rose five- to
 fifteen-fold.
 
@@ -239,7 +239,6 @@ Other models vary too. With the 20 agent prompts repeated five times, 3 of 6 fur
 Workload & 8 Gen 3 (v75) & 8 Elite (v79) \\
 \midrule
 Monitoring agent, 18 episodes & 86 / 3,560 ticks (2.4\,\%) & 73 / 3,555 (2.1\,\%) \\
-100 agent prompts, 3 calls each & -- & 17--18 prompts vary \\
 MMLU, 300 questions & 4 answers change & 2 change \\
 GSM8K, identical passes & Accuracy 0.64--0.67 & 0.13--0.63 \\
 Stress protocol, 300 calls & 42 / 298 (14\,\%) & 91 / 298 (31\,\%) \\
