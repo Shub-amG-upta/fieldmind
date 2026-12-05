@@ -7,7 +7,7 @@ What can a developer do about it? Our findings point to four needs. A developer 
 notice the problem in closed runtimes while it happens, and a test for new devices. We built one tool for each
 (Figure~\ref{fig:system}c), under two rules. A tool must not change the application, and it must not hide a change it cannot remove. We evaluated each tool with registered runs.
 
-\subsection{Prevent it with two fixes}
+\subsection{Prevent with two fixes}
 \label{sec:fixes}
 Finding~6 points to a direct remedy, which is to take the extra threads out of the HMX multiply. \emph{Fix A} runs only the HMX matrix
 multiplies on one HVX thread and leaves every other operation on the default threads. It is a one-line change in the multiply's thread split,
@@ -62,7 +62,7 @@ not the NPU race.
 \textbf{The fix is cheaper per correct answer.} On the 8 Elite the default spends 1.43$\times$ the time and 1.53$\times$ the energy of
 Fix A per correct GSM8K answer, because broken replies waste whole calls.
 
-\subsection{Predict it with a risk model}
+\subsection{Predict with a risk model}
 What if a fix cannot be applied? Then the question is when answers are likely to change, for example to schedule cooling or to
 re-check results from a hot period. Because sustained use warms the chip, this is about normal operation. The mechanism suggests the inputs. A
 wait at the output hand-off gives the late write more time to land, and heat seems to erode that slack. Before fitting, we fixed the
@@ -151,7 +151,7 @@ Temperature + wait + prompt (19 indicators) & 0.106 & 0.345 & 0.919 \\
 \end{tabular}
 \end{table}
 
-\subsection{Detect and fix it with NDGuard}\label{sec:eval-guard}
+\subsection{Detect and fix with NDGuard}\label{sec:eval-guard}
 Where llama.cpp can be patched, always-on Fix A is the simpler choice, at 6 to 10\,\%, about the cost of the 10\,\% of extra calls one canary pair adds. NDGuard is for runtimes that cannot be patched, such as Genie and LiteRT, when the deployer can still apply a remedy. It detects first and then intervenes, so changed replies reach the application until its first differing check. NDGuard is a
 proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
 block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
@@ -215,7 +215,7 @@ from the stored runs).}
 \Description{Two line charts. Without the guard changed calls rise from about 3 to 20 per block on the 8 Gen 3 and stay between 10 and 16 on the 8 Elite. With one or three canaries they fall to zero after the first or second block.}
 \end{figure}
 
-\subsection{Test a new device for it}
+\subsection{Test any device}
 Does a new device have the problem? A developer can find out in about 30 minutes per runtime. \emph{The stress protocol}
 reproduces normal agent use in that time. It sends the 12 long prompts of \S\ref{sec:method} as token ids, so they are identical
 on every device, 300 times back to back in one server session while the chip warms up. It logs the chip temperature and reports
