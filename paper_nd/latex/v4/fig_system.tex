@@ -21,7 +21,7 @@
 % ---------------------------------------------------------------- legend
 \node[anchor=west] (lg) at (0,0.55) {%
   \tikz{\node[box=npublue, minimum width=4mm, minimum height=3mm]{};} NPU engines (DMA, HMX)\quad
-  \tikz{\node[box=fixorange, minimum width=4mm, minimum height=3mm]{};} HVX threads\quad
+  \tikz{\node[box=fixorange, minimum width=4mm, minimum height=3mm]{};} HVX threads (the NPU's own vector threads)\quad
   \tikz{\node[box=racered, minimum width=4mm, minimum height=3mm]{};} where the race strikes\quad
   \tikz{\node[box=toolgreen, minimum width=4mm, minimum height=3mm]{};} our tools\quad
   \tikz{\node[box=ctrlgray, minimum width=4mm, minimum height=3mm]{};} paths that repeat exactly};
@@ -44,7 +44,7 @@
 \node[snum=racered] at (0.45,-3.55) {2};
 \node[stitle=racered] at (0.75,-3.55) {Qualcomm Hexagon NPU, default settings};
 \node[prompt] (p2) at (1.0,-4.5) {prompt\\ (fixed)};
-\node[box=npublue, minimum width=27mm, minimum height=9mm] (m2) at (3.6,-4.5) {4 to 6 HVX threads\\ around the HMX unit};
+\node[box=npublue, minimum width=27mm, minimum height=9mm] (m2) at (3.6,-4.5) {each matrix multiply split\\ across 4 or 6 HVX threads};
 \node[ans] (a2x) at (6.3,-4.25) {A}; \node[ans, draw=racered, text=racered] (a2y) at (6.3,-4.8) {B};
 \draw[arr] (p2) -- (m2); \draw[arr] (m2.east) -- (a2x.west); \draw[racearr] (m2.east) -- (a2y.west);
 \node[note, anchor=west] at (6.8,-4.5) {\textcolor{racered}{\large\ding{55}} a race flips\\ a near tie};
@@ -54,7 +54,7 @@
 \node[snum=toolgreen] at (0.45,-6.25) {3};
 \node[stitle=toolgreen] at (0.75,-6.25) {With our fix (HMX multiplies on one thread)};
 \node[prompt] (p3) at (1.0,-7.2) {prompt\\ (fixed)};
-\node[box=toolgreen, minimum width=27mm, minimum height=9mm] (m3) at (3.6,-7.2) {one thread feeds HMX,\\ the rest unchanged};
+\node[box=toolgreen, minimum width=27mm, minimum height=9mm] (m3) at (3.6,-7.2) {each matrix multiply\\ on 1 HVX thread};
 \node[ans] (a3x) at (6.3,-6.95) {A}; \node[ans] (a3y) at (6.3,-7.5) {A};
 \draw[arr] (p3) -- (m3); \draw[arr] (m3.east) -- (a3x.west); \draw[arr] (m3.east) -- (a3y.west);
 \node[note, anchor=west] at (6.8,-7.2) {\textcolor{toolgreen}{\large\ding{51}} the model's\\ own answer};
@@ -79,20 +79,23 @@
 % dequant threads
 \node[note, text=fixorange, font=\sffamily\scriptsize\bfseries] at (16.05,-1.7) {dequantize weights};
 \foreach \i/\y in {0/-2.0,1/-2.5,2/-3.0,3/-3.5} { \node[thr] (dq\i) at (16.05,\y) {HVX thread \i}; }
-\node[note] at (16.05,-3.95) {4 to 6 threads};
-\draw[arr] (vtcm.east) -- (15.15,-3.9) |- (dq3.west);
+\node[note] at (16.05,-3.95) {4 or 6 HVX threads};
+\draw[line width=0.8pt, fixorange] (15.42,-2.0) -- (15.3,-2.0) -- (15.3,-3.5) -- (15.42,-3.5);
+\draw[arr] (vtcm.east) -- (15.0,-3.9) |- (15.3,-2.75);
 \node[thr, minimum width=17mm] (act) at (16.05,-4.85) {activations$\to$fp16};
 
 % HMX
-\node[note] at (18.5,-1.6) {one queue thread};
-\node[box=npublue, minimum width=19mm, minimum height=13mm] (hmx) at (18.5,-2.9) {\textbf{HMX}\\ matrix unit\\ \scriptsize adds each tile\\ \scriptsize in a fixed order};
-\draw[racearr] (dq1.east) -- (hmx.west |- dq1.east) node[pos=0.5, snum=racered, inner sep=0.5pt, minimum size=3.6mm, fill=racered] {1};
+\node[note] at (18.55,-1.6) {one queue thread};
+\node[box=npublue, minimum width=19mm, minimum height=13mm] (hmx) at (18.3,-2.75) {\textbf{HMX}\\ matrix unit\\ \scriptsize adds each tile\\ \scriptsize in a fixed order};
+\draw[line width=0.8pt, fixorange] (16.68,-2.0) -- (16.82,-2.0) -- (16.82,-3.5) -- (16.68,-3.5);
+\draw[racearr] (16.82,-2.75) -- (hmx.west) node[pos=0.5, snum=racered, inner sep=0.5pt, minimum size=3.6mm, fill=racered] {1};
 \draw[arr] (act.east) -| (hmx.south);
 
 % output copy
 \node[note, text=fixorange, font=\sffamily\scriptsize\bfseries] at (20.55,-1.6) {output copy};
 \foreach \i/\y in {0/-2.0,1/-2.5,2/-3.0,3/-3.5} { \node[thr] (oc\i) at (20.55,\y) {HVX thread \i}; }
-\draw[racearr] (hmx.east |- oc2.west) -- (oc2.west) node[pos=0.5, snum=racered, inner sep=0.5pt, minimum size=3.6mm, fill=racered] {2};
+\draw[line width=0.8pt, fixorange] (19.92,-2.0) -- (19.78,-2.0) -- (19.78,-3.5) -- (19.92,-3.5);
+\draw[racearr] (hmx.east) -- (19.78,-2.75) node[pos=0.5, snum=racered, inner sep=0.5pt, minimum size=3.6mm, fill=racered] {2};
 \node[note] at (20.55,-4.0) {result back\\ to memory};
 
 % race markers
