@@ -1,0 +1,42 @@
+W0000 00:00:1796028799.443225   20405 litert_lm_loader.h:158] TFLite model type: TF_LITE_VISION_ENCODER not found for backend constraints. Skipping.
+W0000 00:00:1796028799.448228   20405 litert_lm_loader.h:158] TFLite model type: TF_LITE_AUDIO_ENCODER_HW not found for backend constraints. Skipping.
+W0000 00:00:1796028799.448712   20405 litert_lm_loader.h:174] TFLite model type: TF_LITE_VISION_ENCODER not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1796028799.448882   20405 litert_lm_loader.h:174] TFLite model type: TF_LITE_AUDIO_ENCODER_HW not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+W0000 00:00:1796028799.443511   20452 litert_lm_loader.cc:291] Section not found: 
+INFO: [environment.cc:36] Creating LiteRT environment with options
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e1353ce0, name=NpuAccelerator
+INFO: [npu_registry.cc:30] NPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e13535e0, name=LiteRT GPU
+INFO: [gpu_registry.cc:109] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e1353ff0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+INFO: [environment.cc:36] Creating LiteRT environment with options
+WARNING: [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorInvalidArgument.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e1354060, name=LiteRT GPU
+INFO: [gpu_registry.cc:109] Statically linked GPU accelerator registered.
+INFO: [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb4000075e13539d0, name=CpuAccelerator
+INFO: [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+I0000 00:00:1796028799.487069   20405 llm_litert_npu_compiled_model_executor.cc:2211] Detected NPU prefill size: 128 (signature "prefill_128").
+WARNING: [compiled_model.cc:821] Compiler plugin path is provided in the environment, but the model is pre-compiled. Plugins won't be applied.
+INFO: [compiled_model.cc:835] Flatbuffer model initialized directly from incoming litert model.
+INFO: Initialized TensorFlow Lite runtime.
+INFO: [dispatch_delegate.cc:98] DispatchDelegate::DispatchDelegate
+INFO: [dispatch_accelerator.cc:139] Dispatch delegate getting hooks.
+INFO: [dispatch_delegate.cc:187] Lazy initializing Dispatch API for GetHooks.
+INFO: [litert_dispatch.cc:160] Loading shared library: /data/local/tmp/nd_s123p/npu/libLiteRtDispatch_GoogleTensor.so
+I0000 00:00:1796028799.613573   20405 :127] SouthBound context created.
+INFO: [litert_dispatch_device_context.cc:79] Found GoogleTensorOptions
+INFO: [compiled_model.cc:1041] Accelerator returned null hooks.
+INFO: [dispatch_delegate.cc:128] DispatchDelegate::Initialize prefill_128
+VERBOSE: Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 0 (prefill_128).
+INFO: [dispatch_delegate_kernel.cc:203] Found async dispatch capabilities
+E0000 00:00:1796028801.379023   20405 :541] Graph chip family 4 is not compatible with current platform 3.; node id: node_0, function_name: subgraph_0_fn
+ERROR: [litert_dispatch_invocation_context.cc:121] Failed to get SB invocation context
+ERROR: Failed to initialize kernel.
+ERROR: Encountered unresolved custom op: DISPATCH_OP.
+See instructions: https://www.tensorflow.org/lite/guide/ops_custom 
+ERROR: Node number 0 (DISPATCH_OP) failed to prepare.
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e1353ff0, name=CpuAccelerator
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e13535e0, name=LiteRT GPU
+INFO: [accelerator_registry.cc:43] DestroyAccelerator: ptr=0xb4000075e1353ce0, name=NpuAccelerator
+EXIT=137
