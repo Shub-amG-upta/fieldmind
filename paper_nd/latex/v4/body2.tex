@@ -155,7 +155,7 @@ temperature only & 0.210 & 0.611 & 0.655 \\
 \end{tabular}
 \end{table}
 
-\subsection{Detect: NDGuard}\label{sec:eval-guard}
+\subsection{Detect and fix: NDGuard}\label{sec:eval-guard}
 How do you protect a runtime you cannot patch, such as Genie or LiteRT? You notice when its answers start to change, and act. NDGuard is a
 proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
 block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
@@ -367,7 +367,7 @@ overlapped; LiteRT, when two processes shared the NPU. Each runtime failed under
 these are only the triggers we could find: without their source code, others may exist that our tests did not reach. The same models
 repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software, not to the models or the prompts. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
 and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
-model tells when to worry and NDGuard notices the change while it happens. Until runtimes promise repeatable answers, benchmarks on
+model tells when to worry and NDGuard notices the change while it happens and switches to a fix. Until runtimes promise repeatable answers, benchmarks on
 phone NPUs should report spread over repeated passes and test with real prompt lengths after warm-up, and agents should let checked
-layers own their decisions. We release the fixes, NDGuard, the stress protocol and the phone checker, so that any runtime on any device can be checked in about 30 minutes, at
+layers own their decisions. We release NDGuard with both fixes, the stress protocol and the phone checker, so that any runtime on any device can be checked in about 30 minutes, at
 \href{https://github.com/Shub-amG-upta/ndguard}{\textcolor{npublue}{\nolinkurl{https://github.com/Shub-amG-upta/ndguard}}}.

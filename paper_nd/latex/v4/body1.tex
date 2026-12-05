@@ -61,7 +61,7 @@ hot and cool blocks of calls at random showed that heat makes the race more like
 
 We then built a toolkit and evaluated each part on hardware (Figure~\ref{fig:system}c). It answers four practical questions. \emph{Can it be prevented?} Two fixes remove it. \emph{When
 is it likely?} A risk model predicts how often calls change from the chip temperature. \emph{Has it started right now?} NDGuard, a
-proxy, sends a short prompt twice every 20 calls and acts when the two answers differ. \emph{Does my device have it?}
+proxy, sends a short prompt twice every 20 calls and, when the two answers differ, switches the runtime to a fix. \emph{Does my device have it?}
 A stress protocol answers this in about 30 minutes per runtime.
 
 \smallskip\Needspace{5\baselineskip}\noindent\textbf{Contributions.}
@@ -71,7 +71,7 @@ temperature 0, which earlier NPU studies assumed: three Hexagon generations, thr
 experiment registered before its first call (\S\ref{sec:problem}).
 \item \textbf{Cause.} A data race at two hand-offs inside llama.cpp's HMX multiply, shown by ablations and a race-versus-reordering
 test (\S\ref{sec:cause}).
-\item \textbf{Toolkit.} Two fixes (Fix A at 6--10\,\% cost on three generations), a risk model that held on held-out runs, NDGuard and device
+\item \textbf{Toolkit.} Two fixes (Fix A at 6--10\,\% cost on three generations), a risk model that held on held-out runs, NDGuard, which detects the race and applies a fix, and device
 tests, each evaluated end to end (\S\ref{sec:design}).
 \item \textbf{Consequences.} Single benchmark passes can misrank settings, right answers turn wrong silently, and an agent's decisions
 change unless checked layers own them (\S\ref{sec:conseq}).
