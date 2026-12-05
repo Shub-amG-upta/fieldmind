@@ -18,17 +18,17 @@ bit for bit (Finding~7). It avoids the race rather than repairing the hand-offs.
 \emph{Fix B} needs no code change at all. It sets the existing HVX thread setting to the fewest threads that stay safe for the
 whole model (the safe count of \S\ref{sec:cause}), so anyone can apply it today on the stock build. Its answers repeat exactly.
 They differ from the default's, but the difference is fixed, like choosing another weight format (\S\ref{sec:quant}). Fix A is the
-choice when the default's own answer must be kept; Fix B, when a patched build cannot be installed.
+choice when the default's own answer must be kept, and Fix B when a patched build cannot be installed.
 
 Table~\ref{tab:fix} compares the two fixes with the alternatives we tried. Fix A removed the variation on all three Hexagon
 generations at 1.06 to 1.10$\times$ the time of a call on short prompts, about 2\,\% over 300-call sessions on the 8 Elite and up to about 20\,\% on
 cool 2,500-token prompts. Fix B, which needs no rebuild, also held everywhere, on all three generations and in all six further models on both chips
-(Table~\ref{tab:models}). On the 8 Elite it cost only 7--12\,\% extra time and used 13\,\% less energy than the default; on the
-8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. A partial cap (HMX threads at 3) left 18 of 18 prompts varying on the 8 Elite; a wait before the output copy leaks there; re-asking
+(Table~\ref{tab:models}). On the 8 Elite it cost only 7--12\,\% extra time and used 13\,\% less energy than the default. On the
+8 Gen 3, where it drops to one thread, it cost 1.6--2.1$\times$. A partial cap (HMX threads at 3) left 18 of 18 prompts varying on the 8 Elite. A wait before the output copy leaks there. Re-asking
 risky replies and majority votes cost 20\,\% to 3$\times$ and do not remove the race.
 
 \begin{table}[t]
-\caption{Only the two fixes and admitting requests one at a time remove the variation; capping threads, waiting, re-asking and voting
+\caption{Only the two fixes and admitting requests one at a time remove the variation. Capping threads, waiting, re-asking and voting
 do not reliably (registered). \emph{Removes
 it} = no prompt varies in either pass. Time and energy per call, relative to the default on the same chip. Energy is the boards' fuel-gauge reading, as read.}
 \label{tab:fix}
@@ -40,7 +40,7 @@ Mitigation & Removes it? & Time & Energy \\
 \midrule
 \textbf{Fix A}, HMX multiplies on 1 thread & \textbf{Yes} on v73, v75, v79 & v73 1.10, v75 1.06, v79 1.06$\times$ & v75 1.07--1.11$\times$, v79 1.01--1.32$\times$ \\
 \textbf{Fix B}, fewest threads (1 on v75, 3 on v79) & \textbf{Yes} on v73, v75, v79, but a different answer & v75 1.6--2.1$\times$, v79 1.07--1.12$\times$ & v75 1.85--1.90$\times$, v79 0.87$\times$ \\
-\textbf{Admit requests one at a time} (two clients, one two-slot server) & \textbf{Yes} on the NPU and on a laptop CPU (0 of 392 replies changed on each; 7 and 6 at once) & Same throughput & -- \\
+\textbf{Admit requests one at a time} (two clients, one two-slot server) & \textbf{Yes} on the NPU and on a laptop CPU (0 of 392 replies changed on each, against 7 and 6 at once) & Same throughput & -- \\
 HMX threads capped at 3 & No (v79, 18 / 18 vary) & -- & -- \\
 100\,\textmu s wait before output copy & In 100-call sessions, leaks over 300 warm calls (v79) & 1.17 / 1.20$\times$ & v75 1.13--1.16$\times$ \\
 Re-ask the riskiest 20\,\% & No (catches 25--91\,\%) & 1.20$\times$ & $\approx$1.2$\times$ \\
@@ -53,7 +53,7 @@ Majority vote of 3 & No & 3$\times$ & $\approx$3$\times$ \\
 596), at all four sampling settings of Figure~\ref{fig:sampling}, on prompts up to 2,500 tokens, with 8-bit and 16-bit weights and with
 the community Q4\_0 and Q4\_K\_M files (0 of 596 each, against 572 at the default). Hot and back to back it changed 0 of 596 calls for
 the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3 (against 571, 497 and 427), 0 of 596 for the 3B on the 8 Elite (against 553) and
-no token on the 8 Gen 2 phone (against 20); with Llama 3.1 8B, our largest model, it gave one answer per prompt at about 5\,\% extra
+no token on the 8 Gen 2 phone (against 20). With Llama 3.1 8B, our largest model, it gave one answer per prompt at about 5\,\% extra
 time. In the monitoring
 agent it changed 0 of 3,560 ticks, against 81 in its paired default run. We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
@@ -74,7 +74,7 @@ P(\text{call changes}) = \sigma\!\left(a + b\,\frac{T - 60}{10} - c\,\frac{\text
 \label{eq:risk}
 \end{equation}
 where $\sigma$ is the logistic function, $T$ the CPU temperature at the call in \textdegree C, and wait a delay inserted before the
-output copy in microseconds. The wait term tests the mechanism; in deployment no wait is inserted and the model reduces to temperature
+output copy in microseconds. The wait term tests the mechanism. In deployment no wait is inserted and the model reduces to temperature
 alone. We fit $a$, $b$, $c$ on one run of each chip.
 
 \textbf{Held-out runs.} On the 8 Gen 3 we ran 300 calls at each of four waits (0, 30, 60 and 100\,\textmu s), from a cool start into
@@ -85,7 +85,7 @@ changed calls of 298 at 100\,\textmu s, 177 against 165 at 60, 251 against 249 a
 the same form held on its second pass in all four arms with its own constants ($a = -1.61$, $b = 1.01$, $c = 3.67$), and heat counts about
 half as much there.
 
-\textbf{New sessions and the next day.} The frozen 8 Gen 3 model held on a new session, every arm within 10 calls of the prediction; a
+\textbf{New sessions and the next day.} The frozen 8 Gen 3 model held on a new session, every arm within 10 calls of the prediction. A
 new 8 Elite session held only in part, with three arms close and one off. The temperature-only version, which is what deployment uses,
 was fitted on one day and predicted a session at least 12 hours later, and every day-2 bin with at least 20 calls fell inside the band on
 both chips (for example 204 observed against 198 predicted at 60\,\textdegree C on the 8 Gen 3, \appx{app:risk}).
@@ -131,13 +131,13 @@ Boxes give the changed calls of 298 in each held-out arm.}
 \end{figure*}
 
 \textbf{Ablations.} Temperature and wait together beat either one alone, and the prompt's identity adds nothing
-(Table~\ref{tab:detect}); shuffling temperatures within each arm lowered the area under the curve from 0.918 to 0.836, so the
+(Table~\ref{tab:detect}). Shuffling temperatures within each arm lowered the area under the curve from 0.918 to 0.836, so the
 temperature term carries real information. The constants are per chip. The 8 Gen 3 model ranked 8 Elite calls well (AUC 0.835) but
 predicted the wrong counts. Model size did not predict a new model's risk (of two bands fixed in advance from size, one held on both
 chips and one did not), so it has to be measured.
 
 \begin{table}[t]
-\caption{Temperature and wait together predict best; the prompt's identity adds nothing. Risk model inputs, fitted on pass a and
+\caption{Temperature and wait together predict best. The prompt's identity adds nothing. Risk model inputs, fitted on pass a and
 scored on the 1,192 calls of pass b (8 Gen 3, post hoc scoring).}
 \label{tab:detect}
 \scriptsize
@@ -158,21 +158,21 @@ Temperature + wait + prompt (19 indicators) & 0.106 & 0.345 & 0.919 \\
 How do you protect a runtime you cannot patch, such as Genie or LiteRT? You notice when its answers start to change, and act. NDGuard is a
 proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
 block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
-answer, so the pair agrees; while it is on, each call can be corrupted in its own way, so the pair can differ.
+answer, so the pair agrees. While it is on, each call can be corrupted in its own way, so the pair can differ.
 
 The decision logic is small and the same for every runtime (\appx{app:code} lists it). We used it unchanged in front of LiteRT,
 a runtime we cannot modify, and it switched in every run (below). If the pair is equal, NDGuard
-serves the block; if it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
+serves the block. If it differs, NDGuard applies a remedy and checks again, and a pair that still differs is logged as a false alarm or
 failed remedy, with no further switch. Only the remedy depends on the runtime. For llama.cpp it is a restart with Fix A, two warm-up calls
-and a check of the startup log that the fix is on (it refuses to switch on a build without the fix). For LiteRT, whose trigger is a second NPU process, it is stopping that process, and for Genie, running calls one at a time. One canary pair adds 2 calls per 20 (10\,\%); three canaries find the race sooner and add
+and a check of the startup log that the fix is on (it refuses to switch on a build without the fix). For LiteRT, whose trigger is a second NPU process, it is stopping that process, and for Genie, running calls one at a time. One canary pair adds 2 calls per 20 (10\,\%). Three canaries find the race sooner and add
 30\,\%.
 
-We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}; every
+We ran NDGuard end to end with the released fix kit, five blocks of the 20 agent prompts per run (Figure~\ref{fig:guard}, every
 setting in \appx{app:guard}). Once warm, the unguarded default changed 17 to 20 of 20 calls per block on the 8 Gen 3 and 10 to 17 on the 8 Elite.
-One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite; three canaries at the 1st or 2nd. After
+One canary switched at the 2nd or 3rd check on the 8 Gen 3 and at the 2nd on the 8 Elite. Three canaries at the 1st or 2nd. After
 every switch no prompt varied, and a server that already had the fix raised no false alarm in 10 checks on either chip. By our
 registered rule (switch by the 2nd check and at most one prompt varying afterwards, in both passes), three canaries work on both chips,
-and one canary works on the 8 Elite and is partial on the 8 Gen 3. Checks come late because a fresh server is calm at first (Finding~3); a second version, with the most race-prone prompt as canary and
+and one canary works on the 8 Elite and is partial on the 8 Gen 3. Checks come late because a fresh server is calm at first (Finding~3). A second version, with the most race-prone prompt as canary and
 a check when the chip first reaches 60\,\textdegree C, let one changed call through before a switch across four runs, against 44.
 
 \textbf{A closed runtime.} We put the same decision code, unchanged, in front of LiteRT on the 8 Gen 3, with stopping the second
@@ -180,16 +180,16 @@ process as the remedy (unguarded, two processes varied 12 and 16 of 20 prompts).
 varied after any switch, and with one process it raised no false alarm in 30 checks. It was later than in front of llama.cpp. One
 canary switched at the 2nd and the 8th check (1 and 31 changed calls first), three at the 4th and the 3rd (7 and 2), so both read
 partial. This is what LiteRT's low change rate predicts, not a fault in the logic. Only 62 of 800 unguarded calls (8\,\%) changed, so
-a canary pair sees a change on about one check in five, and on one in two with three canaries; that predicts a first switch near the
+a canary pair sees a change on about one check in five, and on one in two with three canaries. That predicts a first switch near the
 5th and the 2nd check, and we observed 5.0 and 3.5 on average. Every canary call that changed was caught by its pair, and catching an
 8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. NDGuard's decision code works unchanged in front of a
-closed runtime; how quickly it reacts depends on how often that runtime changes answers (registered rerun; the first run was
+closed runtime. How quickly it reacts depends on how often that runtime changes answers (registered rerun, as the first run was
 void because the watchdog stopped one arm). \textbf{Genie.} In front of Genie on the 8 Elite, where two overlapping processes changed 119 and 120 of 120 calls unguarded, the same
-code switched at the first check in both runs; afterwards one prompt varied in each run (1 of 120 calls), the rate of one Genie
+code switched at the first check in both runs. Afterwards one prompt varied in each run (1 of 120 calls), the rate of one Genie
 process alone when hot, and with one process it raised no false alarm in 30 checks. \textbf{Watching the trigger.} Where the trigger
 is known, NDGuard can also watch it instead of waiting for a canary. It polls for a second process holding the NPU and then runs calls
 one at a time. In front of Genie this mode, with no canary, switched at the second check in both runs, letting the first block through
-because it can act only once sharing has happened; afterwards 1 and 2 prompts varied, so it reads \emph{partial}, with no false alarm
+because it can act only once sharing has happened. Afterwards 1 and 2 prompts varied, so it reads \emph{partial}, with no false alarm
 in 10 checks. Its LiteRT path has so far been tested only with simulated device output, not on a board.
 
 \begin{figure}[t]
@@ -212,7 +212,7 @@ in 10 checks. Its LiteRT path has so far been tested only with simulated device 
 \end{tikzpicture}\\[-0.5mm]
 \pgfplotslegendfromname{guardlegend}
 \vspace{-2mm}
-\caption{With NDGuard, changes stop at the switch and stay at zero; without it, the race grows after the first block. Changed calls per
+\caption{With NDGuard, changes stop at the switch and stay at zero. Without it, the race grows after the first block. Changed calls per
 block of 20 on llama.cpp (mean of two passes), compared with the fix's answer (registered runs, per-block counts computed post hoc
 from the stored runs).}
 \label{fig:guard}
@@ -226,7 +226,7 @@ on every device, 300 times back to back in one server session while the chip war
 changed calls at the record and text levels. \emph{The phone checker} screens an Android phone without root. It reads the
 chip, NPU libraries and temperatures, copies a LiteRT runtime and model to the phone, confirms that calls run on the NPU, and tests one
 and then two processes. \emph{The race-free-answer test} tells a race from a legitimate difference. If the default's changed calls
-never recur and its most common answer equals a race-free configuration's, the variation is a corruption race; a few recurring
+never recur and its most common answer equals a race-free configuration's, the variation is a corruption race. A few recurring
 answers point instead to a choice between code paths~\cite{schlogl2023}. Figure~\ref{fig:runtimes} shows the
 device tests' results, and \S\ref{sec:cause} applies the race-free-answer test.
 
@@ -239,7 +239,7 @@ layers rarely changes.
 \textbf{Benchmarks.} Can you trust one benchmark pass? Not at the default. One GSM8K pass on the 8 Elite can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
 settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in 37\,\% of
 cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to
-32\,\% of single-pass comparisons; with the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
+32\,\% of single-pass comparisons. With the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
 GSM8K~\cite{madaan2024}, so one phone-NPU pass can be far noisier than researchers plan for.
 
 \textbf{Silent wrong answers.} On the 8 Gen 3 none of the changed answers we saw was visibly broken. Of 54 differing GSM8K replies, 20
@@ -262,12 +262,12 @@ the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280
 \Description{Two model answers to the same GSM8K question. One includes "(one way)" and answers 560, the other omits it and answers 280.}
 \end{figure}
 
-\textbf{Agents.} Does a changed reply change what an agent does? Rarely, if checked layers decide. Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds;
-a retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
+\textbf{Agents.} Does a changed reply change what an agent does? Rarely, if checked layers decide. Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds.
+A retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
 citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
 (\appx{app:agent}). This is the workload of \S\ref{sec:method}, a 1,000-token prompt every few seconds for hours. We ran 18
 episodes twice and compared them tick by tick (Figure~\ref{fig:agent}). At the default, the model's reply changed on 86 of 3,560 ticks
-on the 8 Gen 3, the published top cause on 4 and the actions on 4 (on the 8 Elite 73 replies and no top cause); the plant state and escalation, computed from facts
+on the 8 Gen 3, the published top cause on 4 and the actions on 4 (on the 8 Elite 73 replies and no top cause). The plant state and escalation, computed from facts
 alone, never changed. With a fix, nothing changed at any level on either chip. In the public agent benchmark
 ALFWorld~\cite{shridhar2021}, default runs took different paths in 15 of 20 games on the 8 Gen 3 and 19 of 20 on the 8 Elite. With Fix A none did, so each game took one repeatable path. Success depends on the model, and the 3B model was too weak for these games and solved none in either setting.
 
@@ -306,29 +306,25 @@ checked, deterministic layers own the decision.
 \section{Discussion and Limitations}
 \label{sec:discussion}
 \textbf{For runtime builders.} The llama.cpp race appears where one thread observes that the DMA engine or HMX has finished and others
-then read the result; work split across threads around an asynchronous engine needs an ordering guarantee on the reading side, or a
+then read the result. Work split across threads around an asynchronous engine needs an ordering guarantee on the reading side, or a
 mode that keeps those reads on the observing thread, as Fix A does at 6 to 10\,\%. We found no Qualcomm
-document that promises or rules out run-to-run repeatability; Qualcomm documents only that FP16 outputs can differ between chip
+document that promises or rules out run-to-run repeatability. Qualcomm documents only that FP16 outputs can differ between chip
 generations because the hardware changed the associativity of some computations~\cite{qnnhtp}, a statement about consistency, not
 determinism. Vendors should state whether their NPU path is repeatable, and one app's NPU use should not silently change another's answers.
 
 \textbf{For people who measure.} Test the way the model will be used, with real prompt lengths, and compare answers only after the chip is warm. Pin the chat template's date, check the tensor types of published Q4\_0 files and turn server caches off.
 Each of these changed our early results and can be mistaken for the race (\appx{app:pitfalls}). \textbf{Prompt caches change answers, even on the CPU}
-(Table~\ref{tab:often}), the same way every time. A cached prompt evaluates its last token alone, not inside the prompt's
-batch, which tips near ties.
+(Table~\ref{tab:often}), the same way every time, because a cached prompt evaluates its last token alone.
 
 \textbf{One remedy for every runtime.} The three runtimes fail under different triggers, but one remedy removed every change that
 overlap caused, in all three, which is to run the NPU work one at a time. This held for two llama.cpp clients on one server (\S\ref{sec:fixes}) and for overlapping Genie and LiteRT
 processes (\S\ref{sec:onlyqc}). Fix A does
 the same inside a single call by running the HMX multiplies on one thread. We do not claim one shared cause, since Genie and LiteRT are
-closed; we claim one remedy that works in front of all three. It does not remove one kind of change. Genie on the 8 Elite still
-changed some calls when hot, even with one process (\S\ref{sec:onlyqc}).
+closed. We claim one remedy that works in front of all three. It does not remove Genie's heat changes on the 8 Elite, which occur even with one process (\S\ref{sec:onlyqc}).
 
 \textbf{Limitations.} We measured one board per chip and one retail phone, which stayed below 65\,\textdegree C, so how often the race
 appears may differ on other units. We tested 14 models from 0.5 to 8\,B parameters in four weight formats (Q4\_0, Q4\_K\_M, Q8\_0 and F16), plus
-the vendor runtimes' own builds. We
-located the race at two hand-offs, and Fix A removes it by running those multiplies on one thread, so it avoids the race rather than
-repairing it. We could not catch the late write itself, because every probe that could see it also changed the timing
+the vendor runtimes' own builds. We located the race at two hand-offs. Fix A avoids it rather than repairing it. We could not catch the late write itself, because every probe that could see it also changed the timing
 (\S\ref{sec:probes}), so a repair that keeps several threads is left to the runtime's maintainers. Heat was assigned by
 scheduling cooling pauses rather than by an independent heater, so hot blocks also had no idle time. The risk model is fitted once per
 chip. NDGuard acts from its first differing check on, and two clients sharing one server need their requests admitted one at a time,
@@ -339,31 +335,28 @@ causes.
 \section{Related Work}
 \label{sec:related}
 \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=1pt,parsep=0pt]
-\item \textbf{GPUs and CPUs.} Outputs change with the batch, not the kernel~\cite{tm2025,yuan2025}; split-K atomics can differ per
-run~\cite{cooper2026}; forcing determinism costs up to 7.46$\times$ or little~\cite{zhuang2022,shanmugavelu2024}. On 75 platforms CPUs
+\item \textbf{GPUs and CPUs.} Outputs change with the batch, not the kernel~\cite{tm2025,yuan2025}. Split-K atomics can differ per
+run~\cite{cooper2026}. Forcing determinism costs up to 7.46$\times$ or little~\cite{zhuang2022,shanmugavelu2024}. On 75 platforms CPUs
 never varied and GPUs only by a per-session algorithm choice, races ruled out~\cite{schlogl2023}. We find a race inside one kernel, at
 batch size 1.
 \item \textbf{Formats and kernels.} Changing them changes outputs, on Hexagon too~\cite{du2026,chen2026alibi,shin2026}, which is
 consistency, not repeatability. Flips sit at near ties, which MarginGate re-checks~\cite{chu2026}.
 \item \textbf{Phone NPUs.} Cai et al.\ report perplexity above 1,000 on some llama.cpp NPU configurations~\cite{cai2026}, not seen on our
-build (\appx{app:cai}); others speed up or analyse the Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track
+build (\appx{app:cai}). Others speed up or analyse the Hexagon path~\cite{li2026,xu2025,chen2025,hao2026}, track
 temperature~\cite{murthy2026} or score accuracy once~\cite{reddi2022}. None repeats a call.
-\item \textbf{Silent errors.} Fleet CPUs fail silently when hot, from defective hardware~\cite{hochschild2021,wang2023}; weak-memory bugs
-in GPU and NPU kernels are the same hazard class~\cite{sorensen2016,an2026}; benchmark-noise studies assume inference
+\item \textbf{Silent errors.} Fleet CPUs fail silently when hot, from defective hardware~\cite{hochschild2021,wang2023}. Weak-memory bugs
+in GPU and NPU kernels are the same hazard class~\cite{sorensen2016,an2026}. Benchmark-noise studies assume inference
 repeats~\cite{madaan2024,atil2024}.
 \item \textbf{Upstream.} Related llama.cpp defects~\cite{llamacpp} (\#26759, \#29606, \#29977, August to October 2026) are fixed in our build or
-leave the race in place (Figure~\ref{fig:ablation}c); \appx{app:novelty} lists what each fixed and compares the closest work.
+leave the race in place (Figure~\ref{fig:ablation}c, details in \appx{app:novelty}).
 \end{itemize}
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
-Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it. There is no error
-and no warning, only a different answer. We found it on Qualcomm's Hexagon NPU, the NPU of the Snapdragon chips that power most premium
+Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it, with no error and no warning, only a different answer. We found it on Qualcomm's Hexagon NPU, the NPU of the Snapdragon chips that power most premium
 Android phones (59\,\% of premium Android chip shipments~\cite{counterpoint2025}). All three runtimes we tested there were affected (the
-open-source llama.cpp, Qualcomm's own Genie and Google's LiteRT). llama.cpp changed answers on three Snapdragon generations, most often
-under the conditions of normal use, long prompts on a chip that warms up; Genie changed them when the chip was hot or two processes
-overlapped; LiteRT, when two processes shared the NPU. Each runtime failed under a different trigger, and for the two closed runtimes
-these are only the triggers we could find. Without their source code, others may exist that our tests did not reach. The same models
+open-source llama.cpp, Qualcomm's own Genie and Google's LiteRT). llama.cpp changed answers on three Snapdragon generations, most often with long prompts on a chip that warms up. Genie changed them when the chip was hot or two processes
+overlapped, and LiteRT when two processes shared the NPU. For the two closed runtimes these are only the triggers we could find, and others may exist. The same models
 repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software, not to the models or the prompts. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
 and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
 model tells when to worry and NDGuard notices the change and switches to a fix. Until runtimes promise repeatable answers, benchmarks on

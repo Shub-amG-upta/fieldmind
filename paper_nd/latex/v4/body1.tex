@@ -39,14 +39,14 @@ changes~\cite{tm2025,cooper2026}.
 
 We found that on Qualcomm's Hexagon NPU this belief fails, and nothing reports an error. Figure~\ref{fig:teaser} shows the clearest
 case. We sent 100 GSM8K questions ten times to one model on a Snapdragon 8 Elite. At llama.cpp's default settings the
-accuracy of identical passes ranged from 13\,\% to 63\,\%; with one setting changed it was 72\,\% every time. About half of the
-default replies collapsed into @ tokens; the replies that did not break scored 0.72, the same as with the fix, so the fix restores the
+accuracy of identical passes ranged from 13\,\% to 63\,\%. With one setting changed it was 72\,\% every time. About half of the
+default replies collapsed into @ tokens. The replies that did not break scored 0.72, the same as with the fix, so the fix restores the
 model's answers rather than improving them. The harder part is silent. On the Snapdragon 8 Gen 3 we never saw a broken reply, yet
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
 Is this one runtime's bug, seen only under stress? No. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
-runs on both chips; Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
+runs on both chips. Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
 the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
 
@@ -83,10 +83,10 @@ change unless checked layers own them (\S\ref{sec:conseq}).
 \label{sec:background}
 \textbf{The Hexagon NPU.} Qualcomm's NPU grew out of the Hexagon digital signal processor~\cite{codrescu2014}. It combines scalar cores, vector
 units (HVX) shared by several hardware threads, a matrix unit (HMX), a fast on-chip memory (VTCM) and a DMA engine that copies data into
-it, fused into one block since 2020~\cite{qcomwp2024}. CPU and NPU caches are not coherent; the CPU sends work through a shared-memory
+it, fused into one block since 2020~\cite{qcomwp2024}. CPU and NPU caches are not coherent. The CPU sends work through a shared-memory
 queue and software flushes caches by hand~\cite{codrescu2014,hao2026}. We test v73 (Snapdragon 8 Gen 2), v75 (8 Gen 3) and v79 (8 Elite).
 
-\textbf{Three runtimes.} \emph{llama.cpp's Hexagon backend} is open source and runs GGUF files through its own HVX and HMX code; the
+\textbf{Three runtimes.} \emph{llama.cpp's Hexagon backend} is open source and runs GGUF files through its own HVX and HMX code. The
 number of HVX threads is a user setting (4 by default on v75, 6 on v79). \emph{Genie}, Qualcomm's runtime, runs AI Hub exports on
 closed QNN kernels. \emph{LiteRT-LM}, Google's runtime~\cite{runtimes}, runs Google-compiled models through a vendor library with no
 NPU setting for the app. All three use fixed shapes and quantized weights, and none promises repeatable output.
@@ -94,7 +94,7 @@ NPU setting for the app. All three use fixed shapes and quantized weights, and n
 \textbf{One HMX matrix multiply in llama.cpp} (Figure~\ref{fig:system}b). The DMA engine copies a chunk of 4-bit weights into VTCM, HVX
 threads dequantize them into 16-bit tiles and convert the activations, one queue thread runs the HMX job, and HVX threads copy the
 result back to memory. HMX is used only for multiplies with more than four rows, so it runs while the prompt is processed, not during
-decoding. The thread count only changes how the element-wise steps are split, since HMX adds each output tile in a fixed order; with one
+decoding. The thread count only changes how the element-wise steps are split, since HMX adds each output tile in a fixed order. With one
 thread the steps run on the calling thread, with more they go to a pool of workers.
 
 \textbf{When can greedy decoding change?} Floating-point addition is not associative, so another order of additions can change the
@@ -112,7 +112,7 @@ al.~\cite{schlogl2023}, inference is \emph{deterministic} if the same input on t
 \label{fig:board}
 \Description{Photo of the Qualcomm QIDK development board on a desk: a phone-sized display unit on metal legs, attached to a circuit board with connectors and a power cable.}
 \end{figure}
-\textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3, Hexagon v75; 8 Elite, v79; Figure~\ref{fig:board}) and a
+\textbf{Devices and software.} We used two Qualcomm QIDK development boards (Snapdragon 8 Gen 3 with Hexagon v75 and 8 Elite with v79, Figure~\ref{fig:board}) and a
 OnePlus Open phone (8 Gen 2, v73), with llama.cpp (b11371 and master a49db739f), Qualcomm's Genie (QAIRT 2.33.2 and 2.45), and
 Google's LiteRT-LM (0.17.1 and 0.20.0), and for comparison a MediaTek Dimensity 9500 phone, AMD's XDNA 2 and Intel's
 NPUs, and an Apple M5 (\appx{app:stack} lists every device, runtime version and model file).
@@ -135,8 +135,8 @@ stays hidden.
 
 \textbf{What we count as changed.} Each call is compared with a reference answer for its prompt, which is the session's most common answer or
 a fixed configuration's answer, as stated. The \emph{record} is the generated token ids with the exact bits of the top-20
-log-probabilities; the \emph{reply} is the text. A call is \emph{changed} if it differs from the reference, and a prompt \emph{varies}
-if it gets two different results. About one record change in six or seven also changes the text; we compare runtimes by the text.
+log-probabilities. The \emph{reply} is the text. A call is \emph{changed} if it differs from the reference, and a prompt \emph{varies}
+if it gets two different results. About one record change in six or seven also changes the text. We compare runtimes by the text.
 
 \textbf{Controls.} We decoded greedily with a fixed seed, turned the prompt cache off, and pinned the chat template's date line
 (changing only that line changed about one reply in five, and the boards' clocks reset on reboot). Every arm started after at least
@@ -158,7 +158,7 @@ Is it the runtime or the chip? We ran each runtime under the load a phone sees w
 warms up, and for LiteRT a second app on the NPU) and counted the calls
 whose reply text changed (Figure~\ref{fig:runtimes}).
 llama.cpp's Hexagon backend changed 31\,\% of calls on the 8 Elite and 14\,\% on the 8 Gen 3 under the stress protocol, and far
-fewer on the 8 Gen 2 phone (1 of 298), a retail phone that ran the smaller 1B model and stayed below 65\,\textdegree C; smaller
+fewer on the 8 Gen 2 phone (1 of 298), a retail phone that ran the smaller 1B model and stayed below 65\,\textdegree C. Smaller
 models and cooler chips change less (Table~\ref{tab:models}, \S\ref{sec:heat}). Genie changed 89 of about 2,100 stress calls on the 8 Elite, 88 of them above
 85\,\textdegree C. When we ran two Genie processes whose calls overlapped in time, 140 of 142 calls changed, against 0 of 144 when
 we ran them one after another. On the 8 Gen 3, Genie changed only 1
@@ -167,7 +167,7 @@ of about 1,800 calls. LiteRT held with one process, hot and cool (0 of 598), but
 LiteRT on a MediaTek NPU, with the same model family compiled by Google for that chip, held in every tier with two and three processes
 (0 of 4,484 calls), and so did the board CPUs and GPUs, Apple's Metal GPU,
 the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU (0 of 3,900, including a median of
-101\,\textdegree C and two processes) and AMD's XDNA 2 NPU (0 of 5,530, including 500-token answers and up to eight clients queued on one server; two processes could not run there, as every call timed out in the NPU's command queue).
+101\,\textdegree C and two processes) and AMD's XDNA 2 NPU (0 of 5,530, including 500-token answers and up to eight clients queued on one server, and two processes could not run there, as every call timed out in the NPU's command queue).
 
 \begin{figure}[t]
 \centering
@@ -184,10 +184,10 @@ the Apple Neural Engine (0 of 8,072 calls, including maximum load), Intel's NPU 
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Only runtimes on the Qualcomm NPU (red) changed answers; every other path (grey) changed none. Labels give changed / total calls
+\caption{Only runtimes on the Qualcomm NPU (red) changed answers. Every other path (grey) changed none. Labels give changed / total calls
 under sustained, phone-like load (llama.cpp under the stress protocol, LiteRT with two processes, hot).}
 \label{fig:runtimes}
-\Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0; CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
+\Description{Horizontal bars: llama.cpp 8 Elite 30.5 percent, 8 Gen 3 14.1, 8 Gen 2 0.3, Genie 4.2, LiteRT 3.5 and 3.0. CPU, GPU, Apple Neural Engine, Intel NPU, MediaTek NPU and AMD NPU 0.}
 \end{figure}
 
 \finding{1}{On every runtime we tested on Qualcomm's NPU, identical requests can return different answers, each under its own
@@ -203,7 +203,7 @@ fifteen-fold.
 
 Which prompts are at risk? Long ones. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
 (Figure~\ref{fig:length}). Prompts of up to 110 tokens were always bit-identical, and no prompt of 700 tokens or more was. Short test
-prompts sit in the safe zone; a real agent's prompts sit where every prompt varies.
+prompts sit in the safe zone. A real agent's prompts sit where every prompt varies.
 
 Other models vary too. With the 20 agent prompts repeated five times, 3 of 6 further models varied at the default on the
 8 Gen 3 (those above 1.5\,B parameters) and 5 of 6 on the 8 Elite (Table~\ref{tab:models}).
@@ -227,14 +227,14 @@ Other models vary too. With the 20 agent prompts repeated five times, 3 of 6 fur
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{Short prompts (up to 110 tokens) always repeated bit for bit; prompts of agent length (700 tokens or more) never did (8 Gen 3,
+\caption{Short prompts (up to 110 tokens) always repeated bit for bit. Prompts of agent length (700 tokens or more) never did (8 Gen 3,
 three HVX threads, 6 source prompts cut at 12 lengths, registered).}
 \label{fig:length}
 \Description{Bit-identical share by prompt length: 1 up to 110 tokens, falling through 160 to 480 tokens, 0 from 700 tokens. The short region is shaded green and labelled short test prompts, the long region red and labelled agent and document prompts.}
 \end{figure}
 
 \begin{table}[t]
-\caption{Ordinary agent work changes about 2\,\% of replies; the stress protocol, 14 to 31\,\% of calls (llama.cpp, default threads
+\caption{Ordinary agent work changes about 2\,\% of replies. The stress protocol, 14 to 31\,\% of calls (llama.cpp, default threads
 4 on v75 and 6 on v79, reply text unless stated).}
 \label{tab:often}
 \footnotesize
@@ -254,7 +254,7 @@ Prompt cache on vs off, 20 prompts (not the race, the same every run) & NPU 7 / 
 \end{table}
 
 \begin{table}[t]
-\caption{Five of six further models vary on at least one chip; Fix B removes the variation in all six. Prompts that vary, of 20 agent
+\caption{Five of six further models vary on at least one chip. Fix B removes the variation in all six. Prompts that vary, of 20 agent
 prompts $\times$ 5 (registered).}
 \label{tab:models}
 \footnotesize
@@ -280,12 +280,12 @@ assistants, make it far more frequent.}
 Is it the heat, or just a long session? The two rise together, so we assigned heat at random. In one server session, a coin fixed before the run decided
 for each block of 12 calls whether it started at once (hot) or after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
 against 73\,\% in cool blocks ($p = 0.005$, one-sided Fisher test). On the 8 Gen 3 two earlier, smaller runs pointed the same way but were not
-conclusive ($p = 0.042$ and $p = 0.116$; the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
-in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high; it does
+conclusive ($p = 0.042$ and $p = 0.116$, and the second read \emph{no heat effect} by its registered rule). We therefore sized a larger run
+in advance for statistical power. It gave 97\,\% against 88\,\% ($p = 5 \times 10^{-8}$, Figure~\ref{fig:heat}a). Heat raises a rate that is already high. It does
 not create the race, and at the default, restarting the server, which resets session age but not temperature, did not lower it. Why do short tests miss it? We started servers on a cooled chip
 and compared each call with the fixed configuration's answer (Figure~\ref{fig:heat}b). Of the first 20 calls, 75\,\% to 100\,\% gave
-that race-free answer;
-within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite.
+that race-free answer.
+Within 20 to 60 calls almost none did on the 8 Gen 3, and a quarter to a half on the 8 Elite.
 
 \begin{figure}[t]
 \centering
@@ -344,12 +344,12 @@ appeared with 8-bit files (2 to 28 of 80 replies) and 16-bit files (0 to 4).
 
 \emph{The two are different kinds of problem.} A weight format is chosen once and then gives the same answer every time, so a team can
 test it, approve it and rely on it. The race changes answers after that test, so the test can pass today and the next run can differ.
-Quantization is a question of accuracy; the race, of whether the same answer comes back, which is what testing, audits and safety
+Quantization is a question of accuracy, and the race a question of whether the same answer comes back, which is what testing, audits and safety
 reviews assume.
 
 This was the mildest case we measured, two short runs from a cool chip. In four models the two default runs agreed and differed only
 from the one-thread answer, a slightly different computation (\S\ref{sec:fixes}), a difference that a fresh 8 Elite session reproduced
-for four of the five files we re-ran; only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
+for four of the five files we re-ran. Only the 3B changed between its runs (11 of 80). That is why Llama 1B shows 0 in Table~\ref{tab:models}, which
 counts only disagreeing default runs, and 7 in \appx{app:quant}. Sustained, hot use raises the rate (\S\ref{sec:heat}).
 
 
@@ -361,7 +361,7 @@ Would the usual checks catch it? No. Perplexity, the standard check of a model's
 some runs the per-chunk values differed (in up to 38 of 100), because averages cancel the changes out. Is it then a 4-bit artifact? Also no. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
 (572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
-hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights; the slower F16 file has
+hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights. The slower F16 file has
 more timing slack.
 
 \finding{5}{Perplexity and other averages hide the problem. Every weight format we tested varies, so the format is not
@@ -369,10 +369,10 @@ the cause.}
 
 \subsection{Sampling does not hide it}
 \label{sec:sampling}
-Apps often sample with a temperature above 0; does the race still matter? It does. Teams that want repeatable sampled answers fix the
-seed, and with the same logits and seed sampling is as repeatable as greedy decoding; the race changes the logits, so the seed no
+Apps often sample with a temperature above 0. Does the race still matter? It does. Teams that want repeatable sampled answers fix the
+seed, and with the same logits and seed sampling is as repeatable as greedy decoding. The race changes the logits, so the seed no
 longer helps. On the 8 Gen 3 with the 3B model, our 20 agent prompts sent 5 times each with seed 42, at four registered settings
-(temperature 0.3, 0.8 and 1.2 with the default top-k and top-p truncation, and 0.8 without truncation; Figure~\ref{fig:sampling}),
+(temperature 0.3, 0.8 and 1.2 with the default top-k and top-p truncation, and 0.8 without truncation, Figure~\ref{fig:sampling}),
 every prompt varied at every setting without the fix, and the reply text changed on 8 to 15 of the 20 prompts. With Fix A
 (\S\ref{sec:fixes}) none varied, so no setting we tried hides the race.
 
@@ -388,7 +388,7 @@ whether it is a race or a valid reordering.
 Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
 registered a contrast, and the result ruled it out on the same files. Precision is not
 the cause, since with one HVX thread every Llama 3.2 3B call was bit-identical on both chips. No single operation is either. Every backend operation checked on
-its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical; the
+its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical. The
 race needs the whole model graph. Nor is a missing memory barrier, the usual cause of a race. A full barrier at every
 hand-off between the HVX threads and HMX (58 instead of 29), or only the most likely missing one (after each HMX job, before the
 threads read its result), still varied, the second on 20 of 20 prompts.
@@ -398,13 +398,13 @@ So what does decide it? We changed one part of the backend at a time and measure
 (Figure~\ref{fig:ablation}). \emph{HMX.} HMX takes a multiply only above four rows. With a micro-batch of 4 rows every call was
 bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. Of the
 first differences, 99.5\,\% begin while the prompt is processed, when HMX runs. \emph{Threads.} The bit-identical share fell as we added HVX
-threads and never rose (Figure~\ref{fig:ablation}a); the safe count is 1 on v75 and 3 on v79 for Llama 3.2 3B. \emph{Layers.} On the
+threads and never rose (Figure~\ref{fig:ablation}a). The safe count is 1 on v75 and 3 on v79 for Llama 3.2 3B. \emph{Layers.} On the
 8 Gen 3 the feed-forward multiplies carry the race. Fixing only them gave 100\,\% of calls equal to the full fix's answer, fixing only
-the attention projections left every prompt varying (Figure~\ref{fig:ablation}b); on the 8 Elite both are involved. \emph{Steps.}
+the attention projections left every prompt varying (Figure~\ref{fig:ablation}b). On the 8 Elite both are involved. \emph{Steps.}
 Running one step of every HMX multiply on one thread (Figure~\ref{fig:ablation}b) raised the race-free share from 20\,\% to 84\,\% for
-dequantization and 53\,\% for the output copy; activation conversion changed little, and dequantization plus output copy removed the
+dequantization and 53\,\% for the output copy. Activation conversion changed little, and dequantization plus output copy removed the
 race on both chips. These are exactly the steps in which one thread observes that the DMA engine or HMX has finished and other threads
-then read the result; in activation conversion each thread reads only its own data. \emph{Hand-offs.} One 100\,\textmu s wait before
+then read the result. In activation conversion each thread reads only its own data. \emph{Hand-offs.} One 100\,\textmu s wait before
 the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 20 prompts in both passes) and nearly so on the 8 Elite
 (0 to 3), while the same wait elsewhere did less or nothing. It works from about 80\,\textmu s on the 8 Gen 3, but leaks over long warm sessions on the 8 Elite
 (71 of 596 calls changed), so a wait is a probe, not a fix.
@@ -444,7 +444,7 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \textbf{Candidate} & \textbf{Result} \\
 \midrule
 Precision, format & Identical on 1 thread \\
-One operation & 0 / 5,250; 0 / 500 \\
+One operation & 0 / 5,250 and 0 / 500 \\
 Memory barrier & Still varies \\
 Task run twice & Never seen \\
 Fusion, batching & No change \\
@@ -455,8 +455,8 @@ Date line & Other effect, pinned \\
 \end{tabular*}
 \end{minipage}
 \vspace{-1mm}
-\caption{With one HVX thread the race disappears; it needs several threads (registered, 20 agent prompts $\times$ 5, two passes).
-(a) Bit-identical calls as HVX threads grow; blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (its 97\,\% at one thread on v75
+\caption{With one HVX thread the race disappears. It needs several threads (registered, 20 agent prompts $\times$ 5, two passes).
+(a) Bit-identical calls as HVX threads grow. Blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (its 97\,\% at one thread on v75
 is one first call per session, the same in every session). (b) Calls equal to the fix's answer with one step of every multiply, or one
 kind of multiply, on one thread. All three steps, or the feed-forward multiplies alone, give it. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
 \label{fig:ablation}
@@ -469,7 +469,7 @@ multiplies, at the hand-off of dequantized weights and before the output copy.}
 \subsection{A race, not a reordering}
 Do more threads change the answer by validly reordering additions, or by letting a thread read data before it is ready? The code
 argues against the first. Inside an HMX multiply the threads only split element-wise steps, and HMX adds each tile in a fixed order.
-So do the data. A valid reordering would give calls that agree with each other and differ from the fixed configuration; instead,
+So do the data. A valid reordering would give calls that agree with each other and differ from the fixed configuration. Instead,
 38\,\% to 40\,\% of default calls on the agent prompts are bit-identical to the fixed answer, which is the default's most common one,
 and nearly every other call is a one-off. Across eight data sets, 1,342 of 1,344 changed calls never recur exactly, log-probabilities
 included (\appx{app:extra}). The

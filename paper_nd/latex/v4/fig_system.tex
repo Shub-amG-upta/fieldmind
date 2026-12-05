@@ -102,7 +102,7 @@
 \node[note] at (20.62,-4.05) {Result back\\ to memory};
 
 % race markers
-\node[draw=racered, fill=racered!10, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=69mm, minimum height=12mm, anchor=north west] (race) at (9.25,-5.8) {\textbf{\textcolor{racered}{The race.}} One thread sees that the DMA engine \textcolor{racered}{\textbf{(1)}} or HMX \textcolor{racered}{\textbf{(2)}} has finished writing, and the other HVX threads start reading; a thread can read a tile before the write has landed. Mostly in the feed-forward multiplies.};
+\node[draw=racered, fill=racered!10, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=69mm, minimum height=12mm, anchor=north west] (race) at (9.25,-5.8) {\textbf{\textcolor{racered}{The race.}} One thread sees that the DMA engine \textcolor{racered}{\textbf{(1)}} or HMX \textcolor{racered}{\textbf{(2)}} has finished writing, and the other HVX threads start reading. A thread can read a tile before the write has landed. Mostly in the feed-forward multiplies.};
 \node[draw=black!40, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=44mm, minimum height=12mm, anchor=north east] (dec) at (21.25,-5.8) {\textbf{Decided by} the number of HVX threads, the prompt pass and heat. \textbf{Fix A} runs every HVX step of the multiply on one thread.};
 
 \node[draw=black!30, fill=white, rounded corners=2pt, align=left, font=\sffamily\scriptsize, text width=118mm, anchor=north west] at (9.25,-7.2) {\textbf{Other runtimes on the same NPU} (Genie, LiteRT) run closed QNN kernels, so we report only their triggers. Genie changes when hot or when processes overlap, LiteRT when two processes share the NPU.};
@@ -115,7 +115,7 @@
 % c1 prevent
 \node[snum=toolgreen] at (0.45,-9.95) {1};
 \node[stitle=toolgreen] at (0.75,-9.95) {Prevent it with two fixes};
-\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fa) at (0.4,-10.4) {\textbf{Fix A.} HMX multiplies on one thread, a one-line patch. Holds on v73, v75, v79; the model's own answer. \textbf{1.06--1.10$\times$} time.};
+\node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fa) at (0.4,-10.4) {\textbf{Fix A.} HMX multiplies on one thread, a one-line patch. Holds on v73, v75, v79 and returns the model's own answer. \textbf{1.06--1.10$\times$} time.};
 \node[box=toolgreen, text width=46mm, align=left, anchor=north west] (fb) at (0.4,-12.5) {\textbf{Fix B.} Fewest safe HVX threads (1 on v75, 3 on v79). A setting, no rebuild, repeatable. \textbf{1.07--2.1$\times$} time.};
 
 % c2 predict
@@ -150,7 +150,7 @@
 \node[snum=toolgreen] at (18.0,-9.95) {4};
 \node[stitle=toolgreen] at (18.3,-9.95) {Test a device};
 \node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-10.4) {\textbf{Stress protocol.} 12 long prompts, 300 calls back to back.};
-\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-11.85) {\textbf{Phone checker.} No root; one, then two NPU processes.};
+\node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-11.85) {\textbf{Phone checker.} No root needed. Tests one, then two NPU processes.};
 \node[box=toolgreen, text width=30mm, align=left, anchor=north west] at (17.95,-13.3) {\textbf{Race-free answer test.} Do changes recur, or are they one-offs?};
 \end{tikzpicture}}
 \caption{The paper on one page. (a) On the Hexagon NPU, identical requests can return different answers. (b) In llama.cpp the cause is a race at two hand-offs inside each HMX matrix multiply. (c) The toolkit we build and evaluate, with two fixes, a risk model, NDGuard and device tests.}
