@@ -851,6 +851,13 @@ class Screen:
 
     def frame(self, size, colour: bool, top: list[str] | None = None,
               finished: bool = False) -> list[str]:
+        p = self.parts(finished)
+        return render(p["model"], p["meta"], p["slots"], p["now_s"], size, colour=colour,
+                      scores=p["scores"], truth=self.truth, top=top)
+
+    def parts(self, finished: bool = False) -> dict:
+        """Everything a frame is drawn from (the terminal here, the phone page in
+        bench/live_display.py): model, meta, slots, now_s, scores, records."""
         tail = self.tail
         tail.poll()
         recs = tail.records
@@ -884,8 +891,8 @@ class Screen:
         slots = dict(self.poller.busy) if self.poller is not None and not finished else {}
         model = build(recs, self.truth)
         model["arch"] = arch
-        return render(model, meta, slots, now_s, size, colour=colour,
-                      scores=running_scores(recs, self.truth), truth=self.truth, top=top)
+        return {"model": model, "meta": meta, "slots": slots, "now_s": now_s,
+                "scores": running_scores(recs, self.truth), "records": recs}
 
 
 def newest(run_dir: Path | None) -> Path | None:

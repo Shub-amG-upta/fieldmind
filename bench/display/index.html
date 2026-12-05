@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>FieldMind · live</title>
+<!-- bench/display/index.html, served by bench/live_display.py. Offline: no external files.
+     Every value from the run is set with textContent; the monitor's lines arrive already
+     HTML-escaped by the server (ansi_to_html). No red anywhere: problems are marked, not alarmed. -->
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #131a22; --line: #222c38; --fg: #e6edf3; --mute: #8b98a5;
+    --green: #3fb950; --amber: #d29922; --orange: #e8823b; --magenta: #c768d6; --teal: #2bb3a8;
+    --cyan: #58c4dc; --blue: #6ca4f8; --grey: #6e7681;
+    --fs: clamp(9px, min(2.55vh, 1.45vw), 22px);
+  }
+  @media (orientation: portrait) { :root { --fs: clamp(9px, min(2.0vh, 3.3vw), 22px); } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden;
+    font: var(--fs)/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent; }
+  body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  .mute { color: var(--mute); }
+
+  /* ---- top bar ---- */
+  #bar { display: flex; align-items: center; gap: .7em; padding: .35em .7em; border-bottom: 1px solid var(--line);
+    white-space: nowrap; overflow: hidden; flex: none; }
+  #bar .brand { font-weight: 700; letter-spacing: .02em; }
+  .badge { font-size: .78em; font-weight: 700; padding: .12em .5em; border-radius: .35em; letter-spacing: .06em; }
+  .badge.live { background: color-mix(in srgb, var(--green) 22%, transparent); color: var(--green); }
+  .badge.mock { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
+  .badge.replay { background: color-mix(in srgb, var(--blue) 22%, transparent); color: var(--blue); }
+  #bar .facts { overflow: hidden; text-overflow: ellipsis; color: var(--mute); }
+  #bar .facts b { color: var(--fg); font-weight: 600; }
+  #bar .spacer { flex: 1; }
+  #bar button { font: inherit; font-size: .8em; color: var(--mute); background: transparent; border: 1px solid var(--line);
+    border-radius: .35em; padding: .15em .55em; cursor: pointer; }
+  #bar button.on { color: var(--fg); border-color: var(--mute); }
+  #label { flex: none; font-size: .78em; padding: .2em .9em; color: var(--mute); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; border-bottom: 1px solid var(--line); }
+  #label.mock { color: var(--amber); }
+  #label.replay { color: var(--blue); }
+  #label:empty { display: none; }
+
+  /* ---- stage view ---- */
+  #stage { flex: 1; min-height: 0; display: grid; gap: .55em; padding: .55em;
+    grid-template-columns: 1.45fr 1fr; grid-template-rows: auto 1fr auto;
+    grid-template-areas: "state units" "cause units" "strip strip"; }
+  @media (orientation: portrait) {
+    #stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto auto;
+      grid-template-areas: "state" "cause" "strip" "units"; }
+    #p-state { flex-direction: column; align-items: flex-start; gap: .3em; }
+    #score { margin-top: .3em; }
+  }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: .6em; padding: .55em .75em;
+    min-height: 0; min-width: 0; overflow: hidden; }
+  .h { font-size: .72em; letter-spacing: .09em; text-transform: uppercase; color: var(--mute); margin-bottom: .25em; }
+
+  #p-state { grid-area: state; display: flex; gap: .9em; align-items: center; border-left: .4em solid var(--grey); }
+  #state { font-size: 2.3em; font-weight: 800; letter-spacing: .02em; line-height: 1; white-space: nowrap; }
+  #state-side { min-width: 0; }
+  #triage { font-size: .8em; font-weight: 700; letter-spacing: .08em; }
+  #headline { font-size: 1.02em; margin-top: .15em; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; }
+
+  #p-cause { grid-area: cause; display: flex; flex-direction: column; gap: .35em; }
+  #cause-mech { font-size: 1.55em; font-weight: 700; line-height: 1.12; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; }
+  #cause-sym { color: var(--mute); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .confrow { display: flex; align-items: center; gap: .6em; }
+  .bar { flex: 1; height: .55em; background: var(--line); border-radius: .3em; overflow: hidden; max-width: 16em; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width .4s; }
+  .mark { font-weight: 800; }
+  .mark.ok { color: var(--green); } .mark.grp { color: var(--teal); } .mark.no { color: var(--amber); } .mark.pre { color: var(--grey); }
+  #evidence { font-size: .85em; }
+  #evidence div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #evidence .fid { color: var(--cyan); margin-right: .5em; }
+  #rivals { font-size: .85em; color: var(--mute); }
+  #rivals div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #actions { margin-top: auto; }
+  #actions div { display: flex; gap: .5em; align-items: baseline; font-size: .9em; }
+  #actions div span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .urg { font-size: .72em; font-weight: 700; padding: .05em .4em; border-radius: .3em; border: 1px solid currentColor; flex: none; }
+  .urg.NOW { color: var(--orange); } .urg.SOON { color: var(--amber); } .urg.MONITOR, .urg.LATER { color: var(--mute); }
+
+  #p-units { grid-area: units; display: flex; flex-direction: column; gap: .4em; }
+  .unit { display: grid; grid-template-columns: 3.1em 1fr auto; column-gap: .55em; align-items: baseline;
+    padding-bottom: .35em; border-bottom: 1px solid var(--line); }
+  .unit:last-of-type { border-bottom: 0; }
+  .unit .nm { font-weight: 800; letter-spacing: .04em; }
+  .unit .md { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unit .st { font-size: .8em; font-weight: 700; white-space: nowrap; }
+  .unit .st.busy { color: var(--magenta); } .unit .st.idle { color: var(--grey); } .unit .st.up { color: var(--teal); }
+  .unit .st.na { color: var(--grey); font-weight: 400; }
+  .unit .dt { grid-column: 2 / 4; font-size: .8em; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unit.bev .nm, .unit.bev .md { color: var(--teal); }
+  .dot { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: currentColor; margin-right: .3em; }
+  .busy .dot { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  #chip, #score { font-size: .85em; }
+  #score { margin-top: auto; padding-top: .35em; border-top: 1px solid var(--line); }
+  #score .big { font-size: 1.5em; font-weight: 800; }
+  #score .big.bel { color: var(--mute); }
+
+  #p-strip { grid-area: strip; padding: .4em .75em .45em; }
+  #strip { position: relative; height: 1.5em; display: flex; gap: 1px; }
+  #strip > i { flex: 1; min-width: 0; background: var(--line); border-radius: 1px; position: relative; }
+  #strip > i.p::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.32em; height: .2em; border-radius: 1px; }
+  #strip > i.ok::after { background: var(--green); } #strip > i.grp::after { background: var(--teal); }
+  #strip > i.no::after { background: var(--amber); }
+  #strip > i.cur { outline: 1px solid var(--fg); }
+  #onset { position: absolute; top: -.25em; bottom: -.45em; width: 2px; background: var(--fg); display: none; }
+  #strip-legend { display: flex; gap: 1.1em; margin-top: .45em; font-size: .72em; color: var(--mute); white-space: nowrap; overflow: hidden; }
+  .sw { display: inline-block; width: .8em; height: .8em; border-radius: 2px; vertical-align: -.08em; margin-right: .3em; }
+
+  .s-NORMAL { --c: var(--green); } .s-DEVIATION { --c: var(--amber); } .s-ALARM { --c: var(--orange); }
+  .s-TRIP_IMMINENT { --c: var(--magenta); } .s-DEGRADED { --c: var(--grey); }
+  #strip > i[class*="s-"] { background: var(--c); }
+  #p-state[class*="s-"] { border-left-color: var(--c); } #state[class*="s-"], #triage[class*="s-"] { color: var(--c); }
+  .sw[class*="s-"] { background: var(--c); }
+
+  #wait { flex: 1; display: none; align-items: center; justify-content: center; flex-direction: column; gap: .6em;
+    color: var(--mute); text-align: center; padding: 1em; }
+  #wait .mono { color: var(--cyan); font-size: .85em; white-space: pre-wrap; }
+
+  /* ---- monitor view (the terminal) ---- */
+  #monitor { flex: 1; margin: 0; padding: .3em .5em; overflow: hidden; white-space: pre; line-height: 1.2;
+    color: var(--fg); display: none; }
+  #monitor .b { font-weight: 700; } #monitor .dim { opacity: .55; } #monitor .green { color: var(--green); }
+  #monitor .yellow { color: var(--amber); } #monitor .magenta { color: var(--magenta); }
+  #monitor .cyan { color: var(--cyan); } #monitor .c37 { color: var(--teal); }
+  #measure { position: absolute; visibility: hidden; white-space: pre; font-size: 100px; }
+
+  body.v-monitor #stage, body.v-monitor #wait { display: none !important; }
+  body.v-monitor #monitor { display: block; }
+
+  #offline { position: fixed; inset: auto .8em .8em auto; background: var(--panel); border: 1px solid var(--amber);
+    color: var(--amber); padding: .4em .8em; border-radius: .5em; font-size: .85em; display: none; }
+</style>
+</head>
+<body class="v-stage">
+<div id="bar">
+  <span class="brand">FieldMind</span>
+  <span id="mode" class="badge">…</span>
+  <span class="facts" id="facts"></span>
+  <span class="spacer"></span>
+  <button data-view="stage" class="on">Stage</button>
+  <button data-view="monitor">Monitor</button>
+  <button id="fs" title="full screen (f)">⛶</button>
+</div>
+<div id="label"></div>
+
+<main id="stage">
+  <section class="panel" id="p-state">
+    <div id="state">—</div>
+    <div id="state-side">
+      <div id="triage"></div>
+      <div id="headline" class="mute">waiting for the first tick</div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-cause">
+    <div class="h" id="cause-h">Top cause, published</div>
+    <div id="cause-mech">—</div>
+    <div id="cause-sym"></div>
+    <div class="confrow" id="confrow"><span class="mono" id="cause-id"></span><div class="bar"><i id="conf-bar"></i></div>
+      <span class="mono" id="conf"></span><span class="mark" id="cause-mark"></span></div>
+    <div id="evidence"></div>
+    <div id="rivals"></div>
+    <div id="actions"></div>
+  </section>
+
+  <section class="panel" id="p-units">
+    <div class="h">Where it runs, now</div>
+    <div id="units"></div>
+    <div id="chip" class="mute"></div>
+    <div id="score"></div>
+  </section>
+
+  <section class="panel" id="p-strip">
+    <div id="strip"></div>
+    <div id="strip-legend">
+      <span><i class="sw s-NORMAL"></i>normal</span><span><i class="sw s-DEVIATION"></i>deviation</span>
+      <span><i class="sw s-ALARM"></i>alarm</span><span><i class="sw s-TRIP_IMMINENT"></i>trip imminent</span>
+      <span>underline: top cause <b style="color:var(--green)">right</b> · <b style="color:var(--teal)">look-alike group</b> · <b style="color:var(--amber)">wrong</b></span>
+      <span id="onset-legend"></span>
+    </div>
+  </section>
+</main>
+<div id="wait"><div id="wait-msg">waiting for the run</div><div class="mono" id="wait-top"></div></div>
+<pre id="monitor" class="mono"></pre>
+<span id="measure" class="mono">MMMMMMMMMM</span>
+<div id="offline">laptop not answering: is the run still going?</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const COLS = Math.max(60, Math.min(320, parseInt(q.get("cols") || "190", 10)));   // the bev table is ~190 wide
+let view = q.get("view") || localStorage.getItem("fm-view") || "stage";
+let lastOk = Date.now(), inflight = false, built = "";
+
+const MARK = { "✓": ["ok", "✓ right"], "≈": ["grp", "≈ look-alike group"], "✗": ["no", "✗ wrong"],
+               "pre": ["pre", "before fault onset"] };
+const AGENT_SHORT = { "water diagnosis": "water diagnosis", "heat diagnosis": "heat diagnosis",
+                      "decider (System One)": "decision", "verifier": "verifier", "note reader": "note reader" };
+
+function setView(v) {
+  view = v; localStorage.setItem("fm-view", v);
+  document.body.className = "v-" + v;
+  document.querySelectorAll("#bar button[data-view]").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  if (v === "monitor") fitMonitor();
+}
+document.querySelectorAll("#bar button[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("fs").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()).catch?.(() => {});
+addEventListener("keydown", (e) => { if (e.key === "s") setView("stage"); if (e.key === "m") setView("monitor"); if (e.key === "f") $("fs").click(); });
+
+// keep the screen awake (localhost is a secure context); asked again when the page comes back
+let lock = null;
+async function wake() { try { if ("wakeLock" in navigator && !lock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => lock = null; } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+addEventListener("click", wake, { once: true });
+
+// ---- monitor view: the terminal's lines, font sized so COLS characters fill the width
+let monRows = 45;
+function fitMonitor() {
+  const m = $("measure"), w = m.getBoundingClientRect().width / 10 / 100;   // char width per 1px font
+  const pre = $("monitor"), box = pre.getBoundingClientRect();
+  const fs = Math.max(4, (box.width - 12) / (COLS * w));
+  pre.style.fontSize = fs + "px";
+  monRows = Math.max(12, Math.floor((box.height - 6) / (fs * 1.2)));
+}
+addEventListener("resize", () => { if (view === "monitor") fitMonitor(); });
+
+function fmt(x, nd = 0) { return x === null || x === undefined ? "–" : Number(x).toFixed(nd); }
+function clock(s) { s = Math.max(0, Math.round(s || 0)); const m = Math.floor(s / 60);
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`
+                 : `${m}:${String(s % 60).padStart(2, "0")}`; }
+function model(m) { return (m || "?").replace(/-Instruct|-it-qat|-backbone-Q8_0|-pure-embq8/g, "").replace(/-/g, " ")
+  .replace(/^gemma/, "Gemma").replace(/^bev decider/, "bev-decider"); }
+function cap(t) { return t ? t[0].toUpperCase() + t.slice(1) : t; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function stateClass(s) { return "s-" + (s || "NONE"); }
+function setMark(node, m) { node.className = "mark"; node.textContent = "";
+  if (MARK[m]) { node.classList.add(MARK[m][0]); node.textContent = MARK[m][1]; } }
+
+function renderStage(st, mode) {
+  const arch = { multi: "multi-agent", bev: "multi-agent + bev-decider", single: "single agent",
+                 bevideas: "multi-agent + bev ideas" }[st.arch] || st.arch;
+  const facts = $("facts"); facts.textContent = "";
+  const bits = [["", st.episode], ["", arch],
+                ["tick ", `${st.tick ?? "–"} of ${st.last_tick ?? "?"}`],
+                ["plant ", st.plant_time || "–"],
+                [mode === "replay" ? "recorded run " : "run ", clock(st.elapsed_s) + (st.finished ? " · finished" : "")]];
+  bits.forEach(([k, v], i) => { if (i) facts.append(" · "); facts.append(k); facts.append(el("b", "", v)); });
+
+  const sc = stateClass(st.state);
+  $("p-state").className = "panel " + sc;
+  $("state").className = sc; $("state").textContent = (st.state || "—").replace("_", " ");
+  $("triage").className = sc; $("triage").textContent = st.triage ? `triage ${st.triage}` + (st.escalate ? " · escalate" : "") : "";
+  $("headline").textContent = st.headline || "";
+
+  const h = st.hypotheses[0];
+  if (h) {
+    $("cause-h").textContent = "Top cause, published" + (h.held_out ? " (held-out case)" : "");
+    $("cause-mech").textContent = cap(h.mechanism || h.title);
+    $("cause-sym").textContent = h.mechanism ? h.symptom : "";
+    $("cause-id").textContent = h.id || "";
+    $("conf").textContent = h.conf === null || h.conf === undefined ? "" : `confidence ${fmt(h.conf, 2)}`;
+    $("conf-bar").style.width = `${Math.round(100 * (h.conf || 0))}%`;
+    setMark($("cause-mark"), h.mark);
+    $("confrow").style.display = "";
+  } else {
+    $("confrow").style.display = "none";
+    $("cause-h").textContent = "Top cause";
+    $("cause-mech").textContent = st.state === "NORMAL" || !st.state ? "No cause ranked: the plant reads normal" : "No cause ranked on this tick";
+    ["cause-sym", "cause-id", "conf"].forEach(i => $(i).textContent = "");
+    $("conf-bar").style.width = "0"; setMark($("cause-mark"), "");
+  }
+  const ev = $("evidence"); ev.textContent = "";
+  if (h && h.evidence && h.evidence.length) {
+    ev.append(el("div", "h", "Evidence it cites (facts the code measured)"));
+    h.evidence.slice(0, 3).forEach(f => { const d = el("div"); d.append(el("span", "fid mono", f.id), f.detail); ev.append(d); });
+  }
+  const riv = $("rivals"); riv.textContent = "";
+  st.hypotheses.slice(1).forEach(r => riv.append(el("div", "", `${r.rank}. ${r.id}  ${r.mechanism || r.title}  ·  ${fmt(r.conf, 2)}`)));
+  if (st.belief && h && st.belief.id !== h.id)
+    riv.append(el("div", "", `code-only ranking (belief) would say ${st.belief.id}  ${st.belief.mechanism || st.belief.title}`));
+  const act = $("actions"); act.textContent = "";
+  if (st.actions.length) act.append(el("div", "h", "Actions (from the fixed catalogue)"));
+  st.actions.forEach(a => { const d = el("div"); d.append(el("span", "urg " + (a.urgency || ""), a.urgency || ""), el("span", "", a.text)); act.append(d); });
+
+  const units = $("units"); units.textContent = "";
+  for (const u of st.units) {
+    const d = el("div", "unit " + u.id);
+    if (u.id === "code") {
+      d.append(el("span", "nm", "CODE"), el("span", "md", "agent code · laptop"),
+               el("span", "st na", u.last_ms === null ? "–" : `${fmt(u.last_ms)} ms`));
+      d.append(el("span", "dt", u.worst_ms === null ? "the hard path per tick: limit 200 ms"
+                                  : `worst ${fmt(u.worst_ms)} ms · limit ${u.limit_ms} ms (laptop times, not board times)`));
+    } else {
+      let cls = "na", txt = "not asked";
+      if (u.id === "bev") { if (u.health === true) { cls = "up"; txt = "up"; } else if (u.health === false) { cls = "idle"; txt = "NOT ANSWERING"; } }
+      else if (u.busy === true) { cls = "busy"; txt = "working"; }
+      else if (u.busy === false) { cls = "idle"; txt = "idle"; }
+      const s = el("span", "st " + cls); if (cls === "busy" || cls === "up") s.append(el("i", "dot")); s.append(txt);
+      d.append(el("span", "nm", u.name), el("span", "md", model(u.model) + (u.roles?.length ? " · " + u.roles.map(r => AGENT_SHORT[r] || r).join(", ") : "")), s);
+      let dt = "";
+      if (u.id === "bev" && u.decision) {
+        const k = u.decision;
+        dt = `tick ${k.tick}: picked ${k.pick.id || "–"}` + (k.p !== null && k.p !== undefined ? ` (p ${fmt(k.p, 2)})` : "")
+           + (MARK[k.mark] && k.mark !== "pre" ? ` ${MARK[k.mark][1]}` : "") + (k.status !== "ok" ? ` · ${k.status}` : "");
+      } else if (u.last) {
+        const l = u.last;
+        dt = `last: tick ${l.tick} ${l.agent}, ${fmt(l.run_s, 1)} s` + (l.in_tok ? `, ${l.in_tok} tokens in` : "") + (l.verdict && l.verdict !== "ok" ? ` · ${l.verdict}` : "");
+      } else dt = "no call yet";
+      if (u.calls) dt += ` · ${u.calls} calls`;
+      d.append(el("span", "dt", dt));
+    }
+    units.append(d);
+  }
+  const c = st.chip || {};
+  $("chip").textContent = c.cpu_c !== undefined || c.npu_c !== undefined
+    ? `Chip: CPU ${fmt(c.cpu_c, 1)} °C · NPU ${fmt(c.npu_c, 1)} °C · memory ${fmt(c.mem_used_mb)} / ${fmt(c.mem_total_mb)} MB`
+    : ({ mock: "Chip: no board on the mock backend", off: "Chip: live feed off" }[c.state]
+       || (mode === "replay" ? "Chip: not replayed (this run has no per-tick samples)" : "Chip: waiting for the first board sample"));
+  $("chip").textContent += ` · ${st.calls} model calls, ${st.tokens_in.toLocaleString()} tokens in`;
+
+  const sc2 = $("score"); sc2.textContent = "";
+  const s = st.score;
+  if (!s) sc2.append(el("span", "mute", "not scored"));
+  else if (s.kind === "no_fault") {
+    sc2.append(el("div", "h", "No-fault episode: false alarms so far"));
+    sc2.append(el("span", "big", String(s.fp_ticks)), ` ticks not normal · ${s.fp_per_hour}/h (target ≤ ${s.target_per_hour}/h)`);
+  } else {
+    sc2.append(el("div", "h", `Score so far · true cause ${s.true.id}` + (s.held_out ? " (held out)" : "")));
+    if (!s.n_scored) sc2.append(el("span", "mute", `scoring starts at fault onset, plant ${clock(s.onset_s)}`));
+    else {
+      sc2.append(el("span", "big", fmt(s.group_top1, 2)), " top cause in the right group, over ",
+                 el("b", "", String(s.n_scored)), " ticks · ", el("span", "big bel", fmt(s.belief_group, 2)), " code-only ranking");
+    }
+  }
+
+  const strip = $("strip"), n = Math.max((st.last_tick ?? -1) + 1, st.strip.length ? st.strip[st.strip.length - 1].tick + 1 : 0, 1);
+  const key = n + ":" + st.episode;
+  if (built !== key) { strip.textContent = ""; for (let i = 0; i < n; i++) strip.append(el("i")); strip.append(el("div", "", "")); strip.lastChild.id = "onset"; built = key; }
+  const cells = strip.querySelectorAll("i");
+  cells.forEach(e => e.className = "");
+  st.strip.forEach(r => { const e = cells[r.tick]; if (!e) return;
+    const m = MARK[r.pub]; e.className = stateClass(r.state) + (m && m[0] !== "pre" ? " p " + m[0] : ""); });
+  if (st.tick !== null && cells[st.tick]) cells[st.tick].classList.add("cur");
+  const on = $("onset");
+  if (st.onset_tick !== null && st.onset_tick < n) { on.style.display = "block"; on.style.left = `calc(${(100 * st.onset_tick / n).toFixed(3)}% - 1px)`;
+    $("onset-legend").textContent = "| fault starts"; }
+  else { on.style.display = "none"; $("onset-legend").textContent = ""; }
+}
+
+async function poll() {
+  if (inflight) return; inflight = true;
+  try {
+    if (view === "monitor") fitMonitor();
+    const r = await fetch(`/state?cols=${COLS}&rows=${monRows}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(await r.text());
+    const s = await r.json();
+    lastOk = Date.now(); $("offline").style.display = "none";
+    const mode = s.mode || "live";
+    $("mode").className = "badge " + mode;
+    $("mode").textContent = { live: "LIVE", mock: "MOCK", replay: "REPLAY" }[mode] || mode.toUpperCase();
+    $("label").className = mode; $("label").textContent = s.label || "";
+    if (s.stage) {
+      $("wait").style.display = "none"; if (view === "stage") $("stage").style.display = "";
+      renderStage(s.stage, mode);
+      $("monitor").innerHTML = s.monitor.join("\n");          // escaped by the server (ansi_to_html)
+    } else {
+      $("stage").style.display = "none"; if (view === "stage") $("wait").style.display = "flex";
+      $("wait-msg").textContent = s.waiting || "waiting for the run's first tick";
+      $("wait-top").textContent = (s.top || []).join("\n");
+      $("monitor").textContent = [s.waiting || "waiting for the run's first tick", ...(s.top || [])].join("\n");
+    }
+  } catch (e) {
+    if (Date.now() - lastOk > 3000) $("offline").style.display = "block";
+  } finally { inflight = false; }
+}
+setView(view);
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

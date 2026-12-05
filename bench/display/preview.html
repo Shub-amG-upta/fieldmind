@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldMind · phone preview</title>
+<!-- bench/display/preview.html: the board page (/) at a phone's size, on the laptop.
+     The QIDK's screen size is not measured yet: enter `adb shell wm size` and `adb shell wm density`. -->
+<style>
+  body { margin: 0; background: #1b2129; color: #e6edf3; font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 1em 1.6em; align-items: end; padding: .8em 1.2em; background: #0b0f14;
+    border-bottom: 1px solid #2d3744; }
+  header h1 { font-size: 1.05em; margin: 0 1em 0 0; align-self: center; }
+  label { display: flex; flex-direction: column; gap: .2em; font-size: .8em; color: #8b98a5; }
+  input, select { font: inherit; font-size: 1.15em; background: #131a22; color: #e6edf3; border: 1px solid #2d3744;
+    border-radius: .3em; padding: .2em .4em; width: 6.5em; }
+  select { width: auto; }
+  .note { font-size: .8em; color: #8b98a5; flex-basis: 100%; }
+  .note code { color: #58c4dc; }
+  main { display: flex; flex-wrap: wrap; gap: 2em; padding: 1.4em; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: .8em; color: #8b98a5; margin-bottom: .4em; }
+  .device { border: 10px solid #000; border-radius: 22px; background: #000; overflow: hidden;
+    box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  .device > div { transform-origin: 0 0; }
+  iframe { border: 0; display: block; background: #0b0f14; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Board screen preview</h1>
+  <label>screen pixels (long side)<input id="pxl" type="number" value="2400"></label>
+  <label>screen pixels (short side)<input id="pxs" type="number" value="1080"></label>
+  <label>density (dpi)<input id="dpi" type="number" value="420"></label>
+  <label>view<select id="view"><option value="stage">stage (big text)</option><option value="monitor">monitor (terminal)</option></select></label>
+  <label>shown at<select id="zoom"><option value="fit">fit this window</option><option value="1">100% CSS px</option></select></label>
+  <div class="note" id="css"></div>
+  <div class="note">The board's size is <b>assumed</b> until you measure it: on the board, <code>adb shell wm size</code> and
+    <code>adb shell wm density</code>. CSS pixels = pixels × 160 / density, which is what the board's browser lays the page out in.
+    The browser's own toolbar takes some height; full screen (⛶ on the page) gives it back. Open <a href="/" style="color:#58c4dc">/</a> for the page alone.</div>
+</header>
+<main>
+  <figure><figcaption id="cap-l"></figcaption><div class="device" id="dev-l"><div><iframe id="f-l"></iframe></div></div></figure>
+  <figure><figcaption id="cap-p"></figcaption><div class="device" id="dev-p"><div><iframe id="f-p"></iframe></div></div></figure>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const saved = JSON.parse(localStorage.getItem("fm-preview") || "{}");
+for (const k of ["pxl", "pxs", "dpi", "view", "zoom"]) if (saved[k]) $(k).value = saved[k];
+function layout() {
+  const pxl = +$("pxl").value || 2400, pxs = +$("pxs").value || 1080, dpi = +$("dpi").value || 420;
+  localStorage.setItem("fm-preview", JSON.stringify({ pxl, pxs, dpi, view: $("view").value, zoom: $("zoom").value }));
+  const L = Math.round(pxl * 160 / dpi), S = Math.round(pxs * 160 / dpi);
+  $("css").textContent = `Board page laid out at ${L} × ${S} CSS px (landscape) and ${S} × ${L} (portrait).`;
+  const avail = Math.max(300, innerWidth - 80);
+  const sizes = [["l", L, S, "landscape"], ["p", S, L, "portrait"]];
+  const fitting = $("zoom").value === "fit";
+  for (const [k, w, h, name] of sizes) {
+    // fit: the landscape frame takes the window's width beside the portrait one; the portrait one its height
+    const z = !fitting ? 1 : k === "l" ? Math.max(.2, Math.min(1, (avail - S * .6 - 60) / w, (innerHeight - 220) / h))
+                                       : Math.max(.2, Math.min(1, (innerHeight - 220) / h));
+    const f = $("f-" + k), box = $("dev-" + k), inner = box.firstElementChild;
+    const url = `/?view=${$("view").value}`;
+    if (f.getAttribute("src") !== url) f.src = url;
+    f.style.width = w + "px"; f.style.height = h + "px";
+    inner.style.transform = `scale(${z})`;
+    box.style.width = (w * z) + "px"; box.style.height = (h * z) + "px";   // the 10px border sits outside
+    $("cap-" + k).textContent = `${name} · ${w} × ${h} CSS px` + (z < 1 ? ` · shown at ${Math.round(z * 100)}%` : "");
+  }
+}
+["pxl", "pxs", "dpi", "view", "zoom"].forEach(k => $(k).addEventListener("input", layout));
+addEventListener("resize", layout);
+layout();
+</script>
+</body>
+</html>
