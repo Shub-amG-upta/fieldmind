@@ -66,33 +66,33 @@
 \node[ptitle] at (9.7,-0.15) {Where the race sits: one HMX matrix multiply in llama.cpp};
 
 % CPU side
-\node[box=ctrlgray, minimum width=22mm, minimum height=24mm, align=center] (cpu) at (10.55,-3.2) {\textbf{CPU}\\[2pt] app or agent\\[1pt]$\downarrow$\\ llama-server\\[1pt]$\downarrow$\\ queue to NPU};
-\draw[->, line width=1pt, black!60] (cpu.east) -- ++(0.75,0) node[midway, above, note]{work};
+\node[box=ctrlgray, minimum width=20mm, minimum height=24mm, align=center] (cpu) at (10.15,-3.25) {\textbf{CPU}\\[2pt] app or agent\\[1pt]$\downarrow$\\ llama-server\\[1pt]$\downarrow$\\ queue to NPU};
+\draw[->, line width=1pt, black!60] (cpu.east) -- (11.8,-3.25) node[midway, above, note]{work};
 
 % NPU frame
-\draw[draw=npublue, line width=1pt, rounded corners=3pt, fill=npublue!3] (12.35,-1.0) rectangle (21.35,-5.55);
-\node[font=\sffamily\bfseries, text=npublue, anchor=north west] at (12.45,-1.05) {Hexagon NPU (v73, v75, v79)};
+\draw[draw=npublue, line width=1pt, rounded corners=3pt, fill=npublue!3] (11.8,-1.0) rectangle (21.35,-5.55);
+\node[font=\sffamily\bfseries, text=npublue, anchor=north west] at (11.9,-1.05) {Hexagon NPU (v73, v75, v79)};
 % step labels
-\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (13.5,-1.75) {load};
-\node[note, font=\sffamily\scriptsize\bfseries, text=fixorange] at (16.0,-1.75) {dequantize};
-\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (18.25,-1.75) {multiply};
+\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (13.0,-1.75) {load};
+\node[note, font=\sffamily\scriptsize\bfseries, text=fixorange] at (15.6,-1.75) {dequantize};
+\node[note, font=\sffamily\scriptsize\bfseries, text=black!65] at (18.05,-1.75) {multiply};
 \node[note, font=\sffamily\scriptsize\bfseries, text=fixorange] at (20.62,-1.75) {copy out};
 % load: DMA writes weights into VTCM
-\node[box=npublue, minimum width=19mm, minimum height=8mm] (dma) at (13.5,-2.38) {DMA engine\\ \scriptsize 4-bit weights};
-\node[box=npublue, minimum width=19mm, minimum height=7mm] (vtcm) at (13.5,-3.6) {VTCM\\ \scriptsize on-chip memory};
+\node[box=npublue, minimum width=19mm, minimum height=8mm] (dma) at (13.0,-2.38) {DMA engine\\ \scriptsize 4-bit weights};
+\node[box=npublue, minimum width=19mm, minimum height=7mm] (vtcm) at (13.0,-3.6) {VTCM\\ \scriptsize on-chip memory};
 \draw[arr] (dma) -- node[right, note, font=\sffamily\tiny]{writes} (vtcm);
 % dequantize: 4 or 6 HVX threads (bracketed group)
-\foreach \i/\y in {0/-2.2,1/-2.65,2/-3.1,3/-3.55} { \node[thr] (dq\i) at (16.0,\y) {HVX thread \i}; }
-\draw[line width=0.8pt, fixorange] (15.37,-2.2) -- (15.25,-2.2) -- (15.25,-3.55) -- (15.37,-3.55);
-\draw[line width=0.8pt, fixorange] (16.63,-2.2) -- (16.75,-2.2) -- (16.75,-3.55) -- (16.63,-3.55);
-\node[note] at (16.0,-3.98) {4 or 6 HVX threads};
-\draw[racearr] (vtcm.east |- 0,-3.45) -- (15.25,-3.45);
-\node[snum=racered, inner sep=0.5pt, minimum size=3.6mm] at ($(vtcm.east |- 0,-3.45)!0.5!(15.25,-3.45) + (0,0.32)$) {1};
-\node[thr, minimum width=17mm] (act) at (16.0,-4.85) {activations$\to$16-bit};
+\foreach \i/\y in {0/-2.2,1/-2.65,2/-3.1,3/-3.55} { \node[thr] (dq\i) at (15.6,\y) {HVX thread \i}; }
+\draw[line width=0.8pt, fixorange] (14.97,-2.2) -- (14.85,-2.2) -- (14.85,-3.55) -- (14.97,-3.55);
+\draw[line width=0.8pt, fixorange] (16.23,-2.2) -- (16.35,-2.2) -- (16.35,-3.55) -- (16.23,-3.55);
+\node[note] at (15.6,-3.98) {4 or 6 HVX threads};
+\draw[racearr] (vtcm.east |- 0,-3.45) -- (14.85,-3.45);
+\node[snum=racered, inner sep=0.5pt, minimum size=3.6mm] at ($(vtcm.east |- 0,-3.45)!0.5!(14.85,-3.45) + (0,0.32)$) {1};
+\node[thr, minimum width=17mm] (act) at (15.6,-4.85) {activations$\to$16-bit};
 % multiply: HMX
-\node[box=npublue, minimum width=19mm, minimum height=13mm] (hmx) at (18.25,-2.875) {\textbf{HMX}\\ matrix unit\\ \scriptsize adds each tile\\ \scriptsize in a fixed order};
-\draw[arr] (16.75,-2.875) -- (hmx.west);
-\node[note, font=\sffamily\tiny, anchor=south] at ($(16.75,-2.875)!0.5!(hmx.west) + (0,0.04)$) {16-bit};
+\node[box=npublue, minimum width=19mm, minimum height=13mm] (hmx) at (18.05,-2.875) {\textbf{HMX}\\ matrix unit\\ \scriptsize adds each tile\\ \scriptsize in a fixed order};
+\draw[arr] (16.35,-2.875) -- (hmx.west);
+\node[note, font=\sffamily\tiny, anchor=south] at ($(16.35,-2.875)!0.5!(hmx.west) + (0,0.04)$) {16-bit};
 \draw[arr] (act.east) -| (hmx.south);
 % copy out: 4 or 6 HVX threads (bracketed group)
 \foreach \i/\y in {0/-2.2,1/-2.65,2/-3.1,3/-3.55} { \node[thr] (oc\i) at (20.62,\y) {HVX thread \i}; }
