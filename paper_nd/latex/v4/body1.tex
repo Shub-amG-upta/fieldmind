@@ -91,7 +91,7 @@ number of HVX threads is a user setting (4 by default on v75, 6 on v79). \emph{G
 closed QNN kernels. \emph{LiteRT-LM}, Google's runtime~\cite{runtimes}, runs Google-compiled models through a vendor library with no
 NPU setting for the app. All three use fixed shapes and quantized weights, and none promises repeatable output.
 
-\textbf{One HMX matrix multiply in llama.cpp} (Figure~\ref{fig:system}b). The DMA engine copies a chunk of 4-bit weights into VTCM, HVX
+\textbf{One HMX matrix multiply in llama.cpp.} In Figure~\ref{fig:system}b, the DMA engine copies a chunk of 4-bit weights into VTCM, HVX
 threads dequantize them into 16-bit tiles and convert the activations, one queue thread runs the HMX job, and HVX threads copy the
 result back to memory. HMX is used only for multiplies with more than four rows, so it runs while the prompt is processed, not during
 decoding. The thread count only changes how the element-wise steps are split, since HMX adds each output tile in a fixed order. With one
@@ -150,7 +150,7 @@ repaired, and analyses done after the fact are labelled \emph{post hoc}. Energy 
 and reported per call as read.
 
 % ---------------------------------------------------------------- The problem
-\section{Where and When Answers Change}
+\section{A Measurement Study of NPU Nondeterminism}
 \label{sec:problem}
 
 \subsection{Only the Qualcomm NPU varies}\label{sec:onlyqc}
@@ -194,7 +194,7 @@ under sustained, phone-like load (llama.cpp under the stress protocol, LiteRT wi
 trigger (llama.cpp at its default, Genie when hot or overlapping, LiteRT with two processes). Every non-Qualcomm path repeated
 exactly, including the same LiteRT model family on a MediaTek NPU.}
 
-\subsection{It happens in ordinary use, and long prompts make it worse}
+\subsection{Ordinary use and long prompts}
 Does it take a stress test to see it? No. From here on we focus on llama.cpp, whose code we can read and change.
 Table~\ref{tab:often} lists what its default did to ordinary work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
 on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties, so they change more often. One-letter MMLU answers changed on 2
@@ -275,7 +275,7 @@ Qwen2.5-3B & 20 & 19 & 0 \\
 \finding{2}{The variation is present in ordinary use (about one agent reply in 40). Long prompts, which are normal for agents and
 assistants, make it far more frequent.}
 
-\subsection{Heat makes it more frequent, and short tests miss it}
+\subsection{Heat and short tests}
 \label{sec:heat}
 Is it the heat, or just a long session? The two rise together, so we assigned heat at random. In one server session, a coin fixed before the run decided
 for each block of 12 calls whether it started at once (hot) or after the chip cooled to 45\,\textdegree C (cool). On the 8 Elite, 85\,\% of calls in hot blocks changed,
@@ -327,7 +327,7 @@ thick lines their mean).}
 \finding{3}{Heat causes more changes on both chips, shown by random assignment. A fresh server on a cool chip looks clean for its
 first 20 or so calls, so a short test passes a backend that varies in normal, sustained use.}
 
-\subsection{Quantization changes more words, but the race is the harder problem}
+\subsection{Quantization versus the race}
 \label{sec:quant}
 You may ask why a race matters when quantization already changes answers. We measured both on the same 80 agent prompts on the
 8 Gen 3, at temperature 0, for five models, in a registered design. \emph{Quantization} is how often the 4-bit (Q4\_0) file answers
@@ -356,7 +356,7 @@ counts only disagreeing default runs, and 7 in \appx{app:quant}. Sustained, hot 
 \finding{4}{Switching to 4-bit weights changes the wording of far more replies than the race does, and neither often changes the
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
 
-\subsection{Averages hide it, and the weight format does not explain it}\label{sec:averages}
+\subsection{Averages and weight formats}\label{sec:averages}
 Would the usual checks catch it? No. Perplexity, the standard check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
 some runs the per-chunk values differed (in up to 38 of 100), because averages cancel the changes out. Is it then a 4-bit artifact? Also no. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
@@ -379,12 +379,12 @@ every prompt varied at every setting without the fix, and the reply text changed
 \input{v4/fig_sampling.tex}
 
 % ---------------------------------------------------------------- The cause
-\section{The Cause in llama.cpp}
+\section{Root Cause Analysis in llama.cpp}
 \label{sec:cause}
 What in llama.cpp's Hexagon backend changes the answers? We rule out common explanations, change one part at a time, and test
 whether it is a race or a valid reordering.
 
-\subsection{What it is not}
+\subsection{Ruled-out explanations}
 Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
 registered a contrast, and the result ruled it out on the same files. Precision is not
 the cause, since with one HVX thread every Llama 3.2 3B call was bit-identical on both chips. No single operation is either. Every backend operation checked on
@@ -393,7 +393,7 @@ race needs the whole model graph. Nor is a missing memory barrier, the usual cau
 hand-off between the HVX threads and HMX (58 instead of 29), or only the most likely missing one (after each HMX job, before the
 threads read its result), still varied, the second on 20 of 20 prompts.
 
-\subsection{What decides it}
+\subsection{What triggers the race}
 So what does decide it? We changed one part of the backend at a time and measured the share of calls equal to the race-free answer
 (Figure~\ref{fig:ablation}). \emph{HMX.} HMX takes a multiply only above four rows. With a micro-batch of 4 rows every call was
 bit-identical, with 5 every call varied, on both chips, and moving the multiply off HMX removed the variation on the 8 Elite. Of the
