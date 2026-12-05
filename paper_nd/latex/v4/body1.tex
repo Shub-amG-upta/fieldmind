@@ -13,7 +13,7 @@
 \draw[toolgreen, line width=1.8pt] (axis cs:0.4,0.72) -- (axis cs:10.6,0.72);
 \addplot[fill=racered!75, draw=none, ndval, nodes near coords style={/pgf/number format/fixed, /pgf/number format/precision=2, fill=white, inner sep=0.8pt}]
   coordinates {(1,0.57)(2,0.32)(3,0.33)(4,0.14)(5,0.13)(6,0.57)(7,0.63)(8,0.19)(9,0.38)(10,0.31)};
-\node[ndnote, anchor=south west, text=toolgreen!80!black, font=\scriptsize\bfseries] at (axis cs:0.45,0.735) {With the fix, 0.72 on every pass};
+\node[ndnote, anchor=south west, text=toolgreen!80!black, font=\scriptsize\bfseries] at (axis cs:0.45,0.735) {With Fix B, 0.72 on every pass};
 \node[ndnote, anchor=south east, text=racered, font=\scriptsize\bfseries] at (axis cs:10.55,0.735) {Default, 0.13 to 0.63};
 \draw[black!35, dashed] (axis cs:5.5,0) -- (axis cs:5.5,0.69);
 \draw[black!35, dashed] (axis cs:5.5,0.80) -- (axis cs:5.5,0.98);
@@ -22,7 +22,7 @@
 \end{axis}
 \end{tikzpicture}
 \vspace{-2mm}
-\caption{The same 100 GSM8K questions, asked ten times, were 13\,\% to 63\,\% correct at llama.cpp's default and 72\,\% correct every time with a fix
+\caption{The same 100 GSM8K questions, asked ten times, were 13\,\% to 63\,\% correct at llama.cpp's default and 72\,\% correct every time with Fix B (3 HVX threads)
 (Snapdragon 8 Elite NPU, Llama 3.2 3B, 4-bit, greedy).}
 \label{fig:teaser}
 \Description{Bar chart of ten identical GSM8K passes: default accuracy varies between 0.13 and 0.63, the fixed setting is 0.72 on every pass.}
@@ -45,7 +45,7 @@ model's answers rather than improving them. The harder part is silent. On the Sn
 identical passes scored between 0.64 and 0.67, and the same question got a right and a wrong answer that both read well
 (Figure~\ref{fig:example}).
 
-Is this one runtime's bug, seen only under stress? No. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
+It is not one runtime's bug, and it needs no stress. In ordinary use about one in 40 of our monitoring agent's replies changed between identical
 runs on both chips. Qualcomm's own runtime, Genie, changed answers when the chip was hot, and Google's LiteRT when two processes shared
 the NPU. The same LiteRT model family on a MediaTek NPU never changed, and
 neither did the CPUs, GPUs, Apple's Neural Engine, Intel's NPU or AMD's NPU under the same tests.
@@ -61,7 +61,7 @@ hot and cool blocks of calls at random showed that heat makes the race more like
 
 We then built a toolkit and evaluated each part on hardware (Figure~\ref{fig:system}c). It answers four practical questions. \emph{Can it be prevented?} Two fixes remove it. \emph{When
 is it likely?} A risk model predicts how often calls change from the chip temperature. \emph{Has it started right now?} NDGuard, a
-proxy, sends a short prompt twice every 20 calls and, when the two answers differ, switches the runtime to a fix. \emph{Does my device have it?}
+proxy, sends one of the agent's own prompts twice every 20 calls and, when the two answers differ, applies a remedy (Fix A on llama.cpp). \emph{Does my device have it?}
 A stress protocol answers this in about 30 minutes per runtime.
 
 \smallskip\Needspace{5\baselineskip}\noindent\textbf{Contributions.}
@@ -195,13 +195,13 @@ trigger (llama.cpp at its default, Genie when hot or overlapping, LiteRT with tw
 exactly, including the same LiteRT model family on a MediaTek NPU.}
 
 \subsection{Ordinary use and long prompts}
-Does it take a stress test to see it? No. From here on we focus on llama.cpp, whose code we can read and change.
+It does not take a stress test to see it. From here on we focus on llama.cpp, whose code we can read and change.
 Table~\ref{tab:often} lists what its default did to ordinary work. Our monitoring agent (about 1,000-token prompts, short answers, cooling pauses, no stress) changed its reply on 2.4\,\% of ticks
 on the 8 Gen 3 and 2.1\,\% on the 8 Elite. Longer answers cross more near ties, so they change more often. One-letter MMLU answers changed on 2
 to 4 of 300 questions, while 256-token GSM8K answers moved accuracy. Under the stress protocol the changed share rose five- to
 fifteen-fold.
 
-Which prompts are at risk? Long ones. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
+Long prompts are the ones at risk. We cut six source prompts at twelve lengths and repeated each on the 8 Gen 3
 (Figure~\ref{fig:length}). Prompts of up to 110 tokens were always bit-identical, and no prompt of 700 tokens or more was. Short test
 prompts sit in the safe zone. A real agent's prompts sit where every prompt varies.
 
@@ -357,8 +357,8 @@ counts only disagreeing default runs, and 7 in \appx{app:quant}. Sustained, hot 
 diagnosis. But a weight format is fixed and can be tested once. The race changes answers after the test has passed.}
 
 \subsection{Averages and weight formats}\label{sec:averages}
-Would the usual checks catch it? No. Perplexity, the standard check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
-some runs the per-chunk values differed (in up to 38 of 100), because averages cancel the changes out. Is it then a 4-bit artifact? Also no. The 3B model
+The usual checks do not catch it. Perplexity, the standard check of a model's numbers, agreed within 0.01\,\% between default and fixed runs on five models, although in
+some runs the per-chunk values differed (in up to 38 of 100), because averages cancel the changes out. Nor is it a 4-bit artifact. The 3B model
 with 8-bit weights varied on 20 of 20 prompts on both chips, and on the 8 Gen 3 so did a community Q4\_0 file and a Q4\_K\_M file
 (572 of 596 calls changed in each). A 16-bit (F16) Gemma 3 1B file looked quiet at the default on the 8 Elite but varied when started
 hot (4 and 9 of 20 prompts against 1 and 0 cool), so the race does not need dequantization of packed weights. The slower F16 file has
@@ -369,7 +369,7 @@ the cause.}
 
 \subsection{Sampling does not hide it}
 \label{sec:sampling}
-Apps often sample with a temperature above 0. Does the race still matter? It does. Teams that want repeatable sampled answers fix the
+Apps often sample with a temperature above 0, and the race still matters there. Teams that want repeatable sampled answers fix the
 seed, and with the same logits and seed sampling is as repeatable as greedy decoding. The race changes the logits, so the seed no
 longer helps. On the 8 Gen 3 with the 3B model, our 20 agent prompts sent 5 times each with seed 42, at four registered settings
 (temperature 0.3, 0.8 and 1.2 with the default top-k and top-p truncation, and 0.8 without truncation, Figure~\ref{fig:sampling}),
@@ -385,7 +385,7 @@ What in llama.cpp's Hexagon backend changes the answers? We rule out common expl
 whether it is a race or a valid reordering.
 
 \subsection{Ruled-out explanations}
-Is it low precision, one faulty operation or a missing barrier? None of these. For each line of Figure~\ref{fig:ablation}c we
+It is not low precision, one faulty operation or a missing barrier. For each line of Figure~\ref{fig:ablation}c we
 registered a contrast, and the result ruled it out on the same files. Precision is not
 the cause, since with one HVX thread every Llama 3.2 3B call was bit-identical on both chips. No single operation is either. Every backend operation checked on
 its own, including the largest 4-bit multiply, changed 0 of 5,250 cases, and one multiply repeated 500 times was always identical. The
@@ -412,7 +412,7 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[baseline=(current bounding box.north)]
-\begin{groupplot}[group style={group size=2 by 1, horizontal sep=0.95cm}, nd, height=3.0cm]
+\begin{groupplot}[group style={group size=2 by 1, horizontal sep=1.2cm}, nd, height=3.0cm]
 \nextgroupplot[width=0.235\textwidth, xmin=0.7, xmax=6.3, ymin=-5, ymax=108, xtick={1,...,6}, xlabel={HVX threads},
   ylabel={Bit-identical (\%)}, title={(a) More threads, more changes}, clip=false]
 \fill[softgreen!60] (axis cs:0.7,-5) rectangle (axis cs:1.25,108);
@@ -423,7 +423,7 @@ the output copy removed the variation in 100-call sessions on the 8 Gen 3 (0 of 
 \node[font=\scriptsize, text=npublue, anchor=west] at (axis cs:4.15,8) {v75};
 \node[font=\scriptsize, text=racered, anchor=west] at (axis cs:5.25,100) {v79};
 \nextgroupplot[width=0.48\textwidth, ybar, bar width=10pt, bar shift=0pt, ymin=0, ymax=118, xmin=0.4, xmax=8.6,
-  title={(b) Which part needs one thread (v75)}, xtick={1,...,8},
+  title={(b) Which part needs one thread (v75)}, ylabel={Equal to fix (\%)}, xtick={1,...,8},
   xticklabels={{None},{Act.\\conv.},{Weight\\deq.},{Output\\copy},{All\\three},{None},{Atten-\\tion},{Feed-\\forward}},
   xticklabel style={align=center, font=\scriptsize}, ytick={0,50,100}, clip=false]
 \addplot[fill=ctrlgray!70, draw=none, ndval] coordinates {(1,20)(6,17)};
@@ -455,7 +455,7 @@ Date line & Other effect, pinned \\
 \end{tabular*}
 \end{minipage}
 \vspace{-1mm}
-\caption{With one HVX thread the race disappears. It needs several threads (registered, 20 agent prompts $\times$ 5, two passes).
+\caption{The variation needs several HVX threads and sits in two steps of the HMX multiply (registered, 20 agent prompts $\times$ 5, two passes).
 (a) Bit-identical calls as HVX threads grow. Blue v75, red v79, solid Llama 3.2 3B, dashed Qwen3 1.7B (its 97\,\% at one thread on v75
 is one first call per session, the same in every session). (b) Calls equal to the fix's answer with one step of every multiply, or one
 kind of multiply, on one thread. All three steps, or the feed-forward multiplies alone, give it. (c) Explanations ruled out by registered contrasts (\S\ref{sec:cause}).}
@@ -474,7 +474,7 @@ So do the data. A valid reordering would give calls that agree with each other a
 and nearly every other call is a one-off. Across eight data sets, 1,342 of 1,344 changed calls never recur exactly, log-probabilities
 included (\appx{app:extra}). The
 corruptions are tiny (a median of 0.0004 nats at the first differing token) and change a reply only at near ties. Of the points
-where two replies split, 91\,\% had a gap below 0.1 nats between the two most likely tokens, against 16\,\% of all positions. That is also why
+where two replies split, 91\,\% had a gap below 0.1 nats between the two most likely tokens, against 16\,\% of all positions. So the full records almost never repeat, but
 the changed token sequences fall into a few alternatives that recur across days and chips.
 
 \finding{7}{The default has one stable answer per prompt, the fix returns it exactly, and each change is a unique small corruption of

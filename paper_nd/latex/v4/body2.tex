@@ -55,7 +55,7 @@ the community Q4\_0 and Q4\_K\_M files (0 of 596 each, against 572 at the defaul
 the 3B, Qwen3-1.7B and Llama 3.2 1B on the 8 Gen 3 (against 571, 497 and 427), 0 of 596 for the 3B on the 8 Elite (against 553) and
 no token on the 8 Gen 2 phone (against 20). With Llama 3.1 8B, our largest model, it gave one answer per prompt at about 5\,\% extra
 time. In the monitoring
-agent it changed 0 of 3,560 ticks, against 81 in its paired default run. We found one case it does not cover. When two clients
+agent it changed 0 of 3,560 ticks, against 81 in its paired default run (a separate run from the 86 of Table~\ref{tab:often}). We found one case it does not cover. When two clients
 send requests at the same time to one server with two slots, answers still vary (16 to 20 of 20 prompts on the 8 Gen 3), while one
 client on the same server repeats. Admitting the two clients' requests one at a time removed it at the same throughput, on the NPU and on a laptop CPU
 with no NPU alike (Table~\ref{tab:fix}). Serving two requests in one batch can change an answer by itself, so part of this case is
@@ -155,7 +155,7 @@ Temperature + wait + prompt (19 indicators) & 0.106 & 0.345 & 0.919 \\
 \end{table}
 
 \subsection{Detect and fix it with NDGuard}\label{sec:eval-guard}
-How do you protect a runtime you cannot patch, such as Genie or LiteRT? You notice when its answers start to change, and act. NDGuard is a
+Where llama.cpp can be patched, always-on Fix A is the simpler choice, at 6 to 10\,\%, about the cost of the 10\,\% of extra calls one canary pair adds. NDGuard is for runtimes that cannot be patched, such as Genie and LiteRT, when the deployer can still apply a remedy. It detects first and then intervenes, so changed replies reach the application until its first differing check. NDGuard is a
 proxy between the application and the runtime that speaks the same OpenAI-style API, so the application does not change. Before every
 block of 20 calls it sends a fixed canary prompt twice and compares the answers. By Finding~7, while the race is off a prompt has one
 answer, so the pair agrees. While it is on, each call can be corrupted in its own way, so the pair can differ.
@@ -181,8 +181,7 @@ varied after any switch, and with one process it raised no false alarm in 30 che
 canary switched at the 2nd and the 8th check (1 and 31 changed calls first), three at the 4th and the 3rd (7 and 2), so both read
 partial. This is what LiteRT's low change rate predicts, not a fault in the logic. Only 62 of 800 unguarded calls (8\,\%) changed, so
 a canary pair sees a change on about one check in five, and on one in two with three canaries. That predicts a first switch near the
-5th and the 2nd check, and we observed 5.0 and 3.5 on average. Every canary call that changed was caught by its pair, and catching an
-8\,\% change rate on 90\,\% of checks would take about 29 canary calls per check. NDGuard's decision code works unchanged in front of a
+5th and the 2nd check, and we observed 5.0 and 3.5 on average. Every canary call that changed was caught by its pair. NDGuard's decision code works unchanged in front of a
 closed runtime. How quickly it reacts depends on how often that runtime changes answers (registered rerun, as the first run was
 void because the watchdog stopped one arm). \textbf{Genie.} In front of Genie on the 8 Elite, where two overlapping processes changed 119 and 120 of 120 calls unguarded, the same
 code switched at the first check in both runs. Afterwards one prompt varied in each run (1 of 120 calls), the rate of one Genie
@@ -190,7 +189,7 @@ process alone when hot, and with one process it raised no false alarm in 30 chec
 is known, NDGuard can also watch it instead of waiting for a canary. It polls for a second process holding the NPU and then runs calls
 one at a time. In front of Genie this mode, with no canary, switched at the second check in both runs, letting the first block through
 because it can act only once sharing has happened. Afterwards 1 and 2 prompts varied, so it reads \emph{partial}, with no false alarm
-in 10 checks. Its LiteRT path has so far been tested only with simulated device output, not on a board.
+in 10 checks. Its trigger-watching mode for LiteRT has so far been tested only with simulated device output. The canary results for LiteRT above are live runs on the 8 Gen 3 board.
 
 \begin{figure}[t]
 \centering
@@ -236,9 +235,9 @@ device tests' results, and \S\ref{sec:cause} applies the race-free-answer test.
 So what does it break? That depends on what is read. Long answers and benchmark scores change often, while a decision made by checked
 layers rarely changes.
 
-\textbf{Benchmarks.} Can you trust one benchmark pass? Not at the default. One GSM8K pass on the 8 Elite can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
+\textbf{Benchmarks.} At the default, one benchmark pass cannot be trusted. One GSM8K pass on the 8 Elite can be off by $\pm 0.2$ in accuracy (Figure~\ref{fig:teaser}). If two
 settings 10 points apart each had this pass-to-pass spread, comparing one pass of each would put them in the wrong order in 37\,\% of
-cases, and ranking them reliably would take 26 passes per side. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to
+cases (33 of the 90 ordered pairs of passes in \appx{app:gsm}, ties as half), and their means would differ by two standard errors only after 26 passes per side. This treats the two sessions' passes as interchangeable, though their means differ by about 12 points (0.30 and 0.42) and most of the spread is visibly broken replies. On the 8 Gen 3, gaps of 1 to 2 points were reversed in 6\,\% to
 32\,\% of single-pass comparisons. With the fix, none were. Ten 7B models trained from different seeds differ by only 0.41 points on
 GSM8K~\cite{madaan2024}, so one phone-NPU pass can be far noisier than researchers plan for.
 
@@ -262,7 +261,7 @@ the round-trip distance by 2: Total miles driven per month = 140 miles * 2 = 280
 \Description{Two model answers to the same GSM8K question. One includes "(one way)" and answers 560, the other omits it and answers 280.}
 \end{figure}
 
-\textbf{Agents.} Does a changed reply change what an agent does? Rarely, if checked layers decide. Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds.
+\textbf{Agents.} A changed reply rarely changes what an agent does when checked layers decide. Our monitoring agent for an industrial boiler turns about 4,300 sensor values into named facts every 5 seconds.
 A retriever proposes causes, a belief layer scores them, the NPU model re-ranks them by citing fact identifiers, a gate rejects
 citations of facts the code did not emit, and a merge rule limits how far the model can move the published top cause
 (\appx{app:agent}). This is the workload of \S\ref{sec:method}, a 1,000-token prompt every few seconds for hours. We ran 18
@@ -327,7 +326,7 @@ appears may differ on other units. We tested 14 models from 0.5 to 8\,B paramete
 the vendor runtimes' own builds. We located the race at two hand-offs. Fix A avoids it rather than repairing it. We could not catch the late write itself, because every probe that could see it also changed the timing
 (\S\ref{sec:probes}), so a repair that keeps several threads is left to the runtime's maintainers. Heat was assigned by
 scheduling cooling pauses rather than by an independent heater, so hot blocks also had no idle time. The risk model is fitted once per
-chip. NDGuard acts from its first differing check on, and two clients sharing one server need their requests admitted one at a time,
+chip. Two clients sharing one server need their requests admitted one at a time,
 which NDGuard's proxy does by design. For the closed runtimes, Genie and LiteRT, we report triggers and a working remedy rather than
 causes.
 
@@ -353,9 +352,9 @@ leave the race in place (Figure~\ref{fig:ablation}c, details in \appx{app:novelt
 
 % ---------------------------------------------------------------- Conclusion
 \section{Conclusion}
-Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it, with no error and no warning, only a different answer. We found it on Qualcomm's Hexagon NPU, the NPU of the Snapdragon chips that power most premium
-Android phones (59\,\% of premium Android chip shipments~\cite{counterpoint2025}). All three runtimes we tested there were affected (the
-open-source llama.cpp, Qualcomm's own Genie and Google's LiteRT). llama.cpp changed answers on three Snapdragon generations, most often with long prompts on a chip that warms up. Genie changed them when the chip was hot or two processes
+Greedy decoding on today's phone NPUs does not always give the same answer for the same prompt, and nothing reports it, with no error and no warning, only a different answer. We found it on Qualcomm's Hexagon NPU, in the Snapdragon chips of most premium
+Android phones (59\,\% of shipments~\cite{counterpoint2025}). All three runtimes we tested there were affected, llama.cpp
+on three generations and most often with long prompts on a warm chip, Genie when the chip was hot or two processes
 overlapped, and LiteRT when two processes shared the NPU. For the two closed runtimes these are only the triggers we could find, and others may exist. The same models
 repeated exactly on CPUs, GPUs and four other vendors' NPUs, which points to the NPU software, not to the models or the prompts. In llama.cpp we traced the cause to a data race at the hand-offs inside the HMX matrix multiply,
 and a one-line change (Fix A) removes it at 6 to 10\,\% cost while returning the model's own answer. Where the code cannot be changed, our risk
