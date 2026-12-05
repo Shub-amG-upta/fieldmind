@@ -6,7 +6,7 @@ with real output from a real run at each step.
 
 Read it in order the first time. After that it works as a reference.
 
-- **[README.md](README.md)** — what the project claims and where it stands
+- **[README.md](../../README.md)** — what the project claims and where it stands
 - **[README_MACOS.md](README_MACOS.md)** — getting it running on your machine
 - **This file** — how it works and why each part is shaped the way it is
 

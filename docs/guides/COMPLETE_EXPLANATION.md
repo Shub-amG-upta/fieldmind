@@ -602,7 +602,7 @@ PLANT RECORDS:
 - maintenance: 30 d ago: FEED_STRAINER - strainer cleaned and boxed up
 - boiler water conductivity: 786 uS/cm now, FALLING over the last 5 samples (from 814)
 
-WORLD MODEL: open findings: water balance residual +2.2 TPH […] | current hypotheses: Fireside erosion of a water wall tube […](0.91), Insufficient primary air velocity in one branch line […](0.56)
+WORLD MODEL: open findings: water balance residual +2.2 TPH […] | current hypotheses: Fireside erosion of a water wall tube […](../../0.91), Insufficient primary air velocity in one branch line […](../../0.56)
 
 Output schema:
 {"headline": "one sentence for the engineer",

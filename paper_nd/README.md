@@ -1,11 +1,71 @@
-# The nondeterminism paper (branch `nd-paper`)
+# The paper: NDGuard
 
-**Working title:** *Same Prompt, Different Answer: Run-to-Run Nondeterminism of LLMs on a Mobile NPU, and How Far It
-Reaches an Agent's Decisions.*
+**Title:** *NDGuard: Detecting and Fixing LLM Inference Nondeterminism on Edge NPUs*
 
-- **Venue:** ACM MobiSys 2027. Abstract 2026-11-27, paper 2026-12-04.
-- **Who:** Gagan.
-- **Branch:** this work lives only on `nd-paper` and never changes `main`, `multi-agent*`, `bev-*` or `sched-study`.
+- **Venue:** ACM MobiSys 2027, submitted 5 Dec 2026 (HotCRP #337).
+- **Authors:** Shubham Gupta and Gagan Adithya Reddy (joint first), Aarav Muni and Pranav Gangwal (joint second),
+  Aryama V Murthy, Priyesh Shukla. IIIT Hyderabad.
+- **In one paragraph:** greedy decoding is assumed to be deterministic, but on Qualcomm's Hexagon NPU identical
+  requests can return different answers, with no error. It happens on three chip generations and three runtimes, most
+  often with long prompts on a warm chip. In llama.cpp we traced it to a timing race at two hand-offs inside the HMX
+  matrix multiply. Fix A (HMX multiplies on one HVX thread) removes it, a risk model predicts when it is likely, and
+  NDGuard detects it while it happens and applies a remedy. The abstract is `latex/full/abstract_final_26nov.tex`.
+
+## Build the PDF
+
+```bash
+cd paper_nd/latex && ./build_both.sh      # needs tectonic
+```
+
+| Output | What it is |
+|---|---|
+| `latex/paper_full_draft.pdf` | The submitted version: 12 pages of main text, references, then the appendix (22 pages). |
+| `latex/paper.pdf` | The same main text without the appendix. |
+
+## Sources
+
+| File | Content |
+|---|---|
+| `latex/paper.tex`, `latex/paper_full_draft.tex` | Front matter, title, authors. The full draft adds the appendix. Both read the files below. |
+| `latex/full/abstract_final_26nov.tex` | The abstract (the same text as on HotCRP). |
+| `latex/v4/body1.tex` | Sections 1 to 5: introduction, background, methodology, the measurement study, root-cause analysis. |
+| `latex/v4/body2.tex` | Sections 6 to 10: the NDGuard toolkit, implications, discussion and limitations, related work, conclusion. |
+| `latex/v4/appendix.tex`, `latex/full/quantization_table.tex` | The appendix. |
+| `latex/v4/fig_system.tex`, `latex/v4/fig_sampling.tex` | The large TikZ figures (Figure 2 and the sampling figure). Other figures are drawn inline in the body files. |
+| `latex/v4/bib.tex`, `latex/v4/preamble.tex` | References and style. |
+| `latex/paper_draftB_cutoff17nov.*`, `latex/paper_systems.*` | Earlier drafts the current text was rewritten from. |
+
+Writing rules the text follows: plain short sentences, no colons or semicolons in the prose, figure and table labels
+capitalised, every number traced to a registered run. Paper edits go into both `paper.tex` and
+`paper_full_draft.tex` where they differ, then `build_both.sh` rebuilds both.
+
+## Where the numbers come from
+
+- `reports/nd/INDEX.md`: every run, its folder in `results/nd/`, and its headline number.
+- `reports/nd/m9_cause_prereg.md`: each run's registration (design, arms, reading rule), committed before its first
+  call, with the result added afterwards.
+- `bench/nd_*.py`: the analysis scripts. `tests/test_nd_*.py`: their tests.
+- `FINDINGS_MAP.md` and `NUMBER_AUDIT.md`: which run backs which claim.
+- `reports/nd/model_builds/`: how each model file was built.
+
+## Other files here
+
+| File or folder | What it is |
+|---|---|
+| `TASKS.md` | The shared task log of both authors: every task, run queue and decision, with times. |
+| `patches/` | llama.cpp patches used in the cause hunt, one folder per run, each with a README or spec. |
+| `figures/`, `mock/`, `v1/` | Figure data and early drafts and briefs. |
+| `00_abstract.md` to `08_limits.md`, `outline.md`, `build_draft.py` | The first Markdown draft (November). |
+| `STATUS*.md`, `PROGRESS.md`, `HANDOFF_*.md`, `REPORT_G_TO_S_*.md`, `QUEUE_HANDOFF_*.md`, `NEXT_SESSION_PROMPT.md` | Status notes and hand-offs between the two authors during the study. |
+| `NOVELTY_REVIEW.md`, `TOOL_PLAN.md`, `PROPOSAL_track_*.md`, `TA_ROADMAP_MAP_*.md`, `MOBISYS27_SUBMISSION_NOTES.md`, `MOBISYS_READING_LIST.md` | Planning, related work, tool plan and submission notes. |
+| `UPSTREAM_ISSUE_DRAFT.md` | A draft llama.cpp issue (not filed). |
+
+---
+
+# Early module summary (written mid-November, kept as it was)
+
+The section below is the README as it stood during the first modules (m0 to m10). Titles and some framing changed
+later; the final claims are the paper's.
 
 ## The question, in one paragraph
 We assumed that the same prompt at temperature 0 always gives the same reply. **On the QIDK's Hexagon NPU it does

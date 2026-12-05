@@ -4,5 +4,5 @@
 set -e
 cd "$(dirname "$0")"
 tectonic paper.tex && tectonic paper_full_draft.tex
-cp paper_full_draft.pdf /Users/shubhamgupta/Desktop/field-mind/final_draft_paper.pdf  # renamed from full_draft_paper.pdf (S, 2 Dec)
+[ -d /Users/shubhamgupta/Desktop/field-mind ] && cp paper_full_draft.pdf /Users/shubhamgupta/Desktop/field-mind/final_draft_paper.pdf  # renamed from full_draft_paper.pdf (S, 2 Dec)
 echo "paper.pdf $(pdfinfo paper.pdf | grep Pages), final_draft_paper.pdf $(pdfinfo paper_full_draft.pdf | grep Pages)"

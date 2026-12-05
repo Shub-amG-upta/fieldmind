@@ -1,7 +1,7 @@
 # FieldMind on macOS (Apple Silicon host + QIDK over USB)
 
 Setup and operations guide for running FieldMind from a MacBook Pro against the
-Qualcomm QIDK HDK8650. The main [README.md](README.md) covers what the system
+Qualcomm QIDK HDK8650. The main [README.md](../../README.md) covers what the system
 *is*; this one covers getting it running on a Mac and the Mac-specific traps.
 
 Assumes: Apple Silicon, Homebrew, zsh. Verified paths are marked; anything not
