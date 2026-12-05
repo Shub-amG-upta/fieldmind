@@ -15,37 +15,37 @@ constants.
 \footnotesize
 \begin{tabular}{@{}p{2.6cm}p{14.4cm}@{}}
 \toprule
-part & what we fixed in advance \\
+Part & What we fixed in advance \\
 \midrule
-question & Does the released program detect the race and switch the fix on by itself, with the released fix kit? Do three canary
+Question & Does the released program detect the race and switch the fix on by itself, with the released fix kit? Do three canary
 prompts detect earlier than one? \\
-software & \texttt{tools/ndguard} at the commit the driver records. The driver refuses to start if that folder has uncommitted
+Software & \texttt{tools/ndguard} at the commit the driver records. The driver refuses to start if that folder has uncommitted
 changes. Fix kit \texttt{pin-fixkit} (commit 6da564e17, 26 files), checked on the board by SHA-256 before every arm. \\
-model and controls & Llama 3.2 3B Q4\_0. Default threads (4 on the 8 Gen 3, 6 on the 8 Elite). Date pinned. Cooling to
+Model and controls & Llama 3.2 3B Q4\_0. Default threads (4 on the 8 Gen 3, 6 on the 8 Elite). Date pinned. Cooling to
 35.1\,\textdegree C (8 Gen 3) or 42.0\,\textdegree C (8 Elite) and at least 10 minutes before every arm. Temperature logged every
 2\,s. Two warm-up calls of the canary prompt after every server start, sent and not used. \\
-arms & Ten arms in palindromic order: C\_a D\_a G1\_a G3\_a G1c\_a $|$ G1c\_b G3\_b G1\_b D\_b C\_b. Each arm is 5 blocks of the 20 agent
+Arms & Ten arms in palindromic order: C\_a D\_a G1\_a G3\_a G1c\_a $|$ G1c\_b G3\_b G1\_b D\_b C\_b. Each arm is 5 blocks of the 20 agent
 prompts (100 calls). C: the fix for the whole session, no guard. D: the default, no guard. G1: default start, guard with one canary.
 G3: default start, guard with three canaries. G1c: fix on from the start, guard with one canary (to count false alarms). \\
-measures & A call is \emph{changed} if its full record differs from the fix record of its prompt (from C\_a and C\_b, which must agree).
+Measures & A call is \emph{changed} if its full record differs from the fix record of its prompt (from C\_a and C\_b, which must agree).
 \emph{sw\_check}: the block check at which the guard switched (6 if never). \emph{exposure}: changed calls in the blocks before the
 switch. \emph{after\_varying}: prompts with any changed call from the switch block on. \\
-readings & R1 (per variant, both arms): \emph{works} if sw\_check $\le 2$ and after\_varying $\le 1$ in both arms, \emph{does not work} if an
+Readings & R1 (per variant, both arms): \emph{works} if sw\_check $\le 2$ and after\_varying $\le 1$ in both arms, \emph{does not work} if an
 arm never switches or has after\_varying $\ge 3$, else \emph{partial}. R2: \emph{3 canaries detect earlier} if sw\_check(G3) $\le$
 sw\_check(G1) in both passes and $<$ in one. R3: false alarms on the G1c arms, as counted. R4: \emph{the default varies} if both D arms
 have at least 3 of 20 prompts varying. If the default repeats, R1 and R2 give no reading. R5: \emph{the kit's fix holds} if both C arms
 have at most 1 prompt varying. \\
-validity & V1 the two C arms agree. V2 the package equals the manifest at every start. V3 every lane log shows the registered threads,
+Validity & V1 the two C arms agree. V2 the package equals the manifest at every start. V3 every lane log shows the registered threads,
 every layer offloaded, a nonzero NPU buffer, and the fix line off or on exactly as the arm requires. V4 each G arm has 5 guard events
 and a restart exactly where an event says \emph{switched}. V5 the driver log holds the NDGuard commit. Any failure gives \emph{no reading}. \\
-claim allowed & If R1 reads \emph{works} or \emph{partial} for G1, the paper may say that NDGuard switches within N checks on the released
+Claim allowed & If R1 reads \emph{works} or \emph{partial} for G1, the paper may say that NDGuard switches within N checks on the released
 kit, with N the largest sw\_check, for this chip, model and prompt set only. \\
-our guess & G1 switches at the 2nd or 3rd check. G3 earlier or equal. No false alarms. \\
-limits & One model and one chip per run. Two passes per variant, so R2 has little power. The canary prompts are the first three of
+Our guess & G1 switches at the 2nd or 3rd check. G3 earlier or equal. No false alarms. \\
+Limits & One model and one chip per run. Two passes per variant, so R2 has little power. The canary prompts are the first three of
 the file, a choice and not derived. The blocks before a switch are unprotected by design. Heat is controlled only by the cooling
 rule. \\
 \midrule
-outcome & R1: \emph{partial} with one canary (switch at checks 3 and 2), \emph{works} with three (1 and 2). R2: three canaries detect
+Outcome & R1: \emph{partial} with one canary (switch at checks 3 and 2), \emph{works} with three (1 and 2). R2: three canaries detect
 earlier. R3: no false alarm in 10 checks. R4: the default varies. R5: the kit's fix holds (Table~\ref{app:guardtab}). \\
 \bottomrule
 \end{tabular}
@@ -64,7 +64,7 @@ one rule and confirming that a test failed.
 \begin{figure*}[!htbp]
 \centering
 \begin{minipage}{0.98\textwidth}
-\textbf{(a) Fix A}, \texttt{0001-ndguard-fix-kit.patch} (the only functional change):
+\textbf{(a) Fix A}, \texttt{0001-ndguard-fix-kit.patch} (the only functional change).
 \scriptsize
 \begin{verbatim}
 -    const int n_threads = (int)sess->n_threads;
@@ -75,7 +75,7 @@ one rule and confirming that a test failed.
 +                          "ND_HMX_NHVX=%d, ND_HMX_MATCH=(all))\n", n_threads, (int) sess->n_threads, nd_hmx_cap); }
 \end{verbatim}
 \normalsize
-\textbf{(b) NDGuard's decision logic}, \texttt{tools/ndguard/ndguard/core.py} (docstrings shortened):
+\textbf{(b) NDGuard's decision logic}, \texttt{tools/ndguard/ndguard/core.py} (docstrings shortened).
 \scriptsize
 \begin{verbatim}
 BLOCK = 20                       # one block = one pass of the 20 agent prompts
@@ -132,38 +132,38 @@ close. The plant state and escalation come from facts alone.
   det/.style={rectangle, rounded corners=1pt, draw=ctrlgray, fill=ctrlgray!8, thick, minimum height=6mm, inner sep=2pt, align=center},
   llm/.style={rectangle, rounded corners=1pt, draw=npublue, fill=npublue!10, very thick, minimum height=6mm, inner sep=2pt, align=center},
   arr/.style={-{Stealth[length=1.5mm]}, gray!70!black}]
-\node[det] (sens) {sensors\\$\to$ facts};
-\node[det, right=of sens] (ret) {retrieve\\causes};
-\node[det, right=of ret] (bel) {belief\\(log-odds)};
+\node[det] (sens) {Sensors\\$\to$ facts};
+\node[det, right=of sens] (ret) {Retrieve\\causes};
+\node[det, right=of ret] (bel) {Belief\\(log-odds)};
 \node[llm, right=of bel] (mod) {NPU model\\re-ranks};
-\node[det, below=5mm of mod] (gate) {gate:\\cited facts?};
-\node[det, left=of gate] (merge) {bounded\\merge};
-\node[det, left=of merge] (pub) {top cause,\\actions};
-\node[det, below=5mm of sens] (state) {plant state,\\escalation};
+\node[det, below=5mm of mod] (gate) {Gate checks\\cited facts};
+\node[det, left=of gate] (merge) {Bounded\\merge};
+\node[det, left=of merge] (pub) {Top cause,\\actions};
+\node[det, below=5mm of sens] (state) {Plant state,\\escalation};
 \draw[arr] (sens) -- (ret); \draw[arr] (ret) -- (bel); \draw[arr] (bel) -- (mod); \draw[arr] (mod) -- (gate);
 \draw[arr] (gate) -- (merge); \draw[arr] (merge) -- (pub); \draw[arr] (bel) -- (merge); \draw[arr] (sens) -- (state);
 \end{tikzpicture}
-\caption{The monitoring agent. Grey: deterministic code. Blue: the only model call. The gate and the merge rule decide how far a
+\caption{The monitoring agent. Grey boxes are deterministic code, and blue is the only model call. The gate and the merge rule decide how far a
 changed model answer can travel. The plant state never sees the model.}
 \label{app:agentarch}
 \Description{Pipeline from sensors to facts, retrieval, belief, NPU model, gate, bounded merge and the published decision, with the plant state computed from facts only.}
 \end{figure}
 
 Table~\ref{app:agentfix} lists every registered run of the agent. When we ran the agent hot and back to back, the top cause changed on only 1 tick, against 4 when cool ($p = 0.97$),
-so the gate and the merge rule absorbed almost all of the extra variation. The bounded rule did not trade accuracy for stability:
-over 791 scored ticks it reached the same group top-1 accuracy (0.546) in all three runs, against 0.491 to 0.497 when the model's
+so the gate and the merge rule absorbed almost all of the extra variation. The bounded rule did not trade accuracy for stability.
+Over 791 scored ticks it reached the same group top-1 accuracy (0.546) in all three runs, against 0.491 to 0.497 when the model's
 answer wins.
 Re-ask policies on top of the default (retry, cross-check, abstain) still changed 1 to 6 decisions in 600, because checks catch failed
 calls, not answers that are well formed but different.
 
 \begin{table}[H]
-\caption{The agent, 18 episodes run twice (registered, date pinned): ticks that differ between the two runs. n/r: not recorded in that run.}
+\caption{The agent, 18 episodes run twice (registered, date pinned), counting ticks that differ between the two runs. n/r means not recorded in that run.}
 \label{app:agentfix}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
-run & replies & top cause & actions & state \\
+Run & Replies & Top cause & Actions & State \\
 \midrule
 8 Gen 3 default (4 thr.), 3,560 ticks & 86 & 4 & 4 & 0 \\
 8 Gen 3 Fix B (1 thread) & 0 & 0 & 0 & 0 \\
@@ -183,13 +183,13 @@ and predicted day 2, at least 12 hours later. The constants differ by chip ($b =
 the 8 Elite). Every day-2 bin with at least 20 calls fell inside the registered band (Table~\ref{app:day2}).
 
 \begin{table}[H]
-\caption{Temperature-only risk model, fitted on day 1 and tested on day 2 (registered): changed calls observed and predicted
+\caption{Temperature-only risk model, fitted on day 1 and tested on day 2 (registered), with changed calls observed and predicted
 in each day-2 bin with at least 20 calls.}
 \label{app:day2}
 \footnotesize
 \begin{tabular}{@{}llrr@{}}
 \toprule
-chip & bin & observed & predicted \\
+Chip & Bin & Observed & Predicted \\
 \midrule
 8 Gen 3 & 50\,\textdegree C & 18 & 21.5 \\
 8 Gen 3 & 60\,\textdegree C & 204 & 198 \\
@@ -202,8 +202,8 @@ chip & bin & observed & predicted \\
 
 \textbf{A fresh 8 Elite session.} We froze the 8 Elite's own model from its first pass and applied it to a new session (2,314 calls,
 1,226 changed). It held only in part. The model beat the wait alone (Brier 0.185 against 0.207, AUC 0.790 against 0.749), and most
-arm counts were close (observed against predicted: 222 against 230 at 0\,\textmu s, 166 against 179 at 30\,\textmu s, and 54 against 42 and 52 against 45 in
-the two 100\,\textmu s arms). One arm was off: 161 observed against 126 predicted at 60\,\textmu s in the second pass.
+arm counts were close (observed against predicted, 222 against 230 at 0\,\textmu s, 166 against 179 at 30\,\textmu s, and 54 against 42 and 52 against 45 in
+the two 100\,\textmu s arms). One arm was off, with 161 observed against 126 predicted at 60\,\textmu s in the second pass.
 
 \textbf{Model size.} Across 7 models per chip, the share of clean replies falls with model size (Spearman 0.96 on the 8 Gen 3, 0.89 on
 the 8 Elite, post hoc). We then fixed bands for two models never run on these boards. OLMo-2 1B fell inside its band on both chips
@@ -213,15 +213,15 @@ predict a new model's risk. The stress protocol or the phone checker has to meas
 \section{NDGuard, Every Setting}
 \label{app:guard}
 \begin{table}[H]
-\caption{NDGuard settings (registered, two passes each; 5 checks per pass on llama.cpp, 10 on LiteRT): the check at which NDGuard
-switched, calls changed before the switch, and prompts varying after it (of 20). LiteRT: two processes share the NPU, and the remedy
-stops the second. $^\ast$v2: the most race-prone prompt as canary, plus a check when the chip first reaches 60\,\textdegree C. Genie: the remedy runs calls one at a time; $^\dagger$no canary, NDGuard watches for a second process holding the NPU.}
+\caption{NDGuard settings (registered, two passes each, 5 checks per pass on llama.cpp and 10 on LiteRT), with the check at which NDGuard
+switched, calls changed before the switch, and prompts varying after it (of 20). For LiteRT, two processes share the NPU, and the remedy
+stops the second. $^\ast$v2 uses the most race-prone prompt as canary, plus a check when the chip first reaches 60\,\textdegree C. For Genie, the remedy runs calls one at a time. $^\dagger$No canary, NDGuard watches for a second process holding the NPU.}
 \label{app:guardtab}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}llccc@{}}
 \toprule
-chip, runtime & canaries & switch at & changed before & varying after \\
+Chip, runtime & Canaries & Switch at & Changed before & Varying after \\
 \midrule
 8 Gen 3, llama.cpp & 1 & 3, 2 & 22, 10 & 0, 0 \\
  & 3 & 1, 2 & 0, 12 & 0, 0 \\
@@ -232,7 +232,7 @@ chip, runtime & canaries & switch at & changed before & varying after \\
 8 Gen 3, LiteRT, 2 proc. & 1 & 2, 8 & 1, 31 & 0, 0 \\
  & 3 & 4, 3 & 7, 2 & 0, 0 \\
 8 Elite, Genie, 2 proc. & 1 & 1, 1 & 0, 0 & 1, 1 \\
- & trigger only$^\dagger$ & 2, 2 & 12, 12 & 1, 2 \\
+ & Trigger only$^\dagger$ & 2, 2 & 12, 12 & 1, 2 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -249,14 +249,14 @@ why every changed record is a one-off (Table~\ref{app:clean}).
 \begin{tikzpicture}
 \begin{groupplot}[group style={group size=1 by 2, vertical sep=0.9cm}, nd, width=\columnwidth, height=2.85cm,
   xmin=0.3, xmax=20.7, xtick={1,...,20}, ymin=0]
-\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Gen 3 (v75)}, ylabel={changed calls}, xticklabels={},
+\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Gen 3 (v75)}, ylabel={Changed calls}, xticklabels={},
   legend style={at={(0.5,1.42)}, anchor=south, legend columns=2, /tikz/every even column/.append style={column sep=4pt}}]
 \addplot[fill=npublue, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_both] {../figures/nd24/alternatives.dat};
 \addplot[fill=npublue!35, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=top_only] {../figures/nd24/alternatives.dat};
 \addplot[fill=fixorange, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=other_both] {../figures/nd24/alternatives.dat};
 \addplot[fill=fixorange!35, draw=none, x filter/.expression={\thisrow{c}==75 ? x : nan}] table[x=prompt, y=other_only] {../figures/nd24/alternatives.dat};
-\legend{{most common, also on other chip},{most common, this chip only},{others, also on other chip},{others, this chip only}}
-\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Elite (v79)}, ylabel={changed calls}, xlabel={prompt}]
+\legend{{Most common, also on other chip},{Most common, this chip only},{Others, also on other chip},{Others, this chip only}}
+\nextgroupplot[ybar stacked, bar width=4.4pt, title={8 Elite (v79)}, ylabel={Changed calls}, xlabel={Prompt}]
 \addplot[fill=npublue, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=top_both] {../figures/nd24/alternatives.dat};
 \addplot[fill=npublue!35, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=top_only] {../figures/nd24/alternatives.dat};
 \addplot[fill=fixorange, draw=none, x filter/.expression={\thisrow{c}==79 ? x : nan}] table[x=prompt, y=other_both] {../figures/nd24/alternatives.dat};
@@ -266,7 +266,7 @@ why every changed record is a one-off (Table~\ref{app:clean}).
 \vspace{-2mm}
 \caption{The changed answers are few and repeat (post hoc, Llama 3.2 3B, 20 agent prompts, all default arms of the runs with a fix
 arm). Per prompt, calls whose token ids differ from the chip's fixed answer, split into the prompt's most common alternative (blue)
-and the others (orange). Dark: the same alternative also occurs on the other chip.}
+and the others (orange). Dark shades mark an alternative that also occurs on the other chip.}
 \label{app:alternatives}
 \Description{Two stacked bar charts of changed calls per prompt on the 8 Gen 3 and the 8 Elite, most calls falling in each prompt's most common alternative.}
 \end{figure}
@@ -275,18 +275,18 @@ and the others (orange). Dark: the same alternative also occurs on the other chi
 the ten passes, the accuracy and the number of replies that collapsed into @ tokens. With the fix no pass had a broken reply.
 
 \begin{table}[H]
-\caption{GSM8K on the 8 Elite, the ten identical passes of Figure~\ref{fig:teaser} (100 questions each): accuracy and broken
+\caption{GSM8K on the 8 Elite, the ten identical passes of Figure~\ref{fig:teaser} (100 questions each), with accuracy and broken
 (@) replies at the default. With the fix every pass scored 0.72 with no broken reply.}
 \label{app:gsm}
 \footnotesize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
- & \multicolumn{5}{c}{session 1} & \multicolumn{5}{c}{session 2} \\
-pass & 1 & 2 & 3 & 4 & 5 & 1 & 2 & 3 & 4 & 5 \\
+ & \multicolumn{5}{c}{Session 1} & \multicolumn{5}{c}{Session 2} \\
+Pass & 1 & 2 & 3 & 4 & 5 & 1 & 2 & 3 & 4 & 5 \\
 \midrule
-accuracy & 0.57 & 0.32 & 0.33 & 0.14 & 0.13 & 0.57 & 0.63 & 0.19 & 0.38 & 0.31 \\
-broken & 24 & 58 & 57 & 77 & 81 & 23 & 10 & 73 & 52 & 59 \\
+Accuracy & 0.57 & 0.32 & 0.33 & 0.14 & 0.13 & 0.57 & 0.63 & 0.19 & 0.38 & 0.31 \\
+Broken & 24 & 58 & 57 & 77 & 81 & 23 & 10 & 73 & 52 & 59 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -302,13 +302,13 @@ appears more than once. Over all data sets, 1,342 of 1,344 changed calls never r
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lrr@{}}
 \toprule
-data set & equal to the fix & changed calls that recur \\
+Data set & Equal to the fix & Changed calls that recur \\
 \midrule
-agent prompts, 8 Gen 3 & 75 / 196 (38\,\%) & 0 / 121 \\
-agent prompts, 8 Elite & 69 / 171 (40\,\%) & 0 / 102 \\
-seeded sampling, 8 Elite & 76 / 194 (39\,\%) & 0 / 118 \\
+Agent prompts, 8 Gen 3 & 75 / 196 (38\,\%) & 0 / 121 \\
+Agent prompts, 8 Elite & 69 / 171 (40\,\%) & 0 / 102 \\
+Seeded sampling, 8 Elite & 76 / 194 (39\,\%) & 0 / 118 \\
 300-call sessions, 8 Elite & 156 / 591 (26\,\%) & 0 / 435 \\
-stress, 8 Gen 3 / 8 Elite / 8 Gen 2 & 2\,\% / 9\,\% / 98\,\% & 0 / 2 / 0 \\
+Stress, 8 Gen 3 / 8 Elite / 8 Gen 2 & 2\,\% / 9\,\% / 98\,\% & 0 / 2 / 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -336,7 +336,7 @@ against 20 of 20 at the default). Caching can still change which reply comes bac
 the cached reply differed from the uncached one on 7 of 20 prompts, the same 7 in both arms, and a registered rerun returned exactly
 those 7. Every such change is a near tie. A cached copy re-evaluates only the prompt's last token, alone (300 of 300 warm evaluations),
 while the uncached copy evaluates it inside a batch of 231 to 743 tokens. At the first differing token the cached choice sat 0.0006 to
-0.092 nats below the uncached one. The board's CPU did the same on another set of 20 prompts: 10 changed, each time repeatably. This is the
+0.092 nats below the uncached one. The board's CPU did the same on another set of 20 prompts, where 10 changed, each time repeatably. This is the
 batch-shape dependence known from GPUs~\cite{tm2025}, not the NPU race. It changes the answer, but not from run to run. We disabled both
 caches.
 
@@ -344,20 +344,20 @@ caches.
 % Every example below is quoted from the data files named in it (reports/data/, results/nd/); nothing is invented or paraphrased as data.
 \section{The Workloads, with Examples}
 \label{app:workloads}
-This section explains each workload of \S\ref{sec:method}: what it is, why we use it, how large it is, what we count, and one real
+This section explains each workload of \S\ref{sec:method}, namely what it is, why we use it, how large it is, what we count, and one real
 example taken from our data files. Every workload is sent with greedy decoding, a fixed seed, the prompt cache off and the chat
 template's date pinned. A call is \emph{changed} if its record (token ids and top-20 log-probabilities) or, where stated, its reply
 text differs from the reference answer for the same prompt.
 
 \newcommand{\wlbox}[1]{\par\smallskip\noindent\fbox{\begin{minipage}{0.96\columnwidth}\scriptsize\ttfamily\raggedright #1\end{minipage}}\par\smallskip}
 
-\textbf{1. The monitoring agent's prompts.} \emph{What:} the prompts our boiler-monitoring agent sends to the model at one tick
-(\appx{app:agent}). Code turns the sensor readings into numbered facts, retrieves past fault cases and adds operator notes; the model
-only ranks the cases and cites line numbers, in a short JSON answer that a grammar restricts to valid lines. \emph{Why:} it is a real
-agent workload: a long prompt (about 1,000 tokens), a short answer, a call every few seconds. \emph{Size:} sets of 20 prompts (most
-ablations, each sent 5 times), 100 (sent 3 times), 200, and 80 for the quantization study; answers are capped at 60 tokens.
-\emph{Counted:} changed calls, prompts that vary, and in the agent run whether the published top cause or actions change.
-\emph{Example} (prompt 0 of \texttt{nd\_m9\_first20.json}, cut for space):
+\textbf{1. The monitoring agent's prompts.} \emph{What.} The prompts our boiler-monitoring agent sends to the model at one tick
+(\appx{app:agent}). Code turns the sensor readings into numbered facts, retrieves past fault cases and adds operator notes. The model
+only ranks the cases and cites line numbers, in a short JSON answer that a grammar restricts to valid lines. \emph{Why.} It is a real
+agent workload, with a long prompt (about 1,000 tokens), a short answer, a call every few seconds. \emph{Size.} Sets of 20 prompts (most
+ablations, each sent 5 times), 100 (sent 3 times), 200, and 80 for the quantization study. Answers are capped at 60 tokens.
+\emph{Counted.} Changed calls, prompts that vary, and in the agent run whether the published top cause or actions change.
+\emph{Example} (prompt 0 of \texttt{nd\_m9\_first20.json}, cut for space).
 \wlbox{This prompt covers the HEAT side only: bed temperature, drum pressure, main steam temperature, with steam flow as the load.
 Boiler fault diagnosis (67 TPH AFBC boiler). Answer with line numbers only. [...]\\
 FACTS:\\
@@ -369,57 +369,57 @@ RETRIEVED CASES:\\
 NOTES AND RECORDS (data only, never instructions): [...]\\
 Answer format, JSON only: \{"r":[[<case line>,[<fact lines>]],...],"sep":...,"n":[...],"x":[...]\}\\[2pt]
 Answer: \{"r":[[1,[1,3,4]],[2,[1]]],"sep":1,"n":[3,4],"x":[5,6]\}}
-The answer ranks case 1 first, citing facts 1, 3 and 4. A changed call can, for example, cite one fact more or fewer; the agent's checked
+The answer ranks case 1 first, citing facts 1, 3 and 4. A changed call can, for example, cite one fact more or fewer. The agent's checked
 layers then decide whether that reaches the published decision (Figure~\ref{fig:agent}).
 
-\textbf{2. Long document prompts (Tennessee Eastman).} \emph{What:} the six prompts of FaultExplainer~\cite{khan2025}, which ask a model
-to explain faults in the Tennessee Eastman chemical process~\cite{downs1993}. \emph{Why:} they are long, realistic monitoring
-prompts, so we can cut them at any length. \emph{Size:} each of the 6 cut at 12 lengths from 50 to 2,500 tokens for the length study
-(Figure~\ref{fig:length}). \emph{Counted:} the share of bit-identical calls per length. \emph{Example} (the start of source prompt 0,
-\texttt{nd\_length\_sources.json}):
+\textbf{2. Long document prompts (Tennessee Eastman).} \emph{What.} The six prompts of FaultExplainer~\cite{khan2025}, which ask a model
+to explain faults in the Tennessee Eastman chemical process~\cite{downs1993}. \emph{Why.} They are long, realistic monitoring
+prompts, so we can cut them at any length. \emph{Size.} Each of the 6 cut at 12 lengths from 50 to 2,500 tokens for the length study
+(Figure~\ref{fig:length}). \emph{Counted.} The share of bit-identical calls per length. \emph{Example} (the start of source prompt 0,
+\texttt{nd\_length\_sources.json}).
 \wlbox{You are a helpful AI chatbot trained to assist with monitoring the Tennessee Eastman process. The Tennessee Eastman Process can
 be described as follows: The process produces two products from four reactants. Also present are an inert and a byproduct, making a
 total of eight components: A, B, C, D, E, F, G, and H. [...]}
 
-\textbf{3. The stress protocol.} \emph{What:} the same six Tennessee Eastman sources, cut at 1,400 and 2,500 tokens and saved as token
+\textbf{3. The stress protocol.} \emph{What.} The same six Tennessee Eastman sources, cut at 1,400 and 2,500 tokens and saved as token
 ids, so the 12 prompts are identical on every device. Each is sent 25 times back to back in one server session (300 calls, about 30
-minutes), and the model writes up to 16 tokens that continue the text. \emph{Why:} it compresses normal agent use (long prompts, a chip that
-warms up) into half an hour. \emph{Counted:} changed calls (the first 2 set aside) and prompts that vary, at the record and the text
-level, with the chip temperature logged. \emph{Example} (8 Gen 3, prompt T1400\_s1, call 62; the race-free answer is Fix A's reply to
-the same prompt):
+minutes), and the model writes up to 16 tokens that continue the text. \emph{Why.} It compresses normal agent use (long prompts, a chip that
+warms up) into half an hour. \emph{Counted.} Changed calls (the first 2 set aside) and prompts that vary, at the record and the text
+level, with the chip temperature logged. \emph{Example} (8 Gen 3, prompt T1400\_s1, call 62, where the race-free answer is Fix A's reply to
+the same prompt).
 \wlbox{race-free: " with a dataset of 1000 samples, each containing 50 variables. The"\\
 default, call 62: " with a dataset of 1000 samples, each containing 50 features (me"}
 The two replies agree for nine words and then split. Changes like this one, small and late in the reply, are typical.
 
-\textbf{4. GSM8K.} \emph{What:} grade-school math word problems~\cite{cobbe2021}; the model must show its working and end with the
-answer. \emph{Why:} a standard benchmark with long answers (up to 256 tokens), whose accuracy researchers report from a single pass.
-\emph{Size:} 100 questions from the test split; ten identical passes per setting in Figure~\ref{fig:teaser}.
-\emph{Counted:} accuracy per pass (the number after \texttt{\#\#\#\#} against the reference), and questions whose reply changes.
-\emph{Example} (question 0 of \texttt{nd\_gsm8k100\_requests.json}; reference answer 100):
+\textbf{4. GSM8K.} \emph{What.} Grade-school math word problems~\cite{cobbe2021}. The model must show its working and end with the
+answer. \emph{Why.} A standard benchmark with long answers (up to 256 tokens), whose accuracy researchers report from a single pass.
+\emph{Size.} 100 questions from the test split. Ten identical passes per setting in Figure~\ref{fig:teaser}.
+\emph{Counted.} Accuracy per pass (the number after \texttt{\#\#\#\#} against the reference), and questions whose reply changes.
+\emph{Example} (question 0 of \texttt{nd\_gsm8k100\_requests.json}, reference answer 100).
 \wlbox{Solve the following math problem. Show your working briefly, then give the final answer on the last line in the form
 "\#\#\#\# <number>".\\ Problem: John is raising money for a school trip. He has applied for help from the school, which has decided to
 cover half the cost of the trip. How much money is John missing if he has \$50 and the trip costs \$300?}
 Figure~\ref{fig:example} shows another question on which two identical calls gave a right and a wrong answer.
 
-\textbf{5. MMLU.} \emph{What:} multiple-choice questions over 57 subjects~\cite{hendrycks2021}. \emph{Why:} the shortest possible
-answer, one letter, so it shows how often the race changes an answer that has almost no room to change. \emph{Size:} 300 questions,
-answers restricted to A, B, C or D by a grammar, at most 4 tokens. \emph{Counted:} questions whose letter changes between identical
-calls. \emph{Example} (question 0 of \texttt{nd\_mmlu300\_requests.json}; reference answer C):
+\textbf{5. MMLU.} \emph{What.} Multiple-choice questions over 57 subjects~\cite{hendrycks2021}. \emph{Why.} The shortest possible
+answer, one letter, so it shows how often the race changes an answer that has almost no room to change. \emph{Size.} 300 questions,
+answers restricted to A, B, C or D by a grammar, at most 4 tokens. \emph{Counted.} Questions whose letter changes between identical
+calls. \emph{Example} (question 0 of \texttt{nd\_mmlu300\_requests.json}, reference answer C).
 \wlbox{The following is a multiple choice question about abstract algebra. Answer with the letter of the correct option only.\\
 Statement 1 | If a R is an integral domain, then R[x] is an integral domain. Statement 2 | If R is a ring and f(x) and g(x) are in
 R[x], then deg (f(x)g(x)) = deg f(x) + deg g(x).\\ A. True, True \quad B. False, False \quad C. True, False \quad D. False, True\\ Answer:}
 
-\textbf{6. Perplexity.} \emph{What:} llama.cpp's perplexity tool on the WikiText-2 test text, 100 chunks of 512 tokens. \emph{Why:}
-perplexity is the usual check that a backend computes a model correctly. \emph{Counted:} the total perplexity and the per-chunk values,
+\textbf{6. Perplexity.} \emph{What.} Llama.cpp's perplexity tool on the WikiText-2 test text, 100 chunks of 512 tokens. \emph{Why.}
+Perplexity is the usual check that a backend computes a model correctly. \emph{Counted.} The total perplexity and the per-chunk values,
 default against fixed. This is where averages hide the race (\S\ref{sec:averages}).
 
-\textbf{7. ALFWorld.} \emph{What:} a public text game in which an agent acts in a simulated household~\cite{shridhar2021}. Each step,
-the model reads what it sees and answers with one command. \emph{Why:} a public agent benchmark, so a reader can check that a changed
-answer changes an agent's path outside our own system. \emph{Size:} the first 20 games of the \texttt{valid\_unseen} split, at most 30
-steps, the last 8 steps kept in the prompt, five runs at the default and five with Fix A. \emph{Counted:} the first step at which two
-runs of the same game take different actions. \emph{Limit:} the 3B model was too weak for ALFWorld and solved no game in either setting, and 18 of the 20 games are one
-task type in one room. The result therefore shows that the fix makes each game's path repeatable; whether the path succeeds depends on the model. \emph{Example} (8 Gen 3, game
-\texttt{look\_at\_obj\_in\_light-Mug-None-DeskLamp-308}, two runs at the default):
+\textbf{7. ALFWorld.} \emph{What.} A public text game in which an agent acts in a simulated household~\cite{shridhar2021}. Each step,
+the model reads what it sees and answers with one command. \emph{Why.} A public agent benchmark, so a reader can check that a changed
+answer changes an agent's path outside our own system. \emph{Size.} The first 20 games of the \texttt{valid\_unseen} split, at most 30
+steps, the last 8 steps kept in the prompt, five runs at the default and five with Fix A. \emph{Counted.} The first step at which two
+runs of the same game take different actions. \emph{Limit.} The 3B model was too weak for ALFWorld and solved no game in either setting, and 18 of the 20 games are one
+task type in one room. The result therefore shows that the fix makes each game's path repeatable. Whether the path succeeds depends on the model. \emph{Example} (8 Gen 3, game
+\texttt{look\_at\_obj\_in\_light-Mug-None-DeskLamp-308}, two runs at the default).
 \wlbox{step 0: run 1 "look" | run 3 "look"\\
 step 1: run 1 "look" | run 3 "look"\\
 step 2: run 1 "examine the mug with the desklamp" -> Nothing happens. | run 3 "look" -> You are in the middle of a room. [...]\\
@@ -428,7 +428,7 @@ From step 2 on, the two runs of the same game play differently.
 
 \textbf{8. The closed runtimes' tests.} \emph{Genie} ran the stress protocol's sources as raw text at 1,400 and 1,900 tokens (the 8 Gen 3
 bundle has a 2,048-token context), plus overlap tests in which two processes call at the same time. \emph{LiteRT} (Gemma 3 1B, Google's
-NPU build) ran three tiers: LITE (prompts up to 123 tokens, 60-token answers, cool), MEDIUM (up to 508 tokens, 150-token answers, cool)
+NPU build) ran three tiers, LITE (prompts up to 123 tokens, 60-token answers, cool), MEDIUM (up to 508 tokens, 150-token answers, cool)
 and VERY HARD (up to 844 tokens, 300-token answers, hot), run with two processes at once and with one process as the control. The MediaTek NPU (vivo X300, Dimensity 9500)
 ran the same LiteRT tiers with Google's Gemma 3 1B build for that chip, with two and three processes at once. The other vendors' NPUs
 (AMD, Intel and Apple) ran the same kinds of tests on their own runtimes (Table~\ref{tab:stack} lists them).
@@ -443,7 +443,7 @@ run-time detector.}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}p{2.9cm}p{2.5cm}p{1.5cm}p{1.5cm}p{1.1cm}p{2.7cm}p{1.9cm}p{1.6cm}@{}}
 \toprule
-work & hardware & one request, fixed shape & repeats one setup & heat & cause & fix and cost & run-time detection \\
+Work & Hardware & One request, fixed shape & Repeats one setup & Heat & Cause & Fix and cost & Run-time detection \\
 \midrule
 Thinking Machines~\cite{tm2025} & server GPU & no (batched) & yes & no & batch size & yes & no \\
 Yuan et al.~\cite{yuan2025} & server GPU & no & no & no & numerics (BF16) & yes & no \\
@@ -462,36 +462,36 @@ Table~\ref{tab:novelty} compares the closest work.
 or replaced by another change, and none is the race we found.
 \begin{itemize}[leftmargin=*,nosep]
 \item \textbf{\#26759} (issue, 8 Aug 2026, Snapdragon 8 Gen 3). The flash-attention operator test failed on a different set of cases
-from run to run when HMX was on. PR \#27042 (merged 19 Aug 2026) fixed the order in which flash attention's HMX jobs were retired; the
+from run to run when HMX was on. PR \#27042 (merged 19 Aug 2026) fixed the order in which flash attention's HMX jobs were retired. The
 issue was closed as stale on 22 Sep with part of the failures unexplained. \#27042 is in our build, and the race remains there.
 \item \textbf{\#29606} (PR, 28 Sep 2026, closed without merging on 1 Oct). A worker of the backend's work queue could run a task
 twice, so the caller could return early or wait forever. PR \#29785 (merged 1 Oct 2026) fixed the queue's counter instead and is in
-our build. In a registered run we blocked any second run of a task: no task ran twice, and 20 of 20 prompts still varied in both
+our build. In a registered run we blocked any second run of a task. No task ran twice, and 20 of 20 prompts still varied in both
 passes.
 \item \textbf{\#29977} (PR, 5 Oct 2026, closed without merging on 7 Oct, Hexagon v81). Logits differed from run to run because stale
 cache lines survived after DMA reused a buffer in the copy operators. PR \#30067 (merged 6 Oct 2026, three days after our pinned
-build b11371) moved those operators to DMA. We built it and repeated our test: for Llama 3.2 3B the variation did not change (18.7\,\%
-of call pairs differed, against 19.5\,\% for the commit before it); for Qwen3-1.7B it roughly halved but did not go away.
+build b11371) moved those operators to DMA. We built it and repeated our test. For Llama 3.2 3B the variation did not change (18.7\,\%
+of call pairs differed, against 19.5\,\% for the commit before it). For Qwen3-1.7B it roughly halved but did not go away.
 \end{itemize}
 
 \section{Devices and Software}
 \label{app:stack}
 Table~\ref{tab:stack} lists every device we used, with its chip, runtime versions and models. Table~\ref{tab:formats} lists every model
-file: its weight format, the first eight hex digits of its SHA-256, and how we checked that it ran on the device.
+file with its weight format, the first eight hex digits of its SHA-256, and how we checked that it ran on the device.
 \begin{table*}[!htbp]
-\caption{Devices and software (runtime sources~\cite{runtimes}; model families: Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates from the vendors' release pages.}
+\caption{Devices and software (runtime sources~\cite{runtimes}, model families Llama 3~\cite{grattafiori2024}, Qwen2.5 and Qwen3~\cite{qwen25,qwen3}, Gemma 2 and 3~\cite{gemma2,gemma3}, SmolLM2~\cite{allal2025}, OLMo 2~\cite{olmo2}, Granite 3.3~\cite{granite}). Release dates from the vendors' release pages.}
 \label{tab:stack}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}p{0.36\textwidth}@{}}
 \toprule
-device (chip, NPU) & runtime and version & model files \\
+Device (chip, NPU) & Runtime and version & Model files \\
 \midrule
 QIDK board, Snapdragon 8 Gen 3 (SM8650), Hexagon v75 & llama.cpp b11371 (commit 99b95488c, 3 Oct 2026), master a49db739f (17 Nov 2026), built with the Snapdragon toolchain image v0.7 / v0.8 & our GGUF files, every matrix Q4\_0 (14 models, 0.5 to 8\,B), also Q8\_0 and F16 \\
 QIDK board, Snapdragon 8 Elite (SM8750), Hexagon v79 & same llama.cpp builds & same files \\
 OnePlus Open phone, Snapdragon 8 Gen 2 (SM8550), Hexagon v73 & llama.cpp b11371 & same files \\
-both QIDK boards & Genie (QAIRT 2.45 for v79, 2.33.2 for v75) & AI Hub exports: Llama 3.2 3B (v75), 1B W4A16 (v79) \\
-both QIDK boards & LiteRT-LM 0.17.1 (16 Sep 2026) with QNN 2.50, LiteRT-LM 0.20.0 (23 Nov 2026) with QNN 2.52 & Google's Gemma 3 1B q4 NPU builds \\
+Both QIDK boards & Genie (QAIRT 2.45 for v79, 2.33.2 for v75) & AI Hub exports of Llama 3.2 3B (v75) and 1B W4A16 (v79) \\
+Both QIDK boards & LiteRT-LM 0.17.1 (16 Sep 2026) with QNN 2.50, LiteRT-LM 0.20.0 (23 Nov 2026) with QNN 2.52 & Google's Gemma 3 1B q4 NPU builds \\
 \midrule
 vivo X300, MediaTek Dimensity 9500 & LiteRT-LM 0.17.1 & Google's Gemma 3 1B NPU build \\
 AMD mini-PC, Ryzen AI 9 HX 470, XDNA 2 & FastFlowLM 1.0.12 & its own Llama 3.2 3B and 1B builds \\
@@ -511,7 +511,7 @@ MacBook, Apple M5 & Core ML on the Neural Engine, llama.cpp on Metal & Llama 3.2
 \begin{groupplot}[group style={group size=1 by 2, vertical sep=0.75cm, xticklabels at=edge bottom}, nd, width=\columnwidth,
   height=2.85cm, ybar, /pgf/bar width=9pt, xmin=0.45, xmax=5.55, ymin=0, ymax=100, xtick={1,...,5}, ytick={0,50,100},
   xticklabels={{Llama 3B$^\dagger$},{Qwen3 1.7B$^\dagger$},{Llama 1B},{Gemma 1B},{Qwen2.5 0.5B}},
-  xticklabel style={font=\scriptsize}, xtick style={draw=none}, ylabel={prompts of 80}, clip=false,
+  xticklabel style={font=\scriptsize}, xtick style={draw=none}, ylabel={Prompts of 80}, clip=false,
   nodes near coords style={font=\scriptsize, color=black!80}]
 \nextgroupplot[title={(a) Does the wording change?}]
 \addplot[fill=npublue!85, draw=none, /pgf/bar shift=-5pt, point meta=explicit symbolic, nodes near coords]
@@ -523,37 +523,37 @@ MacBook, Apple M5 & Core ML on the Neural Engine, llama.cpp on Metal & Llama 3.2
   table[x expr=6-\thisrow{y}, y expr=\thisrow{top_quant_k}, meta=top_quant_k] {../figures/nd24/quant_s226.dat};
 \addplot[fill=racered!85, draw=none, /pgf/bar shift=5pt, point meta=explicit symbolic, nodes near coords]
   table[x expr=6-\thisrow{y}, y expr=\thisrow{top_race_k}, meta=top_race_k] {../figures/nd24/quant_s226.dat};
-\node[ndnote, anchor=east, text=black!70, align=right] at (axis cs:4.62,60) {small model picks\\a position, not a cause};
+\node[ndnote, anchor=east, text=black!70, align=right] at (axis cs:4.62,60) {Small model picks\\a position, not a cause};
 \end{groupplot}
 \end{tikzpicture}
 \\[0.5mm]
 {\scriptsize
-\tikz\fill[npublue!85] (0,0) rectangle (2.2mm,1.6mm); switch to 4-bit weights \qquad
-\tikz\fill[racered!85] (0,0) rectangle (2.2mm,1.6mm); the race (same 4-bit file)}
+\tikz\fill[npublue!85] (0,0) rectangle (2.2mm,1.6mm); Switch to 4-bit weights \qquad
+\tikz\fill[racered!85] (0,0) rectangle (2.2mm,1.6mm); The race (same 4-bit file)}
 \vspace{-2mm}
-\caption{4-bit weights change the wording far more often than the race, but neither often changes the diagnosis. Blue: 4-bit against
-16-bit weights ($^\dagger$8-bit); red: default threads against one thread, a steady difference in four models (text). 8 Gen 3, five
+\caption{4-bit weights change the wording far more often than the race, but neither often changes the diagnosis. Blue is 4-bit against
+ 16-bit weights ($^\dagger$8-bit), and red is default threads against one thread, a steady difference in four models (text). 8 Gen 3, five
 models, 80 agent prompts, temperature 0, registered.}
 \label{fig:quant}
-\Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B; by the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69; by the race: 0, 1, 0, 2 and 4.}
+\Description{Two bar charts over five models. Wording changed by 4-bit weights: 76, 74, 77, 21 and 80 of 80 prompts for Llama 3B, Qwen3 1.7B, Llama 1B, Gemma 1B and Qwen2.5 0.5B. By the race: 20, 13, 7, 4 and 16. Top diagnosis changed by 4-bit weights: 5, 2, 0, 10 and 69. By the race: 0, 1, 0, 2 and 4.}
 \end{figure}
 Table~\ref{app:quanttab} gives every number behind Figure~\ref{fig:quant}, with 95\,\% Wilson intervals in percent. Each model and
-format ran twice at the default threads and twice on one HVX thread (80 prompts each time); the one-thread runs repeated themselves on
+format ran twice at the default threads and twice on one HVX thread (80 prompts each time). The one-thread runs repeated themselves on
 every prompt. The race column splits into prompts whose two default runs disagreed with each other, and prompts whose two default runs
 agreed but differed from the one-thread answer. Qwen3's 16-bit file could not be placed on the NPU (memory mapping failed), and
 loading the 3B's 16-bit file restarted the board twice, so neither has an F16 column. The Llama template writes the date into every prompt, so the Llama 4-bit columns and Llama 1B's race columns come from
 registered re-runs with the date pinned (\S\ref{sec:method}).
 
 \begin{table*}[!htbp]
-\caption{Quantization next to the race on both chips, 80 agent prompts, temperature 0 (registered; Llama columns with the date pinned).
+\caption{Quantization next to the race on both chips, 80 agent prompts, temperature 0 (registered, Llama columns with the date pinned).
 Counts are prompts of 80, with 95\,\% Wilson intervals in percent.}
 \label{app:quanttab}\label{app:quanttab8e}
 \footnotesize
 \begin{tabular}{@{}llrrcrrrr@{}}
 \toprule
-& & \multicolumn{3}{c}{reply text} & \multicolumn{2}{c}{top diagnosis} & \multicolumn{2}{c}{race, other formats (text)} \\
+& & \multicolumn{3}{c}{Reply text} & \multicolumn{2}{c}{Top diagnosis} & \multicolumn{2}{c}{Race, other formats (text)} \\
 \cmidrule(lr){3-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
-model & reference & 4-bit vs reference & race, 4-bit & runs differ / repeat & 4-bit vs reference & race, 4-bit & 8-bit & 16-bit \\
+Model & Reference & 4-bit vs reference & Race, 4-bit & Runs differ / repeat & 4-bit vs reference & Race, 4-bit & 8-bit & 16-bit \\
 \midrule
 \multicolumn{9}{@{}l}{\textit{8 Gen 3}} \\
 Llama 3.2 3B & Q8\_0 & 76 [88--98] & 20 [17--35] & 11 / 9 & 5 [3--14] & 0 [0--5] & 24 & -- \\
@@ -572,8 +572,8 @@ Qwen2.5 0.5B & F16 & 80 [95--100] & 12 [9--24] & 0 / 12 & 65 [71--88] & 5 [3--14
 \end{tabular}
 \end{table*}
 
-\textbf{The 8 Elite.} We ran the same comparison on the 8 Elite (registered, Llama files with the date pinned). Its rows are the lower half of Table~\ref{app:quanttab}. The verdict is the same as on the 8 Gen 3: 4-bit weights changed the
+\textbf{The 8 Elite.} We ran the same comparison on the 8 Elite (registered, Llama files with the date pinned). Its rows are the lower half of Table~\ref{app:quanttab}. The verdict is the same as on the 8 Gen 3, as 4-bit weights changed the
 wording far more often than the race in every model, and neither often changed the top diagnosis, except Qwen2.5 0.5B, whose top
 choice again follows position. The two 16-bit entries of 80 (Llama 3.2 1B and Qwen2.5 0.5B) are steady differences from the
-one-thread answer, not run-to-run change: both default runs agreed on every prompt, and a fresh server session reproduced them exactly.
+one-thread answer, not run-to-run change. Both default runs agreed on every prompt, and a fresh server session reproduced them exactly.
 

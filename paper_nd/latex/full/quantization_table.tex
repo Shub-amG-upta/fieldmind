@@ -2,13 +2,13 @@
 % Needs \usepackage{booktabs}. Not \input anywhere. Hashes are the first 8 hex digits of the file's sha256 (bench/board.py CANDIDATES) or a vendor build id.
 \begin{table*}[!htb]
 \small
-\caption{Weight format and verification of every model file in the paper. r\,=\,our recipe (every matrix Q4\_0, token embedding Q8\_0, norms F32. \emph{out Q8\_0} = a separate Q8\_0 output matrix). Id\,=\,first 8 hex of the file's sha256. Checks: S\,=\,sha256 on the device equals the registered value before the run. T\,=\,the loader's tensor-type counts match the format. L\,=\,startup log shows all layers on the device and a nonzero device buffer (layers shown). The Genie, LiteRT, Apple and Intel files are different weights from our GGUF files.}
+\caption{Weight format and verification of every model file in the paper. r\,=\,our recipe (every matrix Q4\_0, token embedding Q8\_0, norms F32. \emph{out Q8\_0} = a separate Q8\_0 output matrix). Id\,=\,first 8 hex of the file's sha256. The checks are S\,=\,sha256 on the device equals the registered value before the run. T\,=\,the loader's tensor-type counts match the format. L\,=\,startup log shows all layers on the device and a nonzero device buffer (layers shown). The Genie, LiteRT, Apple and Intel files are different weights from our GGUF files.}
 \label{tab:formats}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
 \toprule
-model & format & id & checks & chips \\
+Model & Format & Id & Checks & Chips \\
 \midrule
 \multicolumn{5}{@{}l}{\textit{llama.cpp b11371 (99b95488c), Hexagon NPU}} \\
 Llama 3.2 3B & Q4\_0 (r) & 5aa3ece5 & S T L 29/29 & v75 v79 \\
@@ -37,9 +37,9 @@ Mac M5 CPU, 3B / 1B / 8B & as above & same & S L 0/29 & M5 \\
 \multicolumn{5}{@{}l}{\textit{vendor runtimes (their own weight files)}} \\
 Genie, Llama 3.2 3B & AI Hub export (weight format not published by the vendor) & d9755b90 3c1df5d6 de1330c6 & logged sha, QnnHtp & v75 \\
 Genie, Llama 3.2 1B & W4A16 & 30af6945 9d81ad67 04c4e755, config c219bd22 & sha read on the board, QnnHtp & v79 \\
-LiteRT NPU, Gemma 3 1B & q4 = int4 weights, float activations (model card; SM8650 build, QAIRT v2.34.0) & 85d2ea51 & NPU log lines & v75 \\
-LiteRT NPU, Gemma 3 1B & q4 = int4 weights, float activations (model card; SM8750 build, QAIRT v2.34.0) & 1904ceff & NPU log lines & v79 \\
-LiteRT CPU, Gemma 3 1B & q4 (Hugging Face litert-community/Gemma3-1B-IT, downloaded 13 Aug 2026: revision 6a882846, matched by sha256; file unchanged through a9bd8564) & 1325ae36 & backend=cpu & v79 \\
+LiteRT NPU, Gemma 3 1B & q4 = int4 weights, float activations (model card, SM8650 build, QAIRT v2.34.0) & 85d2ea51 & NPU log lines & v75 \\
+LiteRT NPU, Gemma 3 1B & q4 = int4 weights, float activations (model card, SM8750 build, QAIRT v2.34.0) & 1904ceff & NPU log lines & v79 \\
+LiteRT CPU, Gemma 3 1B & q4 (Hugging Face litert-community/Gemma3-1B-IT, downloaded 13 Aug 2026 as revision 6a882846, matched by sha256, file unchanged through a9bd8564) & 1325ae36 & backend=cpu & v79 \\
 LiteRT NPU, Gemma 3 1B, MT6993 (vivo X300) & q4 (litert-community/Gemma3-1B-IT revision a9bd8564) & adb161e2 & MediaTek dispatch and NeuronAdapter in every runner log & MT6993 \\
 Apple ANE, ANEMLL Llama 3.2 1B & LUT6 & rev 394dbf8b & CPU\_AND\_\allowbreak NE & M5 \\
 Apple ANE, ANEMLL Llama 3.2 3B & LUT8 & rev 018b2eac & CPU\_AND\_\allowbreak NE & M5 \\
